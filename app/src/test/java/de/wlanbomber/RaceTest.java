@@ -23,7 +23,7 @@ public class RaceTest {
     /** Einfacher Fahrer: haelt sich an die Mitte, driftet in Kurven. */
     private static int drive(Race r, Race.Kart k) {
         Track t = r.track();
-        int i = t.nearest(k.x, k.y), at = (i + 12) % t.count;
+        int i = t.nearest(k.x, k.y), at = t.next(i, 12);
         float off = Race.wrap((float) Math.atan2(t.y[at] - k.y, t.x[at] - k.x) - k.angle);
         return Race.steering(Math.round(off * 14)) | (Math.abs(off) > 0.5f ? Race.DRIFT : 0) | Race.USE;
     }
@@ -40,14 +40,14 @@ public class RaceTest {
                 }
                 for (int side = -40; side <= 40; side += 20) {
                     int g = t.ground(t.beside(i, side, true), t.beside(i, side, false));
-                    assertTrue(g == Track.ROAD || g == Track.PAD);
+                    assertTrue(g != Track.OFF && g != Track.WALL);
                 }
             }
         }
     }
 
     @Test public void botsFinishEveryTrack() {
-        for (int n = 1; n <= 3; n++) {
+        for (int n = 1; n <= Track.count(); n++) {
             Race r = race(1, n);
             int ticks = 0;
             while (r.phase == Game.PLAY) {
@@ -58,7 +58,7 @@ public class RaceTest {
             StringBuilder s = new StringBuilder(r.track().name + ": ");
             for (int k = 0; k < Game.SLOTS; k++) s.append(r.racer(k).time / 30).append("s Platz ").append(r.racer(k).finish).append("  ");
             System.out.println(s);
-            assertTrue(s.toString(), ticks > 45 * 30 && ticks < 130 * 30);
+            assertTrue(s.toString(), ticks > 45 * 30 && ticks < 150 * 30);
             for (int k = 0; k < Game.SLOTS; k++) assertTrue(r.racer(k).finish > 0);
             assertTrue(r.karts[0].time > 0);
         }
@@ -147,7 +147,7 @@ public class RaceTest {
             Race copy = (Race) Game.decode(b);
             assertArrayEquals(b, copy.encode());
             // Vorausberechnung und Regeln fahren exakt gleich
-            int input = random.nextInt(128);
+            int input = random.nextInt(128) & ~Race.USE; // Items wirken nur beim fuehrenden Geraet
             Race other = (Race) Game.decode(b);
             copy.predict(1, input);
             other.apply(1, input);
@@ -175,6 +175,80 @@ public class RaceTest {
         k.lap = 1;
     }
 
+    @Test public void rampsCarryAcrossAndHolesCostTime() {
+        for (int n = 1; n <= Track.count(); n++) {
+            Race r = race(1, n);
+            Track t = r.track();
+            Race.Kart k = r.karts[0];
+            for (int i = 0; i < t.ramps.length; i += 2) {
+                for (float speed = 1; speed <= 5; speed += 2) for (int side = -1; side <= 1; side++) {
+                    if (t.ramps[i] >= t.count && side != 0) continue;
+                    place(r, 0, t.ramps[i], side * 14);
+                    k.speed = speed;
+                    k.boost = speed > 4 ? 40 : 0;
+                    k.z = k.vz = k.fall = 0;
+                    boolean flew = false;
+                    for (int s = 0; s < 45; s++) {
+                        r.drive(k, r.autopilot(k));
+                        flew |= k.flying();
+                        assertEquals(t.name + " Schanze " + i + " Tempo " + speed + " Seite " + side, 0, k.fall);
+                    }
+                    assertTrue(flew);
+                }
+            }
+            if (t.holes.isEmpty()) continue;
+            int hole = t.holes.get(0)[0];
+            place(r, 0, hole + 2, Track.HALF - 6);
+            k.z = 0;
+            k.speed = 3;
+            r.drive(k, 0);
+            assertTrue(t.name, k.fall > 0);
+            for (int s = 0; s < Race.FALL; s++) r.drive(k, 0);
+            assertEquals(0, k.fall);
+            int g = t.ground(k.x, k.y);
+            assertTrue(t.name + " wieder auf der Strasse", g != Track.HOLE && g != Track.RAMP && g != Track.WALL);
+        }
+    }
+
+    @Test public void trickGivesBoost() {
+        for (int trick = 0; trick < 2; trick++) {
+            Race r = race(1, 1);
+            Race.Kart k = r.karts[0];
+            place(r, 0, r.track().ramps[0], 0);
+            k.speed = 3.5f;
+            for (int s = 0; s < 8; s++) r.drive(k, 0);
+            assertTrue(k.flying());
+            r.drive(k, trick == 1 ? Race.DRIFT : 0);
+            while (k.flying()) r.drive(k, 0);
+            assertEquals(trick == 1, k.boost > 20);
+        }
+    }
+
+    @Test public void shortcutCountsAndIsShorter() {
+        for (int n = 1; n <= Track.count(); n++) {
+            Race r = race(1, n);
+            Track t = r.track();
+            int[] ticks = new int[2];
+            for (int way = 0; way < 2; way++) {
+                Race.Kart k = r.karts[0];
+                k.lane = way == 0 ? 1 : 2; // Runde 1: der zweite nimmt die Abkuerzung
+                place(r, 0, t.leave - 12, 0);
+                k.speed = Race.TOP;
+                k.z = k.vz = k.boost = 0;
+                int from = r.progress(k), goal = from + Math.floorMod(t.join - t.leave, t.count) + 24;
+                while (r.progress(k) < goal) {
+                    int lane = k.lane;
+                    if (k.lap > 1) k.lane = lane - 1;
+                    r.drive(k, r.autopilot(k));
+                    k.lane = lane;
+                    assertTrue(t.name + " Weg " + way + " bleibt haengen bei " + r.progress(k) + " Ziel " + goal, ++ticks[way] < 900);
+                }
+            }
+            System.out.println(t.name + ": Strasse " + ticks[0] + ", Abkuerzung " + ticks[1] + " Schritte");
+            assertTrue(t.name, ticks[1] < ticks[0]);
+        }
+    }
+
     /** Zwei Mitspieler auf einer Geraden, der zweite 15 Punkte weiter vorn; die Computer sind weit weg. */
     private Race pair() {
         Race r = race(2, 1);
@@ -184,6 +258,7 @@ public class RaceTest {
         place(r, 1, 20, 0);
         r.karts[0].place = 2;
         r.karts[1].place = 1;
+        for (int s = 2; s < Game.SLOTS; s++) r.racer(s).place = s + 1; // sonst gaebe es Raenge doppelt
         return r;
     }
 

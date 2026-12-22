@@ -244,6 +244,20 @@ final class ArenaView extends View {
         return insets;
     }
 
+    /** Fuer die Erklaerseite: So sieht es aus, wenn man gerade zieht. */
+    void pose() {
+        bow = 1;
+        power = 46;
+        pullX = getWidth() * 0.7f;
+        pullY = getHeight() * 0.42f;
+        drawX = getWidth() * 0.63f;
+        drawY = getHeight() * 0.57f;
+    }
+
+    float[] spots() {
+        return new float[] {padX, padY, jumpX + 30 * dp, jumpY - 26 * dp, hitX - 22 * dp, hitY - 22 * dp, swapX - 26 * dp, swapY - 12 * dp, pullX, pullY, insetLeft + 76 * dp, 28 * dp};
+    }
+
     // ---- Bild ----
 
     private float px(float wx) { return getWidth() / 2f + Ground.delta(camX, wx) * tile; }
@@ -431,7 +445,7 @@ final class ArenaView extends View {
         paint.setColor(color);
     }
 
-    private void flame(Canvas c, float fx, float fy, float r, long now) {
+    void flame(Canvas c, float fx, float fy, float r, long now) {
         float dance = (float) Math.sin(now / 70.0) * r * 0.12f;
         for (int i = 0; i < 2; i++) {
             float s = r * (i == 0 ? 1 : 0.55f), low = fy + r * 0.2f;
@@ -755,7 +769,7 @@ final class ArenaView extends View {
         write(c, s, tx, ty, textSize, color, align);
     }
 
-    private void heart(Canvas c, float hx, float hy, float r, int color) {
+    void heart(Canvas c, float hx, float hy, float r, int color) {
         path.rewind();
         path.moveTo(hx, hy + r * 0.9f);
         path.cubicTo(hx - r * 1.5f, hy - r * 0.1f, hx - r * 0.7f, hy - r * 1.3f, hx, hy - r * 0.4f);
@@ -842,7 +856,7 @@ final class ArenaView extends View {
     }
 
     /** Rundes Zeichen einer Pfeilart. */
-    private void icon(Canvas c, int kind, float ix, float iy, float r) {
+    void icon(Canvas c, int kind, float ix, float iy, float r) {
         paint.setColor(TINTS[kind]);
         c.drawCircle(ix, iy, r, paint);
         int ink = 0xFF14181C;

@@ -29,13 +29,15 @@ final class RaceView extends View {
 
     /** Geglaettete Lage eines Karts: gleitet in der Zeit eines Schritts von der gezeigten zur neuen. */
     private static final class Pose {
-        float x, y, a, fromX, fromY, fromA, toX, toY, toA;
+        float x, y, a, h, fromX, fromY, fromA, fromH, toX, toY, toA, toH;
         /** Liefert, ob das Kart versetzt wurde statt gefahren ist. */
         boolean aim(Race.Kart k) {
             boolean jump = Math.abs(k.x - x) + Math.abs(k.y - y) > 60;
             fromX = jump ? k.x : x;
             fromY = jump ? k.y : y;
             fromA = jump ? k.angle : a;
+            fromH = jump ? k.z : h;
+            toH = k.z;
             toX = k.x;
             toY = k.y;
             toA = k.angle;
@@ -44,6 +46,7 @@ final class RaceView extends View {
         void slide(float t) {
             x = fromX + (toX - fromX) * t;
             y = fromY + (toY - fromY) * t;
+            h = Math.max(0, fromH + (toH - fromH) * t);
             a = Race.wrap(fromA + Race.wrap(toA - fromA) * t);
         }
     }
@@ -69,10 +72,13 @@ final class RaceView extends View {
 
     private Session.View before;
     private long arrived, lastFrame;
-    private float camera, horizon, focal, camX, camY, cos, sin;
+    private float camera, horizon, focal, high = HEIGHT, camX, camY, cos, sin;
     private boolean fresh = true;
     private String described = "", tip = "";
     private long tipUntil;
+    private int jumps;
+    private static final String[] FALLS = {"Platsch! Nächstes Mal über die Schanze", "In die Schlucht gestürzt! Nächstes Mal über die Schanze", "Eiskalt erwischt! Nächstes Mal über die Schanze",
+            "Heiß! Nächstes Mal über die Schanze", "Von der Wolke gefallen!"};
 
     // Zeichenliste, von hinten nach vorn sortiert
     private float[] depth = new float[140];
@@ -267,12 +273,13 @@ final class RaceView extends View {
         sin = (float) Math.sin(camera);
         camX = eye.x - cos * BACK;
         camY = eye.y - sin * BACK;
+        high = HEIGHT + eye.h * 0.65f; // beim Sprung geht die Kamera mit hinauf
 
         Track track = r.track();
         Scenery s = scenery(track);
         if (s != null) {
             drawSky(c, s, w);
-            Bitmap floor = s.floor(camX, camY, camera, HEIGHT, focal, w, Math.round(h - horizon));
+            Bitmap floor = s.floor(camX, camY, camera, high, focal, w, Math.round(h - horizon));
             area.set(0, horizon, w, h);
             c.drawBitmap(floor, null, area, smooth);
             drawThings(c, v, r, track, s, me, now);
@@ -328,7 +335,7 @@ final class RaceView extends View {
         if (z < 9) return false;
         scale = focal / z;
         sx = getWidth() / 2f + (-dx * sin + dy * cos) * scale;
-        sy = horizon + HEIGHT * scale;
+        sy = horizon + high * scale;
         return sx > -40 * scale && sx < getWidth() + 40 * scale;
     }
 
@@ -356,6 +363,8 @@ final class RaceView extends View {
             list(300 + i, b.x + (float) Math.cos(b.angle) * ahead, b.y + (float) Math.sin(b.angle) * ahead, 500);
         }
         for (int i = 0; i < Race.SLOTS; i++) if (r.racer(i) != null) list(400 + i, poses[i].x, poses[i].y, 700);
+        for (int i = 0; i < t.ramps.length; i += 2) list(500 + i, t.x[t.ramps[i]], t.y[t.ramps[i]], 600);
+        for (int i = 0; i < t.movers.length; i++) list(600 + i, roller(t, i, r, true), roller(t, i, r, false), 500);
         for (Race.Bubble b : r.bubbles) bubble(c, b, now);
         for (int n = 0; n < count; n++) {
             int id = what[n], i = id % 100;
@@ -372,7 +381,11 @@ final class RaceView extends View {
                 Race.Ball b = r.balls.get(i);
                 project(b.x + (float) Math.cos(b.angle) * ahead, b.y + (float) Math.sin(b.angle) * ahead);
                 ball(c, sx, sy - 3.5f * scale, 3.6f * scale, now);
-            } else {
+            } else if (id >= 600) {
+                project(roller(t, i, r, true), roller(t, i, r, false));
+                boulder(c, s.number, sx, sy, 8 * scale, Math.cos(r.clock * 0.045 + i * 2.1) > 0 ? now : -now);
+            } else if (id >= 500) ramp(c, t, t.ramps[i], t.ramps[i + 1]);
+            else {
                 project(poses[i].x, poses[i].y);
                 if (z > 24) drawKart(c, v, r, i, me, now);
             }
@@ -393,11 +406,62 @@ final class RaceView extends View {
         }
     }
 
+    /** Lage eines rollenden Hindernisses. */
+    private static float roller(Track t, int i, Race r, boolean wantX) { return t.beside(t.movers[i], Track.sway(i, r.clock), wantX); }
+
+    /** Strohballen, Steppenlaeufer, Schneekugel, gluehender Brocken oder Wattebausch. */
+    void boulder(Canvas c, int number, float x, float y, float r, long now) {
+        int[] tones = number == 0 ? new int[] {0xFFE3BC55, 0xFFB98C2E} : number == 1 ? new int[] {0xFFB88A52, 0xFF7E5A30}
+                : number == 2 ? new int[] {0xFFF6FBFF, 0xFFAFC9DE} : number == 3 ? new int[] {0xFF3C302F, 0xFFFF7A1F} : new int[] {0xFFFFF3FA, 0xFFFF9CC6};
+        paint.setColor(0x50000000);
+        c.drawOval(x - r * 1.1f, y - r * 0.25f, x + r * 1.1f, y + r * 0.25f, paint);
+        c.save();
+        c.rotate(now / 4 % 360, x, y - r);
+        paint.setColor(tones[0]);
+        c.drawCircle(x, y - r, r, paint);
+        stroke(tones[1], r * 0.14f);
+        for (int i = 0; i < 3; i++) {
+            area.set(x - r * (0.8f - i * 0.25f), y - r - r * (0.8f - i * 0.25f), x + r * (0.8f - i * 0.25f), y - r + r * (0.8f - i * 0.25f));
+            c.drawArc(area, i * 130, 230, false, paint);
+        }
+        paint.setStyle(Paint.Style.FILL);
+        c.restore();
+    }
+
+    private final float[] cx = new float[4], cy = new float[4];
+
+    /** Schanze als schraege Flaeche mit Pfeilen. */
+    private void ramp(Canvas c, Track t, int at, int half) {
+        for (int n = 0; n < 2; n++) // vorn am Boden, hinten oben
+            for (int e = 0; e < 2; e++) {
+                float side = e == 0 ? -half : half, h = n * 7;
+                project((t.beside(at + 2 * n, side, true) + t.beside(Math.max(at < t.count ? 0 : t.count, at + 2 * n - 1), side, true)) / 2,
+                        (t.beside(at + 2 * n, side, false) + t.beside(Math.max(at < t.count ? 0 : t.count, at + 2 * n - 1), side, false)) / 2);
+                if (z < 9) return;
+                cx[2 * n + e] = sx;
+                cy[2 * n + e] = sy - h * scale;
+            }
+        for (int i = 0; i < 6; i++) { // Laengsstreifen
+            float a = i / 6f, b = (i + 1) / 6f;
+            path.rewind();
+            path.moveTo(cx[0] + (cx[1] - cx[0]) * a, cy[0] + (cy[1] - cy[0]) * a);
+            path.lineTo(cx[2] + (cx[3] - cx[2]) * a, cy[2] + (cy[3] - cy[2]) * a);
+            path.lineTo(cx[2] + (cx[3] - cx[2]) * b, cy[2] + (cy[3] - cy[2]) * b);
+            path.lineTo(cx[0] + (cx[1] - cx[0]) * b, cy[0] + (cy[1] - cy[0]) * b);
+            path.close();
+            paint.setColor(i % 2 == 0 ? 0xFFF2F0E6 : 0xFFE2503F);
+            c.drawPath(path, paint);
+        }
+        stroke(0xFFFFD45A, Math.max(1.5f * dp, scale * 0.8f));
+        c.drawLine(cx[2], cy[2], cx[3], cy[3], paint);
+        paint.setStyle(Paint.Style.FILL);
+    }
+
     /** Zeitblase: heller Kreis am Boden, darueber eine durchsichtige Kuppel. */
     private void bubble(Canvas c, Race.Bubble b, long now) {
         if (!project(b.x, b.y) && z < 9) return;
         if (z > 600) return;
-        float u = Race.BUBBLE_SIZE * scale, flat = u * Math.min(0.9f, HEIGHT / z), pulse = 0.96f + 0.04f * (float) Math.sin(now / 400.0);
+        float u = Race.BUBBLE_SIZE * scale, flat = u * Math.min(0.9f, high / z), pulse = 0.96f + 0.04f * (float) Math.sin(now / 400.0);
         int alpha = b.life < 45 && now / 120 % 2 == 0 ? 0x18000000 : 0x38000000;
         paint.setColor(alpha | 0x7FD8FF);
         c.drawOval(sx - u, sy - flat, sx + u, sy + flat, paint);
@@ -433,6 +497,24 @@ final class RaceView extends View {
             c.drawLine(x, y - 13 * u, x - 7 * u, y - 14 * u, paint);
             c.drawLine(x - 7 * u, y - 14 * u, x - 7 * u, y - 20 * u, paint);
             paint.setStyle(Paint.Style.FILL);
+        } else if (s.number == 3) { // Felsnadel mit gluehendem Riss
+            triangle(c, x, y - 26 * u, 9 * u, y, mix(0xFF2B2123, sky, haze));
+            triangle(c, x + 5 * u, y - 15 * u, 6 * u, y, mix(0xFF3A2C2D, sky, haze));
+            stroke(mix(0xFFFF7A1F, sky, haze), 1.1f * u);
+            c.drawLine(x - 1 * u, y - 18 * u, x + 1.5f * u, y - 11 * u, paint);
+            c.drawLine(x + 1.5f * u, y - 11 * u, x - 2 * u, y - 4 * u, paint);
+            paint.setStyle(Paint.Style.FILL);
+        } else if (s.number == 4) { // Heissluftballon
+            stroke(mix(0xFF8A6A4A, sky, haze), 0.5f * u);
+            c.drawLine(x - 2 * u, y - 5 * u, x - 6 * u, y - 16 * u, paint);
+            c.drawLine(x + 2 * u, y - 5 * u, x + 6 * u, y - 16 * u, paint);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(mix(0xFFF25C78, sky, haze));
+            c.drawOval(x - 10 * u, y - 34 * u, x + 10 * u, y - 12 * u, paint);
+            paint.setColor(mix(0xFFFFE08A, sky, haze));
+            c.drawOval(x - 4.5f * u, y - 34 * u, x + 4.5f * u, y - 12 * u, paint);
+            paint.setColor(mix(0xFF9A6B3C, sky, haze));
+            c.drawRect(x - 2.6f * u, y - 5 * u, x + 2.6f * u, y - 1 * u, paint);
         } else {
             paint.setColor(mix(0xFF5C4630, sky, haze));
             c.drawRect(x - 1.4f * u, y - 5 * u, x + 1.4f * u, y, paint);
@@ -495,13 +577,23 @@ final class RaceView extends View {
             mound(c, sx, sy, scale, slot, now);
             return;
         }
+        if (k.fall > 0) { // versinkt und wird dabei kleiner
+            float left = k.fall / (float) Race.FALL;
+            stroke(Math.round(left * 200) << 24 | 0xFFFFFF, Math.max(1, 0.8f * scale));
+            float ring = (6 + 16 * (1 - left)) * scale;
+            c.drawOval(sx - ring, sy - ring * 0.35f, sx + ring, sy + ring * 0.35f, paint);
+            paint.setStyle(Paint.Style.FILL);
+            scale *= left;
+            if (scale < 0.05f) return;
+        }
         float u = scale, x = sx, y = sy, lean = k.turn * 4 + (k.drift != 0 ? Integer.signum(k.drift) * 7 : 0);
-        float rel = Race.wrap(poses[slot].a - camera + (k.drift != 0 ? Integer.signum(k.drift) * 0.3f : k.turn * 0.14f) + (k.spin > 0 ? k.spin * 0.42f : 0));
+        float rel = Race.wrap(poses[slot].a - camera + (k.drift != 0 ? Integer.signum(k.drift) * 0.3f : k.turn * 0.14f) + (k.spin > 0 ? k.spin * 0.42f : 0) + (k.trick == 2 ? (k.vz + 3) * 2.1f : 0));
         float side = (float) Math.sin(rel), back = (float) Math.cos(rel);
         float half = (Math.abs(back) * 5.4f + Math.abs(side) * 7.6f) * u;
         int body = Figures.COLORS[slot], dark = Figures.SHADES[slot];
         paint.setColor(0x50000000);
         c.drawOval(x - half * 1.15f, y - 1.6f * u, x + half * 1.15f, y + 1.5f * u, paint);
+        y -= poses[slot].h * u; // im Sprung bleibt nur der Schatten unten
         if (k.spin == 0 && k.speed > 2) y -= Math.abs((float) Math.sin(now / 45.0 + slot)) * 0.18f * u; // Motor vibriert
         c.save();
         c.rotate(-lean * back, x, y);
@@ -605,7 +697,12 @@ final class RaceView extends View {
     }
 
     /** Symbol eines Items auf hellem Feld. */
-    private void drawItem(Canvas c, int kind, float x, float y, float r) {
+    /** Lage der Bedienelemente fuer die Erklaerseite. */
+    float[] spots() {
+        return new float[] {padX, padY, driftX, driftY - 36 * dp, useX + 34 * dp, useY - 34 * dp, getWidth() - insetRight - 102 * dp, 90 * dp};
+    }
+
+    void drawItem(Canvas c, int kind, float x, float y, float r) {
         paint.setColor(0xFFF3EFE6);
         c.drawRoundRect(x - r, y - r, x + r, y + r, r * 0.4f, r * 0.4f, paint);
         path.rewind();
@@ -802,22 +899,29 @@ final class RaceView extends View {
         if (r.phase == Game.COUNTDOWN && r.timer < 3 * Game.RATE && (r.timer - 1) / Game.RATE != (o.timer - 1) / Game.RATE) sounds.play(Sounds.BEEP);
         if (k == null || old.slot != v.slot || o.karts[v.slot] == null) return;
         Race.Kart q = o.karts[v.slot];
+        boolean moved = q.fall == 0 && Math.abs(k.x - q.x) + Math.abs(k.y - q.y) > 60;
         if (k.spin > 0 && q.spin == 0) {
             sounds.play(Sounds.HIT);
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         } else if (k.finish > 0 && q.finish == 0) sounds.play(k.finish == 1 ? Sounds.WIN : Sounds.PICKUP);
-        else if (k.boost > q.boost + 10) sounds.play(Sounds.BOOST);
+        else if (k.fall > 0 && q.fall == 0) {
+            sounds.play(Sounds.CONFUSED);
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        } else if (k.z > 0 && q.z == 0 || k.boost > q.boost + 10) sounds.play(Sounds.BOOST);
         else if (k.slow > q.slow + 10) sounds.play(Sounds.CONFUSED);
         else if (k.twist > q.twist + 10) sounds.play(Sounds.CONFUSED);
         else if (k.mole > q.mole + 10) sounds.play(Sounds.LAY);
-        else if (Math.abs(k.x - q.x) + Math.abs(k.y - q.y) > 60) sounds.play(Sounds.PICKUP);
+        else if (moved) sounds.play(Sounds.PICKUP);
         else if (k.lap > q.lap && q.lap > 0) sounds.play(Sounds.BEEP);
         else if (k.roll > 0 && q.roll == 0) sounds.play(Sounds.PICKUP);
         if (k.item > 0 && q.item == 0) tell(ITEMS[k.item]);
         if (k.slow > 0 && q.slow == 0) tell("Regenwolke! Du bist kurz langsamer");
         if (r.clock / 150 != o.clock / 150) report();
         if (k.twist > 0 && q.twist == 0) tell("Verdreht! Links ist rechts");
-        if (Math.abs(k.x - q.x) + Math.abs(k.y - q.y) > 60) tell("Platztausch!");
+        if (moved) tell("Platztausch!");
+        if (k.fall > 0 && q.fall == 0) tell(FALLS[r.track().number]);
+        if (k.trick == 0 && q.trick == 2) tell("Trick! Schub nach der Landung");
+        else if (k.z > 0 && q.z == 0 && ++jumps <= 3) tell("Drück in der Luft „Drift“ für einen Trick");
         for (int s = 0; s < Race.SLOTS; s++)
             if (r.racer(s) != null && o.racer(s) != null && r.racer(s).band > o.racer(s).band && r.racer(s).bandTo == v.slot) tell("Jemand hängt an deinem Gummiband!");
         if (k.lap == Race.LAPS && q.lap == Race.LAPS - 1) tell("Letzte Runde!");

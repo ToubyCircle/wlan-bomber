@@ -58,6 +58,16 @@ final class Lobby {
         help = label(a, 15, DIM);
         help.setPadding(0, px(8), px(24), 0);
         one.addView(help);
+        Button guide = button(a, 0xFF2B3640, ACCENT);
+        guide.setTextSize(15);
+        guide.setText("So geht’s: Erklärung mit Bildern");
+        guide.setOnClickListener(v -> {
+            finishTyping();
+            Guide.show(a, Net.kind(a));
+        });
+        LinearLayout.LayoutParams first = margins(12);
+        first.rightMargin = px(24);
+        one.addView(guide, first);
         Button controls = button(a, 0xFF2B3640, TEXT);
         controls.setTextSize(15);
         showControls(controls);
@@ -65,7 +75,7 @@ final class Lobby {
             finishTyping();
             ControlsDialog.show(a, () -> showControls(controls));
         });
-        LinearLayout.LayoutParams wide = margins(12);
+        LinearLayout.LayoutParams wide = margins(8);
         wide.rightMargin = px(24);
         one.addView(controls, wide);
         Button diagnosis = button(a, 0xFF2B3640, TEXT);
@@ -165,7 +175,7 @@ final class Lobby {
         help.setText(kind == Game.ARENA ? "Rechts ziehen spannt den Bogen, loslassen schießt. In der Luft geht ein zweiter Sprung. Bunte Köcher enthalten Spezialpfeile, Pfeile in der Wand sind Stufen.\n"
                 + "Fässer, Seile, Fackeln und Mauern lassen sich benutzen. Wer stirbt, kehrt als Geist mit 3 Lichtern zurück."
                 : kind == Game.RACE ? "Drei Runden, sechs Karts. Freie Plätze fährt der Computer, es geht also auch allein.\n"
-                + "Links lenken und bremsen, Gas gibt das Kart selbst. Drift halten für Schub nach der Kurve."
+                + "Links lenken und bremsen, Gas gibt das Kart selbst. Schanzen tragen über Gräben, neben der Straße gibt es Abkürzungen."
                 : "Spreng dir einen Weg frei und bleib als Letzter übrig. Links laufen, rechts Bombe legen.\n"
                 + "In Kisten stecken Verbesserungen. Wer ausscheidet, spukt als Geist weiter. Allein spielst du gegen den Computer.");
     }

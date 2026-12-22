@@ -1,0 +1,402 @@
+package de.wlanbomber;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
+import android.graphics.Typeface;
+
+import java.util.Random;
+
+/** Inhalt der Erklaerseiten: gestellte Spielszenen mit Nummern an den Bedienelementen, Zeichen und Texte. */
+final class GuideArt {
+    /** Ein Eintrag mit Bild; Bilder ab 100 zeichnet diese Klasse selbst. */
+    static final class Entry {
+        final int kind;
+        final String title, text;
+        Entry(int kind, String title, String text) {
+            this.kind = kind;
+            this.title = title;
+            this.text = text;
+        }
+    }
+
+    static final String[] TITLES = {"Bomben", "Kart-Rennen", "Bogenkampf"};
+    static final String[] AIMS = {
+            "Bis zu 6 Spieler sprengen sich durch ein Labyrinth. Wer als Letzter übrig ist, gewinnt die Runde.",
+            "Drei Runden gegen fünf andere Karts, auf fünf verschiedenen Strecken. Freie Plätze fährt der Computer.",
+            "Duell mit Pfeil und Bogen. Die Karte geht links und rechts endlos weiter. Wer als Letzter steht, gewinnt."};
+    /** Zu den Nummern im Bild. */
+    static final String[][] LEGENDS = {
+            {"Laufen: Steuerkreuz oder Joystick", "Bombe legen, danach schnell um die Ecke", "Zünden: erscheint, wenn eine Bombe mit Fernzünder liegt", "Deine Verbesserungen: Bomben, Reichweite, Tempo, Schild"},
+            {"Lenken, nach unten bremsen. Gas gibt das Kart selbst", "Drift: in der Kurve halten, loslassen gibt Schub", "Item einsetzen", "Streckenkarte. Hellbraun ist die Abkürzung"},
+            {"Laufen, hoch springt, runter duckt", "Sprung. In der Luft noch einmal tippen: Doppelsprung", "Schlag mit dem Bogen: betäubt, bricht Mauern, wehrt Pfeile ab", "Zwischen normalen und Spezialpfeilen wechseln",
+                    "Bogen: irgendwo rechts ziehen, loslassen schießt. Die Punkte zeigen die Flugbahn", "Herzen und Pfeile"}};
+
+    static final int CRATE = 100, SPIRIT = 101, BOX = 102, RAMP = 103, HOLE = 104, CUT = 105, PAD = 106, ROLLER = 107, ICE = 108, DRIFT = 109,
+            QUIVER = 110, STEPS = 111, BARREL = 112, WEIGHT = 113, TORCH = 114, TARGET = 115, SPRING = 116, LIGHT = 117, FLOOD = 118, POINTER = 119, LOSER = 120, HEART = 121;
+
+    static final Entry[][] ENTRIES = {{
+            new Entry(CRATE, "Kisten", "Sprengen macht den Weg frei. In manchen steckt etwas zum Aufsammeln."),
+            new Entry(World.BOMBS, "Mehr Bomben", "Du kannst eine Bombe mehr gleichzeitig legen."),
+            new Entry(World.RANGE, "Reichweite", "Die Explosion reicht ein Feld weiter."),
+            new Entry(World.SPEED, "Tempo", "Du läufst schneller."),
+            new Entry(World.SHIELD, "Schild", "Fängt eine Explosion ab."),
+            new Entry(World.REMOTE, "Fernzünder", "Die nächsten 3 Bomben gehen erst hoch, wenn du „Zünden“ drückst."),
+            new Entry(World.KICK, "Bomben-Kick", "Lauf gegen eine Bombe, dann rutscht sie davon."),
+            new Entry(World.GHOST, "Durch Wände", "Für 6 Sekunden gehst du durch Kisten und Wände."),
+            new Entry(World.SWAP, "Platztausch", "Du tauschst den Platz mit einem Mitspieler."),
+            new Entry(World.CONFUSE, "Verwirrung", "Bei den anderen ist kurz links und rechts vertauscht."),
+            new Entry(SPIRIT, "Geist", "Wer ausscheidet, spukt weiter: durch Wände laufen und Bomben kicken."),
+            new Entry(World.REVIVE, "Herz", "Holt es ein Geist, lebt er wieder. Lebende können es wegschnappen."),
+            new Entry(LOSER, "Startitem", "Der Sieger sucht sich eins für die nächste Runde aus. Nach drei Niederlagen in Folge gibt es zwei, aber auch eine Regenwolke.")
+    }, {
+            new Entry(BOX, "Fragezeichen", "Durchfahren gibt ein zufälliges Item. Wer hinten liegt, bekommt stärkere."),
+            new Entry(RAMP, "Schanze", "Trägt dich über den Graben. In der Luft „Drift“ drücken: Trick mit Schub nach der Landung."),
+            new Entry(HOLE, "Graben", "Wasser, Schlucht oder Lava. Wer hineinfällt, verliert Zeit."),
+            new Entry(CUT, "Abkürzung", "Ein schmaler Weg neben der Straße, je Strecke einer. Manchmal mit Sprung."),
+            new Entry(PAD, "Schubfeld", "Darüberfahren macht kurz schneller."),
+            new Entry(DRIFT, "Drift", "Blaue Funken: kleiner Schub. Orange Funken: großer Schub."),
+            new Entry(ROLLER, "Hindernis", "Rollt quer über die Straße. Berühren dreht dich."),
+            new Entry(ICE, "Glatteis", "Hier rutscht das Kart. Früh und sanft lenken."),
+            new Entry(Race.TURBO, "Turbo", "Kräftiger Schub nach vorn."),
+            new Entry(Race.OIL, "Ölfleck", "Fällt hinter dich. Wer hineinfährt, dreht sich."),
+            new Entry(Race.BALL, "Suchkugel", "Jagt den Nächsten vor dir."),
+            new Entry(Race.SHIELD, "Schild", "Wehrt einen Treffer ab."),
+            new Entry(Race.STORM, "Regenwolke", "Bremst alle anderen."),
+            new Entry(Race.BAND, "Gummiband", "Zieht dich zum Nächsten vor dir und bremst ihn."),
+            new Entry(Race.BUBBLE, "Zeitblase", "Darin fahren alle anderen in Zeitlupe."),
+            new Entry(Race.TWIST, "Verdreher", "Vertauscht die Lenkung der anderen."),
+            new Entry(Race.MOLE, "Maulwurf", "Du gräbst dich durch, auch übers Gras, und wirfst beim Auftauchen andere um."),
+            new Entry(Race.SWAP, "Platztausch", "Tauscht dich mit dem Nächsten vor dir.")
+    }, {
+            new Entry(HEART, "Drei Herzen", "Ein Treffer kostet eins, ein Kopftreffer zwei."),
+            new Entry(QUIVER, "Köcher", "Bringt neue Pfeile. Bunte Köcher enthalten Spezialpfeile."),
+            new Entry(Arena.BLAST, "Sprengpfeil", "Explodiert beim Einschlag und reißt ein Loch."),
+            new Entry(Arena.ICE, "Eispfeil", "Friert Gegner ein. Ein Schlag zerbricht das Eis und tut weh."),
+            new Entry(Arena.SHRINK, "Schrumpfpfeil", "Macht Gegner für 8 Sekunden winzig."),
+            new Entry(Arena.TRIPLE, "Dreifachpfeil", "Drei Pfeile auf einen Schuss."),
+            new Entry(Arena.WARP, "Tauschpfeil", "Bringt dich an den Einschlag oder tauscht dich mit dem Getroffenen."),
+            new Entry(Arena.SEEK, "Suchpfeil", "Fliegt dem nächsten Gegner nach."),
+            new Entry(Arena.BOUNCE, "Prallpfeil", "Prallt von Wänden ab."),
+            new Entry(STEPS, "Pfeile als Treppe", "Steckt ein Pfeil in der Wand, kannst du darauf stehen. Ducken zieht ihn heraus."),
+            new Entry(BARREL, "Fass", "Ein Treffer lässt es explodieren."),
+            new Entry(WEIGHT, "Gewicht", "Schieß das Seil durch, dann fällt es herunter."),
+            new Entry(TORCH, "Fackel", "Ein Pfeil hindurch fängt Feuer und verbrennt Holzstege."),
+            new Entry(TARGET, "Zielscheibe", "Ein Treffer bringt einen Köcher mit Spezialpfeilen."),
+            new Entry(SPRING, "Sprungpilz", "Schleudert dich hoch hinauf."),
+            new Entry(POINTER, "Pfeile am Rand", "Zeigen in der Farbe der Gegner, wo sie gerade sind."),
+            new Entry(LIGHT, "Geist und Lichter", "Ausgeschiedene fliegen weiter und kehren mit 3 Lichtern zurück. Lebende können Lichter auslöschen."),
+            new Entry(FLOOD, "Flut", "Nach 2 Minuten steigt das Wasser. Nach oben!"),
+            new Entry(LOSER, "Trostpfeil", "Nach drei Niederlagen in Folge suchst du dir einen Spezialpfeil für den Start aus.")
+    }};
+
+    private static final String[] NAMES = {"Du", "Ben", "Mia", "Leo", "Oma", "Tim"};
+
+    private final Session session = new Session(new Mesh(1, "Du", () -> 0), () -> 0, new Random(1));
+    private final GameView game;
+    private final RaceView race;
+    private final ArenaView arena;
+    private final Figures figures = new Figures();
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path path = new Path();
+    private final RectF area = new RectF();
+    private final float dp;
+
+    GuideArt(Context c, boolean pad, int size) {
+        dp = c.getResources().getDisplayMetrics().density;
+        game = new GameView(c, session, null);
+        race = new RaceView(c, session, null);
+        arena = new ArenaView(c, session, null);
+        game.setControls(pad, size);
+        race.setControls(pad, size, Race.FULL);
+        arena.setControls(pad, size);
+        text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        text.setTextAlign(Paint.Align.CENTER);
+    }
+
+    /** Dauert beim Rennen einen Moment, deshalb nebenher aufrufen. */
+    void prepare(int kind) { if (kind == Game.RACE) race.prepare(Track.get(0)); }
+
+    // ---- Gestellte Szenen ----
+
+    /** Zeichnet die Szene in der Groesse w mal h mit Nummern. */
+    void scene(Canvas c, int kind, int w, int h) {
+        session.view = new Session.View(kind == Game.BOMBER ? bombs() : kind == Game.RACE ? karts() : archers(), 0, NAMES, false);
+        android.view.View v = kind == Game.BOMBER ? game : kind == Game.RACE ? race : arena;
+        v.layout(0, 0, w, h);
+        if (kind == Game.ARENA) arena.reset();
+        if (kind == Game.ARENA) arena.pose();
+        v.draw(c);
+        float[] at = kind == Game.BOMBER ? game.spots() : kind == Game.RACE ? race.spots() : arena.spots();
+        for (int i = 0; i < at.length / 2; i++) number(c, i + 1, at[2 * i], at[2 * i + 1]);
+    }
+
+    private void number(Canvas c, int n, float x, float y) {
+        paint.setColor(0xFF14181C);
+        c.drawCircle(x, y, 17 * dp, paint);
+        paint.setColor(0xFFFFFFFF);
+        c.drawCircle(x, y, 15 * dp, paint);
+        text.setTextSize(20 * dp);
+        text.setColor(0xFF14181C);
+        c.drawText(String.valueOf(n), x, y + 7 * dp, text);
+    }
+
+    private static Game bombs() {
+        World w = new World();
+        Random random = new Random(2);
+        for (int s = 0; s < 4; s++) w.join(s).id = s + 1;
+        w.newRound(random);
+        for (int i = 0; i < 1200 && (w.phase == Game.COUNTDOWN || i < 420 && w.alive() == 4); i++) {
+            for (int s = 0; s < 4 && w.phase == Game.PLAY; s++) w.apply(s, Rival.think(w, s, random));
+            w.advance(random);
+        }
+        World.Player me = w.players[0];
+        me.remotes = 2;
+        World.Bomb b = new World.Bomb(me.y / World.UNIT * World.W + me.x / World.UNIT, World.FUSE, 0, 2);
+        b.remote = true;
+        w.bombs.add(b);
+        return w;
+    }
+
+    private static Game karts() {
+        Race r = new Race();
+        Random random = new Random(6);
+        for (int s = 0; s < Game.SLOTS; s++) r.join(s).id = s + 1;
+        r.newRound(random);
+        while (r.phase == Game.COUNTDOWN) r.advance(random);
+        r.clock = 900;
+        Track t = r.track();
+        for (int s = 0; s < Game.SLOTS; s++) {
+            Race.Kart k = r.karts[s];
+            int at = t.ramps[0] - 9 + (s == 0 ? 0 : 4 * s - 1);
+            float side = s == 0 ? 0 : (s % 2 * 2 - 1) * 14;
+            k.x = t.beside(at, side, true);
+            k.y = t.beside(at, side, false);
+            k.angle = k.course = t.dir[at];
+            k.speed = Race.TOP;
+            k.lap = 2;
+            k.place = s == 0 ? 6 : 6 - s;
+            k.z = s == 2 ? 9 : s == 3 ? 11 : s == 4 ? 3 : 0;
+        }
+        r.karts[0].item = Race.BALL;
+        return r;
+    }
+
+    private static Game archers() {
+        Arena a = new Arena();
+        Random random = new Random(3);
+        for (int s = 0; s < 4; s++) a.join(s).id = s + 1;
+        a.newRound(random);
+        while (a.phase == Game.COUNTDOWN) a.advance(random);
+        Ground g = a.ground();
+        float x = g.barrels[0], y = g.barrels[1] + 0.5f;
+        a.quivers.clear();
+        float[] places = {-4, 2, 4, 6.5f};
+        for (int s = 0; s < 4; s++) {
+            Arena.Fighter f = a.fighters[s];
+            f.x = Ground.wrap(x + places[s]);
+            f.y = y;
+            f.air = 0;
+            if (s > 0) f.face = -1;
+        }
+        Arena.Fighter me = a.fighters[0];
+        me.special = Arena.TRIPLE;
+        me.extra = 3;
+        me.aim = true;
+        me.angle = 236;
+        me.power = 46;
+        a.fighters[1].ice = 60;
+        a.fighters[2].small = 200;
+        a.quivers.add(new float[] {Ground.wrap(x - 1.5f), y - 0.6f, Arena.PLAIN});
+        a.quivers.add(new float[] {Ground.wrap(x + 0.6f), y - 5, Arena.ICE});
+        return a;
+    }
+
+    // ---- Zeichen ----
+
+    void icon(Canvas c, int page, int kind, float x, float y, float r) {
+        paint.setStyle(Paint.Style.FILL);
+        if (kind < 100) {
+            if (page == Game.BOMBER) game.drawPrize(c, kind, x, y, r);
+            else if (page == Game.RACE) race.drawItem(c, kind, x, y, r);
+            else arena.icon(c, kind, x, y, r);
+            return;
+        }
+        switch (kind) {
+            case CRATE:
+                box(c, x, y, r * 0.85f, r * 0.85f, 0xFFB9854F);
+                stroke(0xFF7A5230, r * 0.14f);
+                c.drawRect(x - r * 0.75f, y - r * 0.75f, x + r * 0.75f, y + r * 0.75f, paint);
+                c.drawLine(x - r * 0.7f, y - r * 0.7f, x + r * 0.7f, y + r * 0.7f, paint);
+                c.drawLine(x + r * 0.7f, y - r * 0.7f, x - r * 0.7f, y + r * 0.7f, paint);
+                break;
+            case SPIRIT:
+                figures.spirit(c, 2, x, y, r * 0.75f, World.RIGHT, 215);
+                break;
+            case LOSER:
+                figures.figure(c, 0, x, y + r * 0.25f, r * 0.62f, World.RIGHT, 0, true);
+                figures.misery(c, x, y + r * 0.25f, r * 0.62f, World.RIGHT, 0);
+                break;
+            case BOX:
+                box(c, x, y, r * 0.8f, r * 0.8f, 0xFFF2A33A);
+                box(c, x, y, r * 0.65f, r * 0.65f, 0xFFFFD98A);
+                text.setTextSize(r * 1.3f);
+                text.setColor(0xFFB3541E);
+                c.drawText("?", x, y + r * 0.46f, text);
+                break;
+            case RAMP:
+                for (int i = 0; i < 6; i++) {
+                    float a = -1 + i / 3f, b = -1 + (i + 1) / 3f;
+                    shape(c, i % 2 == 0 ? 0xFFF2F0E6 : 0xFFE2503F, x + a * r, y + r * 0.6f, x + b * r, y + r * 0.6f, x + b * r * 0.7f, y - r * 0.4f, x + a * r * 0.7f, y - r * 0.4f);
+                }
+                break;
+            case HOLE:
+                road(c, x, y, r);
+                c.save();
+                box(c, x, y, r, r * 0.3f, 0xFF3C8FD6);
+                c.restore();
+                stroke(0xFFFFD21F, r * 0.1f);
+                c.drawLine(x - r, y + r * 0.36f, x + r, y + r * 0.36f, paint);
+                break;
+            case CUT:
+                box(c, x, y, r, r, 0xFF5FA845);
+                stroke(0xFFB68E5C, r * 0.25f);
+                c.drawLine(x - r * 0.5f, y + r * 0.7f, x - r * 0.5f, y - r * 0.7f, paint);
+                stroke(0xFF6A6F78, r * 0.42f);
+                area.set(x - r * 1.05f, y - r * 0.68f, x + r * 0.7f, y + r * 0.68f);
+                c.drawArc(area, -78, 156, false, paint);
+                break;
+            case PAD:
+                road(c, x, y, r);
+                box(c, x, y, r * 0.55f, r * 0.7f, 0xFFFFB02E);
+                stroke(0xFFE2403A, r * 0.16f);
+                for (int i = 0; i < 2; i++) {
+                    float low = y + (i - 0.1f) * r * 0.45f;
+                    c.drawLine(x - r * 0.35f, low, x, low - r * 0.35f, paint);
+                    c.drawLine(x + r * 0.35f, low, x, low - r * 0.35f, paint);
+                }
+                break;
+            case ROLLER:
+                road(c, x, y, r);
+                race.boulder(c, 0, x, y + r * 0.6f, r * 0.62f, 0);
+                break;
+            case ICE:
+                road(c, x, y, r);
+                box(c, x, y, r * 0.8f, r * 0.62f, 0xFFB4ECFF);
+                stroke(0xFFFFFFFF, r * 0.09f);
+                c.drawLine(x - r * 0.4f, y + r * 0.2f, x - r * 0.05f, y - r * 0.3f, paint);
+                c.drawLine(x + r * 0.05f, y + r * 0.3f, x + r * 0.4f, y - r * 0.2f, paint);
+                break;
+            case DRIFT:
+                road(c, x, y, r);
+                for (int e = -1; e <= 1; e += 2) {
+                    stroke(0xFF14181C, r * 0.16f);
+                    area.set(x + e * r * 0.3f - r * 0.9f, y - r * 0.7f, x + e * r * 0.3f + r * 0.5f, y + r * 1.1f);
+                    c.drawArc(area, -60, 95, false, paint);
+                }
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(0xFF5CC8FF);
+                c.drawCircle(x - r * 0.2f, y + r * 0.6f, r * 0.17f, paint);
+                paint.setColor(0xFFFF7A2B);
+                c.drawCircle(x + r * 0.45f, y + r * 0.6f, r * 0.2f, paint);
+                break;
+            case HEART:
+                for (int i = 0; i < 3; i++) arena.heart(c, x + (i - 1) * r * 0.66f, y, r * 0.3f, 0xFFE23B4E);
+                break;
+            case QUIVER:
+                stroke(0xFFE8D9B5, r * 0.13f);
+                for (int i = -1; i <= 1; i++) c.drawLine(x + i * r * 0.18f, y, x + i * r * 0.36f, y - r * 0.75f, paint);
+                stroke(0xFFE2503F, r * 0.2f);
+                for (int i = -1; i <= 1; i++) c.drawLine(x + i * r * 0.32f, y - r * 0.62f, x + i * r * 0.37f, y - r * 0.8f, paint);
+                box(c, x, y + r * 0.3f, r * 0.36f, r * 0.55f, 0xFF8A5A30);
+                break;
+            case STEPS:
+                box(c, x + r * 0.62f, y, r * 0.38f, r, 0xFF66727E);
+                stroke(0xFFE8D2A6, r * 0.15f);
+                for (int i = 0; i < 3; i++) c.drawLine(x - r * (0.6f - i * 0.12f), y + r * (0.65f - i * 0.6f), x + r * 0.3f, y + r * (0.6f - i * 0.6f), paint);
+                break;
+            case BARREL:
+                box(c, x, y, r * 0.62f, r * 0.85f, 0xFFB23A2E);
+                paint.setColor(0xFF6E2219);
+                c.drawRect(x - r * 0.66f, y - r * 0.5f, x + r * 0.66f, y - r * 0.33f, paint);
+                c.drawRect(x - r * 0.66f, y + r * 0.33f, x + r * 0.66f, y + r * 0.5f, paint);
+                shape(c, 0xFFFFD45A, x, y - r * 0.27f, x + r * 0.27f, y + r * 0.2f, x - r * 0.27f, y + r * 0.2f);
+                break;
+            case WEIGHT:
+                stroke(0xFFD9B77E, r * 0.12f);
+                c.drawLine(x, y - r, x, y - r * 0.2f, paint);
+                shape(c, 0xFF56636F, x - r * 0.4f, y - r * 0.2f, x + r * 0.4f, y - r * 0.2f, x + r * 0.75f, y + r * 0.8f, x - r * 0.75f, y + r * 0.8f);
+                break;
+            case TORCH:
+                stroke(0xFF8A6236, r * 0.2f);
+                c.drawLine(x, y + r * 0.1f, x, y + r * 0.9f, paint);
+                paint.setStyle(Paint.Style.FILL);
+                arena.flame(c, x, y, r * 0.55f, 0);
+                break;
+            case TARGET:
+                for (int i = 0; i < 3; i++) {
+                    paint.setColor(i == 1 ? 0xFFFFFFFF : 0xFFE2403A);
+                    c.drawCircle(x, y, r * (0.85f - i * 0.28f), paint);
+                }
+                break;
+            case SPRING:
+                box(c, x, y + r * 0.4f, r * 0.28f, r * 0.45f, 0xFFF1E3C8);
+                area.set(x - r * 0.85f, y - r * 0.7f, x + r * 0.85f, y + r * 0.9f);
+                paint.setColor(0xFFE2503F);
+                c.drawArc(area, 180, 180, true, paint);
+                paint.setColor(0xFFFFFFFF);
+                c.drawCircle(x - r * 0.35f, y - r * 0.18f, r * 0.13f, paint);
+                c.drawCircle(x + r * 0.2f, y - r * 0.34f, r * 0.16f, paint);
+                break;
+            case LIGHT:
+                figures.spirit(c, 1, x - r * 0.3f, y, r * 0.5f, World.RIGHT, 215);
+                for (int i = 3; i > 0; i--) {
+                    paint.setColor(i == 1 ? 0xFFFFFFFF : i == 2 ? 0x809FF3FF : 0x309FF3FF);
+                    c.drawCircle(x + r * 0.55f, y - r * 0.2f, r * 0.14f * i, paint);
+                }
+                break;
+            case FLOOD:
+                box(c, x, y, r, r, 0xFFA9CBE0);
+                box(c, x, y + r * 0.35f, r, r * 0.65f, 0xFF2F7FD0);
+                stroke(0xFFFFFFFF, r * 0.13f);
+                c.drawLine(x, y + r * 0.6f, x, y - r * 0.6f, paint);
+                c.drawLine(x - r * 0.3f, y - r * 0.3f, x, y - r * 0.6f, paint);
+                c.drawLine(x + r * 0.3f, y - r * 0.3f, x, y - r * 0.6f, paint);
+                break;
+            default: // POINTER
+                for (int i = 0; i < 2; i++) {
+                    float py = y + (i - 0.5f) * r * 0.95f;
+                    shape(c, Figures.COLORS[i + 1], x + r * 0.7f, py, x - r * 0.5f, py - r * 0.42f, x - r * 0.2f, py, x - r * 0.5f, py + r * 0.42f);
+                }
+        }
+        paint.setStyle(Paint.Style.FILL);
+    }
+
+    private void road(Canvas c, float x, float y, float r) { box(c, x, y, r, r, 0xFF6A6F78); }
+
+    private void box(Canvas c, float x, float y, float halfW, float halfH, int color) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(color);
+        float round = Math.min(halfW, halfH) * 0.2f;
+        c.drawRoundRect(x - halfW, y - halfH, x + halfW, y + halfH, round, round, paint);
+    }
+
+    private void shape(Canvas c, int color, float... p) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(color);
+        path.rewind();
+        path.moveTo(p[0], p[1]);
+        for (int i = 2; i < p.length; i += 2) path.lineTo(p[i], p[i + 1]);
+        path.close();
+        c.drawPath(path, paint);
+    }
+
+    private void stroke(int color, float width) {
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setStrokeWidth(width);
+        paint.setColor(color);
+    }
+}

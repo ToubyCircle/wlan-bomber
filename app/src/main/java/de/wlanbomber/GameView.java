@@ -308,7 +308,7 @@ final class GameView extends View {
         paint.setColor(color);
     }
 
-    private void drawPrize(Canvas c, int kind, float x, float y, float r) {
+    void drawPrize(Canvas c, int kind, float x, float y, float r) {
         paint.setColor(0xFFF3EFE6);
         c.drawRoundRect(x - r, y - r, x + r, y + r, r * 0.4f, r * 0.4f, paint);
         path.rewind();
@@ -541,6 +541,12 @@ final class GameView extends View {
         float x = middle + (place % 2 == 0 ? -34 : 10) * dp, y = (20 + place / 2 * 28) * dp;
         drawPrize(c, kind, x, y, 10 * dp);
         write(c, value, x + 15 * dp, y + 5 * dp, 13 * dp, 0xFFE8EDF1, Paint.Align.LEFT);
+    }
+
+    /** Lage der Bedienelemente fuer die Erklaerseite. */
+    float[] spots() {
+        float middle = (left + tile * World.W + getWidth() - insetRight) / 2;
+        return new float[] {padX, padY, middle - 34 * dp, getHeight() - 50 * dp, detonateX - 32 * dp, detonateY - 18 * dp, middle - 68 * dp, 34 * dp};
     }
 
     private static String left(World w) { return " (" + (w.timer + World.RATE - 1) / World.RATE + " s)"; }

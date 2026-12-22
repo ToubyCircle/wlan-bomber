@@ -157,6 +157,9 @@ public final class MainActivity extends Activity {
     private void askToLeave() {
         new AlertDialog.Builder(this).setMessage("Zurück zum Menü? Die anderen spielen ohne dich weiter.")
                 .setPositiveButton("Zum Menü", (d, i) -> net.session.setJoined(false))
+                .setNeutralButton("Erklärung", (d, i) -> {
+                    if (net.session.view != null) Guide.show(this, net.session.view.world.kind());
+                })
                 .setNegativeButton("Weiterspielen", null).show();
     }
 

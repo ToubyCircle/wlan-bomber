@@ -7,7 +7,7 @@ Drei Spiele für bis zu 6 Spieler auf Android: ein Labyrinth mit Bomben, ein Kar
 1. `wlan-bomber.apk` aus **Releases** auf allen Geräten installieren und öffnen.
 2. Berechtigungen erlauben. Bluetooth, WLAN und Standort einschalten.
 3. Wer mag, trägt im Menü seinen Namen ein. Er bleibt gespeichert.
-4. Die Geräte finden sich von selbst. Im Menü „Bomben“, „Kart-Rennen“ oder „Bogenkampf“ wählen und starten. Es gilt die Wahl dessen, der startet.
+4. Die Geräte finden sich von selbst. Im Menü „Bomben“, „Kart-Rennen“ oder „Bogenkampf“ wählen und starten. Es gilt die Wahl dessen, der startet. „So geht’s“ erklärt jedes Spiel mit Bildern.
 
 ## Bomben
 
@@ -29,7 +29,7 @@ Wer als Letzter übrig ist, gewinnt die Runde. Ausgeschiedene spuken bis zum Run
 
 ## Kart-Rennen
 
-Drei Runden mit sechs Karts auf drei Strecken im Wechsel (Wiesenrunde, Dünenschleife, Polarnacht). Freie Plätze fährt der Computer, es geht auch allein.
+Drei Runden mit sechs Karts auf fünf Strecken im Wechsel (Wiesenrunde, Dünenschleife, Polarnacht, Vulkanpass, Wolkeninsel). Freie Plätze fährt der Computer, es geht auch allein.
 
 **Steuerung:** links lenken, nach unten bremsen; Gas gibt das Kart von selbst. „Drift“ halten macht Kurven enger, blaue Funken geben danach kurzen, orange langen Schub. Tasten: Pfeile oder WASD, Leertaste oder A für das Item, E oder B zum Driften.
 
@@ -37,6 +37,9 @@ Drei Runden mit sechs Karts auf drei Strecken im Wechsel (Wiesenrunde, Dünensch
 
 - Turbo, Schild, Ölfleck nach hinten, Suchkugel auf den Nächsten vor dir, Regenwolke bremst alle anderen
 - **Gummiband:** hängt dich an den Nächsten vor dir. Du wirst gezogen, er gebremst, am Ende schnellst du nach vorn.
+- **Schanzen** tragen über Flüsse, Schluchten und Lava. Wer in der Luft „Drift“ drückt, macht einen Trick und bekommt nach der Landung Schub. Neben der Schanze fällt man hinein und verliert etwa anderthalb Sekunden.
+- **Abkürzungen:** je Strecke ein schmaler Weg neben der Straße, auf der kleinen Karte hellbraun; auf drei Strecken mit Sprung.
+- **Hindernisse** rollen quer über die Straße, in der Polarnacht gibt es Glatteis, auf der Wolkeninsel kann man über den Rand fallen.
 - **Zeitblase:** bleibt auf der Strecke liegen; darin fahren alle außer dir in Zeitlupe.
 - **Verdreher:** vertauscht die Lenkung aller, die vor dir liegen (als Erster: aller anderen).
 - **Maulwurf:** 3 Sekunden unter der Erde, unverwundbar und auch im Gras schnell. Beim Auftauchen wirft er um, wer darüber steht.
@@ -77,6 +80,7 @@ Reißt die Verbindung ab oder wechselt jemand kurz die App, pausiert das Spiel, 
 - `Session.java`: Ein Gerät führt das Spiel und schickt jedes Mal den ganzen Stand, die anderen ihre Eingaben. Die eigene Figur läuft ohne Wartezeit und wird abgeglichen. Ist ein Mitspieler nicht zu hören, pausiert das Spiel, bis alle wieder da sind. Wer die App neu öffnet, bekommt seine Figur anhand des Namens zurück. Fällt das führende Gerät aus, übernimmt ein anderes, aber nur, wenn es die Mehrheit erreicht; so gibt es nie zwei Spiele und zwei Sieger.
 - `Mesh.java`, `Net.java`, `Direct.java`, `NearbyLinks.java`: Verbindung, UDP-Port 47475
 - `Arena.java`, `Ground.java`, `Archer.java`, `ArenaView.java`: Bogenkampf (Regeln, Gelände, Computergegner, Ansicht)
+- `Guide.java`, `GuideArt.java`: Erklärseiten
 - `Updates.java`, `Installer.java`: Versionsvergleich und Weitergabe der App. Dieses Format darf sich nie ändern.
 - Jeder Push auf `main` prüft den Code, baut die APK und lässt zwei Emulatoren gegeneinander spielen (`ci/`). Nur wenn alles besteht, erscheint sie unter **Releases**.
 - `app/debug.keystore` ist ein reiner Test-Schlüssel.
