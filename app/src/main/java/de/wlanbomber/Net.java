@@ -1,0 +1,328 @@
+package de.wlanbomber;
+
+import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.LinkProperties;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
+import android.net.wifi.WifiManager;
+import android.os.Build;
+import android.os.Process;
+import android.os.SystemClock;
+import android.provider.Settings;
+
+import java.io.IOException;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.InterfaceAddress;
+import java.net.NetworkInterface;
+import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/** Verbindet das Mesh mit allen Wegen (WLAN, Hotspot, Wi-Fi Direct, Bluetooth) und taktet das Spiel. */
+final class Net {
+    private static final int PORT = 47475;
+
+    private final class UdpLink implements Mesh.Link {
+        private final InetAddress to;
+        UdpLink(InetAddress to) { this.to = to; }
+        @Override public void send(byte[] data) { Net.this.send(data, to); }
+        @Override public boolean slow() { return false; }
+    }
+
+    /** Eine lokale Schnittstelle: WLAN, Hotspot oder Wi-Fi Direct. */
+    private static final class Subnet {
+        final int address, mask, own;
+        final String name, text;
+        final InetAddress broadcast;
+        final boolean wifi;
+        Subnet(InterfaceAddress a, String name, boolean wifi) {
+            mask = a.getNetworkPrefixLength() == 0 ? 0 : -1 << (32 - a.getNetworkPrefixLength());
+            own = number(a.getAddress());
+            address = own & mask;
+            this.name = name;
+            text = a.getAddress().getHostAddress() + "/" + a.getNetworkPrefixLength();
+            broadcast = a.getBroadcast();
+            this.wifi = wifi;
+        }
+        boolean contains(InetAddress a) { return a instanceof Inet4Address && (number(a) & mask) == address; }
+        static int number(InetAddress a) { return ByteBuffer.wrap(a.getAddress()).getInt(); }
+    }
+
+    final Mesh mesh;
+    final Session session;
+    private final Context context;
+    private final Map<InetAddress, UdpLink> udpLinks = new ConcurrentHashMap<>();
+    private final ConnectivityManager connectivity;
+    private final WifiManager.MulticastLock multicastLock;
+    private final WifiManager.WifiLock wifiLock;
+    private final List<Thread> threads = new ArrayList<>();
+    private final Object bell = new Object();
+    private boolean rung;
+    private volatile boolean running;
+    private volatile NearbyLinks nearby;
+    private volatile Direct direct;
+    private volatile Network wifi;
+    private volatile String wifiName = "";
+    private volatile List<Subnet> subnets = Collections.emptyList();
+    /** wifiSocket ist fest an das WLAN gebunden, localSocket erreicht Hotspot und Wi-Fi Direct. */
+    private volatile DatagramSocket wifiSocket, localSocket;
+    private final AtomicInteger sent = new AtomicInteger(), wifiIn = new AtomicInteger(), localIn = new AtomicInteger();
+    private volatile String lastError = "keiner";
+
+    private final ConnectivityManager.NetworkCallback networkCallback = new ConnectivityManager.NetworkCallback() {
+        @Override public void onLinkPropertiesChanged(Network n, LinkProperties p) {
+            wifiName = p.getInterfaceName() == null ? "" : p.getInterfaceName();
+            if (n.equals(wifi)) return;
+            wifi = n;
+            closeSocket(wifiSocket);
+        }
+        @Override public void onLost(Network n) {
+            if (!n.equals(wifi)) return;
+            wifi = null;
+            wifiName = "";
+            closeSocket(wifiSocket);
+        }
+    };
+
+    Net(Context c) {
+        context = c.getApplicationContext();
+        String n = Settings.Global.getString(c.getContentResolver(), Settings.Global.DEVICE_NAME);
+        Random random = new Random();
+        mesh = new Mesh(random.nextInt(), n == null || n.trim().isEmpty() ? Build.MODEL : n.trim(), SystemClock::elapsedRealtime);
+        session = new Session(mesh, SystemClock::elapsedRealtime, random);
+        connectivity = context.getSystemService(ConnectivityManager.class);
+        WifiManager wm = context.getSystemService(WifiManager.class);
+        multicastLock = wm.createMulticastLock("wlanbomber");
+        wifiLock = wm.createWifiLock(Build.VERSION.SDK_INT >= 29 ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                : WifiManager.WIFI_MODE_FULL_HIGH_PERF, "wlanbomber:spiel");
+    }
+
+    void start() {
+        running = true;
+        multicastLock.acquire();
+        wifiLock.acquire();
+        connectivity.registerNetworkCallback(new NetworkRequest.Builder()
+                .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(), networkCallback);
+        launch(() -> receiveLoop(true), "empfang-wlan");
+        launch(() -> receiveLoop(false), "empfang-direkt");
+        launch(this::beaconLoop, "suche");
+        launch(this::gameLoop, "spiel");
+    }
+
+    void stop() {
+        closeLinks();
+        running = false;
+        connectivity.unregisterNetworkCallback(networkCallback);
+        for (Thread t : threads) t.interrupt();
+        multicastLock.release();
+        wifiLock.release();
+    }
+
+    private void launch(Runnable r, String threadName) {
+        Thread t = new Thread(r, threadName);
+        threads.add(t);
+        t.start();
+    }
+
+    /** Startet alle Wege ohne WLAN; nur im UI-Thread aufrufen. Auch nach neu erteilten Berechtigungen. */
+    void openLinks() {
+        closeLinks();
+        nearby = new NearbyLinks(context, mesh);
+        if (Direct.supported(context)) direct = new Direct(context, mesh);
+    }
+
+    private void closeLinks() {
+        if (nearby != null) nearby.close();
+        if (direct != null) direct.close();
+        nearby = null;
+        direct = null;
+    }
+
+    /** Was der Nutzer noch einschalten muss, sonst null. */
+    String hint() {
+        NearbyLinks n = nearby;
+        return n == null ? null : n.hint();
+    }
+
+    /** Wie ein Geraet erreicht wird. */
+    String way(Mesh.Node n) {
+        int relays = mesh.relays(n);
+        return relays > 0 ? "über Relais" : mesh.hasFastLink(n.id) ? "WLAN" : "Bluetooth";
+    }
+
+    // ---- Spieltakt ----
+
+    private void gameLoop() {
+        Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY);
+        long next = System.nanoTime();
+        while (running) {
+            if (session.step()) announceSoon();
+            next += 1_000_000_000L / World.RATE;
+            long wait = next - System.nanoTime();
+            if (wait < -200_000_000L) next = System.nanoTime(); // nach einer Pause nicht im Zeitraffer aufholen
+            else if (wait > 0) pause(Math.max(1, wait / 1_000_000));
+        }
+    }
+
+    // ---- Netzwerk ----
+
+    private static void closeSocket(DatagramSocket s) { if (s != null) s.close(); }
+
+    private void receiveLoop(boolean viaWifi) {
+        Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY);
+        byte[] buf = new byte[2048];
+        while (running) {
+            Network n = wifi;
+            if (viaWifi && n == null) {
+                pause(300);
+                continue;
+            }
+            try (DatagramSocket s = new DatagramSocket(null)) {
+                s.setReuseAddress(true);
+                s.setBroadcast(true);
+                s.setTrafficClass(0xC0); // im WLAN bevorzugt uebertragen
+                s.bind(new InetSocketAddress(PORT));
+                if (viaWifi) {
+                    n.bindSocket(s); // auch ohne Internet im WLAN nicht auf mobile Daten ausweichen
+                    wifiSocket = s;
+                    if (n != wifi) continue;
+                } else {
+                    localSocket = s;
+                }
+                while (running) {
+                    DatagramPacket d = new DatagramPacket(buf, buf.length);
+                    s.receive(d);
+                    if (mesh.receive(buf, 0, d.getLength(), udpLink(d.getAddress()))) (viaWifi ? wifiIn : localIn).incrementAndGet();
+                }
+            } catch (IOException e) {
+                if (running && !"Socket closed".equals(e.getMessage())) lastError = "Empfang: " + e.getMessage();
+                pause(300); // Netzwechsel oder Port belegt: neu versuchen
+            }
+        }
+    }
+
+    private UdpLink udpLink(InetAddress a) {
+        if (udpLinks.size() > 2000) udpLinks.clear();
+        return udpLinks.computeIfAbsent(a, UdpLink::new);
+    }
+
+    private List<Mesh.Link> announceLinks() {
+        List<Mesh.Link> out = new ArrayList<>();
+        for (Subnet s : subnets) out.add(udpLink(s.broadcast));
+        NearbyLinks n = nearby;
+        if (n != null) out.addAll(n.links());
+        return out;
+    }
+
+    private void announceSoon() {
+        synchronized (bell) {
+            rung = true;
+            bell.notifyAll();
+        }
+    }
+
+    private void beaconLoop() {
+        for (int round = 0; running; round++) {
+            scanInterfaces();
+            List<Mesh.Link> to = announceLinks();
+            // Manche Router verschlucken Rundrufe: dann jede Adresse des Netzes einzeln ansprechen
+            if (round % 10 == 3 && !mesh.playing && !mesh.hasAnyFastLink()) for (Subnet s : subnets) to.addAll(everyone(s));
+            mesh.tick(to);
+            synchronized (bell) {
+                try {
+                    if (!rung && running) bell.wait(1000);
+                } catch (InterruptedException ignored) {
+                    // stop() weckt den Thread; die Schleife prueft running
+                }
+                rung = false;
+            }
+        }
+        mesh.bye(announceLinks());
+        closeSocket(wifiSocket);
+        closeSocket(localSocket);
+    }
+
+    private List<Mesh.Link> everyone(Subnet s) {
+        List<Mesh.Link> out = new ArrayList<>();
+        if (s.mask >>> 8 != 0xFFFFFF) return out; // nur Netze mit hoechstens 254 Geraeten
+        try {
+            for (int a = s.address + 1; a < (s.address | ~s.mask); a++)
+                if (a != s.own) out.add(udpLink(InetAddress.getByAddress(ByteBuffer.allocate(4).putInt(a).array())));
+        } catch (IOException ignored) {
+            // vier Bytes sind immer eine gueltige Adresse
+        }
+        return out;
+    }
+
+    private void scanInterfaces() {
+        List<Subnet> found = new ArrayList<>();
+        try {
+            for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                if (!ni.isUp() || ni.isLoopback()) continue;
+                for (InterfaceAddress a : ni.getInterfaceAddresses())
+                    if (a.getAddress() instanceof Inet4Address && a.getBroadcast() != null) {
+                        Subnet s = new Subnet(a, ni.getName(), ni.getName().equals(wifiName));
+                        found.add(s.wifi ? 0 : found.size(), s);
+                    }
+            }
+            subnets = found;
+        } catch (IOException | RuntimeException ignored) {
+            // Netz wechselt gerade; naechster Versuch in einer Sekunde
+        }
+    }
+
+    private void send(byte[] data, InetAddress to) {
+        boolean viaWifi = wifi != null;
+        for (Subnet s : subnets)
+            if (s.contains(to)) {
+                viaWifi = s.wifi;
+                break;
+            }
+        DatagramSocket socket = viaWifi ? wifiSocket : localSocket;
+        if (socket == null) return;
+        try {
+            socket.send(new DatagramPacket(data, data.length, to, PORT));
+            sent.incrementAndGet();
+        } catch (IOException e) {
+            // Kein erneuter Versuch: das naechste Paket enthaelt wieder alles
+            lastError = "Senden an " + to.getHostAddress() + ": " + e.getMessage();
+        }
+    }
+
+    private static void pause(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException ignored) {
+            // stop() weckt den Thread; die Schleife prueft running
+        }
+    }
+
+    /** Text zur Fehlersuche, den der Nutzer weitergeben kann. */
+    String diagnosis() {
+        StringBuilder b = new StringBuilder();
+        b.append("App ").append(BuildInfo.version(context)).append(", Android ").append(Build.VERSION.RELEASE)
+                .append(", ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append('\n');
+        b.append("WLAN: ").append(wifi == null ? "nicht verbunden" : wifiName).append('\n');
+        for (Subnet s : subnets) b.append("Netz ").append(s.name).append(": ").append(s.text).append('\n');
+        b.append("Gesendet ").append(sent).append(", empfangen WLAN ").append(wifiIn).append(", direkt ").append(localIn)
+                .append("\nLetzter Fehler: ").append(lastError).append('\n');
+        NearbyLinks n = nearby;
+        Direct d = direct;
+        b.append("Wi-Fi Direct: ").append(d == null ? "nicht unterstützt" : d.diagnosis()).append('\n');
+        b.append("Nearby: ").append(n == null ? "aus" : n.diagnosis());
+        for (String m : Permissions.missing(context)) b.append("\nFehlt: ").append(m.substring(m.lastIndexOf('.') + 1));
+        return b.toString();
+    }
+}

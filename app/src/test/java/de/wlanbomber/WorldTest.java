@@ -1,0 +1,147 @@
+package de.wlanbomber;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+import java.util.Random;
+
+public class WorldTest {
+    private final Random random = new Random(5);
+
+    private World world(int players) {
+        World w = new World();
+        for (int s = 0; s < players; s++) {
+            w.players[s] = new World.Player();
+            w.players[s].id = 100 + s;
+        }
+        w.newRound(random);
+        for (int i = 0; i < 90; i++) w.advance(random);
+        assertEquals(World.PLAY, w.phase);
+        return w;
+    }
+
+    private void clear(World w) { for (int c = 0; c < w.cells.length; c++) if (w.cells[c] == World.CRATE) w.cells[c] = World.EMPTY; }
+
+    private void run(World w, int ticks) { for (int i = 0; i < ticks; i++) w.advance(random); }
+
+    @Test public void turnsIntoLaneByItself() {
+        World w = world(2);
+        clear(w);
+        World.Player p = w.players[0];
+        for (int i = 0; i < 13; i++) w.move(p, World.RIGHT); // steht nun kurz hinter oder vor der Kreuzung bei x=3
+        assertTrue(p.x != 3 * 256 + 128);
+        for (int i = 0; i < 6; i++) w.move(p, World.DOWN);
+        assertEquals(3 * 256 + 128, p.x);
+        assertTrue(p.y > 2 * 256);
+    }
+
+    @Test public void neverEntersSolidCells() {
+        for (int seed = 0; seed < 50; seed++) {
+            World w = world(4);
+            for (int i = 0; i < w.cells.length; i++) if (w.cells[i] == World.CRATE && random.nextInt(3) > 0) w.cells[i] = 0;
+            World.Player p = w.players[seed % 4];
+            p.speed = seed % 6;
+            int dir = 1;
+            for (int i = 0; i < 2000; i++) {
+                if (random.nextInt(8) == 0) dir = 1 + random.nextInt(4);
+                w.move(p, dir);
+                int c = w.cells[p.cell()];
+                assertFalse("Schritt " + i, c == World.WALL || c == World.CRATE);
+                assertTrue((p.x & 255) == 128 || (p.y & 255) == 128);
+            }
+        }
+    }
+
+    @Test public void bombOpensCrateAndSparesPlayerAroundTheCorner() {
+        World w = world(2);
+        w.cells[World.at(3, 1)] = World.CRATE;
+        for (int i = 0; i < 8; i++) w.apply(0, World.RIGHT);
+        w.apply(0, World.DROP);
+        assertEquals(1, w.bombs.size());
+        w.apply(0, World.DROP);
+        assertEquals("nur eine Bombe zu Beginn", 1, w.bombs.size());
+        for (int i = 0; i < 20; i++) w.apply(0, World.LEFT);
+        for (int i = 0; i < 20; i++) w.apply(0, World.DOWN);
+        run(w, World.FUSE);
+        assertEquals(World.BURNING, w.cells[World.at(3, 1)]);
+        run(w, World.FIRE);
+        assertTrue(w.cells[World.at(3, 1)] == World.EMPTY || w.cells[World.at(3, 1)] >= World.BOMBS);
+        assertTrue(w.players[0].alive);
+        assertEquals(World.WALL, w.cells[World.at(2, 0)]);
+    }
+
+    @Test public void bombBlocksOnceLeft() {
+        World w = world(2);
+        clear(w);
+        w.apply(0, World.DROP);
+        for (int i = 0; i < 10; i++) w.apply(0, World.RIGHT);
+        for (int i = 0; i < 20; i++) w.apply(0, World.LEFT);
+        assertEquals(2 * 256 + 128, w.players[0].x);
+    }
+
+    @Test public void chainReactionKillsAndWins() {
+        World w = world(2);
+        clear(w);
+        w.bombs.add(new World.Bomb(World.at(9, 9), 5, 0, 2));
+        w.bombs.add(new World.Bomb(World.at(11, 9), 70, 0, 2));
+        run(w, 6);
+        assertTrue(w.bombs.isEmpty());
+        assertFalse(w.players[1].alive);
+        run(w, 30);
+        assertEquals(World.END, w.phase);
+        assertEquals(0, w.winner);
+        assertEquals(1, w.players[0].wins);
+    }
+
+    @Test public void shieldSavesOnceAndUpgradesCount() {
+        World w = world(2);
+        clear(w);
+        w.cells[World.at(2, 1)] = World.SHIELD;
+        w.cells[World.at(3, 1)] = World.RANGE;
+        w.cells[World.at(4, 1)] = World.BOMBS;
+        w.cells[World.at(5, 1)] = World.SPEED;
+        for (int i = 0; i < 32; i++) w.apply(0, World.RIGHT);
+        World.Player p = w.players[0];
+        assertTrue(p.shield);
+        assertEquals("3 2 1", p.range + " " + p.bombs + " " + p.speed);
+        w.bombs.add(new World.Bomb(p.cell(), 1, 1, 2));
+        run(w, 40);
+        assertTrue(p.alive);
+        assertFalse(p.shield);
+        w.bombs.add(new World.Bomb(p.cell(), 30, 1, 2));
+        run(w, 40);
+        assertFalse(p.alive);
+    }
+
+    @Test public void roundAlwaysEnds() {
+        World w = world(4);
+        for (int i = 0; w.phase == World.PLAY; i++) {
+            w.advance(random);
+            assertTrue(i < 6000);
+        }
+        assertEquals(World.END, w.phase);
+    }
+
+    @Test public void survivesEncoding() {
+        World w = world(3);
+        w.players[1].shield = true;
+        w.players[1].ack = 1234567;
+        w.bombs.add(new World.Bomb(World.at(13, 9), 1, 2, 8));
+        run(w, 3);
+        byte[] b = w.encode();
+        assertTrue("passt in ein Paket: " + b.length, b.length < 700);
+        assertArrayEquals(b, World.decode(b).encode());
+        for (int cut = 0; cut < b.length; cut++) assertNull(World.decode(java.util.Arrays.copyOf(b, cut)));
+        for (int i = 0; i < 20000; i++) { // beschaedigte Daten duerfen nichts zum Absturz bringen
+            byte[] bad = b.clone();
+            bad[random.nextInt(bad.length)] = (byte) random.nextInt();
+            World d = World.decode(bad);
+            if (d != null) d.encode();
+        }
+    }
+}

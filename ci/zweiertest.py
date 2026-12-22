@@ -1,0 +1,100 @@
+"""Zwei Exemplare der App spielen gegeneinander, erst im WLAN, dann ohne."""
+import os, re, subprocess, sys, time
+
+from emu import APP, Device
+
+SDK = os.environ.get('ANDROID_HOME') or os.environ['ANDROID_SDK_ROOT']
+IMAGE = 'system-images;android-34;google_apis;x86_64'
+anna, ben = Device('emulator-5554'), Device('emulator-5556')
+
+def boot_second():
+    subprocess.run(f'echo no | $(ls -d {SDK}/cmdline-tools/*/bin/avdmanager | head -1) create avd --force -n zwei --package "{IMAGE}"', shell=True)
+    log = open('emu2.log', 'w')
+    subprocess.Popen([SDK + '/emulator/emulator', '-port', '5556', '-avd', 'zwei', '-no-window', '-gpu', 'swiftshader_indirect',
+                      '-no-snapshot', '-noaudio', '-no-boot-anim', '-partition-size', '2048', '-memory', '2048'], stdout=log, stderr=log)
+    for _ in range(150):
+        if ben.shell('getprop', 'sys.boot_completed').strip() == '1': break
+        time.sleep(2)
+    else:
+        sys.exit('zweiter Emulator startet nicht:\n' + open('emu2.log').read()[-3000:])
+    time.sleep(60)  # nach dem Start noch stark ausgelastet
+
+def calm():
+    """Der ausgelastete Emulator meldet manchmal, dass das System nicht reagiert."""
+    for d in (anna, ben):
+        if 'responding' in d.text(): d.tap('Wait')
+
+failed = []
+
+def check(ok, what):
+    print(('OK   ' if ok else 'FEHLT ') + what, flush=True)
+    if not ok: failed.append(what)
+
+def meet(way, seconds):
+    """Wartet, bis beide einander sehen und starten koennen."""
+    start = time.time()
+    while time.time() - start < seconds:
+        calm()
+        a, b = anna.text(), ben.text()
+        if f'Ben ({way}' in a and f'Anna ({way}' in b and 'Spiel starten' in a and 'Spiel starten' in b:
+            print('ZWEI verbunden ueber', way, 'nach', int(time.time() - start), 's', flush=True)
+            return True
+        time.sleep(3)
+    print('UI Anna:', anna.text(), '\nUI Ben:', ben.text(), flush=True)
+    return False
+
+def size(phone):
+    a, b = sorted(int(v) for v in re.findall(r'\d+', phone.shell('wm', 'size').splitlines()[-1]))
+    return b, a
+
+def walk(phone, dx, dy, ms):
+    w, h = size(phone)
+    x, y, r = int(w * .15), int(h * .6), int(h * .2)
+    phone.shell('input', 'swipe', str(x), str(y), str(x + dx * r), str(y + dy * r), str(ms))
+
+def bomb(phone):
+    w, h = size(phone)
+    phone.shell('input', 'tap', str(int(w * .92)), str(int(h * .8)))
+
+def play(name):
+    """Ben startet, Anna bleibt auf ihrer eigenen Bombe stehen und verliert."""
+    ben.tap('Spiel starten')
+    ok = anna.shows('Runde 1', 20) and ben.shows('Runde 1', 20)
+    check(ok, name + ': beide sind im selben Spiel')
+    if not ok: return
+    check(ben.shows('2 übrig', 20), name + ': Runde laeuft')
+    anna.photo(name + '-start')
+    walk(ben, 0, -1, 900)
+    ben.photo(name + '-gelaufen')
+    bomb(anna)
+    time.sleep(1)
+    anna.photo(name + '-bombe'); ben.photo(name + '-bombe-ben')
+    check(ben.shows('du lebst', 5) and (ben.shows('Du gewinnst!', 8) or ben.shows('Runde 2', 8)), name + ': Bombe wirkt auf beiden Geraeten')
+    check(anna.shows('Runde 2', 25), name + ': naechste Runde')
+
+boot_second()
+for phone, name in ((anna, 'Anna'), (ben, 'Ben')):
+    phone.install()
+    phone.shell('settings', 'put', 'global', 'device_name', name)
+    phone.shell('settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed')
+    phone.start()
+time.sleep(10); calm()
+anna.photo('uebersicht')
+ok = meet('WLAN', 150)
+check(ok, 'Im WLAN gefunden')
+if ok: play('wlan')
+
+anna.shell('am', 'force-stop', APP)
+check(ben.shows('Suche Mitspieler', 40), 'Allein geht es zurueck zur Uebersicht')
+for phone in (anna, ben):
+    for line in phone.shell('cmd', 'wifi', 'list-networks').splitlines():
+        if re.match(r'\d+ ', line): phone.shell('cmd', 'wifi', 'forget-network', line.split()[0])
+anna.start()
+time.sleep(12)
+ok = meet('', 240)
+check(ok, 'Ohne WLAN gefunden')
+for phone in (anna, ben): phone.diagnosis()
+if ok: play('ohne')
+check(all([phone.log() for phone in (anna, ben)]), 'Kein Absturz')
+ben.adb('emu', 'kill')
+sys.exit(1 if failed else 0)

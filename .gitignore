@@ -1,0 +1,8 @@
+.gradle/
+build/
+local.properties
+__pycache__/
+*.apk
+smoke/
+emu2.log
+bild-*.png

@@ -1,0 +1,502 @@
+package de.wlanbomber;
+
+import android.annotation.SuppressLint;
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.Typeface;
+import android.os.Build;
+import android.os.SystemClock;
+import android.view.HapticFeedbackConstants;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowInsets;
+
+/** Zeichnet das Spielfeld und nimmt die Steuerung entgegen: links ziehen zum Laufen, rechts tippen fuer eine Bombe. */
+@SuppressLint("ViewConstructor")
+final class GameView extends View {
+    static final int[] COLORS = {0xFFF4D35E, 0xFF4FA8F0, 0xFFEE6C9C, 0xFF7ED36B};
+    private static final int[] SHADES = {0xFFC9A331, 0xFF2F7DBE, 0xFFBB4471, 0xFF52A043};
+
+    private final Session session;
+    private final Sounds sounds;
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path path = new Path();
+    private final float dp;
+    private final float[] shownX = new float[World.SLOTS], shownY = new float[World.SLOTS];
+    private final int[] shownId = new int[World.SLOTS];
+    private long lastFrame;
+    private float tile, left, top, insetLeft, insetRight;
+
+    private int stick = -1, direction, keys;
+    private float originX, originY, fingerX, fingerY;
+    private long pressed;
+
+    private Session.View before;
+    private String described = "";
+
+    GameView(Context c, Session session, Sounds sounds) {
+        super(c);
+        this.session = session;
+        this.sounds = sounds;
+        dp = getResources().getDisplayMetrics().density;
+        text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        setFocusable(true);
+        setFocusableInTouchMode(true);
+        setBackgroundColor(0xFF14181C);
+        setKeepScreenOn(true);
+    }
+
+    // ---- Steuerung ----
+
+    @SuppressLint("ClickableViewAccessibility") // Steuerung ueber Tasten geht ebenfalls, siehe onKeyDown
+    @Override public boolean onTouchEvent(MotionEvent e) {
+        int i = e.getActionIndex();
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+            case MotionEvent.ACTION_POINTER_DOWN:
+                if (e.getX(i) >= getWidth() / 2f) drop();
+                else if (stick < 0) {
+                    stick = e.getPointerId(i);
+                    originX = fingerX = e.getX(i);
+                    originY = fingerY = e.getY(i);
+                }
+                break;
+            case MotionEvent.ACTION_MOVE:
+                int s = e.findPointerIndex(stick);
+                if (stick >= 0 && s >= 0) drag(e.getX(s), e.getY(s));
+                break;
+            case MotionEvent.ACTION_POINTER_UP:
+                if (e.getPointerId(i) == stick) release();
+                break;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                release();
+                break;
+            default:
+        }
+        return true;
+    }
+
+    private void drag(float x, float y) {
+        fingerX = x;
+        fingerY = y;
+        float dx = x - originX, dy = y - originY, far = (float) Math.hypot(dx, dy), limit = 40 * dp;
+        if (far < 9 * dp) return;
+        boolean wasHorizontal = direction == World.LEFT || direction == World.RIGHT;
+        // Die bisherige Achse etwas bevorzugen, damit schraege Finger nicht flattern
+        boolean horizontal = Math.abs(dx) * (wasHorizontal ? 1.25f : 1) > Math.abs(dy) * (wasHorizontal || direction == 0 ? 1 : 1.25f);
+        turn(horizontal ? dx > 0 ? World.RIGHT : World.LEFT : dy > 0 ? World.DOWN : World.UP);
+        if (far > limit) { // der Knueppel wandert mit, dadurch wirken Richtungswechsel sofort
+            originX = x - dx / far * limit;
+            originY = y - dy / far * limit;
+        }
+    }
+
+    private void release() {
+        stick = -1;
+        turn(World.NONE);
+    }
+
+    private void turn(int dir) {
+        direction = dir;
+        session.steer(dir);
+    }
+
+    private void drop() {
+        pressed = SystemClock.uptimeMillis();
+        session.dropBomb();
+    }
+
+    private static int key(int code) {
+        switch (code) {
+            case KeyEvent.KEYCODE_DPAD_UP: case KeyEvent.KEYCODE_W: return World.UP;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: case KeyEvent.KEYCODE_D: return World.RIGHT;
+            case KeyEvent.KEYCODE_DPAD_DOWN: case KeyEvent.KEYCODE_S: return World.DOWN;
+            case KeyEvent.KEYCODE_DPAD_LEFT: case KeyEvent.KEYCODE_A: return World.LEFT;
+            default: return World.NONE;
+        }
+    }
+
+    @Override public boolean onKeyDown(int code, KeyEvent e) {
+        int dir = key(code);
+        if (dir != World.NONE) turn(keys = dir);
+        else if (code == KeyEvent.KEYCODE_SPACE || code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_DPAD_CENTER) {
+            if (e.getRepeatCount() == 0) drop();
+        } else return super.onKeyDown(code, e);
+        return true;
+    }
+
+    @Override public boolean onKeyUp(int code, KeyEvent e) {
+        int dir = key(code);
+        if (dir == World.NONE) return super.onKeyUp(code, e);
+        if (dir == keys) turn(keys = World.NONE);
+        return true;
+    }
+
+    /** Beim Wechsel zur Uebersicht: nichts bleibt gedrueckt. */
+    void reset() {
+        release();
+        keys = World.NONE;
+        before = null;
+    }
+
+    @Override public WindowInsets onApplyWindowInsets(WindowInsets insets) {
+        if (Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null) {
+            insetLeft = insets.getDisplayCutout().getSafeInsetLeft();
+            insetRight = insets.getDisplayCutout().getSafeInsetRight();
+        }
+        return insets;
+    }
+
+    // ---- Zeichnen ----
+
+    @Override protected void onDraw(Canvas c) {
+        super.onDraw(c);
+        Session.View v = session.view;
+        if (v == null) return; // die Uebersicht erscheint gleich
+        World w = v.world;
+        long now = SystemClock.uptimeMillis();
+        float passed = Math.min(0.1f, (now - lastFrame) / 1000f);
+        lastFrame = now;
+        react(v);
+
+        float inset = Math.max(insetLeft, insetRight), side = 104 * dp + inset;
+        tile = Math.min(getHeight() / (float) World.H, (getWidth() - 2 * side) / World.W);
+        left = (getWidth() - tile * World.W) / 2;
+        top = (getHeight() - tile * World.H) / 2;
+
+        drawBoard(c, w, now);
+        for (World.Bomb b : w.bombs) drawBomb(c, centreX(b.cell), centreY(b.cell), tile * (0.36f + 0.05f * (float) Math.sin(b.fuse * 0.45)), true);
+        drawFire(c, w);
+        drawPlayers(c, v, passed, now);
+        drawSides(c, v, now);
+        drawMessage(c, v);
+        postInvalidateOnAnimation();
+    }
+
+    private float centreX(int cell) { return left + (cell % World.W + 0.5f) * tile; }
+    private float centreY(int cell) { return top + (cell / World.W + 0.5f) * tile; }
+
+    private void box(Canvas c, float x, float y, float margin, float radius, int color) {
+        paint.setColor(color);
+        c.drawRoundRect(x + margin * tile, y + margin * tile, x + (1 - margin) * tile, y + (1 - margin) * tile, radius * tile, radius * tile, paint);
+    }
+
+    private void drawBoard(Canvas c, World w, long now) {
+        for (int i = 0; i < w.cells.length; i++) {
+            int cx = i % World.W, cy = i / World.W;
+            float x = left + cx * tile, y = top + cy * tile;
+            int kind = w.cells[i];
+            paint.setColor(kind == World.WALL ? 0xFF3D4854 : (cx + cy) % 2 == 0 ? 0xFF232C35 : 0xFF283340);
+            c.drawRect(x, y, x + tile + 0.5f, y + tile + 0.5f, paint);
+            if (kind == World.WALL) {
+                box(c, x, y, 0.04f, 0.12f, 0xFF75838F);
+                paint.setColor(0xFF5B6874);
+                c.drawRoundRect(x + 0.04f * tile, y + 0.16f * tile, x + 0.96f * tile, y + 0.96f * tile, 0.12f * tile, 0.12f * tile, paint);
+            } else if (kind == World.CRATE) crate(c, x, y, 0);
+            else if (kind == World.BURNING) crate(c, x, y, 1 - w.fire[i] / (float) World.FIRE);
+            else if (kind >= World.BOMBS) {
+                float bob = (float) Math.sin(now / 200.0 + i) * 0.03f * tile;
+                drawPrize(c, kind, x + tile / 2, y + tile / 2 + bob, tile * 0.38f);
+            }
+        }
+    }
+
+    /** gone: 0 = heil, 1 = verbrannt. */
+    private void crate(Canvas c, float x, float y, float gone) {
+        float m = 0.05f + gone * 0.35f;
+        box(c, x, y, m, 0.08f, gone > 0 ? 0xFF6B3A1E : 0xFF8A5A30);
+        box(c, x, y, m + 0.08f * (1 - gone), 0.04f, gone > 0 ? 0xFFE0702A : 0xFFBE8549);
+        if (gone > 0) return;
+        paint.setColor(0xFF8A5A30);
+        c.drawRect(x + 0.12f * tile, y + 0.33f * tile, x + 0.88f * tile, y + 0.38f * tile, paint);
+        c.drawRect(x + 0.12f * tile, y + 0.62f * tile, x + 0.88f * tile, y + 0.67f * tile, paint);
+    }
+
+    private void drawBomb(Canvas c, float x, float y, float r, boolean lit) {
+        paint.setColor(0xFF0B0E11);
+        c.drawCircle(x, y + r * 0.08f, r, paint);
+        paint.setColor(0xFF39434D);
+        c.drawCircle(x - r * 0.12f, y - r * 0.05f, r * 0.78f, paint);
+        paint.setColor(0xFFDCE4EA);
+        c.drawCircle(x - r * 0.38f, y - r * 0.35f, r * 0.17f, paint);
+        stroke(0xFFC9A877, r * 0.16f);
+        c.drawLine(x + r * 0.55f, y - r * 0.6f, x + r * 0.85f, y - r * 0.95f, paint);
+        paint.setStyle(Paint.Style.FILL);
+        if (!lit) return;
+        float s = r * (0.22f + 0.12f * (float) Math.random());
+        paint.setColor(0xFFFF8A2B);
+        c.drawCircle(x + r * 0.88f, y - r, s * 1.5f, paint);
+        paint.setColor(0xFFFFF1B0);
+        c.drawCircle(x + r * 0.88f, y - r, s * 0.8f, paint);
+    }
+
+    private void stroke(int color, float width) {
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setStrokeJoin(Paint.Join.ROUND);
+        paint.setStrokeWidth(width);
+        paint.setColor(color);
+    }
+
+    private void drawPrize(Canvas c, int kind, float x, float y, float r) {
+        paint.setColor(0xFFF3EFE6);
+        c.drawRoundRect(x - r, y - r, x + r, y + r, r * 0.4f, r * 0.4f, paint);
+        path.rewind();
+        if (kind == World.BOMBS) {
+            drawBomb(c, x - r * 0.08f, y + r * 0.12f, r * 0.55f, false);
+        } else if (kind == World.RANGE) {
+            for (int i = 0; i < 2; i++) {
+                float s = r * (i == 0 ? 0.72f : 0.38f), y0 = y + r * (i == 0 ? 0 : 0.28f);
+                path.rewind();
+                path.moveTo(x, y0 - s);
+                path.cubicTo(x + s * 0.3f, y0 - s * 0.3f, x + s, y0, x + s * 0.65f, y0 + s * 0.65f);
+                path.cubicTo(x + s * 0.4f, y0 + s, x - s * 0.4f, y0 + s, x - s * 0.65f, y0 + s * 0.65f);
+                path.cubicTo(x - s, y0, x - s * 0.2f, y0 - s * 0.1f, x, y0 - s);
+                paint.setColor(i == 0 ? 0xFFE2561F : 0xFFFFC23C);
+                c.drawPath(path, paint);
+            }
+        } else if (kind == World.SPEED) {
+            for (int i = 0; i < 2; i++) {
+                float x0 = x + r * (i == 0 ? -0.5f : 0.05f);
+                path.moveTo(x0, y - r * 0.5f);
+                path.lineTo(x0 + r * 0.48f, y);
+                path.lineTo(x0, y + r * 0.5f);
+            }
+            stroke(0xFF1F7FCB, r * 0.24f);
+            c.drawPath(path, paint);
+            paint.setStyle(Paint.Style.FILL);
+        } else {
+            path.moveTo(x, y - r * 0.7f);
+            path.lineTo(x + r * 0.6f, y - r * 0.45f);
+            path.cubicTo(x + r * 0.6f, y + r * 0.3f, x + r * 0.3f, y + r * 0.6f, x, y + r * 0.75f);
+            path.cubicTo(x - r * 0.3f, y + r * 0.6f, x - r * 0.6f, y + r * 0.3f, x - r * 0.6f, y - r * 0.45f);
+            path.close();
+            paint.setColor(0xFF2E9E6B);
+            c.drawPath(path, paint);
+        }
+    }
+
+    private void drawFire(Canvas c, World w) {
+        int[] colors = {0xFFE2561F, 0xFFFFA22E, 0xFFFFF1B0};
+        for (int layer = 0; layer < 3; layer++) {
+            paint.setColor(colors[layer]);
+            for (int i = 0; i < w.fire.length; i++) {
+                if (w.fire[i] == 0 || w.cells[i] == World.BURNING) continue;
+                float heat = Math.min(1, w.fire[i] / (World.FIRE * 0.6f));
+                float r = tile * (0.46f - layer * 0.14f) * heat * (0.94f + 0.06f * (float) Math.random());
+                float x = centreX(i), y = centreY(i);
+                c.drawCircle(x, y, r, paint);
+                for (int d = World.UP; d <= World.LEFT; d++) { // mit benachbarten Flammen verbinden
+                    int n = i + World.DX[d] + World.DY[d] * World.W;
+                    if (w.fire[n] == 0) continue;
+                    float x2 = x + World.DX[d] * tile / 2, y2 = y + World.DY[d] * tile / 2, half = r * 0.86f;
+                    if (World.DX[d] != 0) c.drawRect(Math.min(x, x2), y - half, Math.max(x, x2), y + half, paint);
+                    else c.drawRect(x - half, Math.min(y, y2), x + half, Math.max(y, y2), paint);
+                }
+            }
+        }
+    }
+
+    private void drawPlayers(Canvas c, Session.View v, float passed, long now) {
+        float follow = 1 - (float) Math.exp(-passed * 26);
+        for (int s = 0; s < World.SLOTS; s++) {
+            World.Player p = v.world.players[s];
+            if (p == null) continue;
+            float dx = p.x - shownX[s], dy = p.y - shownY[s];
+            boolean jump = shownId[s] != p.id || Math.abs(dx) + Math.abs(dy) > 2 * World.UNIT;
+            shownId[s] = p.id;
+            shownX[s] += jump ? dx : dx * follow;
+            shownY[s] += jump ? dy : dy * follow;
+            if (!p.alive) continue;
+            if (p.invulnerable > 0 && now / 90 % 2 == 0) continue; // blinkt nach einem Treffer
+            float x = left + shownX[s] / World.UNIT * tile, y = top + shownY[s] / World.UNIT * tile;
+            boolean walking = Math.abs(dx) + Math.abs(dy) > 6;
+            figure(c, s, x, y, tile * 0.42f, p.dir, walking ? (float) Math.sin(now / 55.0) : 0);
+            if (p.shield) {
+                stroke(0xCC63E6A8, tile * 0.06f);
+                c.drawCircle(x, y, tile * 0.52f, paint);
+                paint.setStyle(Paint.Style.FILL);
+            }
+            if (s == v.slot && v.world.phase == World.COUNTDOWN) { // zeigt, wer man ist
+                float tip = y - tile * (0.75f + 0.1f * (float) Math.sin(now / 130.0));
+                path.rewind();
+                path.moveTo(x, tip);
+                path.lineTo(x - tile * 0.25f, tip - tile * 0.32f);
+                path.lineTo(x + tile * 0.25f, tip - tile * 0.32f);
+                path.close();
+                paint.setColor(0xFFFFFFFF);
+                c.drawPath(path, paint);
+            }
+        }
+    }
+
+    /** Vier Tierchen, die sich auch ohne Farbe an den Ohren unterscheiden. */
+    private void figure(Canvas c, int slot, float x, float y, float r, int dir, float step) {
+        paint.setColor(0x55000000);
+        c.drawOval(x - r * 0.8f, y + r * 0.7f, x + r * 0.8f, y + r * 1.1f, paint);
+        paint.setColor(SHADES[slot]);
+        c.drawCircle(x - r * 0.4f, y + r * (0.82f - 0.16f * Math.max(0, step)), r * 0.28f, paint);
+        c.drawCircle(x + r * 0.4f, y + r * (0.82f - 0.16f * Math.max(0, -step)), r * 0.28f, paint);
+        y -= Math.abs(step) * r * 0.06f;
+        for (int e = -1; e <= 1; e += 2) {
+            path.rewind();
+            switch (slot) {
+                case 0: // runde Ohren
+                    c.drawCircle(x + e * r * 0.62f, y - r * 0.68f, r * 0.34f, paint);
+                    break;
+                case 1: // spitze Ohren
+                    path.moveTo(x + e * r * 0.15f, y - r * 0.6f);
+                    path.lineTo(x + e * r * 0.75f, y - r * 1.2f);
+                    path.lineTo(x + e * r * 0.85f, y - r * 0.2f);
+                    path.close();
+                    c.drawPath(path, paint);
+                    break;
+                case 2: // lange Ohren
+                    c.drawOval(x + e * r * 0.36f - r * 0.2f, y - r * 1.35f, x + e * r * 0.36f + r * 0.2f, y - r * 0.3f, paint);
+                    break;
+                default: // Stielaugen einer Schnecke
+                    stroke(SHADES[slot], r * 0.16f);
+                    c.drawLine(x + e * r * 0.3f, y - r * 0.5f, x + e * r * 0.5f, y - r * 1.1f, paint);
+                    paint.setStyle(Paint.Style.FILL);
+                    c.drawCircle(x + e * r * 0.5f, y - r * 1.12f, r * 0.18f, paint);
+            }
+        }
+        c.drawRoundRect(x - r * 0.85f, y - r * 0.8f, x + r * 0.85f, y + r * 0.8f, r * 0.7f, r * 0.7f, paint);
+        paint.setColor(COLORS[slot]);
+        c.drawRoundRect(x - r * 0.85f, y - r * 0.8f, x + r * 0.85f, y + r * 0.62f, r * 0.7f, r * 0.7f, paint);
+        if (dir == World.UP) return; // von hinten
+        float look = dir == World.RIGHT ? 0.28f : dir == World.LEFT ? -0.28f : 0;
+        for (int e = -1; e <= 1; e += 2) {
+            float ex = x + r * (e * 0.32f + look), ey = y - r * 0.12f;
+            paint.setColor(0xFFFFFFFF);
+            c.drawOval(ex - r * 0.22f, ey - r * 0.29f, ex + r * 0.22f, ey + r * 0.29f, paint);
+            paint.setColor(0xFF14181C);
+            c.drawCircle(ex + r * look * 0.3f, ey + r * 0.05f, r * 0.13f, paint);
+        }
+    }
+
+    // ---- Raender: Stand und Bedienung ----
+
+    private void write(Canvas c, String s, float x, float y, float size, int color, Paint.Align align) {
+        text.setTextSize(size);
+        text.setColor(color);
+        text.setTextAlign(align);
+        c.drawText(s, x, y, text);
+    }
+
+    private String fit(String s, float size, float width) {
+        text.setTextSize(size);
+        int n = text.breakText(s, true, width, null);
+        return n >= s.length() ? s : s.substring(0, Math.max(1, n - 1)) + "…";
+    }
+
+    private void drawSides(Canvas c, Session.View v, long now) {
+        World w = v.world;
+        float x = insetLeft + 12 * dp, y = 28 * dp;
+        int seconds = (w.timer + World.RATE - 1) / World.RATE;
+        boolean closing = w.phase == World.PLAY && w.timer == 0;
+        String clock = w.phase == World.COUNTDOWN ? "2:00" : w.phase == World.END ? "" : closing ? "Eng!" : seconds / 60 + ":" + (seconds % 60 < 10 ? "0" : "") + seconds % 60;
+        write(c, clock, x, y, 20 * dp, closing || w.phase == World.PLAY && seconds <= 15 ? 0xFFFF7A5C : 0xFFE8EDF1, Paint.Align.LEFT);
+        for (int s = 0; s < World.SLOTS; s++) {
+            World.Player p = w.players[s];
+            if (p == null) continue;
+            y += 26 * dp;
+            int alpha = p.alive ? 0xFF000000 : 0x55000000;
+            paint.setColor(COLORS[s] & 0xFFFFFF | alpha);
+            c.drawCircle(x + 6 * dp, y - 5 * dp, 6 * dp, paint);
+            String name = s == v.slot ? "Du" : v.names[s] == null ? "Gerät" : v.names[s];
+            write(c, fit(name, 13 * dp, left - x - 40 * dp), x + 18 * dp, y, 13 * dp, 0xE8EDF1 | alpha, Paint.Align.LEFT);
+            write(c, String.valueOf(p.wins), left - 8 * dp, y, 13 * dp, 0xF2A33A | alpha, Paint.Align.RIGHT);
+        }
+        float right = left + tile * World.W, middle = (right + getWidth() - insetRight) / 2;
+        if (v.slot < 0) return;
+        World.Player me = w.players[v.slot];
+        int[] kinds = {World.BOMBS, World.RANGE, World.SPEED, World.SHIELD}, values = {me.bombs, me.range, me.speed, me.shield ? 1 : 0};
+        for (int i = 0; i < 4; i++) {
+            float px = middle + (i % 2 == 0 ? -34 : 10) * dp, py = (24 + i / 2 * 32) * dp;
+            drawPrize(c, kinds[i], px, py, 10 * dp);
+            write(c, String.valueOf(values[i]), px + 15 * dp, py + 5 * dp, 13 * dp, 0xFFE8EDF1, Paint.Align.LEFT);
+        }
+        // Steuerknueppel und Bombentaste
+        float homeX = (insetLeft + left) / 2, homeY = getHeight() - 78 * dp;
+        float ox = stick < 0 ? homeX : originX, oy = stick < 0 ? homeY : originY;
+        paint.setColor(0x22FFFFFF);
+        c.drawCircle(ox, oy, 42 * dp, paint);
+        paint.setColor(0x66FFFFFF);
+        float dx = stick < 0 ? 0 : fingerX - originX, dy = stick < 0 ? 0 : fingerY - originY;
+        c.drawCircle(ox + dx, oy + dy, 19 * dp, paint);
+        boolean down = now - pressed < 130;
+        paint.setColor(down ? 0xFFFFC46B : 0xFFF2A33A);
+        c.drawCircle(middle, homeY, (down ? 37 : 41) * dp, paint);
+        drawBomb(c, middle - 2 * dp, homeY + 3 * dp, 19 * dp, false);
+    }
+
+    private void drawMessage(Canvas c, Session.View v) {
+        World w = v.world;
+        String big = null, small = null;
+        if (w.phase == World.COUNTDOWN) {
+            big = String.valueOf((w.timer + World.RATE - 1) / World.RATE);
+            small = "Runde " + w.round;
+        } else if (w.phase == World.END) {
+            big = result(v);
+            small = "Gleich geht es weiter";
+        } else if (v.slot < 0) small = "Du schaust zu. In der nächsten Runde bist du dabei, wenn ein Platz frei ist.";
+        else if (!w.players[v.slot].alive) small = "Erwischt! Warte auf die nächste Runde.";
+        if (small == null) return;
+        float x = getWidth() / 2f, bigSize = 34 * dp, smallSize = 14 * dp;
+        text.setTextSize(smallSize);
+        float half = text.measureText(small) / 2;
+        if (big != null) {
+            text.setTextSize(bigSize);
+            half = Math.max(half, text.measureText(big) / 2);
+        }
+        half += 20 * dp;
+        float y = big == null ? top + tile * World.H - 14 * dp : getHeight() / 2f + 26 * dp;
+        paint.setColor(0xD914181C);
+        c.drawRoundRect(x - half, y - (big == null ? 20 : 72) * dp, x + half, y + 10 * dp, 12 * dp, 12 * dp, paint);
+        if (big != null) write(c, big, x, y - 28 * dp, bigSize, w.winner >= 0 ? COLORS[w.winner] : 0xFFFFFFFF, Paint.Align.CENTER);
+        write(c, small, x, y, smallSize, 0xFFE8EDF1, Paint.Align.CENTER);
+    }
+
+    private static String result(Session.View v) {
+        int s = v.world.winner;
+        return s < 0 ? "Unentschieden" : s == v.slot ? "Du gewinnst!" : (v.names[s] == null ? "Gerät" : v.names[s]) + " gewinnt!";
+    }
+
+    // ---- Klaenge und Beschreibung ----
+
+    private void react(Session.View v) {
+        if (v == before) return;
+        World w = v.world;
+        Session.View old = before;
+        before = v;
+        String d = "Runde " + w.round + ", " + (w.phase == World.COUNTDOWN ? "gleich geht es los" : w.phase == World.END ? result(v)
+                : w.alive() + " übrig") + (v.slot < 0 ? ", du schaust zu" : w.players[v.slot].alive ? ", du lebst" : ", du bist raus");
+        if (!d.equals(described)) setContentDescription(described = d);
+        if (old == null || old.world.game != w.game || old.world.round != w.round) return;
+        World o = old.world;
+        for (int i = 0; i < w.fire.length; i++)
+            if (w.fire[i] > o.fire[i] + 3) {
+                sounds.play(Sounds.BOOM);
+                break;
+            }
+        for (World.Bomb b : w.bombs)
+            if (o.bombAt(b.cell) == null) {
+                sounds.play(Sounds.LAY);
+                break;
+            }
+        if (w.phase == World.COUNTDOWN && w.timer / World.RATE != o.timer / World.RATE) sounds.play(Sounds.BEEP);
+        if (w.phase == World.END && o.phase != World.END && w.winner >= 0) sounds.play(Sounds.WIN);
+        if (v.slot < 0 || old.slot != v.slot) return;
+        World.Player p = w.players[v.slot], q = o.players[v.slot];
+        if (p.bombs > q.bombs || p.range > q.range || p.speed > q.speed || p.shield && !q.shield) sounds.play(Sounds.PICKUP);
+        if (q.alive && !p.alive || q.shield && !p.shield) {
+            sounds.play(Sounds.HIT);
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        }
+    }
+}
