@@ -206,7 +206,13 @@ final class Track {
         return i + n < total ? i + n : (join + i + n - total) % count;
     }
 
-    /** Dasselbe fuer jemanden, der die Abkuerzung nehmen will. */
+    /** Punkt i, n Schritte zurueck. */
+    int before(int i, int n) {
+        if (i < count) return Math.floorMod(i - n, count);
+        return i - n >= count ? i - n : Math.floorMod(leave - (n - (i - count)), count);
+    }
+
+    /** Dasselbe wie next fuer jemanden, der die Abkuerzung nehmen will. */
     int nextByCut(int i, int n) {
         if (i >= count) return next(i, n);
         int passed = Math.floorMod(i + n - leave, count);

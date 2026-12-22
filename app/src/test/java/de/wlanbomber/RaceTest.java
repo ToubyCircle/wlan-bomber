@@ -231,6 +231,76 @@ public class RaceTest {
         assertTrue(speed[0] + " " + speed[1], speed[1] > speed[0] * 1.08f);
     }
 
+    @Test public void threeItemsInAnyOrder() {
+        Race r = race(1, 1);
+        Race.Kart k = r.karts[0];
+        Track t = r.track();
+        for (int n = 1; n <= 4; n++) { // vier Kisten, aber nur drei Plaetze
+            place(r, 0, 5, 0);
+            k.x = t.boxes[0];
+            k.y = t.boxes[1];
+            r.gone[0] = 0;
+            for (Race.Kart b : r.bots) if (b != null) b.x = b.y = 500;
+            r.advance(random);
+            for (int i = 0; i < Race.ROLL; i++) r.advance(random);
+            assertEquals(n >= 1, k.item > 0);
+            assertEquals(n >= 2, k.item2 > 0);
+            assertEquals(n >= 3, k.item3 > 0);
+        }
+        k.item = Race.SHIELD;
+        k.item2 = Race.TURBO;
+        k.item3 = Race.OIL;
+        k = (r = (Race) Game.decode(r.encode())).karts[0];
+        r.apply(0, Race.NEXT);
+        assertEquals("1 2 4", k.item + " " + k.item2 + " " + k.item3);
+        k.spin = k.fall = 0;
+        r.apply(0, Race.USE);
+        assertTrue(k.boost > 30);
+        assertEquals("2 4 0", k.item + " " + k.item2 + " " + k.item3);
+        r.apply(0, Race.NEXT);
+        assertEquals("4 2 0", k.item + " " + k.item2 + " " + k.item3);
+        r.apply(0, Race.USE);
+        r.apply(0, Race.NEXT); // mit einem Item aendert sich nichts
+        assertEquals("2 0 0", k.item + " " + k.item2 + " " + k.item3);
+        assertTrue(k.shield > 0);
+    }
+
+    @Test public void rocketsEveryTwentySeconds() {
+        for (int lead = 0; lead < 2; lead++) {
+            Race r = race(1, 1);
+            Race.Kart k = r.karts[0];
+            int hits = 0;
+            place(r, 0, 60, 0);
+            for (int s = 1; s < Game.SLOTS; s++) place(r, s, lead == 1 ? 60 - 8 * s : 60 + 8 * s, 0);
+            r.advance(random);
+            assertEquals(lead == 1 ? 1 : 6, k.place);
+            r.apply(0, Race.ROCKETS);
+            assertTrue("nicht fuer alle", r.balls.isEmpty());
+            k.talent = World.SEEKER;
+            k.rockets = 0;
+            k.item = Race.OIL;
+            r.apply(0, Race.ROCKETS);
+            assertEquals(Race.VOLLEY, r.balls.size());
+            assertEquals("Item bleibt", Race.OIL, k.item);
+            r = (Race) Game.decode(r.encode());
+            k = r.karts[0];
+            assertTrue(r.balls.get(0).small && k.rockets == Race.RELOAD);
+            boolean[] spun = new boolean[Game.SLOTS];
+            for (int i = 0; i < Race.RELOAD - 1; i++) {
+                r.apply(0, r.autopilot(k) | Race.ROCKETS);
+                r.advance(random);
+                for (int s = 1; s < Game.SLOTS && i < 150; s++) if (r.racer(s).spin > 0 && !spun[s]) {
+                    spun[s] = true;
+                    hits++;
+                }
+                assertTrue("noch nicht bereit", i < 200 || r.balls.stream().noneMatch(b -> b.small));
+            }
+            System.out.println("Raketen, " + (lead == 1 ? "vorn" : "hinten") + ": " + hits + " Treffer");
+            assertTrue("Treffer: " + hits, hits >= 2);
+            assertEquals(1, k.rockets);
+        }
+    }
+
     @Test public void trickGivesBoost() {
         for (int trick = 0; trick < 2; trick++) {
             Race r = race(1, 1);

@@ -37,6 +37,7 @@ Drei Runden mit sechs Karts auf fünf Strecken im Wechsel (Wiesenrunde, Dünensc
 
 - Turbo, Schild, Ölfleck nach hinten, Suchkugel auf den Nächsten vor dir, Regenwolke bremst alle anderen
 - **Gummiband:** hängt dich an den Nächsten vor dir. Du wirst gezogen, er gebremst, am Ende schnellst du nach vorn.
+- **Vorrat:** Bis zu drei Items lassen sich sammeln. Tippen auf den Vorrat über dem Item-Knopf ändert die Reihenfolge.
 - **Schanzen** tragen über Flüsse, Schluchten und Lava. Wer in der Luft „Drift“ drückt, macht einen Trick und bekommt nach der Landung Schub. Neben der Schanze fällt man hinein und verliert etwa anderthalb Sekunden.
 - **Abkürzungen:** je Strecke ein schmaler Weg neben der Straße, auf der kleinen Karte hellbraun; auf drei Strecken mit Sprung.
 - **Hindernisse** rollen quer über die Straße, in der Polarnacht gibt es Glatteis, auf der Wolkeninsel kann man über den Rand fallen.

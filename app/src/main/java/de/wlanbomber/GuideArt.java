@@ -30,7 +30,7 @@ final class GuideArt {
     /** Zu den Nummern im Bild. */
     static final String[][] LEGENDS = {
             {"Laufen: Steuerkreuz oder Joystick", "Bombe legen, danach schnell um die Ecke", "Zünden: erscheint, wenn eine Bombe mit Fernzünder liegt", "Deine Verbesserungen: Bomben, Reichweite, Tempo, Schild"},
-            {"Lenken, nach unten bremsen. Gas gibt das Kart selbst", "Drift: in der Kurve halten, loslassen gibt Schub", "Item einsetzen", "Streckenkarte. Hellbraun ist die Abkürzung"},
+            {"Lenken, nach unten bremsen. Gas gibt das Kart selbst", "Drift: in der Kurve halten, loslassen gibt Schub", "Item einsetzen", "Streckenkarte. Hellbraun ist die Abkürzung", "Dein Vorrat: Antippen ändert die Reihenfolge"},
             {"Laufen, hoch springt, runter duckt", "Sprung. In der Luft noch einmal tippen: Doppelsprung", "Schlag mit dem Bogen: betäubt, bricht Mauern, wehrt Pfeile ab", "Zwischen normalen und Spezialpfeilen wechseln",
                     "Bogen: irgendwo rechts ziehen, loslassen schießt. Die Punkte zeigen die Flugbahn", "Herzen und Pfeile"}};
 
@@ -53,7 +53,7 @@ final class GuideArt {
             new Entry(CROWN, "Krone", "Trägt, wer die letzte Runde gewonnen hat."),
             new Entry(LOSER, "Startitem", "Der Sieger sucht sich eins für die nächste Runde aus. Nach drei Niederlagen in Folge gibt es zwei, aber auch eine Regenwolke.")
     }, {
-            new Entry(BOX, "Fragezeichen", "Durchfahren gibt ein zufälliges Item. Wer hinten liegt, bekommt stärkere."),
+            new Entry(BOX, "Fragezeichen", "Durchfahren gibt ein zufälliges Item. Bis zu drei kannst du sammeln. Wer hinten liegt, bekommt stärkere."),
             new Entry(RAMP, "Schanze", "Trägt dich über den Graben. In der Luft „Drift“ drücken: Trick mit Schub nach der Landung."),
             new Entry(HOLE, "Graben", "Wasser, Schlucht oder Lava. Wer hineinfällt, verliert Zeit."),
             new Entry(CUT, "Abkürzung", "Ein schmaler Weg neben der Straße, je Strecke einer. Manchmal mit Sprung."),
@@ -184,6 +184,8 @@ final class GuideArt {
             k.z = s == 2 ? 9 : s == 3 ? 11 : s == 4 ? 3 : 0;
         }
         r.karts[0].item = Race.BALL;
+        r.karts[0].item2 = Race.TURBO;
+        r.karts[0].item3 = Race.SHIELD;
         return r;
     }
 

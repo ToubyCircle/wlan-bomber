@@ -64,7 +64,7 @@ final class RaceView extends View {
     private volatile int painting = -1;
 
     private boolean pad = true;
-    private float size = 1, strength = 1, padX, padY, useX, useY, driftX, driftY, insetLeft, insetRight;
+    private float size = 1, strength = 1, padX, padY, useX, useY, driftX, driftY, rocketX, rocketY, insetLeft, insetRight;
     private int stick = -1, driftFinger = -1, level, keySteer;
     private boolean brake, keyBrake, keyDrift;
     private float originX, originY, fingerX, fingerY;
@@ -122,6 +122,24 @@ final class RaceView extends View {
         session.hold(Race.steering(Math.round(steer * strength)) | (brake || keyBrake ? Race.BRAKE : 0) | (driftFinger >= 0 || keyDrift ? Race.DRIFT : 0));
     }
 
+    private Race.Kart mine() {
+        Session.View v = session.view;
+        return v == null || v.slot < 0 || !(v.world instanceof Race) ? null : ((Race) v.world).racer(v.slot);
+    }
+
+    private boolean onQueue(float x, float y) {
+        Race.Kart k = mine();
+        return k != null && k.item2 > 0 && Math.abs(x - useX) < 58 * dp && Math.abs(y - queueY()) < 25 * dp;
+    }
+
+    /** Vorrat ueber dem Item-Knopf; Antippen aendert die Reihenfolge. */
+    private float queueY() { return useY - 74 * dp; }
+
+    private void press(int bits) {
+        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+        session.press(bits);
+    }
+
     private void use() {
         pressed = SystemClock.uptimeMillis();
         performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
@@ -136,7 +154,9 @@ final class RaceView extends View {
             case MotionEvent.ACTION_DOWN:
             case MotionEvent.ACTION_POINTER_DOWN:
                 requestUnbufferedDispatch(e);
-                if (x >= getWidth() / 2f) {
+                if (onQueue(x, y)) press(Race.NEXT);
+                else if (mine() != null && mine().talent == World.SEEKER && Math.hypot(x - rocketX, y - rocketY) < 36 * dp) press(Race.ROCKETS);
+                else if (x >= getWidth() / 2f) {
                     if (Math.hypot(x - driftX, y - driftY) < Math.hypot(x - useX, y - useY)) driftFinger = e.getPointerId(i);
                     else use();
                 } else if (stick < 0) {
@@ -191,6 +211,12 @@ final class RaceView extends View {
             case KeyEvent.KEYCODE_E: case KeyEvent.KEYCODE_BUTTON_B: keyDrift = true; break;
             case KeyEvent.KEYCODE_SPACE: case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_DPAD_CENTER:
                 if (e.getRepeatCount() == 0) use();
+                break;
+            case KeyEvent.KEYCODE_Q: case KeyEvent.KEYCODE_BUTTON_X:
+                if (e.getRepeatCount() == 0) session.press(Race.NEXT);
+                break;
+            case KeyEvent.KEYCODE_R: case KeyEvent.KEYCODE_BUTTON_Y:
+                if (e.getRepeatCount() == 0) session.press(Race.ROCKETS);
                 break;
             default: return super.onKeyDown(code, e);
         }
@@ -380,7 +406,8 @@ final class RaceView extends View {
             } else if (id < 400) {
                 Race.Ball b = r.balls.get(i);
                 project(b.x + (float) Math.cos(b.angle) * ahead, b.y + (float) Math.sin(b.angle) * ahead);
-                ball(c, sx, sy - 3.5f * scale, 3.6f * scale, now);
+                if (b.small) rocket(c, sx, sy - 4.5f * scale, scale, b.angle, now);
+                else ball(c, sx, sy - 3.5f * scale, 3.6f * scale, now);
             } else if (id >= 600) {
                 project(roller(t, i, r, true), roller(t, i, r, false));
                 boulder(c, s.number, sx, sy, 8 * scale, Math.cos(r.clock * 0.045 + i * 2.1) > 0 ? now : -now);
@@ -404,6 +431,21 @@ final class RaceView extends View {
             c.drawLine((x + sx) / 2, (y + sy - 4 * scale) / 2 + sag, sx, sy - 4 * scale, paint);
             paint.setStyle(Paint.Style.FILL);
         }
+    }
+
+    /** Kleine Lenkrakete mit Feuerschweif, je nach Blickrichtung laenger oder kuerzer. */
+    private void rocket(Canvas c, float x, float y, float u, float angle, long now) {
+        float rel = Race.wrap(angle - camera), along = (float) Math.sin(rel), long2 = Math.max(1.3f, 3.4f * Math.abs(along)) * u, tail = along >= 0 ? -1 : 1;
+        for (int i = 4; i > 0; i--) { // Rauch
+            paint.setColor((0x70 - i * 0x16) << 24 | 0xE8EDF1);
+            c.drawCircle(x + tail * (long2 + i * 1.8f * u * Math.abs(along)), y + i * 0.7f * u * (1 - Math.abs(along)), (0.9f + i * 0.35f) * u, paint);
+        }
+        paint.setColor(now / 50 % 2 == 0 ? 0xFFFF7A1F : 0xFFFFD45A);
+        c.drawCircle(x + tail * long2, y, 1.5f * u, paint);
+        paint.setColor(0xFFDCE6EC);
+        c.drawRoundRect(x - long2, y - 1.2f * u, x + long2, y + 1.2f * u, 1.2f * u, 1.2f * u, paint);
+        paint.setColor(0xFFE2403A);
+        c.drawCircle(x - tail * Math.max(0, long2 - 1.2f * u), y, 1.2f * u, paint);
     }
 
     /** Lage eines rollenden Hindernisses. */
@@ -614,6 +656,14 @@ final class RaceView extends View {
         c.drawRoundRect(x - half * 0.92f, y - 5.6f * u, x + half * 0.92f, y - 0.9f * u, 1.6f * u, 1.6f * u, paint);
         paint.setColor(body);
         c.drawRoundRect(x - half * 0.92f, y - 5.6f * u, x + half * 0.92f, y - 2.4f * u, 1.6f * u, 1.6f * u, paint);
+        if (k.talent == World.SEEKER) // Raketenwerfer links und rechts, rot geladen
+            for (int e = -1; e <= 1; e += 2) {
+                float px = x + e * half * 0.98f, py = y - 7.2f * u;
+                paint.setColor(0xFF4C5C69);
+                c.drawRoundRect(px - 1.9f * u, py - 1.5f * u, px + 1.9f * u, py + 1.5f * u, 0.6f * u, 0.6f * u, paint);
+                paint.setColor(k.rockets == 0 ? 0xFFFF5A48 : 0xFF14181C);
+                for (int i = -1; i <= 1; i += 2) c.drawCircle(px + i * 0.85f * u, py, 0.65f * u, paint);
+            }
         if (Math.abs(side) > 0.45f) { // Schnauze in Fahrtrichtung
             float nose = x + Math.signum(side) * half;
             c.drawRoundRect(Math.min(nose, nose + Math.signum(side) * 2.4f * u), y - 3.6f * u, Math.max(nose, nose + Math.signum(side) * 2.4f * u), y - 1.4f * u, u, u, paint);
@@ -700,7 +750,7 @@ final class RaceView extends View {
     /** Symbol eines Items auf hellem Feld. */
     /** Lage der Bedienelemente fuer die Erklaerseite. */
     float[] spots() {
-        return new float[] {padX, padY, driftX, driftY - 36 * dp, useX + 34 * dp, useY - 34 * dp, getWidth() - insetRight - 102 * dp, 90 * dp};
+        return new float[] {padX, padY, driftX, driftY - 36 * dp, useX + 34 * dp, useY - 34 * dp, getWidth() - insetRight - 102 * dp, 90 * dp, useX - 70 * dp, queueY() - 12 * dp};
     }
 
     void drawItem(Canvas c, int kind, float x, float y, float r) {
@@ -813,11 +863,52 @@ final class RaceView extends View {
         int steer = keySteer != 0 ? keySteer : level;
         if (pad) controls.drawPad(c, padX, padY, radius, brake || keyBrake ? World.DOWN : steer > 0 ? World.RIGHT : steer < 0 ? World.LEFT : World.NONE, false);
         else controls.drawStick(c, held ? originX : padX, held ? originY : padY, size, held ? fingerX - originX : 0, held ? fingerY - originY : 0);
-        boolean down = now - pressed < 130, full = k != null && (k.item > 0 || k.roll > 0);
+        boolean down = now - pressed < 130, rolling = k != null && k.roll > 0, full = k != null && (k.item > 0 || rolling);
+        int any = 1 + (int) (now / 90 % Race.ITEMS);
         paint.setColor(full ? down ? 0xFFFFC46B : 0xFFF2A33A : 0x55E8EDF1);
         c.drawCircle(useX, useY, (down ? 41 : 45) * dp, paint);
-        if (full) drawItem(c, k.roll > 0 ? 1 + (int) (now / 90 % Race.ITEMS) : k.item, useX, useY, 24 * dp);
+        if (full) drawItem(c, k.item > 0 ? k.item : any, useX, useY, 24 * dp);
         else write(c, "Item", useX, useY + 5 * dp, 14 * dp, 0xCCFFFFFF, Paint.Align.CENTER);
+        if (k != null && k.item > 0 && (k.item2 > 0 || rolling)) { // Vorrat
+            float qy = queueY();
+            paint.setColor(0xD02B3640);
+            c.drawRoundRect(useX - 58 * dp, qy - 22 * dp, useX + 58 * dp, qy + 22 * dp, 22 * dp, 22 * dp, paint);
+            int second = k.item2 > 0 ? k.item2 : any, third = k.item3 > 0 ? k.item3 : k.item2 > 0 && rolling ? any : 0;
+            drawItem(c, second, useX - 36 * dp, qy, 14 * dp);
+            if (third > 0) drawItem(c, third, useX - 2 * dp, qy, 14 * dp);
+            float ax = useX + 36 * dp; // Pfeile im Kreis: tauschen
+            stroke(k.item2 > 0 ? 0xFFF2A33A : 0x60E8EDF1, 3 * dp);
+            area.set(ax - 10 * dp, qy - 10 * dp, ax + 10 * dp, qy + 10 * dp);
+            for (int e = 0; e < 2; e++) {
+                c.drawArc(area, 20 + 180 * e, 130, false, paint);
+                float d = e == 0 ? 1 : -1, tx = ax - d * 8.7f * dp, ty = qy + d * 5 * dp;
+                c.drawLine(tx, ty, tx - d * 1.5f * dp, ty + d * 6 * dp, paint);
+                c.drawLine(tx, ty, tx + d * 6 * dp, ty + d * 0.5f * dp, paint);
+            }
+            paint.setStyle(Paint.Style.FILL);
+        }
+        rocketX = driftX - 20 * dp;
+        rocketY = driftY - 82 * dp;
+        if (k != null && k.talent == World.SEEKER) {
+            boolean ready = k.rockets == 0;
+            paint.setColor(ready ? 0xFFE2403A : 0xB02B3640);
+            c.drawCircle(rocketX, rocketY, 31 * dp, paint);
+            if (!ready) {
+                stroke(0xFFE2403A, 4 * dp);
+                area.set(rocketX - 29 * dp, rocketY - 29 * dp, rocketX + 29 * dp, rocketY + 29 * dp);
+                c.drawArc(area, -90, 360f * (Race.RELOAD - Math.min(Race.RELOAD, k.rockets)) / Race.RELOAD, false, paint);
+                paint.setStyle(Paint.Style.FILL);
+                write(c, String.valueOf((k.rockets + Game.RATE - 1) / Game.RATE), rocketX, rocketY + 6 * dp, 17 * dp, 0xFFE8EDF1, Paint.Align.CENTER);
+            } else for (int i = -1; i <= 1; i++) { // drei kleine Raketen
+                float rx = rocketX + i * 12 * dp, ry = rocketY + Math.abs(i) * 5 * dp;
+                paint.setColor(0xFFFFD45A);
+                c.drawCircle(rx, ry + 11 * dp, 3.5f * dp, paint);
+                paint.setColor(0xFFFFFFFF);
+                c.drawRoundRect(rx - 4 * dp, ry - 12 * dp, rx + 4 * dp, ry + 10 * dp, 4 * dp, 4 * dp, paint);
+                paint.setColor(0xFF14181C);
+                c.drawCircle(rx, ry - 4 * dp, 1.8f * dp, paint);
+            }
+        }
         boolean drifting = driftFinger >= 0 || keyDrift;
         paint.setColor(drifting ? 0xFF5CC8FF : 0xB02B3640);
         c.drawCircle(driftX, driftY, (drifting ? 33 : 36) * dp, paint);
@@ -915,7 +1006,9 @@ final class RaceView extends View {
         else if (moved) sounds.play(Sounds.PICKUP);
         else if (k.lap > q.lap && q.lap > 0) sounds.play(Sounds.BEEP);
         else if (k.roll > 0 && q.roll == 0) sounds.play(Sounds.PICKUP);
-        if (k.item > 0 && q.item == 0) tell(ITEMS[k.item]);
+        int held = (k.item3 > 0 ? 3 : k.item2 > 0 ? 2 : k.item > 0 ? 1 : 0), had = (q.item3 > 0 ? 3 : q.item2 > 0 ? 2 : q.item > 0 ? 1 : 0);
+        if (held > had) tell(ITEMS[held == 3 ? k.item3 : held == 2 ? k.item2 : k.item]);
+        if (k.rockets > q.rockets + 100) sounds.play(Sounds.SHOOT);
         if (k.slow > 0 && q.slow == 0) tell("Regenwolke! Du bist kurz langsamer");
         if (r.clock / 150 != o.clock / 150) report();
         if (k.twist > 0 && q.twist == 0) tell("Verdreht! Links ist rechts");
