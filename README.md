@@ -9,7 +9,7 @@ Labyrinth-Spiel mit Bomben für 2 bis 4 Spieler auf Android. Kein Server im Inte
 3. Wer mag, trägt im Menü seinen Namen ein. Er bleibt gespeichert.
 4. Die Geräte finden sich von selbst. Sobald zwei da sind, kann jeder „Spiel starten“ antippen.
 
-**Steuerung:** links ziehen zum Laufen, rechts tippen für eine Bombe. Man darf vor der Abzweigung lenken: Die Figur läuft bis dahin weiter und biegt dann ab. Tastatur und Gamepad gehen auch (Pfeile oder WASD, Leertaste oder A, Zünden mit E oder B). Mit „Menü“ oben links geht es zurück zur Übersicht.
+**Steuerung:** links laufen, rechts tippen für eine Bombe. Im Menü wählst du zwischen festem Steuerkreuz und einem Joystick, der unter dem Daumen entsteht. Man darf vor der Abzweigung lenken: Die Figur läuft bis dahin weiter und biegt dann ab. Tastatur und Gamepad gehen auch (Pfeile oder WASD, Leertaste oder A, Zünden mit E oder B). Mit „Menü“ oben links geht es zurück zur Übersicht.
 
 **In Kisten stecken:**
 
@@ -25,7 +25,7 @@ Wer als Letzter übrig ist, gewinnt die Runde. Ausgeschiedene spuken bis zum Run
 
 ## Verbindung
 
-Übernommen aus WLAN-Funk: gemeinsames WLAN oder Hotspot, Wi-Fi Direct und Bluetooth (Google Nearby) gleichzeitig, jedes Gerät ist Relais. Während einer Partie ruht die Suche, damit nichts stockt.
+Übernommen aus WLAN-Funk: gemeinsames WLAN oder Hotspot, Wi-Fi Direct und Bluetooth (Google Nearby) gleichzeitig, jedes Gerät ist Relais. Während einer Partie ruht die Suche, damit nichts stockt; fehlt jemand länger als 2,5 Sekunden, wird sofort neu gesucht. Sind alle im selben WLAN oder Hotspot, bleibt Wi-Fi Direct aus, weil es das WLAN bremst.
 
 - Am flüssigsten läuft es im selben WLAN oder über einen Hotspot, über Bluetooth reagieren die Mitspieler etwas später.
 - Alle Geräte brauchen dieselbe Hauptversion der App, sonst sehen sie sich nicht.
@@ -35,7 +35,7 @@ Wer als Letzter übrig ist, gewinnt die Runde. Ausgeschiedene spuken bis zum Run
 ## Technik
 
 - `World.java`: Spielregeln, 30 Schritte pro Sekunde, nur ganze Zahlen
-- `Session.java`: Ein Gerät führt das Spiel und schickt jedes Mal den ganzen Stand, die anderen ihre Eingaben. Die eigene Figur läuft ohne Wartezeit und wird abgeglichen. Ist ein Mitspieler nicht zu hören, wartet das Spiel bis zu 6 Sekunden. Fällt das führende Gerät aus, übernimmt ein anderes, aber nur, wenn es die Mehrheit erreicht; so gibt es nie zwei Spiele und zwei Sieger.
+- `Session.java`: Ein Gerät führt das Spiel und schickt jedes Mal den ganzen Stand, die anderen ihre Eingaben. Die eigene Figur läuft ohne Wartezeit und wird abgeglichen. Ist ein Mitspieler nicht zu hören, wartet das Spiel bis zu 10 Sekunden. Fällt das führende Gerät aus, übernimmt ein anderes, aber nur, wenn es die Mehrheit erreicht; so gibt es nie zwei Spiele und zwei Sieger.
 - `Mesh.java`, `Net.java`, `Direct.java`, `NearbyLinks.java`: Verbindung, UDP-Port 47475
 - `GameView.java`: Zeichnen, Steuerung, Klänge
 - Jeder Push auf `main` prüft den Code, baut die APK und lässt zwei Emulatoren gegeneinander spielen (`ci/`). Nur wenn alles besteht, erscheint sie unter **Releases**.

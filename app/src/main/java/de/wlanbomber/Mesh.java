@@ -10,7 +10,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 
 /**
  * Mesh aus WLAN-Funk: Jedes Geraet ist zugleich Relais. Pakete werden an direkte Nachbarn weitergereicht,
@@ -27,7 +29,7 @@ final class Mesh {
 
     static final int JOINED = 1, WISH = 2; // Zustand: spielt mit / moechte starten
     private static final int MAX_NODES = 32;
-    private static final long NODE_TIMEOUT = 6000, LINK_TIMEOUT = 4000, QUIET = 250;
+    private static final long NODE_TIMEOUT = 9000, LINK_TIMEOUT = 5000, QUIET = 250;
 
     static final class Node {
         final int id;
@@ -65,8 +67,9 @@ final class Mesh {
     static final int MAX_NAME = 16;
     volatile String name;
     volatile Listener listener;
-    /** Waehrend eines Spiels ruht die Suche nach weiteren Geraeten. */
     volatile boolean playing;
+    /** Solange eine Partie ungestoert laeuft, ruht jede Suche. Fehlt jemand, wird neu gesucht. */
+    volatile boolean calm;
     private volatile int status, game;
     private final LongSupplier clock;
     private final Map<Integer, Node> nodes = new ConcurrentHashMap<>();
@@ -116,6 +119,25 @@ final class Mesh {
     boolean hasAnyFastLink() {
         for (Node n : nodes.values()) if (hasFastLink(n.id)) return true;
         return false;
+    }
+
+    /** Ist jedes bekannte Geraet direkt ueber einen Weg dieser Art erreichbar? */
+    boolean allReachedBy(Predicate<Link> kind) {
+        long now = clock.getAsLong();
+        for (Node n : nodes.values()) {
+            boolean found = false;
+            for (Map.Entry<Link, Long> e : n.links.entrySet()) found |= now - e.getValue() < LINK_TIMEOUT && kind.test(e.getKey());
+            if (!found) return false;
+        }
+        return !nodes.isEmpty();
+    }
+
+    /** Wege zu einem Geraet und wie lange dort nichts mehr ankam, fuer die Diagnose. */
+    String ways(Node n, Function<Link, String> names) {
+        StringBuilder b = new StringBuilder();
+        for (Map.Entry<Link, Long> e : n.links.entrySet())
+            b.append(b.length() == 0 ? "" : ", ").append(names.apply(e.getKey())).append(" vor ").append(clock.getAsLong() - e.getValue()).append(" ms");
+        return b.length() == 0 ? "nur über Relais" : b.toString();
     }
 
     /** Hat dieses Geraet unter allen direkt ueber WLAN verbundenen die kleinste Kennung? */

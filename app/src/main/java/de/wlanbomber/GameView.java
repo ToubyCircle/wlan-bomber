@@ -31,7 +31,10 @@ final class GameView extends View {
     private float tile, left, top, insetLeft, insetRight;
 
     /** So lange wirkt die vorige Richtung nach einem Abbiegen nach, damit man frueh lenken kann. */
-    private static final long EARLY = 350;
+    private static final long EARLY = 700; // reicht bis zur uebernaechsten Spalte, dort ist spaetestens ein Gang
+    /** Festes Steuerkreuz statt eines Knueppels, der unter dem Daumen entsteht. */
+    private boolean pad = true;
+    private float padX, padY, padRadius;
     private int stick = -1, direction, previous, keys;
     private long turned;
     private float detonateX, detonateY;
@@ -71,8 +74,9 @@ final class GameView extends View {
                 }
                 else if (stick < 0) {
                     stick = e.getPointerId(i);
-                    originX = fingerX = e.getX(i);
-                    originY = fingerY = e.getY(i);
+                    originX = pad ? padX : e.getX(i);
+                    originY = pad ? padY : e.getY(i);
+                    drag(e.getX(i), e.getY(i)); // das Kreuz wirkt sofort, ohne Wischen
                 }
                 break;
             case MotionEvent.ACTION_MOVE:
@@ -95,7 +99,7 @@ final class GameView extends View {
         fingerX = x;
         fingerY = y;
         float dx = x - originX, dy = y - originY, far = (float) Math.hypot(dx, dy), limit = 26 * dp;
-        if (far < 7 * dp) return;
+        if (far < (pad ? 10 : 7) * dp) return;
         boolean wasHorizontal = direction == World.LEFT || direction == World.RIGHT;
         // Die bisherige Achse etwas bevorzugen, damit schraege Finger nicht flattern
         boolean horizontal = Math.abs(dx) * (wasHorizontal ? 1.25f : 1) > Math.abs(dy) * (wasHorizontal || direction == 0 ? 1 : 1.25f);
@@ -103,7 +107,7 @@ final class GameView extends View {
         // Bei schraegem Daumen ist die schwaechere Richtung der Ausweg, wenn die staerkere versperrt ist
         boolean slanted = Math.min(Math.abs(dx), Math.abs(dy)) > 0.4f * Math.max(Math.abs(dx), Math.abs(dy));
         turn(horizontal ? h : v, slanted ? horizontal ? v : h : World.NONE);
-        if (far > limit) { // der Knueppel wandert mit, dadurch wirken Richtungswechsel sofort
+        if (!pad && far > limit) { // der Knueppel wandert mit, dadurch wirken Richtungswechsel sofort
             originX = x - dx / far * limit;
             originY = y - dy / far * limit;
         }
@@ -163,6 +167,8 @@ final class GameView extends View {
         if (dir == keys) turn(keys = World.NONE, World.NONE);
         return true;
     }
+
+    void setPad(boolean p) { pad = p; }
 
     /** Beim Wechsel zur Uebersicht: nichts bleibt gedrueckt. */
     void reset() {
@@ -540,12 +546,18 @@ final class GameView extends View {
         if (me.confused > 0) stock(c, place, middle, World.CONFUSE, me.confused / World.RATE + 1 + "s");
         // Steuerknueppel und Bombentaste
         float homeX = (insetLeft + left) / 2, homeY = getHeight() - 78 * dp;
-        float ox = stick < 0 ? homeX : originX, oy = stick < 0 ? homeY : originY;
-        paint.setColor(0x22FFFFFF);
-        c.drawCircle(ox, oy, 42 * dp, paint);
-        paint.setColor(0x66FFFFFF);
-        float dx = stick < 0 ? 0 : fingerX - originX, dy = stick < 0 ? 0 : fingerY - originY;
-        c.drawCircle(ox + dx, oy + dy, 19 * dp, paint);
+        padRadius = Math.min(68 * dp, (left - insetLeft) / 2 - 3 * dp);
+        padX = homeX;
+        padY = getHeight() - padRadius - 14 * dp;
+        if (pad) drawPad(c);
+        else {
+            float ox = stick < 0 ? homeX : originX, oy = stick < 0 ? homeY : originY;
+            paint.setColor(0x22FFFFFF);
+            c.drawCircle(ox, oy, 42 * dp, paint);
+            paint.setColor(0x66FFFFFF);
+            float dx = stick < 0 ? 0 : fingerX - originX, dy = stick < 0 ? 0 : fingerY - originY;
+            c.drawCircle(ox + dx, oy + dy, 19 * dp, paint);
+        }
         canDetonate = false;
         if (!alive) return; // Gespenster legen keine Bomben
         boolean down = now - pressed < 130;
@@ -560,6 +572,26 @@ final class GameView extends View {
         paint.setColor(0xFFE0402A);
         c.drawCircle(detonateX, detonateY, 32 * dp, paint);
         write(c, "Zünden", detonateX, detonateY + 5 * dp, 13 * dp, 0xFFFFFFFF, Paint.Align.CENTER);
+    }
+
+    private void drawPad(Canvas c) {
+        paint.setColor(0x1CFFFFFF);
+        c.drawCircle(padX, padY, padRadius, paint);
+        for (int d = World.UP; d <= World.LEFT; d++) {
+            float dx = World.DX[d], dy = World.DY[d], r = padRadius, arm = r * 0.27f;
+            boolean on = d == direction;
+            paint.setColor(on ? 0xFFF2A33A : 0x33FFFFFF);
+            float x1 = padX + dx * r * 0.27f, y1 = padY + dy * r * 0.27f, x2 = padX + dx * r * 0.94f, y2 = padY + dy * r * 0.94f;
+            float wx = dy != 0 ? arm : 0, wy = dx != 0 ? arm : 0;
+            c.drawRoundRect(Math.min(x1, x2) - wx, Math.min(y1, y2) - wy, Math.max(x1, x2) + wx, Math.max(y1, y2) + wy, 8 * dp, 8 * dp, paint);
+            path.rewind();
+            path.moveTo(padX + dx * r * 0.8f, padY + dy * r * 0.8f);
+            path.lineTo(padX + dx * r * 0.55f + dy * r * 0.15f, padY + dy * r * 0.55f + dx * r * 0.15f);
+            path.lineTo(padX + dx * r * 0.55f - dy * r * 0.15f, padY + dy * r * 0.55f - dx * r * 0.15f);
+            path.close();
+            paint.setColor(on ? 0xFF14181C : 0xCCFFFFFF);
+            c.drawPath(path, paint);
+        }
     }
 
     /** Ein Feld in der Uebersicht der eigenen Verbesserungen, zwei je Zeile. */
@@ -630,6 +662,8 @@ final class GameView extends View {
         if (w.phase == World.END && o.phase != World.END && w.winner >= 0) sounds.play(Sounds.WIN);
         if (v.slot < 0 || old.slot != v.slot) return;
         World.Player p = w.players[v.slot], q = o.players[v.slot];
+        // Abgebogen: Die alte Richtung hat ausgedient
+        if (direction == World.UP || direction == World.DOWN ? p.y != q.y : p.x != q.x) turned = 0;
         String got = p.remotes > q.remotes ? "Fernzünder: Die nächsten 3 Bomben zündest du selbst"
                 : p.ghost > q.ghost ? "Wandläufer: 6 Sekunden durch Wände und Kisten laufen"
                 : p.kick && !q.kick ? "Kick: Lauf gegen eine Bombe, dann rollt sie weg"

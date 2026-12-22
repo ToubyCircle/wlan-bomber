@@ -16,6 +16,7 @@ import android.os.SystemClock;
 import android.util.Log;
 
 import java.util.Random;
+import java.util.function.BooleanSupplier;
 
 /**
  * Wi-Fi Direct ohne Zutun des Nutzers. Ein Handy kann dabei nur Gastgeber oder Gast sein, nicht beides.
@@ -31,6 +32,7 @@ final class Direct {
 
     private final Context context;
     private final Mesh mesh;
+    private final BooleanSupplier lan;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Random random = new Random();
     private final WifiP2pManager manager;
@@ -49,7 +51,9 @@ final class Direct {
         return Build.VERSION.SDK_INT >= 29 && c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WIFI_DIRECT);
     }
 
-    Direct(Context c, Mesh mesh) {
+    /** lan: Sind alle bekannten Geraete schon im selben WLAN oder Hotspot? */
+    Direct(Context c, Mesh mesh, BooleanSupplier lan) {
+        this.lan = lan;
         context = c.getApplicationContext();
         this.mesh = mesh;
         manager = context.getSystemService(WifiP2pManager.class);
@@ -60,7 +64,7 @@ final class Direct {
         }
         context.registerReceiver(receiver, new IntentFilter(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION));
         manager.removeGroup(channel, null); // Rest einer frueheren Sitzung
-        rest(1500);
+        rest(4000); // erst dem WLAN Gelegenheit geben
         handler.postDelayed(this::step, 1000);
     }
 
@@ -78,13 +82,22 @@ final class Direct {
         handler.postDelayed(this::step, 1000);
         try {
             if (state == State.HOST || state == State.GUEST) check();
-            if (mesh.playing) { // waehrend einer Partie bleibt alles, wie es ist
+            // Neben einem WLAN kostet Wi-Fi Direct Tempo: Das Handy muss dann staendig zwischen zwei Funkkanaelen wechseln
+            if (lan.getAsBoolean()) {
+                if (state == State.JOINING) manager.cancelConnect(channel, null);
+                else if (state != State.IDLE) manager.removeGroup(channel, null);
+                guests = 0;
+                last = "";
+                rest(5000);
+                return;
+            }
+            if (mesh.calm) { // waehrend einer Partie bleibt alles, wie es ist
                 if (state == State.JOINING) {
                     manager.cancelConnect(channel, null);
                     rest(3000);
                 }
                 if (state != State.OPENING) {
-                    until = Math.max(until, now() + 3000);
+                    until = Math.max(until, now() + (state == State.HOST ? 15_000 : 3000));
                     return;
                 }
             }
@@ -177,7 +190,7 @@ final class Direct {
                 last = "";
             } else if (state == State.HOST || state == State.GUEST) {
                 guests = 0;
-                openNext = random.nextBoolean();
+                openNext = state == State.HOST && random.nextBoolean(); // ein Gast versucht, zurueckzukehren
                 rest(1000 + random.nextInt(3000));
             }
         });

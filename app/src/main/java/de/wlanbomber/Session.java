@@ -5,7 +5,9 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Queue;
 import java.util.Random;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -19,7 +21,8 @@ import java.util.function.LongSupplier;
 final class Session {
     private static final int WISH_TIME = 10_000;
     /** Ohne Nachricht: nach FREEZE steht die eigene Figur, nach SILENT wartet das Spiel, nach GIVE_UP geht es ohne weiter. */
-    private static final int FREEZE = 500, SILENT = 1000, TAKEOVER = 3000, GIVE_UP = 6000, OVER = 10_000, MAX_PENDING = 40;
+    private static final int FREEZE = 500, SILENT = 1500, TAKEOVER = 3000, GIVE_UP = 10_000, OVER = 14_000,
+            SEARCH = 2500, MAX_PENDING = 40;
 
     /** Was gerade zu sehen ist; wird nach der Veroeffentlichung nicht mehr geaendert. */
     static final class View {
@@ -58,6 +61,9 @@ final class Session {
     private volatile int direction, tapped;
     private volatile long wished = Long.MIN_VALUE / 2;
 
+    private final Map<Integer, Long> gaps = new HashMap<>();
+    private final List<String> outages = new ArrayList<>();
+    private final List<Long> outageTimes = new ArrayList<>();
     private World world;
     private int host;
     private long heard, waitingSince;
@@ -127,8 +133,46 @@ final class Session {
         }
         publish();
         mesh.playing = world != null;
+        mesh.calm = watch(now);
         boolean wish = joined && now - wished < WISH_TIME;
         return mesh.setStatus((joined ? Mesh.JOINED : 0) | (wish ? Mesh.WISH : 0), world == null ? 0 : world.game);
+    }
+
+    /** Fuehrt Buch ueber Aussetzer; liefert, ob alle Mitspieler zu hoeren sind oder es erst seit kurzem nicht sind. */
+    private boolean watch(long now) {
+        if (world == null) {
+            gaps.clear();
+            return false;
+        }
+        boolean calm = true;
+        for (World.Player p : world.players) {
+            if (p == null || p.id == mesh.id) continue;
+            long silence = gone(p.id) ? 0 : mesh.silence(p.id);
+            Long since = gaps.get(p.id);
+            if (silence > FREEZE && since == null) gaps.put(p.id, now - Math.min(silence, 60_000));
+            else if (silence <= FREEZE && since != null) {
+                gaps.remove(p.id);
+                Mesh.Node n = mesh.find(p.id);
+                synchronized (outages) {
+                    if (outages.size() >= 12) outages.remove(0);
+                    outages.add((n == null ? "Gerät" : n.name) + " " + (now - since) + " ms still, vor");
+                    outageTimes.add(now);
+                    if (outageTimes.size() > outages.size()) outageTimes.remove(0);
+                }
+            }
+            if (silence > SEARCH) calm = false;
+        }
+        return calm;
+    }
+
+    /** Die letzten Aussetzer im Spiel, fuer die Diagnose. */
+    String outages() {
+        StringBuilder b = new StringBuilder();
+        synchronized (outages) {
+            for (int i = 0; i < outages.size(); i++)
+                b.append("\n  ").append(outages.get(i)).append(' ').append((clock.getAsLong() - outageTimes.get(i)) / 1000).append(" s");
+        }
+        return b.length() == 0 ? "keine" : b.toString();
     }
 
     /** Alle, die mitspielen koennen und in keinem anderen Spiel sind, nach Kennung sortiert. */

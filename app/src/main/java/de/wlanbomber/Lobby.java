@@ -54,7 +54,7 @@ final class Lobby {
         title.setText("WLAN-Bomber");
         one.addView(title);
         TextView help = label(a, 15, DIM);
-        help.setText("Spreng dir einen Weg frei und bleib als Letzter übrig.\n\nLinks ziehen: laufen\nRechts tippen: Bombe legen\n\n"
+        help.setText("Spreng dir einen Weg frei und bleib als Letzter übrig.\n\nLinks: laufen\nRechts tippen: Bombe legen\n\n"
                 + "In Kisten stecken Verbesserungen: mehr Bomben, Reichweite und Tempo, Schild, Fernzünder, Wandläufer, Platztausch, Kick und Verwirrung.\n\nWer ausscheidet, spukt als Geist weiter und kann Bomben kicken.");
         help.setPadding(0, px(8), px(24), 0);
         one.addView(help);
@@ -99,6 +99,14 @@ final class Lobby {
             a.startPressed();
         });
         two.addView(start, margins(18));
+        Button controls = button(a, 0xFF2B3640, TEXT);
+        controls.setTextSize(15);
+        showControls(controls);
+        controls.setOnClickListener(v -> {
+            Net.setPad(a, !Net.pad(a));
+            showControls(controls);
+        });
+        two.addView(controls, margins(8));
         hint = label(a, 14, DIM);
         two.addView(hint, margins(12));
         allow = button(a, 0xFF2B3640, TEXT);
@@ -161,6 +169,10 @@ final class Lobby {
         b.setPadding(0, 0, 0, 0);
         b.setFocusable(false); // Pfeiltasten gehoeren der Figur
         return b;
+    }
+
+    private void showControls(Button b) {
+        b.setText(Net.pad(activity) ? "Steuerung: Steuerkreuz" : "Steuerung: Joystick");
     }
 
     private static void set(TextView t, String s) { if (!s.contentEquals(t.getText())) t.setText(s); }

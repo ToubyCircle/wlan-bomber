@@ -158,7 +158,7 @@ public class SessionTest {
         run(8);
         int game = phones.get(1).world().game, tick = phones.get(1).world().tick;
         phones.get(0).on = false;
-        run(8);
+        run(12);
         assertEquals(game, phones.get(2).world().game);
         assertTrue(phones.get(2).world().tick > tick + 20);
         int x = phones.get(2).me().y;
@@ -251,6 +251,8 @@ public class SessionTest {
             shift(phones.get(1), 1.5, 75, "danach " + ms);
         }
         assertEquals(1, phones.get(1).world().epoch);
+        assertTrue(phones.get(1).mesh.calm);
+        assertTrue(phones.get(1).session.outages(), phones.get(1).session.outages().contains("N0 "));
     }
 
     @Test public void deadWifiFallsBackToBluetoothWithoutSplit() {
@@ -271,8 +273,9 @@ public class SessionTest {
         phones.get(0).session.start();
         run(6);
         cut.add("0-1");
-        run(2);
+        run(3);
         assertEquals(1, phones.get(0).world().waiting);
+        assertTrue("sucht neu", !phones.get(0).mesh.calm && !phones.get(1).mesh.calm);
         assertTrue(phones.get(1).session.view.stalled);
         for (int i = 0; i < 200; i++) {
             run(0.1);
@@ -294,7 +297,7 @@ public class SessionTest {
         phones.get(0).session.start();
         run(6);
         for (String s : new String[] {"0-2", "0-3", "1-2", "1-3"}) cut.add(s);
-        run(9.8);
+        run(13);
         assertTrue(phones.get(0).world().waiting < 0);
         assertEquals(2, phones.get(0).world().alive());
         run(3);

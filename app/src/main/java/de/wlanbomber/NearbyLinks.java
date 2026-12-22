@@ -32,11 +32,9 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -53,7 +51,7 @@ final class NearbyLinks {
 
     private final class Link extends BundledLink {
         final String endpoint;
-        private final Set<Long> underway = new HashSet<>();
+        private final Map<Long, Long> underway = new HashMap<>();
 
         Link(String endpoint) {
             super(mesh);
@@ -61,11 +59,14 @@ final class NearbyLinks {
         }
 
         synchronized void flush() {
+            // Bleibt eine Rueckmeldung aus, darf das den Weg nicht fuer immer sperren
+            long now = SystemClock.elapsedRealtime();
+            underway.values().removeIf(since -> now - since > 1500);
             if (underway.size() >= 2) return;
             byte[] b = take();
             if (b == null) return;
             Payload p = Payload.fromBytes(b);
-            underway.add(p.getId());
+            underway.put(p.getId(), now);
             client.sendPayload(endpoint, p).addOnFailureListener(e -> done(p.getId()));
         }
 
@@ -128,7 +129,7 @@ final class NearbyLinks {
 
     /** Haelt Sichtbarkeit und Suche am Laufen und verbindet sich mit gefundenen Geraeten; wiederholt sich selbst. */
     private void maintain() {
-        handler.postDelayed(this::maintain, 3000);
+        handler.postDelayed(this::maintain, mesh.playing && !mesh.calm ? 1000 : 3000);
         long now = SystemClock.elapsedRealtime();
         pending.values().removeIf(p -> now - p.since > 25_000); // haengende Versuche nicht ewig mitzaehlen
         hint = !bluetoothOn() ? "Schalte Bluetooth ein, damit sich die Geräte auch ohne WLAN finden."
@@ -136,7 +137,7 @@ final class NearbyLinks {
         try {
             if (!advertising && now >= retryAt) advertise();
             // Waehrend eines Verbindungsaufbaus pausiert die Suche, sonst scheitert er oft
-            boolean search = !mesh.playing && pending.isEmpty() && connected.size() < WANTED && (connected.isEmpty() || now / 1000 % 60 < 20);
+            boolean search = !mesh.calm && pending.isEmpty() && connected.size() < WANTED && (connected.isEmpty() || now / 1000 % 60 < 20);
             if (search && !discovering && now >= retryAt) discover();
             else if (!search && discovering) stopDiscovery();
             connectNext(now);
@@ -179,13 +180,13 @@ final class NearbyLinks {
     }
 
     private void connectNext(long now) {
-        if (mesh.playing || !pending.isEmpty() || connected.size() >= WANTED) return;
+        if (mesh.calm || !pending.isEmpty() || connected.size() >= WANTED) return;
         for (Map.Entry<String, Found> f : found.entrySet()) {
             Found d = f.getValue();
             String endpoint = f.getKey();
             if (now < d.retryAt || connected.containsValue(d.node) || mesh.hasFastLink(d.node)) continue;
-            // Nur eine Seite fragt an, sonst kollidieren die Anfragen; die andere hilft nach 15 s aus
-            if (mesh.id > d.node && now - d.since < 15_000) continue;
+            // Nur eine Seite fragt an, sonst kollidieren die Anfragen; die andere hilft spaeter aus
+            if (mesh.id > d.node && now - d.since < (mesh.playing ? 6000 : 15_000)) continue;
             d.retryAt = now + 6000 + (mesh.id & 0xFFF);
             pending.put(endpoint, new Attempt(d.node));
             stopDiscovery();

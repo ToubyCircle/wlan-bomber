@@ -66,7 +66,7 @@ final class Net {
     private final Map<InetAddress, UdpLink> udpLinks = new ConcurrentHashMap<>();
     private final ConnectivityManager connectivity;
     private final WifiManager.MulticastLock multicastLock;
-    private final WifiManager.WifiLock wifiLock;
+    private final List<WifiManager.WifiLock> wifiLocks = new ArrayList<>();
     private final List<Thread> threads = new ArrayList<>();
     private final Object bell = new Object();
     private boolean rung;
@@ -104,11 +104,16 @@ final class Net {
         connectivity = context.getSystemService(ConnectivityManager.class);
         WifiManager wm = context.getSystemService(WifiManager.class);
         multicastLock = wm.createMulticastLock("wlanbomber");
-        wifiLock = wm.createWifiLock(Build.VERSION.SDK_INT >= 29 ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY
-                : WifiManager.WIFI_MODE_FULL_HIGH_PERF, "wlanbomber:spiel");
+        // Beide: Nicht jedes Handy unterstuetzt die niedrige Verzoegerung, Stromsparen im WLAN soll aber immer aus sein
+        wifiLocks.add(wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "wlanbomber:spiel"));
+        if (Build.VERSION.SDK_INT >= 29) wifiLocks.add(wm.createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "wlanbomber:schnell"));
     }
 
     private static SharedPreferences settings(Context c) { return c.getSharedPreferences("spiel", Context.MODE_PRIVATE); }
+
+    /** Festes Steuerkreuz (Vorgabe) oder freier Knueppel? */
+    static boolean pad(Context c) { return settings(c).getBoolean("kreuz", true); }
+    static void setPad(Context c, boolean pad) { settings(c).edit().putBoolean("kreuz", pad).apply(); }
 
     /** Der eingetragene Name, sonst der des Geraets. */
     private static String savedName(Context c) {
@@ -128,7 +133,7 @@ final class Net {
     void start() {
         running = true;
         multicastLock.acquire();
-        wifiLock.acquire();
+        for (WifiManager.WifiLock l : wifiLocks) l.acquire();
         connectivity.registerNetworkCallback(new NetworkRequest.Builder()
                 .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
                 .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(), networkCallback);
@@ -144,7 +149,7 @@ final class Net {
         connectivity.unregisterNetworkCallback(networkCallback);
         for (Thread t : threads) t.interrupt();
         multicastLock.release();
-        wifiLock.release();
+        for (WifiManager.WifiLock l : wifiLocks) l.release();
     }
 
     private void launch(Runnable r, String threadName) {
@@ -157,7 +162,7 @@ final class Net {
     void openLinks() {
         closeLinks();
         nearby = new NearbyLinks(context, mesh);
-        if (Direct.supported(context)) direct = new Direct(context, mesh);
+        if (Direct.supported(context)) direct = new Direct(context, mesh, () -> mesh.allReachedBy(l -> kind(l).equals("WLAN")));
     }
 
     private void closeLinks() {
@@ -171,6 +176,13 @@ final class Net {
     String hint() {
         NearbyLinks n = nearby;
         return n == null ? null : n.hint();
+    }
+
+    /** WLAN steht auch fuer einen Hotspot. */
+    private String kind(Mesh.Link l) {
+        if (!(l instanceof UdpLink)) return "Bluetooth";
+        for (Subnet s : subnets) if (s.contains(((UdpLink) l).to)) return s.name.startsWith("p2p") ? "Wi-Fi Direct" : "WLAN";
+        return "altes Netz";
     }
 
     /** Wie ein Geraet erreicht wird. */
@@ -338,6 +350,8 @@ final class Net {
         for (Subnet s : subnets) b.append("Netz ").append(s.name).append(": ").append(s.text).append('\n');
         b.append("Gesendet ").append(sent).append(", empfangen WLAN ").append(wifiIn).append(", direkt ").append(localIn)
                 .append("\nLetzter Fehler: ").append(lastError).append('\n');
+        for (Mesh.Node m : mesh.all()) b.append(m.name).append(": ").append(mesh.ways(m, this::kind)).append('\n');
+        b.append("Aussetzer im Spiel: ").append(session.outages()).append('\n');
         NearbyLinks n = nearby;
         Direct d = direct;
         b.append("Wi-Fi Direct: ").append(d == null ? "nicht unterstützt" : d.diagnosis()).append('\n');
