@@ -60,14 +60,11 @@ final class Lobby {
         one.addView(help);
         Button guide = button(a, 0xFF2B3640, ACCENT);
         guide.setTextSize(15);
-        guide.setText("So geht’s: Erklärung mit Bildern");
+        guide.setText("So geht’s");
         guide.setOnClickListener(v -> {
             finishTyping();
             Guide.show(a, Net.kind(a));
         });
-        LinearLayout.LayoutParams first = margins(12);
-        first.rightMargin = px(24);
-        one.addView(guide, first);
         Button controls = button(a, 0xFF2B3640, TEXT);
         controls.setTextSize(15);
         showControls(controls);
@@ -75,7 +72,7 @@ final class Lobby {
             finishTyping();
             ControlsDialog.show(a, () -> showControls(controls));
         });
-        LinearLayout.LayoutParams wide = margins(8);
+        LinearLayout.LayoutParams wide = margins(12);
         wide.rightMargin = px(24);
         one.addView(controls, wide);
         Button diagnosis = button(a, 0xFF2B3640, TEXT);
@@ -84,7 +81,13 @@ final class Lobby {
         diagnosis.setOnClickListener(v -> a.showDiagnosis());
         LinearLayout.LayoutParams below = margins(8);
         below.rightMargin = px(24);
-        one.addView(diagnosis, below);
+        LinearLayout pair = new LinearLayout(a);
+        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, -2, 1);
+        pair.addView(guide, half);
+        LinearLayout.LayoutParams other = new LinearLayout.LayoutParams(0, -2, 1);
+        other.leftMargin = px(8);
+        pair.addView(diagnosis, other);
+        one.addView(pair, below);
 
         TextView caption = label(a, 14, DIM);
         caption.setText("Dein Name");
