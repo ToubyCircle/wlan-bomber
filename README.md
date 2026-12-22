@@ -25,6 +25,8 @@ Wer als Letzter übrig ist, gewinnt die Runde. Ausgeschiedene spuken bis zum Run
 
 ## Verbindung
 
+Reißt die Verbindung ab oder wechselt jemand kurz die App, pausiert das Spiel, bis alle wieder da sind. Ab drei Spielern geht es auf Wunsch mit „Ohne … weiter“ ohne den Fehlenden weiter.
+
 Übernommen aus WLAN-Funk: gemeinsames WLAN oder Hotspot, Wi-Fi Direct und Bluetooth (Google Nearby) gleichzeitig, jedes Gerät ist Relais. Während einer Partie ruht die Suche, damit nichts stockt; fehlt jemand länger als 2,5 Sekunden, wird sofort neu gesucht. Sind alle im selben WLAN oder Hotspot, bleibt Wi-Fi Direct aus, weil es das WLAN bremst.
 
 - Am flüssigsten läuft es im selben WLAN oder über einen Hotspot, über Bluetooth reagieren die Mitspieler etwas später.
@@ -35,7 +37,7 @@ Wer als Letzter übrig ist, gewinnt die Runde. Ausgeschiedene spuken bis zum Run
 ## Technik
 
 - `World.java`: Spielregeln, 30 Schritte pro Sekunde, nur ganze Zahlen
-- `Session.java`: Ein Gerät führt das Spiel und schickt jedes Mal den ganzen Stand, die anderen ihre Eingaben. Die eigene Figur läuft ohne Wartezeit und wird abgeglichen. Ist ein Mitspieler nicht zu hören, wartet das Spiel bis zu 10 Sekunden. Fällt das führende Gerät aus, übernimmt ein anderes, aber nur, wenn es die Mehrheit erreicht; so gibt es nie zwei Spiele und zwei Sieger.
+- `Session.java`: Ein Gerät führt das Spiel und schickt jedes Mal den ganzen Stand, die anderen ihre Eingaben. Die eigene Figur läuft ohne Wartezeit und wird abgeglichen. Ist ein Mitspieler nicht zu hören, pausiert das Spiel, bis alle wieder da sind. Wer die App neu öffnet, bekommt seine Figur anhand des Namens zurück. Fällt das führende Gerät aus, übernimmt ein anderes, aber nur, wenn es die Mehrheit erreicht; so gibt es nie zwei Spiele und zwei Sieger.
 - `Mesh.java`, `Net.java`, `Direct.java`, `NearbyLinks.java`: Verbindung, UDP-Port 47475
 - `GameView.java`: Zeichnen, Steuerung, Klänge
 - Jeder Push auf `main` prüft den Code, baut die APK und lässt zwei Emulatoren gegeneinander spielen (`ci/`). Nur wenn alles besteht, erscheint sie unter **Releases**.

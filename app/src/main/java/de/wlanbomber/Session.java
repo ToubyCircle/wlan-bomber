@@ -20,9 +20,9 @@ import java.util.function.LongSupplier;
  */
 final class Session {
     private static final int WISH_TIME = 10_000;
-    /** Ohne Nachricht: nach FREEZE steht die eigene Figur, nach SILENT wartet das Spiel, nach GIVE_UP geht es ohne weiter. */
-    private static final int FREEZE = 500, SILENT = 1500, TAKEOVER = 3000, GIVE_UP = 10_000, OVER = 14_000,
-            SEARCH = 2500, MAX_PENDING = 40;
+    /** Ohne Nachricht: nach FREEZE steht die eigene Figur, nach SILENT pausiert das Spiel, bis alle zurueck sind. */
+    private static final int FREEZE = 500, SILENT = 1500, TAKEOVER = 3000, SEARCH = 2500,
+            OVER = 180_000, HOLD = 2 * World.RATE, MAX_PENDING = 40;
 
     /** Was gerade zu sehen ist; wird nach der Veroeffentlichung nicht mehr geaendert. */
     static final class View {
@@ -30,7 +30,12 @@ final class Session {
         final int slot;      // eigene Figur oder -1 beim Zuschauen
         final String[] names;
         final boolean stalled; // vom fuehrenden Geraet kommt gerade nichts
-        View(World world, int slot, String[] names, boolean stalled) {
+        final String absent;   // auf wen gewartet wird, sonst null
+        final boolean canGoOn; // sind genug da, um ohne ihn weiterzuspielen?
+        View(World world, int slot, String[] names, boolean stalled) { this(world, slot, names, stalled, null, false); }
+        View(World world, int slot, String[] names, boolean stalled, String absent, boolean canGoOn) {
+            this.absent = absent;
+            this.canGoOn = canGoOn;
             this.stalled = stalled;
             this.world = world;
             this.slot = slot;
@@ -57,7 +62,7 @@ final class Session {
     private final Random random;
     /** Empfangen wird in anderen Threads; verarbeitet wird alles in step(). */
     private final Queue<Message> inbox = new ConcurrentLinkedQueue<>();
-    private volatile boolean joined = true, drop, detonate;
+    private volatile boolean joined = true, drop, detonate, goOn;
     private volatile int direction, tapped;
     private volatile long wished = Long.MIN_VALUE / 2;
 
@@ -66,7 +71,7 @@ final class Session {
     private final List<Long> outageTimes = new ArrayList<>();
     private World world;
     private int host;
-    private long heard, waitingSince;
+    private long heard, waitingSince, leaderlessSince;
     private boolean stalled;
     private int seq;
     private final Deque<int[]> pending = new ArrayDeque<>();
@@ -103,6 +108,9 @@ final class Session {
         wished = clock.getAsLong();
     }
 
+    /** Nicht laenger auf Fehlende warten. */
+    void goOn() { goOn = true; }
+
     void setJoined(boolean j) { joined = j; }
 
     boolean isJoined() { return joined; }
@@ -134,7 +142,8 @@ final class Session {
         publish();
         mesh.playing = world != null;
         mesh.calm = watch(now);
-        boolean wish = joined && now - wished < WISH_TIME;
+        // Im Spiel bedeutet derselbe Wunsch: ohne die Fehlenden weiter
+        boolean wish = joined && (now - wished < WISH_TIME || world != null && goOn);
         return mesh.setStatus((joined ? Mesh.JOINED : 0) | (wish ? Mesh.WISH : 0), world == null ? 0 : world.game);
     }
 
@@ -147,7 +156,7 @@ final class Session {
         boolean calm = true;
         for (World.Player p : world.players) {
             if (p == null || p.id == mesh.id) continue;
-            long silence = gone(p.id) ? 0 : mesh.silence(p.id);
+            long silence = p.left || gone(p.id) ? 0 : mesh.silence(p.id);
             Long since = gaps.get(p.id);
             if (silence > FREEZE && since == null) gaps.put(p.id, now - Math.min(silence, 60_000));
             else if (silence <= FREEZE && since != null) {
@@ -188,6 +197,8 @@ final class Session {
         List<Integer> ready = candidates(0);
         // Nur das Geraet mit der kleinsten Kennung legt los, sonst entstuenden zwei Spiele
         if (!joined || ready.size() < 2 || ready.get(0) != mesh.id) return;
+        // Laeuft schon eines, kommt gleich dessen Stand an
+        for (Mesh.Node n : mesh.all()) if (n.joined() && n.game != 0) return;
         boolean wish = now - wished < WISH_TIME;
         for (Mesh.Node n : mesh.all()) wish |= n.joined() && n.wishes();
         if (!wish) return;
@@ -219,7 +230,10 @@ final class Session {
     private void nextRound() {
         List<Integer> ready = candidates(world.game);
         for (int s = 0; s < World.SLOTS; s++)
-            if (world.players[s] != null && !ready.remove((Integer) world.players[s].id)) world.players[s] = null;
+            if (world.players[s] != null && !ready.remove((Integer) world.players[s].id)) {
+                // Wer nur gerade nicht zu hoeren ist, behaelt den Platz; auf ihn wird gewartet
+                if (world.players[s].left || gone(world.players[s].id)) world.players[s] = null;
+            }
         for (int s = 0; s < World.SLOTS && !ready.isEmpty(); s++)
             if (world.players[s] == null) {
                 world.players[s] = new World.Player();
@@ -251,11 +265,26 @@ final class Session {
     private boolean mayContinue(boolean leading) {
         int all = 0, here = 0;
         for (World.Player p : world.players)
-            if (p != null && !gone(p.id)) {
+            if (p != null && !p.left && !gone(p.id)) {
                 all++;
-                if (!silent(p.id)) here++;
+                if (!silent(p.id) || returned(p) != null) here++;
             }
         return here * 2 > all || leading && here * 2 == all;
+    }
+
+    /** Wer die App neu geoeffnet hat, traegt eine neue Kennung; am Namen ist er zu erkennen. */
+    private Mesh.Node returned(World.Player p) {
+        String name = names[world.slotOf(p.id)];
+        for (Mesh.Node n : mesh.all())
+            if (n.name.equals(name) && n.joined() && (n.game == 0 || n.game == world.game) && !silent(n.id) && world.slotOf(n.id) < 0) return n;
+        return null;
+    }
+
+    /** Wie viele Mitspieler sind gerade da? */
+    private int here() {
+        int here = 0;
+        for (World.Player p : world.players) if (p != null && !p.left && !gone(p.id) && !silent(p.id)) here++;
+        return here;
     }
 
     private void end(String why) {
@@ -299,31 +328,50 @@ final class Session {
         mesh.broadcast(Packet.STATE, world.encode());
     }
 
-    /** Haelt das Spiel an, solange ein lebender Mitspieler nicht zu hoeren ist. */
+    /** Haelt das Spiel an, bis alle wieder da sind, und laesst es dann nach kurzem Vorlauf weitergehen. */
     private boolean waits(long now) {
         world.waiting = -1;
-        if (world.phase == World.PLAY)
+        if (world.phase != World.END)
             for (int s = 0; s < World.SLOTS; s++) {
                 World.Player p = world.players[s];
-                if (p != null && p.alive && !gone(p.id) && silent(p.id)) world.waiting = s;
+                if (p == null || p.left || gone(p.id) || !silent(p.id)) continue;
+                Mesh.Node back = returned(p);
+                if (back == null) {
+                    world.waiting = s;
+                    continue;
+                }
+                p.id = back.id;
+                p.ack = queued[s] = 0;
+                queues[s].clear();
             }
         if (world.waiting < 0) {
+            if (waitingSince != Long.MAX_VALUE && now - waitingSince > 2000) world.hold = HOLD;
             waitingSince = Long.MAX_VALUE;
-            return false;
+            goOn = false;
+            if (world.hold == 0) return false;
+            world.hold--;
+            world.tick++;
+            return true;
         }
-        if (waitingSince == Long.MAX_VALUE) waitingSince = now;
+        world.hold = 0;
         world.tick++; // damit die anderen den Stand als neu erkennen
-        if (now - waitingSince < GIVE_UP) return true;
-        int here = 0;
-        for (World.Player p : world.players) if (p != null && !gone(p.id) && !silent(p.id)) here++;
-        if (here < 2 || !mayContinue(true)) {
+        if (waitingSince == Long.MAX_VALUE) waitingSince = now;
+        if (now - waitingSince > OVER) {
             end("Verbindung verloren. Die Runde zählt nicht.");
             return true;
         }
-        for (World.Player p : world.players) if (p != null && p.alive && silent(p.id)) world.die(p);
-        world.waiting = -1;
-        waitingSince = Long.MAX_VALUE;
-        return false;
+        boolean wish = goOn;
+        for (World.Player p : world.players) {
+            Mesh.Node n = p == null || p.left || silent(p.id) ? null : mesh.find(p.id);
+            wish |= n != null && n.wishes();
+        }
+        if (!wish || now - waitingSince < 1500 || here() < 2 || !mayContinue(true)) return true;
+        for (World.Player p : world.players)
+            if (p != null && !p.left && silent(p.id)) {
+                world.die(p);
+                p.left = true;
+            }
+        return true;
     }
 
     private void inputs(int origin, byte[] payload) {
@@ -345,8 +393,11 @@ final class Session {
         World w = World.decode(payload);
         if (w == null || w.game == 0) return;
         if (world != null) {
-            if (w.game != world.game || w.epoch < world.epoch) return;
-            if (w.epoch == world.epoch && (origin > host || origin == host && w.tick <= world.tick)) return;
+            // Zwei gleichzeitig gestartete Spiele: alle einigen sich auf eines, solange noch nichts passiert ist
+            boolean merge = w.game < world.game && w.round == 1 && world.round == 1
+                    && w.phase == World.COUNTDOWN && world.phase == World.COUNTDOWN;
+            if (w.game != world.game && !merge || !merge && w.epoch < world.epoch) return;
+            if (!merge && w.epoch == world.epoch && (origin > host || origin == host && w.tick <= world.tick)) return;
         }
         world = w;
         host = origin;
@@ -367,8 +418,14 @@ final class Session {
             if (p != null && p.id != host && !gone(p.id) && !silent(p.id)) before++;
         }
         long quiet = now - heard;
+        if (world.waiting < 0) goOn = false;
         stalled = quiet > FREEZE;
-        if (slot >= 0 && quiet > (gone(host) ? 300 : TAKEOVER) + before * 1000L && mayContinue(false)) {
+        // Kehrt die Verbindung zurueck, ist vielleicht erst ein anderer zu hoeren und das fuehrende Geraet gleich danach:
+        // nur uebernehmen, wenn dieses eine Weile durchgehend fehlt, obwohl die Mehrheit da ist
+        Mesh.Node leader = mesh.find(host);
+        boolean leaderless = gone(host) || silent(host) || leader != null && leader.game == 0;
+        if (quiet <= SILENT && !gone(host) || !leaderless || !mayContinue(false)) leaderlessSince = now;
+        if (slot >= 0 && quiet > (gone(host) ? 300 : TAKEOVER) && now - leaderlessSince > (gone(host) ? 0 : 1200) + before * 1000L) {
             takeOver();
             waitingSince = heard; // so lange fehlt das bisher fuehrende Geraet schon
             lead(input, now);
@@ -380,7 +437,7 @@ final class Session {
         }
         if (slot < 0 || world.phase != World.PLAY || world.players[slot].left) pending.clear();
         // Ohne Verbindung stehen bleiben: Alles, was man jetzt liefe, muesste nachher zurueckgenommen werden
-        else if (!stalled && world.waiting < 0 && pending.size() < MAX_PENDING) pending.add(new int[] {++seq, input});
+        else if (!stalled && world.waiting < 0 && world.hold == 0 && pending.size() < MAX_PENDING) pending.add(new int[] {++seq, input});
         // Auch ohne Eingaben senden, damit das fuehrende Geraet weiss, dass dieses noch da ist
         ByteBuffer b = ByteBuffer.allocate(8 + pending.size()).putInt(world.game).putInt(seq);
         for (int[] i : pending) b.put((byte) i[1]);
@@ -407,6 +464,10 @@ final class Session {
             if (p.id == mesh.id) names[s] = mesh.name;
             else if (n != null) names[s] = n.name;
         }
-        view = new View(w, slot, names.clone(), stalled);
+        long quiet = host == mesh.id ? 0 : clock.getAsLong() - heard;
+        int missing = quiet > SILENT ? w.slotOf(host) : w.waiting;
+        String absent = missing < 0 || missing == slot ? quiet > SILENT || missing >= 0 ? "Verbindung" : null
+                : names[missing] == null ? "Mitspieler" : names[missing];
+        view = new View(w, slot, names.clone(), stalled, absent, absent != null && slot >= 0 && quiet <= SILENT && here() > 1);
     }
 }

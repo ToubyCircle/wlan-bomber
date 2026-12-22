@@ -53,6 +53,8 @@ final class World {
     int game, epoch, tick, round, phase, timer, closed, winner = DRAW, ending;
     /** Auf diesen Mitspieler wird gerade gewartet, sonst -1. */
     int waiting = -1;
+    /** Schritte, bis es nach einer Pause weitergeht. */
+    int hold;
     final Player[] players = new Player[SLOTS];
     byte[] cells = new byte[W * H], fire = new byte[W * H];
     List<Bomb> bombs = new ArrayList<>();
@@ -80,6 +82,7 @@ final class World {
         closed = ending = 0;
         winner = DRAW;
         waiting = -1;
+        hold = 0;
         bombs.clear();
         fire = new byte[W * H];
         for (int y = 0; y < H; y++)
@@ -386,9 +389,9 @@ final class World {
     byte[] encode() {
         int burning = 0;
         for (byte f : fire) if (f > 0) burning++;
-        ByteBuffer b = ByteBuffer.allocate(25 + SLOTS * 26 + (cells.length + 1) / 2 + 1 + burning * 2 + 1 + bombs.size() * 6);
+        ByteBuffer b = ByteBuffer.allocate(26 + SLOTS * 26 + (cells.length + 1) / 2 + 1 + burning * 2 + 1 + bombs.size() * 6);
         b.putInt(game).putInt(epoch).putInt(tick).putShort((short) round).put((byte) phase).putShort((short) timer)
-                .put((byte) closed).put((byte) winner).put((byte) ending).put((byte) waiting);
+                .put((byte) closed).put((byte) winner).put((byte) ending).put((byte) waiting).put((byte) hold);
         for (Player p : players) {
             b.put((byte) (p == null ? 0 : 1 | (p.alive ? 2 : 0) | (p.shield ? 4 : 0) | (p.kick ? 8 : 0) | (p.left ? 16 : 0)));
             if (p != null) b.putInt(p.id).putShort((short) p.x).putShort((short) p.y).put((byte) p.dir).put((byte) p.bombs)
@@ -421,6 +424,7 @@ final class World {
             w.winner = b.get();
             w.ending = b.get();
             w.waiting = b.get();
+            w.hold = b.get();
             for (int s = 0; s < SLOTS; s++) {
                 int flags = b.get();
                 if ((flags & 1) == 0) continue;

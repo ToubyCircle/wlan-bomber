@@ -70,7 +70,7 @@ final class Net {
     private final List<Thread> threads = new ArrayList<>();
     private final Object bell = new Object();
     private boolean rung;
-    private volatile boolean running;
+    private volatile boolean running, goodbye;
     private volatile NearbyLinks nearby;
     private volatile Direct direct;
     private volatile Network wifi;
@@ -143,7 +143,9 @@ final class Net {
         launch(this::gameLoop, "spiel");
     }
 
-    void stop() {
+    /** goodbye: abmelden, damit niemand wartet. */
+    void stop(boolean goodbye) {
+        this.goodbye = goodbye;
         closeLinks();
         running = false;
         connectivity.unregisterNetworkCallback(networkCallback);
@@ -278,7 +280,7 @@ final class Net {
                 rung = false;
             }
         }
-        for (int i = 0; i < 3; i++) { // einzelne Pakete gehen verloren
+        for (int i = 0; i < 3 && goodbye; i++) { // einzelne Pakete gehen verloren
             mesh.bye(announceLinks());
             pause(30);
         }

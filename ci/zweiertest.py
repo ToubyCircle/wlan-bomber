@@ -101,7 +101,17 @@ ben_name = 'Benjamin'
 check(anna.shows('Benjamin (WLAN', 15), 'Neuer Name kommt beim anderen an')
 ben.tap('Spiel starten')
 check(anna.shows('Runde 1', 20), 'Zweite Partie')
+time.sleep(5)
+anna.shell('input', 'keyevent', 'KEYCODE_HOME')
+check(ben.shows('Pause, warte auf Anna', 20), 'Spiel pausiert, wenn jemand fehlt')
+ben.photo('pause')
+time.sleep(5)
+anna.start()
+back = anna.shows('Runde 1', 30) and ben.shows('Runde 1', 10)
+check(back and 'warte auf' not in ben.text() and 'du schaust zu' not in anna.text(), 'Danach spielen beide weiter')
 anna.shell('am', 'force-stop', APP)
+check(ben.shows('warte auf Anna', 20), 'Pause auch nach Absturz')
+ben.tap('Menü'); ben.tap('ZUM MENÜ')
 check(ben.shows('Suche Mitspieler', 60), 'Allein geht es zurueck zur Uebersicht')
 for phone in (anna, ben):
     for line in phone.shell('cmd', 'wifi', 'list-networks').splitlines():

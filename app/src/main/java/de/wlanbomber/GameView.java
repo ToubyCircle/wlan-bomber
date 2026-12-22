@@ -604,8 +604,13 @@ final class GameView extends View {
     private void drawMessage(Canvas c, Session.View v) {
         World w = v.world;
         String big = null, small = null;
-        if (v.stalled) small = "Verbindung unterbrochen …";
-        else if (w.waiting >= 0) small = w.waiting == v.slot ? "Verbindung unterbrochen …" : "Warte auf " + (v.names[w.waiting] == null ? "Mitspieler" : v.names[w.waiting]) + " …";
+        if (v.absent != null) {
+            big = "Pause";
+            small = "Warte auf " + v.absent + " …" + (v.canGoOn ? "" : " Beenden über „Menü“.");
+        } else if (w.hold > 0) {
+            big = String.valueOf((w.hold + World.RATE - 1) / World.RATE);
+            small = "Alle wieder da, gleich geht es weiter";
+        }
         else if (w.phase == World.COUNTDOWN) {
             big = String.valueOf((w.timer + World.RATE - 1) / World.RATE);
             small = "Runde " + w.round;
@@ -643,7 +648,7 @@ final class GameView extends View {
         World w = v.world;
         Session.View old = before;
         before = v;
-        String d = "Runde " + w.round + ", " + (w.phase == World.COUNTDOWN ? "gleich geht es los" : w.phase == World.END ? result(v)
+        String d = "Runde " + w.round + ", " + (v.absent != null ? "Pause, warte auf " + v.absent + ", " : "") + (w.phase == World.COUNTDOWN ? "gleich geht es los" : w.phase == World.END ? result(v)
                 : w.alive() + " übrig") + (v.slot < 0 ? ", du schaust zu" : w.players[v.slot].alive ? ", du lebst" : ", du spukst");
         if (!d.equals(described)) setContentDescription(described = d);
         if (old == null || old.world.game != w.game || old.world.round != w.round) return;

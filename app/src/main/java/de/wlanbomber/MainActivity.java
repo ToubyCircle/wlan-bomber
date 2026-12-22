@@ -23,7 +23,7 @@ public final class MainActivity extends Activity {
     private FrameLayout root;
     private Lobby lobby;
     private GameView game;
-    private Button menu;
+    private Button menu, goOn;
     private Sounds sounds;
     private Net net;
     private boolean asked, permitted;
@@ -41,6 +41,10 @@ public final class MainActivity extends Activity {
                 lobby.view.setVisibility(playing ? View.GONE : View.VISIBLE);
                 if (playing) game.requestFocus();
             }
+            Session.View v = net.session.view;
+            boolean offer = v != null && v.canGoOn;
+            if (offer) goOn.setText("Ohne " + v.absent + " weiter");
+            goOn.setVisibility(offer ? View.VISIBLE : View.GONE);
             if (!playing) lobby.update(net, permitted);
         }
     };
@@ -83,6 +87,13 @@ public final class MainActivity extends Activity {
         p.topMargin = Math.round(8 * dp);
         p.leftMargin = Math.round(8 * dp);
         root.addView(menu, p);
+        goOn = lobby.menuButton();
+        goOn.setVisibility(View.GONE);
+        goOn.setOnClickListener(v -> net.session.goOn());
+        goOn.setPadding(Math.round(20 * dp), 0, Math.round(20 * dp), 0);
+        FrameLayout.LayoutParams q = new FrameLayout.LayoutParams(-2, Math.round(48 * dp), Gravity.CENTER);
+        q.topMargin = Math.round(80 * dp);
+        root.addView(goOn, q);
         root.setOnApplyWindowInsetsListener((v, insets) -> { // neben die Kameraaussparung
             int cutout = Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null ? insets.getDisplayCutout().getSafeInsetLeft() : 0;
             p.leftMargin = cutout + Math.round(8 * dp);
@@ -99,13 +110,15 @@ public final class MainActivity extends Activity {
         }
     }
 
-    /** Im Hintergrund wird nicht gespielt; ein anderes Geraet fuehrt das Spiel weiter. */
+    /** Im Hintergrund wird nicht gespielt. */
     @Override protected void onStop() {
         handler.removeCallbacksAndMessages(null);
-        net.stop();
+        // Mitten im Spiel nur kurz weg: Die anderen warten, bis die App wieder offen ist
+        net.stop(isFinishing() || net.session.view == null);
         root.setOnApplyWindowInsetsListener(null);
         root.removeView(game);
         root.removeView(menu);
+        root.removeView(goOn);
         sounds.release();
         super.onStop();
     }

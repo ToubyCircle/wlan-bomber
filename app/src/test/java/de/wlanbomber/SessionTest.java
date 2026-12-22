@@ -18,16 +18,17 @@ import java.util.TreeMap;
 
 /** Mehrere Geraete spielen ueber ein nachgestelltes Netz mit Verzoegerung und Verlusten. */
 public class SessionTest {
-    private final class Phone {
+    private class Phone {
         final int nr;
         final Mesh mesh;
         final Session session;
         boolean on = true;
         Phone(int nr) {
             this.nr = nr;
-            mesh = new Mesh(100 + nr, "N" + nr, () -> now);
+            mesh = new Mesh(id(), "N" + nr, () -> now);
             session = new Session(mesh, () -> now, new Random(nr));
         }
+        int id() { return 100 + nr; }
         World world() { return session.view == null ? null : session.view.world; }
         World.Player me() { return world().players[session.view.slot]; }
     }
@@ -152,28 +153,6 @@ public class SessionTest {
         assertEquals(0, jumps);
     }
 
-    @Test public void otherPlayerTakesOver() {
-        build(3);
-        phones.get(0).session.start();
-        run(8);
-        int game = phones.get(1).world().game, tick = phones.get(1).world().tick;
-        phones.get(0).on = false;
-        run(12);
-        assertEquals(game, phones.get(2).world().game);
-        assertTrue(phones.get(2).world().tick > tick + 20);
-        int x = phones.get(2).me().y;
-        phones.get(2).session.steer(World.DOWN, 0);
-        run(0.5);
-        phones.get(2).session.steer(World.NONE, 0);
-        run(0.5);
-        assertTrue(phones.get(2).me().y > x);
-        assertEquals(phones.get(2).me().y, phones.get(1).world().players[2].y);
-        phones.get(0).on = true; // war nur kurz weg: ordnet sich unter
-        run(3);
-        assertTrue(phones.get(0).world().epoch == 2);
-        assertTrue(Math.abs(phones.get(0).world().tick - phones.get(1).world().tick) < 5);
-    }
-
     @Test public void lastOneReturnsToLobby() {
         build(2);
         phones.get(0).session.start();
@@ -268,43 +247,6 @@ public class SessionTest {
         shift(phones.get(1), 3, 75, "zurueck");
     }
 
-    @Test public void separatedPairNeverHasTwoWinners() {
-        build(2);
-        phones.get(0).session.start();
-        run(6);
-        cut.add("0-1");
-        run(3);
-        assertEquals(1, phones.get(0).world().waiting);
-        assertTrue("sucht neu", !phones.get(0).mesh.calm && !phones.get(1).mesh.calm);
-        assertTrue(phones.get(1).session.view.stalled);
-        for (int i = 0; i < 200; i++) {
-            run(0.1);
-            for (Phone p : phones) if (p.world() != null) assertEquals(World.PLAY, p.world().phase);
-        }
-        for (Phone p : phones) {
-            assertNull(p.world());
-            assertTrue(p.session.notice.contains("Verbindung"));
-        }
-        cut.clear();
-        run(3);
-        phones.get(1).session.start();
-        run(2);
-        assertEquals(phones.get(0).world().game, phones.get(1).world().game);
-    }
-
-    @Test public void onlyOneHalfOfASplitGroupGoesOn() {
-        build(4);
-        phones.get(0).session.start();
-        run(6);
-        for (String s : new String[] {"0-2", "0-3", "1-2", "1-3"}) cut.add(s);
-        run(13);
-        assertTrue(phones.get(0).world().waiting < 0);
-        assertEquals(2, phones.get(0).world().alive());
-        run(3);
-        assertNull(phones.get(2).world());
-        assertNull(phones.get(3).world());
-    }
-
     @Test public void leaderLeavingEndsQuickly() {
         build(2);
         phones.get(1).session.start();
@@ -334,6 +276,122 @@ public class SessionTest {
         assertEquals(p.me().x + "," + p.me().y, phones.get(1).world().players[2].x + "," + phones.get(1).world().players[2].y);
     }
 
+    /** Startet eine Partie und laeuft bis mitten in die erste Runde. */
+    private void play(int n) {
+        build(n);
+        phones.get(0).session.start();
+        run(6);
+    }
+
+    private int timer(int phone) { return phones.get(phone).world().timer; }
+
+    @Test public void pausesUntilEveryoneIsBack() {
+        play(2);
+        cut.add("0-1");
+        run(3);
+        int left = timer(0);
+        assertEquals("N1", phones.get(0).session.view.absent);
+        assertEquals("N0", phones.get(1).session.view.absent);
+        assertTrue("sucht neu", !phones.get(0).mesh.calm && !phones.get(1).mesh.calm);
+        int x = phones.get(1).me().x, y = phones.get(1).me().y;
+        phones.get(1).session.steer(World.LEFT, World.UP);
+        run(60);
+        phones.get(1).session.steer(0, 0);
+        assertEquals(left, timer(0));
+        assertEquals(x + "," + y, phones.get(1).me().x + "," + phones.get(1).me().y);
+        for (Phone p : phones) assertEquals(2, p.world().alive());
+        cut.clear();
+        run(2);
+        assertTrue("Vorlauf", phones.get(1).world().hold > 0);
+        run(4);
+        assertTrue(timer(1) < left - 30);
+        assertNull(phones.get(0).session.view.absent);
+        assertEquals(1, phones.get(1).world().epoch);
+    }
+
+    @Test public void waitsForSpiritsAndBetweenRoundsToo() {
+        play(2);
+        phones.get(1).session.dropBomb();
+        run(3.6);
+        assertEquals(World.END, phones.get(0).world().phase);
+        phones.get(1).on = false;
+        run(12);
+        assertEquals(World.COUNTDOWN, phones.get(0).world().phase);
+        assertEquals("N1", phones.get(0).session.view.absent);
+        phones.get(1).on = true;
+        run(8);
+        assertEquals(World.PLAY, phones.get(1).world().phase);
+        assertEquals(1, phones.get(1).session.view.slot);
+    }
+
+    /** Das Geraet nr wird beendet und die App dort neu geoeffnet: neue Kennung, gleicher Name. */
+    private void reopen(int nr, double after) {
+        phones.get(nr).on = false;
+        run(after);
+        phones.set(nr, new Phone(nr) {
+            @Override int id() { return 500 + nr; }
+        });
+    }
+
+    @Test public void reopenedAppGetsItsFigureBack() {
+        play(2);
+        phones.get(1).session.steer(World.LEFT, 0);
+        run(0.2);
+        phones.get(1).session.steer(0, 0);
+        run(0.3);
+        int x = phones.get(0).world().players[1].x;
+        reopen(1, 5);
+        run(6);
+        assertEquals(1, phones.get(1).session.view.slot);
+        assertEquals(x, phones.get(1).me().x);
+        phones.get(1).session.steer(World.LEFT, World.UP);
+        run(0.3);
+        assertTrue(phones.get(0).world().players[1].x != x || phones.get(0).world().players[1].y != 9 * 256 + 128);
+        assertEquals(1, phones.get(0).world().round);
+    }
+
+    @Test public void reopenedLeaderGetsItsFigureBack() {
+        play(2);
+        reopen(0, 4);
+        run(9);
+        assertEquals(0, phones.get(0).session.view.slot);
+        assertEquals(1, phones.get(0).world().round);
+        assertEquals(2, phones.get(0).world().epoch);
+        assertNull(phones.get(1).session.view.absent);
+        assertEquals(phones.get(0).world().game, phones.get(1).world().game);
+    }
+
+    @Test public void restMayGoOnWithoutTheMissingLeader() {
+        play(3);
+        int left = timer(1);
+        phones.get(0).on = false;
+        run(20);
+        assertTrue("wartet", timer(1) > left - 60 && phones.get(1).world().alive() == 3);
+        assertTrue(phones.get(2).session.view.canGoOn);
+        phones.get(2).session.goOn();
+        run(5);
+        assertEquals(2, phones.get(1).world().alive());
+        assertTrue(timer(2) < left - 60);
+        phones.get(0).on = true; // zu spaet: ordnet sich unter und wartet auf die naechste Runde
+        run(3);
+        assertEquals(phones.get(1).world().epoch, phones.get(0).world().epoch);
+        assertTrue(phones.get(0).me().left);
+    }
+
+    @Test public void splitGroupsNeverPlayApart() {
+        play(4);
+        for (String c : new String[] {"0-2", "0-3", "1-2", "1-3"}) cut.add(c);
+        run(5);
+        for (Phone p : phones) p.session.goOn();
+        run(20);
+        assertEquals("die Haelfte mit dem fuehrenden Geraet darf", 2, phones.get(0).world().alive());
+        assertTrue(phones.get(2).session.view.absent != null && phones.get(3).session.view.absent != null);
+        assertEquals(World.PLAY, phones.get(2).world().phase);
+        cut.clear();
+        run(3);
+        for (Phone p : phones) assertEquals(1, p.world().epoch);
+    }
+
     @Test public void quickTapCounts() {
         build(2);
         phones.get(0).session.start();
@@ -352,7 +410,7 @@ public class SessionTest {
         loss = 0.15;
         build(4);
         phones.get(3).session.start();
-        run(2);
+        run(5);
         bytes = 0;
         int rounds = 0;
         for (int i = 0; i < 3000; i++) {

@@ -54,19 +54,33 @@ final class Lobby {
         title.setText("WLAN-Bomber");
         one.addView(title);
         TextView help = label(a, 15, DIM);
-        help.setText("Spreng dir einen Weg frei und bleib als Letzter übrig.\n\nLinks: laufen\nRechts tippen: Bombe legen\n\n"
-                + "In Kisten stecken Verbesserungen: mehr Bomben, Reichweite und Tempo, Schild, Fernzünder, Wandläufer, Platztausch, Kick und Verwirrung.\n\nWer ausscheidet, spukt als Geist weiter und kann Bomben kicken.");
+        help.setText("Spreng dir einen Weg frei und bleib als Letzter übrig. Links laufen, rechts Bombe legen.\n"
+                + "In Kisten stecken Verbesserungen. Wer ausscheidet, spukt als Geist weiter.");
         help.setPadding(0, px(8), px(24), 0);
         one.addView(help);
-        TextView diagnosis = label(a, 14, DIM);
+        Button controls = button(a, 0xFF2B3640, TEXT);
+        controls.setTextSize(15);
+        showControls(controls);
+        controls.setOnClickListener(v -> {
+            Net.setPad(a, !Net.pad(a));
+            showControls(controls);
+        });
+        LinearLayout.LayoutParams wide = margins(12);
+        wide.rightMargin = px(24);
+        one.addView(controls, wide);
+        Button diagnosis = button(a, 0xFF2B3640, TEXT);
+        diagnosis.setTextSize(15);
         diagnosis.setText("Diagnose");
-        diagnosis.setPadding(0, px(14), px(24), px(14));
         diagnosis.setOnClickListener(v -> a.showDiagnosis());
-        one.addView(diagnosis);
+        LinearLayout.LayoutParams below = margins(8);
+        below.rightMargin = px(24);
+        one.addView(diagnosis, below);
 
         TextView caption = label(a, 14, DIM);
         caption.setText("Dein Name");
-        two.addView(caption);
+        LinearLayout row = new LinearLayout(a);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.addView(caption);
         name = new EditText(a);
         name.setId(View.generateViewId());
         caption.setLabelFor(name.getId());
@@ -89,7 +103,10 @@ final class Lobby {
             finishTyping();
             return true;
         });
-        two.addView(name, margins(0));
+        LinearLayout.LayoutParams rest = new LinearLayout.LayoutParams(0, -2, 1);
+        rest.leftMargin = px(10);
+        row.addView(name, rest);
+        two.addView(row);
         players = label(a, 17, TEXT);
         players.setLineSpacing(0, 1.25f);
         two.addView(players, margins(8));
@@ -99,14 +116,6 @@ final class Lobby {
             a.startPressed();
         });
         two.addView(start, margins(18));
-        Button controls = button(a, 0xFF2B3640, TEXT);
-        controls.setTextSize(15);
-        showControls(controls);
-        controls.setOnClickListener(v -> {
-            Net.setPad(a, !Net.pad(a));
-            showControls(controls);
-        });
-        two.addView(controls, margins(8));
         hint = label(a, 14, DIM);
         two.addView(hint, margins(12));
         allow = button(a, 0xFF2B3640, TEXT);
@@ -151,7 +160,8 @@ final class Lobby {
         b.setAllCaps(false);
         b.setTextSize(17);
         b.setTextColor(textColor);
-        b.setMinHeight(px(54));
+        b.setMinHeight(0);
+        b.setMinimumHeight(px(48));
         b.setStateListAnimator(null);
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(color);
@@ -193,7 +203,7 @@ final class Lobby {
         }
         set(players, s.toString());
         // Wer das Spiel verlassen hat, ist wieder bereit, sobald es vorbei ist
-        if (!session.isJoined() && !running && !nodes.isEmpty()) session.setJoined(true);
+        if (!session.isJoined() && !running) session.setJoined(true);
         int ready = session.ready();
         boolean in = session.isJoined(), can = !in || ready >= 2;
         set(start, !in ? "Wieder mitspielen" : ready >= 2 ? "Spiel starten" : running ? "Spiel läuft, verbinde …" : "Suche Mitspieler …");
