@@ -409,8 +409,18 @@ final class GameView extends View {
             float x = left + shownX[s] / World.UNIT * tile, y = top + shownY[s] / World.UNIT * tile;
             boolean walking = Math.abs(dx) + Math.abs(dy) > 6;
             // Als Geist durchscheinend; kurz vor dem Ende flackert es
-            int layer = p.ghost > 0 ? c.saveLayerAlpha(x - tile, y - tile, x + tile, y + tile, p.ghost < 45 && now / 120 % 2 == 0 ? 220 : 120) : -1;
+            boolean inWall = v.world.cells[p.cell()] >= World.WALL && v.world.cells[p.cell()] <= World.BURNING;
+            boolean faded = p.ghost > 0 && (p.talent != World.PHASER || p.ghost > World.PHASE_TIME || inWall);
+            if (p.talent == World.RUNNER && walking) // Nachbilder
+                for (int i = 2; i > 0; i--) {
+                    float bx = x - World.DX[p.dir] * tile * 0.3f * i, by = y - World.DY[p.dir] * tile * 0.3f * i;
+                    int trail = c.saveLayerAlpha(bx - tile, by - tile, bx + tile, by + tile, 100 - i * 30);
+                    figure(c, s, bx, by, tile * 0.4f, p.dir, 0);
+                    c.restoreToCount(trail);
+                }
+            int layer = faded ? c.saveLayerAlpha(x - tile, y - tile, x + tile, y + tile, p.ghost < 45 && now / 120 % 2 == 0 ? 220 : 120) : -1;
             figure(c, s, x, y, tile * 0.42f, p.dir, walking ? (float) Math.sin(now / 55.0) : 0);
+            outfit(c, p.talent, x, y, tile * 0.42f, p.dir, now);
             if (layer >= 0) c.restoreToCount(layer);
             if (p.confused > 0) write(c, "?", x + (float) Math.sin(now / 150.0) * tile * 0.25f, y - tile * 0.45f, tile * 0.55f, 0xFFFFB454, Paint.Align.CENTER);
             if (p.shield) {
@@ -473,6 +483,56 @@ final class GameView extends View {
             c.drawOval(ex - r * 0.22f, ey - r * 0.29f, ex + r * 0.22f, ey + r * 0.29f, paint);
             paint.setColor(0xFF14181C);
             c.drawCircle(ex + r * look * 0.3f, ey + r * 0.05f, r * 0.13f, paint);
+        }
+    }
+
+    /** Eigene Ausstattung der besonderen Figuren; die Farbe des Spielers bleibt erkennbar. */
+    private void outfit(Canvas c, int talent, float x, float y, float r, int dir, long now) {
+        float look = dir == World.RIGHT ? 0.28f : dir == World.LEFT ? -0.28f : 0;
+        if (talent == World.TINKERER) { // Tueftler: Schutzbrille auf der Stirn, Antenne, Werkzeuggurt
+            stroke(0xFFC08A3E, r * 0.12f);
+            c.drawLine(x, y - r * 0.75f, x, y - r * 1.3f, paint);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(now / 350 % 2 == 0 ? 0xFFFF4B33 : 0xFF7A2A20);
+            c.drawCircle(x, y - r * 1.35f, r * 0.15f, paint);
+            paint.setColor(0xFF6B4A26);
+            c.drawRect(x - r * 0.84f, y - r * 0.62f, x + r * 0.84f, y - r * 0.46f, paint);
+            c.drawRect(x - r * 0.84f, y + r * 0.3f, x + r * 0.84f, y + r * 0.46f, paint);
+            paint.setColor(0xFFE0B458);
+            c.drawRect(x - r * 0.12f + look * r, y + r * 0.27f, x + r * 0.12f + look * r, y + r * 0.49f, paint);
+            for (int e = -1; e <= 1 && dir != World.UP; e += 2) {
+                float ex = x + r * (e * 0.3f + look);
+                paint.setColor(0xFFC08A3E);
+                c.drawCircle(ex, y - r * 0.55f, r * 0.27f, paint);
+                paint.setColor(0xFF7FE0D8);
+                c.drawCircle(ex, y - r * 0.55f, r * 0.18f, paint);
+            }
+        } else if (talent == World.PHASER) { // Schimmerwesen: leuchtender Umriss und kreisende Funken
+            float pulse = 0.5f + 0.5f * (float) Math.sin(now / 220.0);
+            stroke(0x669FF3FF, r * (0.1f + 0.08f * pulse));
+            c.drawRoundRect(x - r * 1.02f, y - r * 0.97f, x + r * 1.02f, y + r * 1.02f, r * 0.85f, r * 0.85f, paint);
+            paint.setStyle(Paint.Style.FILL);
+            for (int i = 0; i < 3; i++) {
+                double a = now / 420.0 + i * Math.PI * 2 / 3;
+                paint.setColor(0xFFDFFBFF);
+                c.drawCircle(x + (float) Math.cos(a) * r * 1.2f, y + (float) Math.sin(a) * r * 1.05f, r * (0.08f + 0.05f * pulse), paint);
+            }
+        } else if (talent == World.RUNNER) { // Laeufer: Stirnband mit flatternden Enden und Turnschuhe
+            paint.setColor(0xFF2FB9A5);
+            c.drawRect(x - r * 0.84f, y - r * 0.6f, x + r * 0.84f, y - r * 0.38f, paint);
+            paint.setColor(0xFFFFFFFF);
+            c.drawRect(x - r * 0.84f, y - r * 0.52f, x + r * 0.84f, y - r * 0.46f, paint);
+            float back = dir == World.RIGHT ? -1 : 1, wave = (float) Math.sin(now / 90.0) * r * 0.12f;
+            stroke(0xFF2FB9A5, r * 0.13f);
+            c.drawLine(x + back * r * 0.8f, y - r * 0.5f, x + back * r * 1.3f, y - r * 0.65f + wave, paint);
+            c.drawLine(x + back * r * 0.8f, y - r * 0.48f, x + back * r * 1.25f, y - r * 0.3f - wave, paint);
+            paint.setStyle(Paint.Style.FILL);
+            for (int e = -1; e <= 1; e += 2) {
+                paint.setColor(0xFF2FB9A5);
+                c.drawOval(x + e * r * 0.42f - r * 0.34f, y + r * 0.68f, x + e * r * 0.42f + r * 0.34f, y + r * 1.08f, paint);
+                paint.setColor(0xFFFFFFFF);
+                c.drawRect(x + e * r * 0.42f - r * 0.3f, y + r * 0.97f, x + e * r * 0.42f + r * 0.3f, y + r * 1.08f, paint);
+            }
         }
     }
 
@@ -541,8 +601,8 @@ final class GameView extends View {
         for (int i = 0; i < 4 && alive; i++) stock(c, i, middle, kinds[i], String.valueOf(values[i]));
         int place = 4;
         if (me.kick) stock(c, place++, middle, World.KICK, "");
-        if (me.remotes > 0) stock(c, place++, middle, World.REMOTE, String.valueOf(me.remotes));
-        if (me.ghost > 0) stock(c, place++, middle, World.GHOST, me.ghost / World.RATE + 1 + "s");
+        if (me.remotes > 0) stock(c, place++, middle, World.REMOTE, me.talent == World.TINKERER ? "∞" : String.valueOf(me.remotes));
+        if (me.ghost > 0 && (me.talent != World.PHASER || me.ghost != World.PHASE_TIME)) stock(c, place++, middle, World.GHOST, me.ghost / World.RATE + 1 + "s");
         if (me.confused > 0) stock(c, place, middle, World.CONFUSE, me.confused / World.RATE + 1 + "s");
         // Steuerknueppel und Bombentaste
         float homeX = (insetLeft + left) / 2, homeY = getHeight() - 78 * dp;
@@ -670,7 +730,7 @@ final class GameView extends View {
         // Abgebogen: Die alte Richtung hat ausgedient
         if (direction == World.UP || direction == World.DOWN ? p.y != q.y : p.x != q.x) turned = 0;
         String got = p.remotes > q.remotes ? "Fernzünder: Die nächsten 3 Bomben zündest du selbst"
-                : p.ghost > q.ghost ? "Wandläufer: 6 Sekunden durch Wände und Kisten laufen"
+                : p.ghost > q.ghost && p.ghost > World.PHASE_TIME ? "Wandläufer: 6 Sekunden durch Wände und Kisten laufen"
                 : p.kick && !q.kick ? "Kick: Lauf gegen eine Bombe, dann rollt sie weg"
                 : p.confused > q.confused ? "Verwirrt! Deine Steuerung ist vertauscht"
                 : Math.abs(p.x - q.x) + Math.abs(p.y - q.y) > 2 * World.UNIT && q.ghost == 0 && p.alive ? "Platztausch!" : null;

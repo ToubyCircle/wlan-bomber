@@ -272,4 +272,61 @@ public class WorldTest {
         w.newRound(random);
         assertTrue(w.players[0].alive);
     }
+
+    private World talented(int talent) {
+        World w = world(2);
+        w.players[0].talent = talent;
+        w.newRound(random);
+        run(w, 90);
+        clear(w);
+        return World.decode(w.encode());
+    }
+
+    @Test public void tinkererAlwaysHasRemoteBombs() {
+        World w = talented(World.TINKERER);
+        World.Player p = w.players[0];
+        p.invulnerable = 0;
+        for (int i = 0; i < 8; i++) {
+            w.apply(0, World.DROP);
+            assertTrue(w.bombs.get(0).remote);
+            w.bombs.clear();
+        }
+    }
+
+    @Test public void phaserWalksThroughWallsButCannotHideInside() {
+        World w = talented(World.PHASER);
+        World.Player p = w.players[0];
+        for (int i = 0; i < 8; i++) w.apply(0, World.RIGHT);
+        int inside = 0;
+        for (int i = 0; i < 7; i++) w.apply(0, World.DOWN);
+        assertEquals(World.at(2, 2), p.cell());
+        while (w.cells[p.cell()] == World.WALL) {
+            w.apply(0, World.NONE);
+            assertTrue(++inside <= World.PHASE_TIME);
+        }
+        assertTrue(inside > 30);
+        for (int i = 0; i < 400; i++) w.apply(0, World.RIGHT);
+        for (int i = 0; i < 400; i++) w.apply(0, World.DOWN);
+        assertEquals("immer wieder", World.at(13, 9), p.cell());
+    }
+
+    @Test public void runnerBeatsTopSpeed() {
+        World w = talented(World.RUNNER);
+        World.Player fast = w.players[0], top = new World.Player();
+        top.speed = World.MAX_SPEED;
+        assertTrue(fast.step() > top.step() * 1.2);
+        for (int i = 0; i < 2000; i++) {
+            w.move(fast, 1 + random.nextInt(4));
+            assertFalse(w.cells[fast.cell()] == World.WALL);
+        }
+        w.die(fast);
+        assertEquals(34, fast.step());
+    }
+
+    @Test public void secretNames() {
+        assertEquals(World.TINKERER, Session.talent("Batman"));
+        assertEquals(World.PHASER, Session.talent(" SUPERMAN "));
+        assertEquals(World.RUNNER, Session.talent("flash"));
+        assertEquals(0, Session.talent("Batman2"));
+    }
 }

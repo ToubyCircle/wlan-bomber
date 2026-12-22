@@ -392,6 +392,23 @@ public class SessionTest {
         for (Phone p : phones) assertEquals(1, p.world().epoch);
     }
 
+    @Test public void talentComesWithTheNameAndRunsSmoothly() {
+        delay = 40;
+        jitter = 30;
+        build(3);
+        phones.get(1).mesh.setName("Superman");
+        phones.get(2).mesh.setName("Flash");
+        run(2);
+        phones.get(0).session.start();
+        run(6);
+        for (Phone p : phones) {
+            assertEquals(World.PHASER, p.world().players[1].talent);
+            assertEquals(World.RUNNER, p.world().players[2].talent);
+        }
+        shift(phones.get(2), 3, 170, "schnell");
+        shift(phones.get(1), 1.5, 75, "durch Waende");
+    }
+
     @Test public void quickTapCounts() {
         build(2);
         phones.get(0).session.start();

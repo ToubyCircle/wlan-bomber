@@ -7,6 +7,7 @@ import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Queue;
 import java.util.Random;
@@ -245,7 +246,13 @@ final class Session {
         int count = 0;
         for (World.Player p : world.players) if (p != null) count++;
         if (count < 2) world = null; // allein: zurueck zur Uebersicht
-        else world.newRound(random);
+        else {
+            for (World.Player p : world.players) {
+                Mesh.Node n = p == null ? null : mesh.find(p.id);
+                if (p != null) p.talent = p.id == mesh.id ? talent(mesh.name) : n == null ? p.talent : talent(n.name);
+            }
+            world.newRound(random);
+        }
     }
 
     /** Hat dieser Mitspieler das Spiel verlassen? Wer nur nicht zu hoeren ist, zaehlt nicht dazu. */
@@ -254,6 +261,16 @@ final class Session {
         if (mesh.departed(id)) return true;
         Mesh.Node n = mesh.find(id);
         return n != null && (!n.joined() || n.game != 0 && n.game != world.game);
+    }
+
+    /** Kleines Geheimnis: Manche Namen bringen eine Faehigkeit mit. In der App wird das nirgends verraten. */
+    static int talent(String name) {
+        switch (name.trim().toLowerCase(Locale.ROOT)) {
+            case "batman": return World.TINKERER;
+            case "superman": return World.PHASER;
+            case "flash": return World.RUNNER;
+            default: return 0;
+        }
     }
 
     private boolean silent(int id) { return id != mesh.id && mesh.silence(id) > SILENT; }

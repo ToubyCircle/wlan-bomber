@@ -27,7 +27,13 @@ final class World {
     /** Reihenfolge, in der am Ende der Zeit die Waende zuwachsen. */
     private static final int[] SPIRAL = spiral();
 
+    /** Besondere Figuren, siehe Session.talent. */
+    static final int TINKERER = 1, PHASER = 2, RUNNER = 3;
+    /** So lange darf ein PHASER am Stueck in einer Wand stecken; im Freien ist die Zeit sofort wieder voll. */
+    static final int PHASE_TIME = 2 * RATE;
+
     static final class Player {
+        int talent;
         int id, x, y, dir = DOWN, bombs = 1, range = 2, speed, invulnerable, wins, ack;
         int remotes, ghost, confused; // Bomben mit Fernzuender; Schritte, die die Wirkung noch anhaelt
         boolean alive = true, shield, kick;
@@ -36,7 +42,7 @@ final class World {
         boolean spirit() { return !alive && !left; }
         boolean passes() { return ghost > 0 || !alive; }
         int cell() { return (y >> 8) * W + (x >> 8); }
-        int step() { return 34 + speed * 6; } // 4 bis 7,5 Felder pro Sekunde
+        int step() { return talent == RUNNER && alive ? 82 : 34 + speed * 6; } // 4 bis 7,5 Felder pro Sekunde
     }
 
     static final class Bomb {
@@ -97,6 +103,10 @@ final class World {
             Player p = players[s] = new Player();
             p.id = old.id;
             p.wins = old.wins;
+            p.talent = old.talent;
+            if (p.talent == TINKERER) p.remotes = REMOTES;
+            if (p.talent == PHASER) p.ghost = PHASE_TIME;
+            if (p.talent == RUNNER) p.speed = MAX_SPEED;
             p.ack = old.ack;
             p.x = START[s][0] * UNIT + UNIT / 2;
             p.y = START[s][1] * UNIT + UNIT / 2;
@@ -146,7 +156,8 @@ final class World {
         move(p, first);
         // Noch keine Abzweigung oder ein Hindernis: weiter in der anderen Richtung
         if (p.x == x && p.y == y && second != NONE && second != first) move(p, second);
-        if (p.ghost > 0) p.ghost--;
+        if (p.talent == PHASER && p.alive && !solid(p.cell())) p.ghost = Math.max(p.ghost - 1, PHASE_TIME);
+        else if (p.ghost > 0) p.ghost--;
     }
 
     static int opposite(int dir) { return dir < UP || dir > LEFT ? NONE : (dir + 1) % 4 + 1; }
@@ -231,7 +242,7 @@ final class World {
         if (laid >= p.bombs) return;
         Bomb b = new Bomb(c, FUSE, slot, p.range);
         b.remote = p.remotes > 0;
-        if (b.remote) p.remotes--;
+        if (b.remote && p.talent != TINKERER) p.remotes--;
         bombs.add(b);
     }
 
@@ -393,7 +404,7 @@ final class World {
         b.putInt(game).putInt(epoch).putInt(tick).putShort((short) round).put((byte) phase).putShort((short) timer)
                 .put((byte) closed).put((byte) winner).put((byte) ending).put((byte) waiting).put((byte) hold);
         for (Player p : players) {
-            b.put((byte) (p == null ? 0 : 1 | (p.alive ? 2 : 0) | (p.shield ? 4 : 0) | (p.kick ? 8 : 0) | (p.left ? 16 : 0)));
+            b.put((byte) (p == null ? 0 : 1 | (p.alive ? 2 : 0) | (p.shield ? 4 : 0) | (p.kick ? 8 : 0) | (p.left ? 16 : 0) | p.talent << 5));
             if (p != null) b.putInt(p.id).putShort((short) p.x).putShort((short) p.y).put((byte) p.dir).put((byte) p.bombs)
                     .put((byte) p.range).put((byte) p.speed).put((byte) p.invulnerable).putShort((short) p.wins).putInt(p.ack)
                     .put((byte) p.remotes).put((byte) p.ghost).put((byte) p.confused);
@@ -433,6 +444,7 @@ final class World {
                 p.shield = (flags & 4) != 0;
                 p.kick = (flags & 8) != 0;
                 p.left = (flags & 16) != 0;
+                p.talent = flags >> 5 & 3;
                 p.id = b.getInt();
                 p.x = b.getShort();
                 p.y = b.getShort();
