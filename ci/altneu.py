@@ -64,13 +64,13 @@ def try_update(what, alt, wlan):
     anna.log(); ben.log()
     if not wlan: rejoin()
 
+alt = sys.argv[2]
 boot_second()
-try_update('12.23 im WLAN', 'v12.23.apk', True)
-try_update('10.19 im WLAN', 'v10.19.apk', True)
+try_update(alt + ' im WLAN', alt + '.apk', True)
 deaf(True)
-try_update('12.23 im WLAN ohne Rundrufe', 'v12.23.apk', True)
+try_update(alt + ' im WLAN ohne Rundrufe', alt + '.apk', True)
 deaf(False)
-try_update('12.23 ohne WLAN', 'v12.23.apk', False)
+try_update(alt + ' ohne WLAN', alt + '.apk', False)
 ben.adb('emu', 'kill')
-print('FEHLER', failed)
+print('ERGEBNIS', alt, 'FEHLER', failed)
 sys.exit(1 if failed else 0)
