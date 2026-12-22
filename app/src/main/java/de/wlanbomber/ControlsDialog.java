@@ -55,10 +55,27 @@ final class ControlsDialog {
         bar.setMax((Controls.MAX - Controls.MIN) / 5);
         bar.setProgress((preview.percent - Controls.MIN) / 5);
 
+        TextView softLabel = new TextView(a);
+        softLabel.setTextSize(16);
+        SeekBar soft = new SeekBar(a);
+        soft.setId(View.generateViewId());
+        softLabel.setLabelFor(soft.getId());
+        soft.setMax(3);
+        soft.setProgress(Net.steering(a) - 4);
+        softLabel.setText(steeringText(soft.getProgress()));
+        soft.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar b, int value, boolean byUser) {
+                softLabel.setText(steeringText(value));
+                Net.setControls(a, preview.pad, preview.percent, 4 + value);
+            }
+            @Override public void onStartTrackingTouch(SeekBar b) {}
+            @Override public void onStopTrackingTouch(SeekBar b) {}
+        });
+
         kind.setOnCheckedChangeListener((g, id) -> {
             preview.pad = id == pad.getId();
             preview.invalidate();
-            Net.setControls(a, preview.pad, preview.percent);
+            Net.setControls(a, preview.pad, preview.percent, 4 + soft.getProgress());
             changed.run();
         });
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -66,7 +83,7 @@ final class ControlsDialog {
                 preview.percent = Controls.MIN + value * 5;
                 label.setText("Größe: " + preview.percent + " %");
                 preview.invalidate();
-                Net.setControls(a, preview.pad, preview.percent);
+                Net.setControls(a, preview.pad, preview.percent, 4 + soft.getProgress());
                 changed.run();
             }
             @Override public void onStartTrackingTouch(SeekBar b) {}
@@ -79,6 +96,8 @@ final class ControlsDialog {
         left.addView(kind);
         left.addView(label);
         left.addView(bar);
+        left.addView(softLabel);
+        left.addView(soft);
         LinearLayout all = new LinearLayout(a);
         int space = Math.round(16 * dp), side = Math.round(2 * 64 * Controls.MAX / 100f * dp) + space / 2;
         all.setPadding(space, space / 2, space, 0);
@@ -86,6 +105,8 @@ final class ControlsDialog {
         all.addView(preview, new LinearLayout.LayoutParams(side, side));
         new AlertDialog.Builder(a).setView(all).setPositiveButton("Fertig", null).show();
     }
+
+    private static String steeringText(int value) { return "Kart lenkt: " + new String[] {"sehr sanft", "sanft", "normal", "direkt"}[value]; }
 
     private static RadioButton option(Activity a, String text) {
         RadioButton b = new RadioButton(a);

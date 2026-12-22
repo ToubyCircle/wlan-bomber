@@ -121,8 +121,10 @@ final class Net {
 
     /** Groesse der Steuerung in Prozent. */
     static int size(Context c) { return Math.max(Controls.MIN, Math.min(Controls.MAX, settings(c).getInt("groesse", 100))); }
-    static void setControls(Context c, boolean pad, int percent) {
-        settings(c).edit().putBoolean("kreuz", pad).putInt("groesse", percent).apply();
+    /** Wie direkt das Kart lenkt, von 4 (sanft) bis 7 (direkt). */
+    static int steering(Context c) { return Math.max(4, Math.min(7, settings(c).getInt("lenkung", 6))); }
+    static void setControls(Context c, boolean pad, int percent, int steering) {
+        settings(c).edit().putBoolean("kreuz", pad).putInt("groesse", percent).putInt("lenkung", steering).apply();
     }
 
     /** Der eingetragene Name, sonst der des Geraets. */

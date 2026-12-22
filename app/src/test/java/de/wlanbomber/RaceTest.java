@@ -25,7 +25,7 @@ public class RaceTest {
         Track t = r.track();
         int i = t.nearest(k.x, k.y), at = (i + 12) % t.count;
         float off = Race.wrap((float) Math.atan2(t.y[at] - k.y, t.x[at] - k.x) - k.angle);
-        return Race.steering(Math.max(-3, Math.min(3, Math.round(off * 6)))) | (Math.abs(off) > 0.5f ? Race.DRIFT : 0) | Race.USE;
+        return Race.steering(Math.round(off * 14)) | (Math.abs(off) > 0.5f ? Race.DRIFT : 0) | Race.USE;
     }
 
     @Test public void tracksAreWideEnoughAndClosed() {
@@ -72,7 +72,7 @@ public class RaceTest {
             Race.Kart k = r.karts[0];
             int at = Math.floorMod(t.nearest(k.x, k.y) - 10, t.count);
             float off = Race.wrap((float) Math.atan2(t.y[at] - k.y, t.x[at] - k.x) - k.angle);
-            r.apply(0, Race.steering(Math.max(-3, Math.min(3, Math.round(off * 6)))));
+            r.apply(0, Race.steering(Math.round(off * 14)));
             r.advance(random);
         }
         assertEquals(0, r.karts[0].lap);
@@ -147,7 +147,7 @@ public class RaceTest {
             Race copy = (Race) Game.decode(b);
             assertArrayEquals(b, copy.encode());
             // Vorausberechnung und Regeln fahren exakt gleich
-            int input = random.nextInt(64);
+            int input = random.nextInt(128);
             Race other = (Race) Game.decode(b);
             copy.predict(1, input);
             other.apply(1, input);
@@ -163,5 +163,118 @@ public class RaceTest {
             g.predict(0 , 3);
             if (((Race) g).karts[0] != null) g.encode();
         }
+    }
+
+    private static void place(Race r, int slot, int at, float side) {
+        Race.Kart k = r.racer(slot);
+        Track t = r.track();
+        k.x = t.beside(at, side, true);
+        k.y = t.beside(at, side, false);
+        k.angle = k.course = t.dir[at];
+        k.mark = t.sector(at);
+        k.lap = 1;
+    }
+
+    /** Zwei Mitspieler auf einer Geraden, der zweite 15 Punkte weiter vorn; die Computer sind weit weg. */
+    private Race pair() {
+        Race r = race(2, 1);
+        for (int s = 2; s < Game.SLOTS; s++) place(r, s, 200 + 3 * s, 0);
+        for (int s = 2; s < Game.SLOTS; s++) r.racer(s).lap = 0;
+        place(r, 0, 5, 0);
+        place(r, 1, 20, 0);
+        r.karts[0].place = 2;
+        r.karts[1].place = 1;
+        return r;
+    }
+
+    private void both(Race r, int ticks) {
+        for (int i = 0; i < ticks; i++) {
+            r.apply(0, drive(r, r.karts[0]) & 15);
+            r.apply(1, drive(r, r.karts[1]) & 15);
+            r.advance(random);
+        }
+    }
+
+    private static void use(Race r, int item) {
+        r.karts[0].item = item;
+        r.apply(0, Race.USE);
+        assertEquals(0, r.karts[0].item);
+    }
+
+    @Test public void bandPullsCloser() {
+        Race plain = pair(), r = pair();
+        both(plain, 70);
+        use(r, Race.BAND);
+        both(r, 70);
+        int before = plain.progress(plain.karts[1]) - plain.progress(plain.karts[0]), after = r.progress(r.karts[1]) - r.progress(r.karts[0]);
+        assertTrue(before + " -> " + after, after < before - 5);
+    }
+
+    @Test public void bubbleSlowsOnlyOthers() {
+        Race r = pair();
+        place(r, 1, 5, 20);
+        use(r, Race.BUBBLE);
+        r.karts[0].speed = r.karts[1].speed = 0;
+        both(r, 25);
+        assertTrue(r.karts[1].speed < r.karts[0].speed * 0.7f);
+    }
+
+    @Test public void twistReversesSteering() {
+        Race r = pair();
+        use(r, Race.TWIST);
+        assertTrue(r.karts[1].twist > 0);
+        assertEquals("liegt hinten", 0, r.racer(3).twist);
+        both(r, 1);
+        r.karts[1].turn = 0;
+        r.apply(1, Race.steering(7));
+        assertTrue(r.karts[1].turn < 0);
+    }
+
+    @Test public void moleCrossesGrassUnharmedAndTopplesOnSurfacing() {
+        Race r = pair();
+        use(r, Race.MOLE);
+        Race.Kart k = r.karts[0];
+        place(r, 0, 5, Track.HALF + 25);
+        k.speed = 3;
+        for (int i = 0; i < 40; i++) {
+            r.oils.add(new float[] {k.x, k.y, 5});
+            both(r, 1);
+            assertEquals(0, k.spin);
+        }
+        assertTrue(k.speed > 2.5f);
+        r.oils.clear();
+        k.mole = 1;
+        r.karts[1].x = k.x + 6;
+        r.karts[1].y = k.y;
+        r.karts[1].safe = 0;
+        r = (Race) Game.decode(r.encode());
+        both(r, 1);
+        assertTrue(r.karts[1].spin > 0);
+        assertEquals(0, r.karts[0].spin);
+    }
+
+    @Test public void swapTakesThePlaceAhead() {
+        Race r = pair();
+        float x = r.karts[1].x;
+        int ahead = r.progress(r.karts[1]);
+        use(r, Race.SWAP);
+        assertTrue(Math.abs(r.karts[0].x - x) < 5);
+        assertTrue(Math.abs(r.progress(r.karts[0]) - ahead) <= 1);
+        both(r, 1);
+        assertEquals(1, r.karts[0].place);
+        r.karts[0].item = Race.SWAP;
+        r.apply(0, Race.USE);
+        assertEquals("vorn bleibt es erhalten", Race.SWAP, r.karts[0].item);
+    }
+
+    @Test public void shortTapSteersGently() {
+        Race r = race(1, 1);
+        Race.Kart k = r.karts[0];
+        k.speed = Race.TOP;
+        float a = k.angle;
+        for (int i = 0; i < 4; i++) r.drive(k, Race.steering(7));
+        for (int i = 0; i < 6; i++) r.drive(k, 0);
+        float tap = Math.abs(Race.wrap(k.angle - a));
+        assertTrue("" + tap, tap > 0.01f && tap < 0.06f);
     }
 }

@@ -22,12 +22,16 @@ import java.util.Random;
 @SuppressLint("ViewConstructor")
 final class RaceView extends View {
     private static final float BACK = 50, HEIGHT = 21; // Kamera hinter und ueber dem Kart, in Karteneinheiten
-    private static final String[] ITEMS = {"", "Turbo", "Ölfleck", "Suchkugel", "Schild", "Regenwolke"};
+    private static final String[] ITEMS = {"", "Turbo", "Ölfleck: fällt hinter dich", "Suchkugel: jagt den Nächsten vor dir",
+            "Schild", "Regenwolke: bremst alle anderen", "Gummiband: zieht dich zum Nächsten vor dir",
+            "Zeitblase: darin fahren alle anderen in Zeitlupe", "Verdreher: vertauscht die Lenkung der anderen",
+            "Maulwurf: grab dich durch, auch übers Gras", "Platztausch mit dem Nächsten vor dir"};
 
     /** Geglaettete Lage eines Karts: gleitet in der Zeit eines Schritts von der gezeigten zur neuen. */
     private static final class Pose {
         float x, y, a, fromX, fromY, fromA, toX, toY, toA;
-        void aim(Race.Kart k) {
+        /** Liefert, ob das Kart versetzt wurde statt gefahren ist. */
+        boolean aim(Race.Kart k) {
             boolean jump = Math.abs(k.x - x) + Math.abs(k.y - y) > 60;
             fromX = jump ? k.x : x;
             fromY = jump ? k.y : y;
@@ -35,6 +39,7 @@ final class RaceView extends View {
             toX = k.x;
             toY = k.y;
             toA = k.angle;
+            return jump;
         }
         void slide(float t) {
             x = fromX + (toX - fromX) * t;
@@ -56,7 +61,7 @@ final class RaceView extends View {
     private volatile int painting = -1;
 
     private boolean pad = true;
-    private float size = 1, padX, padY, useX, useY, driftX, driftY, insetLeft, insetRight;
+    private float size = 1, strength = 1, padX, padY, useX, useY, driftX, driftY, insetLeft, insetRight;
     private int stick = -1, driftFinger = -1, level, keySteer;
     private boolean brake, keyBrake, keyDrift;
     private float originX, originY, fingerX, fingerY;
@@ -88,8 +93,10 @@ final class RaceView extends View {
         setKeepScreenOn(true);
     }
 
-    void setControls(boolean pad, int percent) {
+    /** steering: Lenkung von 4 (sanft) bis 7 (direkt). */
+    void setControls(boolean pad, int percent, int steering) {
         this.pad = pad;
+        strength = steering / (float) Race.FULL;
         size = percent / 100f;
     }
 
@@ -106,7 +113,7 @@ final class RaceView extends View {
 
     private void send() {
         int steer = keySteer != 0 ? keySteer : level;
-        session.hold(Race.steering(steer) | (brake || keyBrake ? Race.BRAKE : 0) | (driftFinger >= 0 || keyDrift ? Race.DRIFT : 0));
+        session.hold(Race.steering(Math.round(steer * strength)) | (brake || keyBrake ? Race.BRAKE : 0) | (driftFinger >= 0 || keyDrift ? Race.DRIFT : 0));
     }
 
     private void use() {
@@ -163,17 +170,17 @@ final class RaceView extends View {
         fingerY = y;
         float dx = x - originX, dy = y - originY, limit = 34 * dp * size;
         brake = dy > (pad ? 16 : 28) * dp * size && dy > Math.abs(dx);
-        if (pad) level = brake || Math.abs(dx) < 8 * dp ? 0 : dx > 0 ? 3 : -3;
+        if (pad) level = brake || Math.abs(dx) < 8 * dp ? 0 : dx > 0 ? Race.FULL : -Race.FULL;
         else {
-            level = Math.max(-3, Math.min(3, Math.round(dx / limit * 3)));
+            level = Math.max(-Race.FULL, Math.min(Race.FULL, Math.round(dx / limit * Race.FULL)));
             if (Math.abs(dx) > limit) originX = x - Math.signum(dx) * limit; // wandert mit
         }
     }
 
     @Override public boolean onKeyDown(int code, KeyEvent e) {
         switch (code) {
-            case KeyEvent.KEYCODE_DPAD_LEFT: case KeyEvent.KEYCODE_A: keySteer = -3; break;
-            case KeyEvent.KEYCODE_DPAD_RIGHT: case KeyEvent.KEYCODE_D: keySteer = 3; break;
+            case KeyEvent.KEYCODE_DPAD_LEFT: case KeyEvent.KEYCODE_A: keySteer = -Race.FULL; break;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: case KeyEvent.KEYCODE_D: keySteer = Race.FULL; break;
             case KeyEvent.KEYCODE_DPAD_DOWN: case KeyEvent.KEYCODE_S: keyBrake = true; break;
             case KeyEvent.KEYCODE_E: case KeyEvent.KEYCODE_BUTTON_B: keyDrift = true; break;
             case KeyEvent.KEYCODE_SPACE: case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_DPAD_CENTER:
@@ -240,7 +247,7 @@ final class RaceView extends View {
         if (me < 0) for (int s = 0; s < Race.SLOTS; s++) if (r.racer(s) != null && r.racer(s).place == 1) me = s; // Zuschauer folgen dem Ersten
         if (me < 0) me = 0;
         if (v != before) {
-            for (int s = 0; s < Race.SLOTS; s++) if (r.racer(s) != null) poses[s].aim(r.racer(s));
+            for (int s = 0; s < Race.SLOTS; s++) if (r.racer(s) != null && poses[s].aim(r.racer(s)) && s == me) fresh = true;
             arrived = now;
             react(v, r);
         }
@@ -251,7 +258,7 @@ final class RaceView extends View {
         if (fresh) camera = eye.a;
         fresh = false;
         float aim = r.phase == Game.END ? eye.a + 2.6f : eye.a;
-        camera = Race.wrap(camera + Race.wrap(aim - camera) * (1 - (float) Math.exp(-passed * (r.phase == Game.END ? 1.5f : 9))));
+        camera = Race.wrap(camera + Race.wrap(aim - camera) * (1 - (float) Math.exp(-passed * (r.phase == Game.END ? 1.5f : 6.5f))));
 
         int w = getWidth(), h = getHeight();
         horizon = h * 0.32f;
@@ -349,6 +356,7 @@ final class RaceView extends View {
             list(300 + i, b.x + (float) Math.cos(b.angle) * ahead, b.y + (float) Math.sin(b.angle) * ahead, 500);
         }
         for (int i = 0; i < Race.SLOTS; i++) if (r.racer(i) != null) list(400 + i, poses[i].x, poses[i].y, 700);
+        for (Race.Bubble b : r.bubbles) bubble(c, b, now);
         for (int n = 0; n < count; n++) {
             int id = what[n], i = id % 100;
             if (id < 100) {
@@ -369,6 +377,37 @@ final class RaceView extends View {
                 if (z > 24) drawKart(c, v, r, i, me, now);
             }
         }
+        for (int i = 0; i < Race.SLOTS; i++) {
+            Race.Kart k = r.racer(i);
+            if (k == null || k.band == 0 || r.racer(k.bandTo) == null) continue;
+            project(poses[i].x, poses[i].y);
+            float x = sx, y = sy - 4 * scale, thick = scale;
+            if (z < 20) continue;
+            project(poses[k.bandTo].x, poses[k.bandTo].y);
+            if (z < 20) continue;
+            stroke(0xFFFF6FB5, Math.max(2 * dp, (thick + scale) * 0.45f));
+            float sag = (float) Math.sin(now / 60.0) * 3 * dp;
+            c.drawLine(x, y, (x + sx) / 2, (y + sy - 4 * scale) / 2 + sag, paint);
+            c.drawLine((x + sx) / 2, (y + sy - 4 * scale) / 2 + sag, sx, sy - 4 * scale, paint);
+            paint.setStyle(Paint.Style.FILL);
+        }
+    }
+
+    /** Zeitblase: heller Kreis am Boden, darueber eine durchsichtige Kuppel. */
+    private void bubble(Canvas c, Race.Bubble b, long now) {
+        if (!project(b.x, b.y) && z < 9) return;
+        if (z > 600) return;
+        float u = Race.BUBBLE_SIZE * scale, flat = u * Math.min(0.9f, HEIGHT / z), pulse = 0.96f + 0.04f * (float) Math.sin(now / 400.0);
+        int alpha = b.life < 45 && now / 120 % 2 == 0 ? 0x18000000 : 0x38000000;
+        paint.setColor(alpha | 0x7FD8FF);
+        c.drawOval(sx - u, sy - flat, sx + u, sy + flat, paint);
+        area.set(sx - u * pulse, sy - u * 0.75f, sx + u * pulse, sy + u * 0.75f);
+        paint.setColor(alpha | 0xB9A2FF);
+        c.drawArc(area, 180, 180, true, paint);
+        stroke(0x90E6F7FF, Math.max(1, 0.5f * scale));
+        c.drawOval(sx - u, sy - flat, sx + u, sy + flat, paint);
+        c.drawArc(area, 180, 180, false, paint);
+        paint.setStyle(Paint.Style.FILL);
     }
 
     /** Baum, Kaktus oder Tanne, je nach Strecke; fern verblasst. */
@@ -452,6 +491,10 @@ final class RaceView extends View {
     /** Ein Kart, das je nach Winkel zur Kamera von hinten, von der Seite oder von vorn zu sehen ist. */
     private void drawKart(Canvas c, Session.View v, Race r, int slot, int me, long now) {
         Race.Kart k = r.racer(slot);
+        if (k.mole > 0) {
+            mound(c, sx, sy, scale, slot, now);
+            return;
+        }
         float u = scale, x = sx, y = sy, lean = k.turn * 4 + (k.drift != 0 ? Integer.signum(k.drift) * 7 : 0);
         float rel = Race.wrap(poses[slot].a - camera + (k.drift != 0 ? Integer.signum(k.drift) * 0.3f : k.turn * 0.14f) + (k.spin > 0 ? k.spin * 0.42f : 0));
         float side = (float) Math.sin(rel), back = (float) Math.cos(rel);
@@ -517,8 +560,27 @@ final class RaceView extends View {
             c.drawCircle(x, y - 6 * u, 9.5f * u, paint);
             paint.setStyle(Paint.Style.FILL);
         }
+        if (k.twist > 0) write(c, "?", x + (float) Math.sin(now / 150.0) * 3 * u, y - 14 * u, 7 * u, 0xFFFFB454, Paint.Align.CENTER);
         if (k.slow > 0) figures.misery(c, x, y - 9 * u, 4.6f * u, World.UP, now);
         if (slot != me && r.karts[slot] != null && u * 3 > 7 * dp) write(c, name(v, slot), x, y - 16.5f * u, Math.min(14 * dp, 3.4f * u), 0xFFFFFFFF, Paint.Align.CENTER);
+    }
+
+    /** Erdhaufen, unter dem gerade jemand graebt; die Ohren schauen heraus. */
+    private void mound(Canvas c, float x, float y, float u, int slot, long now) {
+        float shake = (float) Math.sin(now / 40.0) * 0.4f * u;
+        paint.setColor(Figures.SHADES[slot]);
+        for (int e = -1; e <= 1; e += 2) c.drawOval(x + e * 1.8f * u - 0.8f * u, y - 7 * u + shake, x + e * 1.8f * u + 0.8f * u, y - 3 * u + shake, paint);
+        area.set(x - 7.5f * u, y - 5 * u + shake * 0.4f, x + 7.5f * u, y + 5 * u);
+        paint.setColor(0xFF7A5330);
+        c.drawArc(area, 180, 180, true, paint);
+        area.set(x - 5.5f * u, y - 4.6f * u + shake * 0.4f, x + 4 * u, y + 3 * u);
+        paint.setColor(0xFF966A40);
+        c.drawArc(area, 180, 180, true, paint);
+        paint.setColor(0xFF5C3D22);
+        for (int i = 0; i < 6; i++) {
+            float t = (now / 5 + i * 41) % 100 / 100f, a = i * 1.05f;
+            c.drawCircle(x + (float) Math.cos(a) * (5 + 5 * t) * u, y - (1 + 9 * t * (1 - t) * 2) * u, 0.7f * u, paint);
+        }
     }
 
     private static String name(Session.View v, int slot) { return v.names[slot] == null ? "Gerät" : v.names[slot]; }
@@ -567,6 +629,46 @@ final class RaceView extends View {
             path.close();
             paint.setColor(0xFF2E9E6B);
             c.drawPath(path, paint);
+        } else if (kind == Race.BAND) {
+            stroke(0xFFE0559A, r * 0.16f);
+            path.moveTo(x - r * 0.5f, y + r * 0.35f);
+            path.cubicTo(x - r * 0.1f, y - r * 0.6f, x + r * 0.1f, y + r * 0.6f, x + r * 0.5f, y - r * 0.35f);
+            c.drawPath(path, paint);
+            paint.setStyle(Paint.Style.FILL);
+            c.drawCircle(x - r * 0.5f, y + r * 0.38f, r * 0.24f, paint);
+            c.drawCircle(x + r * 0.5f, y - r * 0.38f, r * 0.24f, paint);
+        } else if (kind == Race.BUBBLE) {
+            paint.setColor(0xFFB9A2FF);
+            c.drawCircle(x, y, r * 0.68f, paint);
+            paint.setColor(0xFFEFF8FF);
+            c.drawCircle(x, y, r * 0.52f, paint);
+            stroke(0xFF4A3F7A, r * 0.13f);
+            c.drawLine(x, y, x, y - r * 0.36f, paint);
+            c.drawLine(x, y, x + r * 0.24f, y + r * 0.12f, paint);
+            paint.setStyle(Paint.Style.FILL);
+        } else if (kind == Race.TWIST) write(c, "?", x, y + r * 0.62f, r * 1.7f, 0xFFD9730D, Paint.Align.CENTER);
+        else if (kind == Race.MOLE) {
+            paint.setColor(0xFF6B5A50);
+            c.drawCircle(x, y, r * 0.46f, paint);
+            paint.setColor(0xFFF2A0A8);
+            c.drawCircle(x, y + r * 0.02f, r * 0.14f, paint);
+            paint.setColor(0xFF14181C);
+            c.drawCircle(x - r * 0.2f, y - r * 0.16f, r * 0.07f, paint);
+            c.drawCircle(x + r * 0.2f, y - r * 0.16f, r * 0.07f, paint);
+            area.set(x - r * 0.75f, y + r * 0.1f, x + r * 0.75f, y + r * 1.1f);
+            paint.setColor(0xFF966A40);
+            c.drawArc(area, 180, 180, true, paint);
+        } else if (kind == Race.SWAP) {
+            for (int d = -1; d <= 1; d += 2) {
+                path.moveTo(x - d * r * 0.55f, y + d * r * 0.28f);
+                path.lineTo(x + d * r * 0.55f, y + d * r * 0.28f);
+                path.lineTo(x + d * r * 0.25f, y + d * r * 0.28f - r * 0.27f);
+                path.moveTo(x + d * r * 0.55f, y + d * r * 0.28f);
+                path.lineTo(x + d * r * 0.25f, y + d * r * 0.28f + r * 0.27f);
+            }
+            stroke(0xFFC2388A, r * 0.17f);
+            c.drawPath(path, paint);
+            paint.setStyle(Paint.Style.FILL);
         } else if (kind == Race.STORM) {
             paint.setColor(0xFF6FB7E8);
             for (int i = -1; i <= 1; i++) c.drawOval(x + (i * 0.35f - 0.07f) * r, y + r * 0.25f, x + (i * 0.35f + 0.07f) * r, y + r * 0.65f, paint);
@@ -706,11 +808,18 @@ final class RaceView extends View {
         } else if (k.finish > 0 && q.finish == 0) sounds.play(k.finish == 1 ? Sounds.WIN : Sounds.PICKUP);
         else if (k.boost > q.boost + 10) sounds.play(Sounds.BOOST);
         else if (k.slow > q.slow + 10) sounds.play(Sounds.CONFUSED);
+        else if (k.twist > q.twist + 10) sounds.play(Sounds.CONFUSED);
+        else if (k.mole > q.mole + 10) sounds.play(Sounds.LAY);
+        else if (Math.abs(k.x - q.x) + Math.abs(k.y - q.y) > 60) sounds.play(Sounds.PICKUP);
         else if (k.lap > q.lap && q.lap > 0) sounds.play(Sounds.BEEP);
         else if (k.roll > 0 && q.roll == 0) sounds.play(Sounds.PICKUP);
         if (k.item > 0 && q.item == 0) tell(ITEMS[k.item]);
         if (k.slow > 0 && q.slow == 0) tell("Regenwolke! Du bist kurz langsamer");
         if (r.clock / 150 != o.clock / 150) report();
+        if (k.twist > 0 && q.twist == 0) tell("Verdreht! Links ist rechts");
+        if (Math.abs(k.x - q.x) + Math.abs(k.y - q.y) > 60) tell("Platztausch!");
+        for (int s = 0; s < Race.SLOTS; s++)
+            if (r.racer(s) != null && o.racer(s) != null && r.racer(s).band > o.racer(s).band && r.racer(s).bandTo == v.slot) tell("Jemand hängt an deinem Gummiband!");
         if (k.lap == Race.LAPS && q.lap == Race.LAPS - 1) tell("Letzte Runde!");
     }
 
@@ -722,6 +831,6 @@ final class RaceView extends View {
 
     private void tell(String s) {
         tip = s;
-        tipUntil = SystemClock.uptimeMillis() + 1800;
+        tipUntil = SystemClock.uptimeMillis() + 2400;
     }
 }

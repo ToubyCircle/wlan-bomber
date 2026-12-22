@@ -13,7 +13,7 @@ Zwei Spiele für bis zu 6 Spieler auf Android: ein Labyrinth mit Bomben und ein 
 
 Für bis zu sechs Spieler. Wer allein ist, spielt gegen einen Computergegner; kommt jemand dazu, macht der Computer Platz.
 
-**Steuerung:** links laufen, rechts tippen für eine Bombe. Im Menü wählst du zwischen festem Steuerkreuz und einem Joystick, der unter dem Daumen entsteht, und stellst die Größe ein (60 bis 150 %). Man darf vor der Abzweigung lenken: Die Figur läuft bis dahin weiter und biegt dann ab. Tastatur und Gamepad gehen auch (Pfeile oder WASD, Leertaste oder A, Zünden mit E oder B). Mit „Menü“ oben links geht es zurück zur Übersicht.
+**Steuerung:** links laufen, rechts tippen für eine Bombe. Im Menü wählst du zwischen festem Steuerkreuz und einem Joystick, der unter dem Daumen entsteht, und stellst die Größe ein (60 bis 150 %), dazu, wie direkt das Kart lenkt. Man darf vor der Abzweigung lenken: Die Figur läuft bis dahin weiter und biegt dann ab. Tastatur und Gamepad gehen auch (Pfeile oder WASD, Leertaste oder A, Zünden mit E oder B). Mit „Menü“ oben links geht es zurück zur Übersicht.
 
 **In Kisten stecken:**
 
@@ -33,7 +33,14 @@ Drei Runden mit sechs Karts auf drei Strecken im Wechsel (Wiesenrunde, Dünensch
 
 **Steuerung:** links lenken, nach unten bremsen; Gas gibt das Kart von selbst. „Drift“ halten macht Kurven enger, blaue Funken geben danach kurzen, orange langen Schub. Tasten: Pfeile oder WASD, Leertaste oder A für das Item, E oder B zum Driften.
 
-**Items aus den Fragezeichen-Kisten:** Turbo, Ölfleck (nach hinten), Suchkugel (jagt den Nächsten vor dir), Schild, Regenwolke (bremst alle anderen). Wer hinten liegt, bekommt die stärkeren.
+**Items aus den Fragezeichen-Kisten** (wer hinten liegt, bekommt meist die stärkeren):
+
+- Turbo, Schild, Ölfleck nach hinten, Suchkugel auf den Nächsten vor dir, Regenwolke bremst alle anderen
+- **Gummiband:** hängt dich an den Nächsten vor dir. Du wirst gezogen, er gebremst, am Ende schnellst du nach vorn.
+- **Zeitblase:** bleibt auf der Strecke liegen; darin fahren alle außer dir in Zeitlupe.
+- **Verdreher:** vertauscht die Lenkung aller, die vor dir liegen (als Erster: aller anderen).
+- **Maulwurf:** 3 Sekunden unter der Erde, unverwundbar und auch im Gras schnell. Beim Auftauchen wirft er um, wer darüber steht.
+- **Platztausch:** tauscht Platz und Tempo mit dem Nächsten vor dir.
 
 ## Verbindung
 

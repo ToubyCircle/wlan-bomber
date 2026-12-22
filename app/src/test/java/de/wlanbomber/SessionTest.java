@@ -527,7 +527,7 @@ public class SessionTest {
             Track t = race(2).track();
             int n = t.nearest(k.x, k.y), at = (n + 12) % t.count;
             float off = Race.wrap((float) Math.atan2(t.y[at] - k.y, t.x[at] - k.x) - k.angle);
-            p.session.hold(Race.steering(Math.max(-3, Math.min(3, Math.round(off * 6)))));
+            p.session.hold(Race.steering(Math.round(off * 14)));
             float x = k.x, y = k.y;
             run(0.0333);
             k = race(2).karts[2];

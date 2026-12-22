@@ -8,21 +8,29 @@ import java.util.Random;
 /** Kart-Rennen: drei Runden, sechs Karts, freie Plaetze faehrt der Computer. */
 final class Race extends Game {
     static final int LAPS = 3;
-    /** Eingabe: Lenkung in den unteren drei Bit (1 bis 3 rechts, 5 bis 7 links), dazu Tasten. Gas gibt das Kart von selbst. */
-    static final int BRAKE = 8, USE = 16, DRIFT = 32;
-    static final int TURBO = 1, OIL = 2, BALL = 3, SHIELD = 4, STORM = 5, ITEMS = 5;
-    static final int ROLL = 45, SPIN = 32, SLOWED = 90, SHIELDED = 240, RETURN = 120, LIMIT = 240 * RATE, WAIT = 25 * RATE;
+    /** Eingabe: Lenkung in den unteren vier Bit (1 bis 7 rechts, 9 bis 15 links), dazu Tasten. Gas gibt das Kart von selbst. */
+    static final int BRAKE = 16, USE = 32, DRIFT = 64, FULL = 7;
+    static final int TURBO = 1, OIL = 2, BALL = 3, SHIELD = 4, STORM = 5, BAND = 6, BUBBLE = 7, TWIST = 8, MOLE = 9, SWAP = 10, ITEMS = 10;
+    static final int ROLL = 45, SPIN = 32, SLOWED = 90, SHIELDED = 240, RETURN = 120, STRETCH = 75, TWISTED = 100, DIG = 90, BUBBLE_TIME = 14 * RATE, BUBBLE_SIZE = 40, LIMIT = 240 * RATE, WAIT = 25 * RATE;
     static final int DRIFT_SMALL = 24, DRIFT_BIG = 50;
     static final float TOP = 3.5f;
-    private static final int MAX_OIL = 12, MAX_BALLS = 6;
+    private static final int MAX_OIL = 12, MAX_BALLS = 6, MAX_BUBBLES = 4;
 
     static final class Kart extends Seat {
         float x, y, angle, course, speed, turn;
         int lap, mark, item, roll, boost, spin, safe, shield, slow;
+        int band, bandTo; // Gummiband: wie lange noch und zu wem
+        int twist, mole; // Lenkung vertauscht; unter der Erde
         int drift; // Vorzeichen: Richtung, Betrag: wie lange schon
         int place, finish, time; // finish: Rang im Ziel, 0 = noch unterwegs
         float pace = 1; // nur Computer
         int lane, think;
+    }
+
+    /** Zeitblase: Darin laeuft alles halb so schnell, nur nicht fuer den, der sie gelegt hat. */
+    static final class Bubble {
+        float x, y;
+        int owner, life;
     }
 
     static final class Ball {
@@ -37,7 +45,9 @@ final class Race extends Game {
     final byte[] gone = new byte[12];
     final List<float[]> oils = new ArrayList<>(); // x, y, Restzeit
     final List<Ball> balls = new ArrayList<>();
+    final List<Bubble> bubbles = new ArrayList<>();
     int clock, finished, firstHuman;
+    private final boolean[] dug = new boolean[SLOTS]; // im letzten Schritt unter der Erde
 
     Track track() { return Track.get(round - 1); }
 
@@ -60,6 +70,7 @@ final class Race extends Game {
         clock = finished = firstHuman = 0;
         oils.clear();
         balls.clear();
+        bubbles.clear();
         java.util.Arrays.fill(gone, (byte) 0);
         Track t = track();
         List<Integer> grid = new ArrayList<>();
@@ -96,12 +107,15 @@ final class Race extends Game {
     }
 
     static int steer(int input) {
-        int v = input & 7;
-        return v == 0 || v == 4 ? 0 : v < 4 ? v : 4 - v;
+        int v = input & 15;
+        return v < 8 ? v : 8 - v;
     }
 
-    /** level von -3 (links) bis 3 (rechts). */
-    static int steering(int level) { return level >= 0 ? level : 4 - level; }
+    /** level von -7 (links) bis 7 (rechts). */
+    static int steering(int level) {
+        level = Math.max(-FULL, Math.min(FULL, level));
+        return level >= 0 ? level : 8 - level;
+    }
 
     /** Ein Schritt eines Karts; haengt nur vom Kart, der Strecke und der Eingabe ab. */
     void drive(Kart k, int input) {
@@ -111,14 +125,22 @@ final class Race extends Game {
         boolean spinning = k.spin > 0;
         if (spinning) k.spin--;
         int steer = spinning ? 0 : steer(input);
-        k.turn += (steer / 3f - k.turn) * 0.35f;
+        if (k.twist > 0) {
+            k.twist--;
+            steer = -steer;
+        }
+        // Der Lenkeinschlag baut sich auf: kurz antippen korrigiert nur, halten zieht richtig in die Kurve
+        float to = steer / (float) FULL, change = to - k.turn, limit = Math.abs(to) < Math.abs(k.turn) || to * k.turn < 0 ? 0.2f : 0.085f;
+        k.turn += Math.max(-limit, Math.min(limit, change));
+        boolean dug = k.mole > 0;
+        if (dug) k.mole--;
 
         int ground = track().ground(k.x, k.y);
-        if (ground == Track.PAD && !spinning) k.boost = Math.max(k.boost, 22);
+        if (ground == Track.PAD && !spinning && !dug) k.boost = Math.max(k.boost, 22);
         boolean brake = (input & BRAKE) != 0;
         float want = TOP * k.pace, rate = 0.045f;
         if (k.slow > 0) want *= 0.62f;
-        if (ground == Track.OFF && k.boost == 0) {
+        if (ground == Track.OFF && k.boost == 0 && !dug) {
             want = Math.min(want, 1.5f);
             rate = 0.09f;
         }
@@ -126,10 +148,15 @@ final class Race extends Game {
             k.boost--;
             want = Math.max(want, 5f);
             rate = 0.16f;
+        } else if (k.band > 0) {
+            want = Math.max(want, TOP * 1.33f);
+            rate = 0.1f;
         } else if (brake) {
             want = -0.9f;
             rate = 0.07f;
         }
+        if (k.band > 0 && --k.band == 0) k.boost = Math.max(k.boost, 24); // es schnellt zurueck
+        want *= drag(k) * (1 - 0.04f * Math.abs(k.turn)); // in Kurven etwas langsamer
         if (spinning) {
             want = 0;
             rate = 0.09f;
@@ -146,10 +173,10 @@ final class Race extends Game {
             if (!spinning && k.speed > 1.8f) k.boost = Math.max(k.boost, held >= DRIFT_BIG ? 42 : held >= DRIFT_SMALL ? 22 : 0);
             k.drift = 0;
         }
-        float bend = k.turn * 0.05f;
-        if (k.drift != 0) bend = Integer.signum(k.drift) * 0.042f + k.turn * 0.032f;
+        float bend = k.turn * 0.049f;
+        if (k.drift != 0) bend = Integer.signum(k.drift) * 0.037f + k.turn * 0.028f;
         k.angle = wrap(k.angle + bend * Math.max(-1, Math.min(1, k.speed / 1.5f)));
-        k.course = wrap(k.course + wrap(k.angle - k.course) * (k.drift != 0 ? 0.16f : 0.34f));
+        k.course = wrap(k.course + wrap(k.angle - k.course) * (k.drift != 0 ? 0.16f : 0.3f));
 
         float dx = (float) StrictMath.cos(k.course) * k.speed, dy = (float) StrictMath.sin(k.course) * k.speed;
         if (track().ground(k.x + dx, k.y + dy) != Track.WALL) {
@@ -161,6 +188,17 @@ final class Race extends Game {
             k.speed *= 0.8f;
         }
         lap(k);
+    }
+
+    /** Was von aussen bremst: am Gummiband eines anderen haengen oder in dessen Zeitblase stecken. */
+    private float drag(Kart k) {
+        float out = 1;
+        for (int s = 0; s < SLOTS; s++) {
+            Kart o = racer(s);
+            if (o != null && o != k && o.band > 0 && racer(o.bandTo) == k) out = Math.min(out, 0.82f);
+        }
+        if (k.mole == 0) for (Bubble b : bubbles) if (racer(b.owner) != k && !far(k.x, k.y, b.x, b.y, BUBBLE_SIZE)) out = Math.min(out, 0.5f);
+        return out;
     }
 
     /** Runden zaehlen nur, wenn die Abschnitte der Reihe nach kommen; einen darf man auslassen. */
@@ -200,8 +238,8 @@ final class Race extends Game {
         int at = i + 7 + (int) (Math.max(0, k.speed) * 2);
         float want = (float) StrictMath.atan2(t.beside(at, k.lane, false) - k.y, t.beside(at, k.lane, true) - k.x);
         float off = wrap(want - k.angle);
-        int level = Math.max(-3, Math.min(3, Math.round(off * 7)));
-        return steering(level) | (Math.abs(off) > 1.3f && k.speed > 2 ? BRAKE : 0);
+        if (k.twist > 0) return 0; // laesst das Steuer los, bis es vorbei ist
+        return steering(Math.round(off * 17)) | (Math.abs(off) > 1.3f && k.speed > 2 ? BRAKE : 0);
     }
 
     // ---- Items ----
@@ -209,6 +247,8 @@ final class Race extends Game {
     private void use(int slot) {
         Kart k = racer(slot);
         if (k.item == 0 || k.roll > 0 || k.spin > 0) return;
+        int ahead = -1;
+        for (int s = 0; s < SLOTS; s++) if (racer(s) != null && racer(s).finish == 0 && racer(s).place == k.place - 1) ahead = s;
         float dx = (float) StrictMath.cos(k.angle), dy = (float) StrictMath.sin(k.angle);
         switch (k.item) {
             case TURBO:
@@ -225,8 +265,7 @@ final class Race extends Game {
                 b.y = k.y + dy * 14;
                 b.angle = k.angle;
                 b.owner = slot;
-                b.target = -1;
-                for (int s = 0; s < SLOTS; s++) if (racer(s) != null && racer(s).finish == 0 && racer(s).place == k.place - 1) b.target = s;
+                b.target = ahead;
                 b.life = 6 * RATE;
                 balls.add(b);
                 break;
@@ -241,13 +280,71 @@ final class Race extends Game {
                     else o.slow = SLOWED;
                 }
                 break;
+            case BAND:
+                if (ahead < 0) k.boost = 30;
+                else if (racer(ahead).shield > 0) racer(ahead).shield = 0;
+                else {
+                    k.band = STRETCH;
+                    k.bandTo = ahead;
+                }
+                break;
+            case BUBBLE:
+                if (bubbles.size() >= MAX_BUBBLES) bubbles.remove(0);
+                Bubble z = new Bubble();
+                z.x = k.x - dx * 20;
+                z.y = k.y - dy * 20;
+                z.owner = slot;
+                z.life = BUBBLE_TIME;
+                bubbles.add(z);
+                break;
+            case TWIST: // alle, die vor einem liegen; der Erste trifft die hinter sich
+                for (int s = 0; s < SLOTS; s++) {
+                    Kart o = racer(s);
+                    if (o == null || o == k || o.finish > 0 || k.place > 1 && o.place > k.place) continue;
+                    if (o.shield > 0) o.shield = 0;
+                    else o.twist = TWISTED;
+                }
+                break;
+            case MOLE:
+                k.mole = DIG;
+                k.drift = 0;
+                break;
+            case SWAP:
+                if (ahead < 0) return; // vorn gibt es niemanden zum Tauschen, also aufheben
+                if (racer(ahead).shield > 0) racer(ahead).shield = 0;
+                else swap(k, racer(ahead));
+                break;
             default:
         }
         k.item = 0;
     }
 
+    /** Zwei Karts tauschen Platz, Richtung, Tempo und Runde. */
+    private static void swap(Kart a, Kart b) {
+        float x = a.x, y = a.y, angle = a.angle, course = a.course, speed = a.speed;
+        int lap = a.lap, mark = a.mark;
+        a.x = b.x;
+        a.y = b.y;
+        a.angle = b.angle;
+        a.course = b.course;
+        a.speed = b.speed;
+        a.lap = b.lap;
+        a.mark = b.mark;
+        b.x = x;
+        b.y = y;
+        b.angle = angle;
+        b.course = course;
+        b.speed = speed;
+        b.lap = lap;
+        b.mark = mark;
+        for (Kart k : new Kart[] {a, b}) {
+            k.turn = k.drift = k.band = 0;
+            k.safe = Math.max(k.safe, 20);
+        }
+    }
+
     private static boolean hit(Kart k) {
-        if (k.safe > 0 || k.spin > 0) return false;
+        if (k.safe > 0 || k.spin > 0 || k.mole > 0) return false;
         if (k.shield > 0) {
             k.shield = 0;
             k.safe = 30;
@@ -255,16 +352,22 @@ final class Race extends Game {
         }
         k.spin = SPIN;
         k.safe = SPIN + 45;
-        k.boost = k.drift = 0;
+        k.boost = k.drift = k.band = 0;
         return true;
     }
 
+    /** Gewichte je Item von TURBO bis SWAP: fuer den Ersten, das Mittelfeld und die beiden Letzten. */
+    private static final int[][] CHANCES = {
+            {0, 26, 10, 22, 0, 0, 22, 10, 10, 0},
+            {13, 11, 15, 9, 4, 14, 10, 9, 8, 7},
+            {17, 2, 13, 3, 13, 17, 2, 8, 9, 16}};
+
     /** Wer hinten liegt, bekommt die staerkeren Sachen. */
     private static int draw(int place, Random random) {
+        int[] c = CHANCES[place == 1 ? 0 : place >= SLOTS - 1 ? 2 : 1];
         int r = random.nextInt(100);
-        if (place == 1) return r < 45 ? OIL : r < 80 ? SHIELD : r < 95 ? BALL : TURBO;
-        if (place >= SLOTS - 1) return r < 40 ? TURBO : r < 70 ? BALL : r < 95 ? STORM : SHIELD;
-        return r < 28 ? TURBO : r < 62 ? BALL : r < 78 ? OIL : r < 90 ? SHIELD : STORM;
+        for (int i = 0; i < c.length; i++) if ((r -= c[i]) < 0) return i + 1;
+        return TURBO;
     }
 
     // ---- Alles, was von selbst geschieht ----
@@ -292,6 +395,16 @@ final class Race extends Game {
                 use(s);
             }
         }
+        for (int s = 0; s < SLOTS; s++) { // Maulwurf taucht auf und wirft um, was darueber steht
+            Kart k = racer(s);
+            if (k == null) continue;
+            if (k.mole == 0 && dug[s]) {
+                k.safe = Math.max(k.safe, 15);
+                k.boost = Math.max(k.boost, 14);
+                for (int o = 0; o < SLOTS; o++) if (o != s && racer(o) != null && !far(k.x, k.y, racer(o).x, racer(o).y, 24)) hit(racer(o));
+            }
+            dug[s] = k.mole > 0;
+        }
         collide();
         for (int i = 0; i < gone.length; i++) if (gone[i] > 0) gone[i]--;
         Track t = track();
@@ -306,6 +419,7 @@ final class Race extends Game {
             oils.removeIf(o -> !far(k.x, k.y, o[0], o[1], 10) && hit(k));
         }
         oils.removeIf(o -> --o[2] <= 0);
+        bubbles.removeIf(z -> --z.life <= 0);
         for (int i = balls.size() - 1; i >= 0; i--) if (roll(balls.get(i))) balls.remove(i);
         rank();
         if (phase != PLAY) return;
@@ -364,7 +478,7 @@ final class Race extends Game {
         for (int a = 0; a < SLOTS; a++)
             for (int b = a + 1; b < SLOTS; b++) {
                 Kart k = racer(a), o = racer(b);
-                if (k == null || o == null || far(k.x, k.y, o.x, o.y, 11)) continue;
+                if (k == null || o == null || k.mole > 0 || o.mole > 0 || far(k.x, k.y, o.x, o.y, 11)) continue;
                 float dx = o.x - k.x, dy = o.y - k.y, d = (float) StrictMath.sqrt(dx * dx + dy * dy);
                 if (d < 0.01f) {
                     dx = d = 1;
@@ -398,7 +512,7 @@ final class Race extends Game {
         if (t.ground(b.x, b.y) == Track.WALL) return true;
         for (int s = 0; s < SLOTS; s++) {
             Kart k = racer(s);
-            if (k == null || s == b.owner && b.life > 6 * RATE - 20 || far(b.x, b.y, k.x, k.y, 11)) continue;
+            if (k == null || k.mole > 0 || s == b.owner && b.life > 6 * RATE - 20 || far(b.x, b.y, k.x, k.y, 11)) continue;
             hit(k);
             return true;
         }
@@ -418,12 +532,15 @@ final class Race extends Game {
             b.putFloat(k.x).putFloat(k.y).putFloat(k.angle).putFloat(k.course).putFloat(k.speed).putFloat(k.turn)
                     .put((byte) k.lap).put((byte) k.mark).put((byte) k.item).put((byte) k.roll).put((byte) k.boost).put((byte) k.spin)
                     .put((byte) k.safe).put((byte) k.shield).put((byte) k.slow).put((byte) k.drift).put((byte) k.place)
-                    .put((byte) k.finish).putShort((short) k.time).put((byte) k.lane).put((byte) k.think);
+                    .put((byte) k.finish).putShort((short) k.time).put((byte) k.lane).put((byte) k.think)
+                    .put((byte) k.band).put((byte) k.bandTo).put((byte) k.twist).put((byte) k.mole);
         }
         b.put(gone).put((byte) oils.size());
         for (float[] o : oils) b.putShort((short) o[0]).putShort((short) o[1]).putShort((short) o[2]);
         b.put((byte) balls.size());
         for (Ball p : balls) b.putFloat(p.x).putFloat(p.y).putFloat(p.angle).put((byte) p.owner).put((byte) p.target).putShort((short) p.life);
+        b.put((byte) bubbles.size());
+        for (Bubble z : bubbles) b.putFloat(z.x).putFloat(z.y).put((byte) z.owner).putShort((short) z.life);
     }
 
     private static boolean inside(float... v) {
@@ -472,6 +589,12 @@ final class Race extends Game {
             k.time = b.getShort();
             k.lane = b.get();
             k.think = b.get();
+            k.band = b.get();
+            k.bandTo = b.get();
+            k.twist = b.get();
+            k.mole = b.get();
+            dug[s] = k.mole > 0;
+            if (k.bandTo < 0 || k.bandTo >= SLOTS) return false;
             // Unsinnige Zahlen wuerden sich beim Weiterrechnen ausbreiten
             boolean fine = inside(k.x, k.y) && Math.abs(k.angle) < 4 && Math.abs(k.course) < 4 && Math.abs(k.speed) < 20 && Math.abs(k.turn) < 4
                     && k.pace > 0 && k.pace < 3 && k.mark >= 0 && k.mark < Track.SECTORS && k.item >= 0 && k.item <= ITEMS && k.place >= 0 && k.place <= SLOTS;
@@ -489,6 +612,15 @@ final class Race extends Game {
             p.life = b.getShort();
             if (!inside(p.x, p.y) || !(Math.abs(p.angle) < 4) || p.target >= SLOTS) return false;
             balls.add(p);
+        }
+        for (int n = b.get(); n > 0; n--) {
+            Bubble z = new Bubble();
+            z.x = b.getFloat();
+            z.y = b.getFloat();
+            z.owner = b.get();
+            z.life = b.getShort();
+            if (!inside(z.x, z.y) || z.owner < 0 || z.owner >= SLOTS) return false;
+            bubbles.add(z);
         }
         return true;
     }

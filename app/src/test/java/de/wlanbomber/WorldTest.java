@@ -435,6 +435,21 @@ public class WorldTest {
         }
         System.out.println("Computer: " + beatsIdle + "/60 gegen Stehende, " + suicides + " Eigentore, " + crates / 60 + " Kisten in 40 s");
         assertTrue(beatsIdle >= 45);
+        assertTrue("Kisten " + crates / 60, crates / 60 >= 12);
         assertTrue(suicides <= 8);
+    }
+
+    @Test public void computerStartsAtOnceInEveryCorner() {
+        for (int seed = 0; seed < 300; seed++) {
+            Random r = new Random(seed);
+            World w = new World();
+            w.join(0).id = 100;
+            w.newRound(r);
+            int waited = 0;
+            while (w.bombs.isEmpty()) {
+                w.advance(r);
+                assertTrue("Runde " + seed, ++waited < 90 + 6 * World.RATE);
+            }
+        }
     }
 }

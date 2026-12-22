@@ -39,7 +39,7 @@ public final class MainActivity extends Activity {
                 game.reset();
                 race.reset();
                 game.setControls(Net.pad(MainActivity.this), Net.size(MainActivity.this));
-                race.setControls(Net.pad(MainActivity.this), Net.size(MainActivity.this));
+                race.setControls(Net.pad(MainActivity.this), Net.size(MainActivity.this), Net.steering(MainActivity.this));
                 lobby.finishTyping();
                 game.setVisibility(wanted == game ? View.VISIBLE : View.GONE);
                 race.setVisibility(wanted == race ? View.VISIBLE : View.GONE);

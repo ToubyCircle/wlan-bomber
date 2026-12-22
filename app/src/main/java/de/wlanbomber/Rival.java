@@ -49,10 +49,10 @@ final class Rival {
     }
 
     /** Wege ab dem eigenen Feld, die nicht durchs Feuer fuehren. dist = Felder bis dahin oder -1, from = voriges Feld. */
-    private static void explore(World w, World.Player p, int[] danger, int blocked, int[] dist, int[] from) {
+    private static void explore(World w, World.Player p, int start, int[] danger, int blocked, int[] dist, int[] from) {
         Arrays.fill(dist, -1);
         int[] queue = new int[CELLS];
-        int head = 0, tail = 0, start = p.cell();
+        int head = 0, tail = 0;
         float ticks = World.UNIT / (float) p.step();
         dist[start] = 0;
         queue[tail++] = start;
@@ -71,10 +71,10 @@ final class Rival {
         }
     }
 
-    /** Kommt man noch weg, wenn hier jetzt eine Bombe liegt? */
-    private static boolean escapes(World w, World.Player p, int slot, int[] dist, int[] from) {
-        int[] danger = danger(w, new World.Bomb(p.cell(), World.FUSE, slot, p.range));
-        explore(w, p, danger, p.cell(), dist, from);
+    /** Kommt man noch weg, wenn man auf diesem Feld eine Bombe legt? */
+    private static boolean escapes(World w, World.Player p, int slot, int cell) {
+        int[] danger = danger(w, new World.Bomb(cell, World.FUSE, slot, p.range)), dist = new int[CELLS], from = new int[CELLS];
+        explore(w, p, cell, danger, cell, dist, from);
         for (int c = 0; c < CELLS; c++) if (dist[c] > 0 && dist[c] < 7 && danger[c] == SAFE) return true;
         return false;
     }
@@ -98,7 +98,7 @@ final class Rival {
         World.Player p = w.players[slot];
         int here = p.cell();
         int[] danger = danger(w, null), dist = new int[CELLS], from = new int[CELLS];
-        explore(w, p, danger, -1, dist, from);
+        explore(w, p, here, danger, -1, dist, from);
 
         int goal = -1;
         if (danger[here] != SAFE) { // weg hier, auf das naechste sichere Feld
@@ -117,7 +117,11 @@ final class Rival {
         for (int c = 0; c < CELLS; c++) {
             if (dist[c] < 0 || danger[c] != SAFE) continue;
             float value = w.cells[c] >= World.BOMBS ? 14 : 0;
-            if (w.cells[c] == World.EMPTY) value = Math.max(value, worth(w, p, slot, c) * (ready ? 1 : 0.5f));
+            if (w.cells[c] == World.EMPTY) {
+                int worth = worth(w, p, slot, c);
+                // Nur Felder, von denen er nach dem Legen auch wegkommt; sonst stuende er dort ewig und wartete
+                if (worth > 0 && worth * (ready ? 1 : 0.5f) > value && escapes(w, p, slot, c)) value = worth * (ready ? 1 : 0.5f);
+            }
             // Ohne lohnendes Ziel dem Gegner naeher kommen
             for (World.Player o : w.players)
                 if (o != null && o != p && o.alive) value += 2f / (1 + Math.abs(c % World.W - (o.x >> 8)) + Math.abs(c / World.W - (o.y >> 8)));
@@ -130,7 +134,7 @@ final class Rival {
         if (goal == here) {
             // Nicht jede Gelegenheit sofort nutzen, sonst haette man gegen ihn kaum eine Chance
             boolean lay = ready && w.cells[here] == World.EMPTY && w.bombAt(here) == null && worth(w, p, slot, here) >= 3
-                    && random.nextInt(9) == 0 && escapes(w, p, slot, dist, from);
+                    && random.nextInt(9) == 0 && escapes(w, p, slot, here);
             return lay ? World.DROP : World.NONE;
         }
         return head(p, here, goal, from);
