@@ -113,7 +113,11 @@ final class Net {
 
     /** Festes Steuerkreuz (Vorgabe) oder freier Knueppel? */
     static boolean pad(Context c) { return settings(c).getBoolean("kreuz", true); }
-    static void setPad(Context c, boolean pad) { settings(c).edit().putBoolean("kreuz", pad).apply(); }
+    /** Groesse der Steuerung in Prozent. */
+    static int size(Context c) { return Math.max(Controls.MIN, Math.min(Controls.MAX, settings(c).getInt("groesse", 100))); }
+    static void setControls(Context c, boolean pad, int percent) {
+        settings(c).edit().putBoolean("kreuz", pad).putInt("groesse", percent).apply();
+    }
 
     /** Der eingetragene Name, sonst der des Geraets. */
     private static String savedName(Context c) {

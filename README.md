@@ -9,7 +9,7 @@ Labyrinth-Spiel mit Bomben für 2 bis 4 Spieler auf Android. Kein Server im Inte
 3. Wer mag, trägt im Menü seinen Namen ein. Er bleibt gespeichert.
 4. Die Geräte finden sich von selbst. Sobald zwei da sind, kann jeder „Spiel starten“ antippen.
 
-**Steuerung:** links laufen, rechts tippen für eine Bombe. Im Menü wählst du zwischen festem Steuerkreuz und einem Joystick, der unter dem Daumen entsteht. Man darf vor der Abzweigung lenken: Die Figur läuft bis dahin weiter und biegt dann ab. Tastatur und Gamepad gehen auch (Pfeile oder WASD, Leertaste oder A, Zünden mit E oder B). Mit „Menü“ oben links geht es zurück zur Übersicht.
+**Steuerung:** links laufen, rechts tippen für eine Bombe. Im Menü wählst du zwischen festem Steuerkreuz und einem Joystick, der unter dem Daumen entsteht, und stellst die Größe ein (60 bis 150 %). Man darf vor der Abzweigung lenken: Die Figur läuft bis dahin weiter und biegt dann ab. Tastatur und Gamepad gehen auch (Pfeile oder WASD, Leertaste oder A, Zünden mit E oder B). Mit „Menü“ oben links geht es zurück zur Übersicht.
 
 **In Kisten stecken:**
 
@@ -21,7 +21,7 @@ Labyrinth-Spiel mit Bomben für 2 bis 4 Spieler auf Android. Kein Server im Inte
 - **Kick:** Bomben wegrollen, indem man dagegenläuft
 - **Verwirrung:** vertauscht 5 Sekunden lang die Steuerung aller anderen
 
-Wer als Letzter übrig ist, gewinnt die Runde. Ausgeschiedene spuken bis zum Rundenende als Geist weiter: Sie laufen durch Wände und kicken Bomben, können aber nichts legen, einsammeln oder gewinnen. Nach 2 Minuten wachsen die Wände von außen zu. Danach startet von selbst die nächste Runde, die Siege werden gezählt. Wer später dazukommt, schaut zu und spielt ab der nächsten Runde mit.
+Wer als Letzter übrig ist, gewinnt die Runde. Ausgeschiedene spuken bis zum Rundenende als Geist weiter: Sie laufen durch Wände und kicken Bomben, können aber nichts legen oder gewinnen. Solange jemand spukt, erscheint etwa alle 10 Sekunden ein Herz: Holt es ein Geist, lebt er wieder; nimmt es ein Lebender, ist es weg. Es liegt nur dort, wo die Lebenden ohne Sprengen hinkommen. Nach 2 Minuten wachsen die Wände von außen zu. Danach startet von selbst die nächste Runde, die Siege werden gezählt. Wer später dazukommt, schaut zu und spielt ab der nächsten Runde mit.
 
 ## Verbindung
 

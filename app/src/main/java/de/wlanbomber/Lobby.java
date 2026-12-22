@@ -62,8 +62,8 @@ final class Lobby {
         controls.setTextSize(15);
         showControls(controls);
         controls.setOnClickListener(v -> {
-            Net.setPad(a, !Net.pad(a));
-            showControls(controls);
+            finishTyping();
+            ControlsDialog.show(a, () -> showControls(controls));
         });
         LinearLayout.LayoutParams wide = margins(12);
         wide.rightMargin = px(24);
@@ -182,7 +182,7 @@ final class Lobby {
     }
 
     private void showControls(Button b) {
-        b.setText(Net.pad(activity) ? "Steuerung: Steuerkreuz" : "Steuerung: Joystick");
+        b.setText("Steuerung: " + (Net.pad(activity) ? "Steuerkreuz" : "Joystick") + ", " + Net.size(activity) + " %");
     }
 
     private static void set(TextView t, String s) { if (!s.contentEquals(t.getText())) t.setText(s); }

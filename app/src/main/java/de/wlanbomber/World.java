@@ -14,13 +14,13 @@ import java.util.Random;
 final class World {
     static final int W = 15, H = 11, UNIT = 256, RATE = 30, SLOTS = 4;
     static final int EMPTY = 0, WALL = 1, CRATE = 2, BURNING = 3, BOMBS = 4, RANGE = 5, SPEED = 6, SHIELD = 7,
-            REMOTE = 8, GHOST = 9, SWAP = 10, KICK = 11, CONFUSE = 12;
+            REMOTE = 8, GHOST = 9, SWAP = 10, KICK = 11, CONFUSE = 12, REVIVE = 13;
     static final int COUNTDOWN = 0, PLAY = 1, END = 2;
     static final int NONE = 0, UP = 1, RIGHT = 2, DOWN = 3, LEFT = 4, DROP = 8, DETONATE = 16; // Eingabe
     /** Ab diesem Bit steht die Ausweichrichtung, falls es in der eigentlichen nicht weitergeht. */
     static final int SECOND = 5;
     static final int GHOST_TIME = 6 * RATE, CONFUSE_TIME = 5 * RATE, REMOTES = 3, SLIDE = 4;
-    static final int FUSE = 75, FIRE = 15, ROUND = 120 * RATE, PROTECTED = 60;
+    static final int FUSE = 75, FIRE = 15, ROUND = 120 * RATE, PROTECTED = 60, REVIVE_EVERY = 10 * RATE;
     static final int MAX_BOMBS = 6, MAX_RANGE = 8, MAX_SPEED = 5, DRAW = -1;
     static final int[] DX = {0, 0, 1, 0, -1}, DY = {0, -1, 0, 1, 0};
     private static final int[][] START = {{1, 1}, {W - 2, H - 2}, {W - 2, 1}, {1, H - 2}};
@@ -104,13 +104,17 @@ final class World {
             p.id = old.id;
             p.wins = old.wins;
             p.talent = old.talent;
-            if (p.talent == TINKERER) p.remotes = REMOTES;
-            if (p.talent == PHASER) p.ghost = PHASE_TIME;
-            if (p.talent == RUNNER) p.speed = MAX_SPEED;
+            equip(p);
             p.ack = old.ack;
             p.x = START[s][0] * UNIT + UNIT / 2;
             p.y = START[s][1] * UNIT + UNIT / 2;
         }
+    }
+
+    private static void equip(Player p) {
+        if (p.talent == TINKERER) p.remotes = REMOTES;
+        if (p.talent == PHASER) p.ghost = PHASE_TIME;
+        if (p.talent == RUNNER) p.speed = MAX_SPEED;
     }
 
     int slotOf(int id) {
@@ -209,6 +213,7 @@ final class World {
             walk(p, input);
             Bomb b = p.cell() == before ? null : bombAt(p.cell());
             if (b != null) push(b, p.dir);
+            if (cells[p.cell()] == REVIVE) revive(p);
             return;
         }
         int x = p.x, y = p.y;
@@ -290,6 +295,58 @@ final class World {
         b.slide = 0;
     }
 
+    /** Der Geist lebt wieder, mit der Ausstattung vom Rundenbeginn und kurz geschuetzt. */
+    private void revive(Player p) {
+        int c = p.cell();
+        cells[c] = EMPTY;
+        p.x = c % W * UNIT + UNIT / 2;
+        p.y = c / W * UNIT + UNIT / 2;
+        p.alive = true;
+        p.bombs = 1;
+        p.range = 2;
+        p.invulnerable = PROTECTED;
+        equip(p);
+    }
+
+    private boolean anySpirit() {
+        for (Player p : players) if (p != null && p.spirit()) return true;
+        return false;
+    }
+
+    /**
+     * Legt ein Herz aus, solange jemand spukt. Es liegt nur dort, wo mindestens ein Lebender ohne Sprengen hinkommt,
+     * damit er es dem Geist wegschnappen kann, und moeglichst nicht direkt vor jemandes Nase.
+     */
+    private void placeRevival(Random random) {
+        for (byte c : cells) if (c == REVIVE) return;
+        List<Integer> reached = new ArrayList<>(), far = new ArrayList<>();
+        boolean[] seen = new boolean[cells.length];
+        for (Player p : players)
+            if (p != null && p.alive && !solid(p.cell()) && !seen[p.cell()]) {
+                seen[p.cell()] = true;
+                reached.add(p.cell());
+            }
+        for (int i = 0; i < reached.size(); i++) // waechst waehrend des Durchlaufs
+            for (int d = UP; d <= LEFT; d++) {
+                int n = reached.get(i) + DX[d] + DY[d] * W;
+                if (seen[n] || solid(n)) continue;
+                seen[n] = true;
+                reached.add(n);
+            }
+        reached.removeIf(c -> cells[c] != EMPTY || fire[c] > 0 || bombAt(c) != null || distance(c) == 0);
+        for (int c : reached) if (distance(c) >= 3) far.add(c);
+        List<Integer> choice = far.isEmpty() ? reached : far;
+        if (!choice.isEmpty()) cells[choice.get(random.nextInt(choice.size()))] = REVIVE;
+    }
+
+    /** Abstand zum naechsten Mitspieler, Geister eingeschlossen. */
+    private int distance(int c) {
+        int best = W + H;
+        for (Player p : players)
+            if (p != null && !p.left) best = Math.min(best, Math.abs(c % W - (p.x >> 8)) + Math.abs(c / W - (p.y >> 8)));
+        return best;
+    }
+
     void die(Player p) {
         p.alive = p.shield = p.kick = false;
         p.speed = p.ghost = p.confused = p.remotes = p.invulnerable = 0;
@@ -352,6 +409,9 @@ final class World {
                 } else die(p);
             }
         }
+        if (!anySpirit()) {
+            for (int c = 0; c < cells.length; c++) if (cells[c] == REVIVE) cells[c] = EMPTY;
+        } else if (timer > 0 && alive() > 1 && tick % REVIVE_EVERY == 0) placeRevival(random); // am Ende der Zeit nicht mehr
         if (timer == 0 && tick % 6 == 0 && closed < SPIRAL.length) close(SPIRAL[closed++]);
         // Kurz warten: Sterben die Letzten fast gleichzeitig, ist es unentschieden
         if (alive() > 1) ending = 0;

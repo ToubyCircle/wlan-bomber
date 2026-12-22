@@ -344,4 +344,61 @@ public class WorldTest {
         assertEquals(World.RUNNER, Session.talent("flash"));
         assertEquals(0, Session.talent("Batman2"));
     }
+
+    private static int find(World w, int kind) {
+        for (int c = 0; c < w.cells.length; c++) if (w.cells[c] == kind) return c;
+        return -1;
+    }
+
+    @Test public void heartAppearsOnlyWithinReachOfTheLiving() {
+        for (int seed = 0; seed < 200; seed++) {
+            World w = world(3); // Kisten schliessen jede Ecke ein
+            run(w, 310);
+            assertEquals("ohne Geist kein Herz", -1, find(w, World.REVIVE));
+            w.die(w.players[0]);
+            run(w, 310);
+            int heart = find(w, World.REVIVE);
+            if (heart < 0) continue; // nur wenn wirklich nirgends Platz war
+            boolean[] seen = new boolean[w.cells.length];
+            java.util.ArrayDeque<Integer> open = new java.util.ArrayDeque<>();
+            for (int s = 1; s < 3; s++) open.add(w.players[s].cell());
+            while (!open.isEmpty()) {
+                int c = open.poll();
+                if (seen[c] || w.cells[c] == World.WALL || w.cells[c] == World.CRATE) continue;
+                seen[c] = true;
+                for (int d = 1; d <= 4; d++) open.add(c + World.DX[d] + World.DY[d] * World.W);
+            }
+            assertTrue(seen[heart]);
+            run(w, 600);
+            int count = 0;
+            for (byte c : w.cells) if (c == World.REVIVE) count++;
+            assertEquals("immer nur eines", 1, count);
+        }
+        World w = world(3);
+        w.die(w.players[0]);
+        run(w, 310);
+        assertTrue(find(w, World.REVIVE) >= 0);
+        assertArrayEquals(w.encode(), World.decode(w.encode()).encode());
+    }
+
+    @Test public void heartRevivesSpiritOrIsDestroyedByTheLiving() {
+        World w = world(3);
+        clear(w);
+        World.Player p = w.players[0];
+        p.speed = 4;
+        p.range = 6;
+        w.die(p);
+        w.cells[World.at(2, 1)] = World.REVIVE;
+        for (int i = 0; i < 5; i++) w.apply(0, World.RIGHT);
+        assertTrue(p.alive);
+        assertEquals("2 1 0", p.range + " " + p.bombs + " " + p.speed);
+        assertTrue(p.invulnerable > 0);
+        assertEquals(3, w.alive());
+        assertEquals(World.EMPTY, w.cells[World.at(2, 1)]);
+        w.die(p);
+        w.cells[w.players[1].cell()] = World.REVIVE;
+        w.apply(1, World.NONE);
+        assertEquals(-1, find(w, World.REVIVE));
+        assertFalse(p.alive);
+    }
 }

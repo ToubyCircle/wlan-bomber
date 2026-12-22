@@ -34,7 +34,8 @@ final class GameView extends View {
     private static final long EARLY = 700; // reicht bis zur uebernaechsten Spalte, dort ist spaetestens ein Gang
     /** Festes Steuerkreuz statt eines Knueppels, der unter dem Daumen entsteht. */
     private boolean pad = true;
-    private float padX, padY, padRadius;
+    private float size = 1, padX, padY;
+    private final Controls controls;
     private int stick = -1, direction, previous, keys;
     private long turned;
     private float detonateX, detonateY;
@@ -52,6 +53,7 @@ final class GameView extends View {
         this.session = session;
         this.sounds = sounds;
         dp = getResources().getDisplayMetrics().density;
+        controls = new Controls(dp);
         text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         setFocusable(true);
         setFocusableInTouchMode(true);
@@ -98,8 +100,8 @@ final class GameView extends View {
     private void drag(float x, float y) {
         fingerX = x;
         fingerY = y;
-        float dx = x - originX, dy = y - originY, far = (float) Math.hypot(dx, dy), limit = 26 * dp;
-        if (far < (pad ? 10 : 7) * dp) return;
+        float dx = x - originX, dy = y - originY, far = (float) Math.hypot(dx, dy), limit = 26 * dp * size;
+        if (far < (pad ? 10 * size : 7) * dp) return;
         boolean wasHorizontal = direction == World.LEFT || direction == World.RIGHT;
         // Die bisherige Achse etwas bevorzugen, damit schraege Finger nicht flattern
         boolean horizontal = Math.abs(dx) * (wasHorizontal ? 1.25f : 1) > Math.abs(dy) * (wasHorizontal || direction == 0 ? 1 : 1.25f);
@@ -168,7 +170,10 @@ final class GameView extends View {
         return true;
     }
 
-    void setPad(boolean p) { pad = p; }
+    void setControls(boolean pad, int percent) {
+        this.pad = pad;
+        size = percent / 100f;
+    }
 
     /** Beim Wechsel zur Uebersicht: nichts bleibt gedrueckt. */
     void reset() {
@@ -203,9 +208,14 @@ final class GameView extends View {
             else turn(direction, World.NONE);
         }
 
-        float inset = Math.max(insetLeft, insetRight), side = 104 * dp + inset;
-        tile = Math.min(getHeight() / (float) World.H, (getWidth() - 2 * side) / World.W);
-        left = (getWidth() - tile * World.W) / 2;
+        // Das Feld macht einem grossen Steuerkreuz Platz, notfalls wird es etwas kleiner
+        float radius = Math.min(controls.radius(pad, size), (getHeight() - 28 * dp) / 2);
+        float sideLeft = insetLeft + Math.max(104 * dp, 2 * radius + 10 * dp), sideRight = insetRight + 104 * dp;
+        tile = Math.min(getHeight() / (float) World.H, (getWidth() - sideLeft - sideRight) / World.W);
+        float board = tile * World.W;
+        left = Math.min(Math.max((getWidth() - board) / 2, sideLeft), getWidth() - sideRight - board);
+        padX = (insetLeft + left) / 2;
+        padY = getHeight() - Math.max(78 * dp, radius + 14 * dp);
         top = (getHeight() - tile * World.H) / 2;
 
         drawBoard(c, w, now);
@@ -355,6 +365,14 @@ final class GameView extends View {
             for (int i = -1; i <= 1; i++) c.drawLine(x - r * 0.72f, y + i * r * 0.32f, x - r * (i == 0 ? 0.3f : 0.2f), y + i * r * 0.32f, paint);
             paint.setStyle(Paint.Style.FILL);
             drawBomb(c, x + r * 0.28f, y + r * 0.05f, r * 0.42f, false);
+        } else if (kind == World.REVIVE) { // Herz
+            float beat = r * (0.92f + 0.08f * (float) Math.sin(SystemClock.uptimeMillis() / 140.0));
+            path.moveTo(x, y + beat * 0.72f);
+            path.cubicTo(x - beat * 1.25f, y - beat * 0.1f, x - beat * 0.6f, y - beat * 1.05f, x, y - beat * 0.32f);
+            path.cubicTo(x + beat * 0.6f, y - beat * 1.05f, x + beat * 1.25f, y - beat * 0.1f, x, y + beat * 0.72f);
+            path.close();
+            paint.setColor(0xFFE23B4E);
+            c.drawPath(path, paint);
         } else if (kind == World.CONFUSE) {
             write(c, "?", x, y + r * 0.62f, r * 1.7f, 0xFFD9730D, Paint.Align.CENTER);
         } else {
@@ -605,19 +623,10 @@ final class GameView extends View {
         if (me.ghost > 0 && (me.talent != World.PHASER || me.ghost != World.PHASE_TIME)) stock(c, place++, middle, World.GHOST, me.ghost / World.RATE + 1 + "s");
         if (me.confused > 0) stock(c, place, middle, World.CONFUSE, me.confused / World.RATE + 1 + "s");
         // Steuerknueppel und Bombentaste
-        float homeX = (insetLeft + left) / 2, homeY = getHeight() - 78 * dp;
-        padRadius = Math.min(68 * dp, (left - insetLeft) / 2 - 3 * dp);
-        padX = homeX;
-        padY = getHeight() - padRadius - 14 * dp;
-        if (pad) drawPad(c);
-        else {
-            float ox = stick < 0 ? homeX : originX, oy = stick < 0 ? homeY : originY;
-            paint.setColor(0x22FFFFFF);
-            c.drawCircle(ox, oy, 42 * dp, paint);
-            paint.setColor(0x66FFFFFF);
-            float dx = stick < 0 ? 0 : fingerX - originX, dy = stick < 0 ? 0 : fingerY - originY;
-            c.drawCircle(ox + dx, oy + dy, 19 * dp, paint);
-        }
+        float homeY = getHeight() - 78 * dp;
+        boolean held = stick >= 0;
+        if (pad) controls.drawPad(c, padX, padY, Math.min(controls.radius(true, size), (getHeight() - 28 * dp) / 2), direction);
+        else controls.drawStick(c, held ? originX : padX, held ? originY : padY, size, held ? fingerX - originX : 0, held ? fingerY - originY : 0);
         canDetonate = false;
         if (!alive) return; // Gespenster legen keine Bomben
         boolean down = now - pressed < 130;
@@ -632,26 +641,6 @@ final class GameView extends View {
         paint.setColor(0xFFE0402A);
         c.drawCircle(detonateX, detonateY, 32 * dp, paint);
         write(c, "Zünden", detonateX, detonateY + 5 * dp, 13 * dp, 0xFFFFFFFF, Paint.Align.CENTER);
-    }
-
-    private void drawPad(Canvas c) {
-        paint.setColor(0x1CFFFFFF);
-        c.drawCircle(padX, padY, padRadius, paint);
-        for (int d = World.UP; d <= World.LEFT; d++) {
-            float dx = World.DX[d], dy = World.DY[d], r = padRadius, arm = r * 0.27f;
-            boolean on = d == direction;
-            paint.setColor(on ? 0xFFF2A33A : 0x33FFFFFF);
-            float x1 = padX + dx * r * 0.27f, y1 = padY + dy * r * 0.27f, x2 = padX + dx * r * 0.94f, y2 = padY + dy * r * 0.94f;
-            float wx = dy != 0 ? arm : 0, wy = dx != 0 ? arm : 0;
-            c.drawRoundRect(Math.min(x1, x2) - wx, Math.min(y1, y2) - wy, Math.max(x1, x2) + wx, Math.max(y1, y2) + wy, 8 * dp, 8 * dp, paint);
-            path.rewind();
-            path.moveTo(padX + dx * r * 0.8f, padY + dy * r * 0.8f);
-            path.lineTo(padX + dx * r * 0.55f + dy * r * 0.15f, padY + dy * r * 0.55f + dx * r * 0.15f);
-            path.lineTo(padX + dx * r * 0.55f - dy * r * 0.15f, padY + dy * r * 0.55f - dx * r * 0.15f);
-            path.close();
-            paint.setColor(on ? 0xFF14181C : 0xCCFFFFFF);
-            c.drawPath(path, paint);
-        }
     }
 
     /** Ein Feld in der Uebersicht der eigenen Verbesserungen, zwei je Zeile. */
@@ -734,7 +723,17 @@ final class GameView extends View {
                 : p.kick && !q.kick ? "Kick: Lauf gegen eine Bombe, dann rollt sie weg"
                 : p.confused > q.confused ? "Verwirrt! Deine Steuerung ist vertauscht"
                 : Math.abs(p.x - q.x) + Math.abs(p.y - q.y) > 2 * World.UNIT && q.ghost == 0 && p.alive ? "Platztausch!" : null;
-        if (q.alive && p.spirit() && w.phase == World.PLAY) {
+        boolean heart = false;
+        for (int i = 0; i < w.cells.length; i++) heart |= w.cells[i] == World.REVIVE && o.cells[i] != World.REVIVE;
+        if (p.alive && q.spirit()) {
+            tip = "Du lebst wieder!";
+            tipUntil = SystemClock.uptimeMillis() + 2500;
+            sounds.play(Sounds.WIN);
+        } else if (heart && w.phase == World.PLAY) {
+            tip = p.alive ? "Ein Herz! Nimm es weg, sonst holt es sich ein Geist." : "Ein Herz! Hol es dir, dann lebst du wieder.";
+            tipUntil = SystemClock.uptimeMillis() + 3000;
+            sounds.play(Sounds.BEEP);
+        } else if (q.alive && p.spirit() && w.phase == World.PLAY) {
             tip = "Erwischt! Als Geist läufst du durch Wände und kickst Bomben.";
             tipUntil = SystemClock.uptimeMillis() + 4000;
         } else if (got != null) {
