@@ -84,7 +84,7 @@ ok = meet('WLAN', 150)
 check(ok, 'Im WLAN gefunden')
 if ok: play('wlan')
 
-ben.tap('Menü'); ben.tap('Zum Menü')
+ben.tap('Menü'); ben.tap('ZUM MENÜ')
 check(ben.shows('WLAN-Bomber', 10), 'Zurueck ins Menue')
 check(meet('WLAN', 60), 'Danach kann man wieder starten')
 ben.tap('Spiel starten')
