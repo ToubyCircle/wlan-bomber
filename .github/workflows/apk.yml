@@ -1,63 +1,20 @@
-name: APK bauen
+name: Update-Test
 on:
   push:
-    branches: [main]
-  workflow_dispatch:
+    branches: [update-test]
 permissions:
   contents: read
 jobs:
-  bauen:
+  altneu:
     runs-on: ubuntu-latest
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: '17' }
-      - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: '8.9' }
-      - run: gradle --no-daemon testReleaseUnitTest lintRelease assembleRelease
-      - run: cat */build/reports/lint-results-release.txt
-        if: always()
-      - run: mv app/build/outputs/apk/release/app-release.apk wlan-games.apk
-      - name: Neuere Ausgabe fuer den Update-Test
-        run: |
-          GITHUB_RUN_NUMBER=$((GITHUB_RUN_NUMBER + 1)) gradle --no-daemon assembleRelease
-          mkdir neuer && mv app/build/outputs/apk/release/app-release.apk neuer/wlan-games-neuer.apk
-      - uses: actions/upload-artifact@v4
-        with: { name: neuer, path: neuer/wlan-games-neuer.apk }
-      - uses: actions/upload-artifact@v4
-        with: { name: apk, path: 'wlan-games.apk' }
-
-  # Zwei echte Exemplare der App spielen gegeneinander, mit und ohne WLAN
-  emulator:
-    needs: bauen
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: apk }
-      - uses: actions/download-artifact@v4
-        with: { name: neuer }
-      - name: Emulator beschleunigen und Platz schaffen
-        run: |
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: for v in v10.19 v12.23 v15.26; do gh release download $v -p '*.apk' -O $v.apk; done; ls -la *.apk
+      - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android/sdk/ndk
       - uses: reactivecircus/android-emulator-runner@v2
-        with: { api-level: 34, target: google_apis, arch: x86_64, script: 'python3 -u ci/zweiertest.py' }
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: bilder, path: 'bild-*.png', if-no-files-found: ignore }
-
-  veroeffentlichen:
-    needs: emulator
-    runs-on: ubuntu-latest
-    permissions: { contents: write }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: apk }
-      - env: { GH_TOKEN: '${{ github.token }}' }
-        run: |
-          v="$(sed -n 's/^app.major=//p' gradle.properties).${{ github.run_number }}"
-          gh release create "v$v" wlan-games.apk --target "$GITHUB_SHA" --title "WLAN-Games $v" --notes "wlan-games.apk auf allen Geräten installieren."
+        with: { api-level: 34, target: google_apis, arch: x86_64, script: 'python3 -u ci/altneu.py v15.26.apk' }

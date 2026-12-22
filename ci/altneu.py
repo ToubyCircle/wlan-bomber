@@ -1,0 +1,76 @@
+"""Echte alte Versionen gegen eine neue: Findet die alte die neue und holt sie sich die Aktualisierung?"""
+import os, re, sys, time
+import importlib.util
+from emu import APP, Device
+src = open('ci/zweiertest.py').read()
+exec(src[:src.index('boot_second()\nfor phone')])  # Helfer und zweiter Emulator
+
+neu = sys.argv[1]
+def code(p):
+    m = re.search(r'versionCode=(\d+)', p.shell('dumpsys', 'package', APP))
+    return int(m[1]) if m else 0
+def isolate():
+    for p in (anna, ben):
+        for line in p.shell('cmd', 'wifi', 'list-networks').splitlines():
+            if re.match(r'\d+ ', line): p.shell('cmd', 'wifi', 'forget-network', line.split()[0])
+def rejoin(): pass
+def deaf(on):
+    """Wie ein Router, der Rundrufe verschluckt."""
+    for p in (anna, ben):
+        p.adb('root'); time.sleep(3)
+        print(p.shell('iptables', '-A' if on else '-D', 'INPUT', '-p', 'udp', '--dport', '47475', '-m', 'pkttype', '--pkt-type', 'broadcast', '-j', 'DROP', '2>&1'))
+
+def try_update(what, alt, wlan):
+    print('=====', what, flush=True)
+    for p, apk in ((anna, alt), (ben, neu)):
+        p.adb('uninstall', APP)
+        p.apk = apk
+        p.install()
+    anna.shell('appops', 'set', APP, 'REQUEST_INSTALL_PACKAGES', 'allow')
+    for p, n in ((anna, 'Anna'), (ben, 'Ben')):
+        p.shell('settings', 'put', 'global', 'device_name', n)
+        p.shell('settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed')
+    if not wlan: isolate()
+    for p in (anna, ben): p.start()
+    print('Versionen', code(anna), code(ben), flush=True)
+    start, seen = time.time(), 0
+    while time.time() - start < 180 and not seen:
+        calm()
+        if 'neuere Version' in anna.text(): seen = int(time.time() - start) + 1
+    check(seen, f'{what}: alte erkennt neue (nach {seen} s)')
+    hits = 0
+    for _ in range(12):
+        hits += 'neuere Version' in anna.text()
+        time.sleep(1)
+    print('danach sichtbar', hits, 'von 12', flush=True)
+    check(ben.shows('hat noch Version', 30), what + ': neue erkennt alte')
+    if not seen or hits < 12:
+        anna.diagnosis(); ben.diagnosis()
+    if seen:
+        anna.shows('Update holen', 20)
+        anna.tap('Update holen')
+        text = ''
+        for _ in range(60):
+            text = anna.text()
+            if 'Update holen' not in text and 'geladen' not in text and re.search(r'\bupdate\b', text, re.I): break
+            time.sleep(2)
+        print('UI Anna:', text, flush=True)
+        for label, (x1, y1, x2, y2) in anna.screen():
+            if label.lower() in ('update', 'install'): anna.shell('input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2))
+        for _ in range(30):
+            if code(anna) == code(ben): break
+            time.sleep(2)
+        check(code(anna) == code(ben), what + ': Update installiert')
+    anna.log(); ben.log()
+    if not wlan: rejoin()
+
+boot_second()
+try_update('12.23 im WLAN', 'v12.23.apk', True)
+try_update('10.19 im WLAN', 'v10.19.apk', True)
+deaf(True)
+try_update('12.23 im WLAN ohne Rundrufe', 'v12.23.apk', True)
+deaf(False)
+try_update('12.23 ohne WLAN', 'v12.23.apk', False)
+ben.adb('emu', 'kill')
+print('FEHLER', failed)
+sys.exit(1 if failed else 0)
