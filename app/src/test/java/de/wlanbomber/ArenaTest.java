@@ -31,6 +31,8 @@ public class ArenaTest {
         Arena a = arena(humans);
         for (int y = 0; y < 23; y++) for (int x = 0; x < Arena.W; x++) a.smash(x, y);
         a.barrels = 0;
+        java.util.Arrays.fill(a.weights, -1); // sonst fallen sie ohne Decke herunter und schlagen Loecher
+        java.util.Arrays.fill(a.targets, (byte) 120);
         a.quivers.clear();
         for (int s = 0; s < humans; s++) {
             a.fighters[s].x = 20 + 4 * s;
@@ -179,7 +181,7 @@ public class ArenaTest {
             a = arena(2);
             for (int x = 0; x < Arena.W && wall < 0; x++) {
                 boolean ok = true;
-                for (int y = 12; y < 18 && ok; y++) ok = a.tile(x, y) == Ground.STONE && a.tile(x - 1, y) == Ground.AIR && a.tile(x - 2, y) == Ground.AIR;
+                for (int y = 12; y < 21 && ok; y++) ok = a.tile(x, y) == Ground.STONE && (y > 17 || a.tile(x - 1, y) == Ground.AIR && a.tile(x - 2, y) == Ground.AIR);
                 if (ok) wall = x;
             }
         }
@@ -197,7 +199,7 @@ public class ArenaTest {
         step(a, 12, 0, 0);
         assertEquals(1, a.stuck.size());
         Arena.Stuck s = a.stuck.get(0);
-        assertTrue(s.step);
+        assertTrue(wall + ": " + s.x + "," + s.y + " auf " + a.tile((int) s.x, (int) s.y) + " Schuetze " + f.x + "," + f.y, s.step);
         f.x = Ground.wrap(wall - 0.7f);
         f.y = s.y - 1;
         f.vx = f.vy = 0;
@@ -303,6 +305,175 @@ public class ArenaTest {
         assertTrue(a.lights.isEmpty());
     }
 
+    private Arena.Arrow special(Arena a, int kind, int owner, float x, float y, float vx, float vy) {
+        Arena.Arrow p = new Arena.Arrow();
+        p.kind = kind;
+        p.owner = owner;
+        p.x = Ground.wrap(x);
+        p.y = y;
+        p.vx = vx;
+        p.vy = vy;
+        p.age = 20;
+        a.arrows.add(p);
+        return p;
+    }
+
+    @Test public void secondJumpInTheAirButNoThird() {
+        Arena a = open(2, 14);
+        Arena.Fighter f = a.fighters[0];
+        step(a, 3, 0, 0);
+        float top = f.y;
+        for (int t = 0; t < 70; t++) { // dreimal druecken
+            step(a, 1, t % 16 < 14 && t < 48 ? Arena.JUMP : 0, 0);
+            top = Math.min(top, f.y);
+        }
+        assertTrue("" + (23 - top), 23 - top > 5.8f && 23 - top < 7.5f);
+        step(a, 40, 0, 0);
+        assertEquals(23, f.y, 0.01f);
+        assertFalse("am Boden wieder bereit", f.twice);
+    }
+
+    @Test public void specialArrowsDoTheirThing() {
+        Arena a = open(2, 16);
+        Arena.Fighter f = a.fighters[0], g = a.fighters[1];
+        g.x = Ground.wrap(f.x + 8);
+        step(a, 2, 0, 0);
+        special(a, Arena.ICE, 0, g.x - 1, g.y - 0.6f, 0.5f, 0);
+        step(a, 4, 0, Arena.RIGHT);
+        assertTrue(g.ice > 60);
+        assertEquals(Arena.HEARTS - 1, g.hearts);
+        float x = g.x;
+        step(a, 30, 0, Arena.RIGHT);
+        x = g.x;
+        step(a, 10, 0, Arena.RIGHT);
+        assertEquals("eingefroren", x, g.x, 0.05f);
+        g.ice = g.safe = 0;
+        special(a, Arena.SHRINK, 0, g.x - 1, g.y - 0.6f, 0.5f, 0);
+        step(a, 4, 0, 0);
+        assertTrue(g.small > 200 && g.tall() < 1);
+        assertEquals("Schrumpfen tut nicht weh", Arena.HEARTS - 1, g.hearts);
+        step(a, Arena.SMALL, 0, 0);
+        assertEquals(Arena.TALL, g.tall(), 0);
+        a.arrows.clear();
+        a.lights.clear();
+        float fx = f.x, gx = g.x;
+        special(a, Arena.WARP, 0, g.x - 1, g.y - 0.6f, 0.5f, 0);
+        step(a, 4, 0, 0);
+        assertEquals("getauscht", gx, f.x, 0.05f);
+        assertEquals(fx, g.x, 0.05f);
+        g.safe = 0;
+        special(a, Arena.BLAST, 0, g.x - 1, g.y - 0.6f, 0.5f, 0);
+        step(a, 4, 0, 0);
+        assertFalse("Volltreffer", g.alive);
+    }
+
+    @Test public void tripleSeekAndBounce() {
+        Arena a = open(2, 16);
+        Arena.Fighter f = a.fighters[0], g = a.fighters[1];
+        g.x = Ground.wrap(f.x + 9);
+        step(a, 2, 0, 0);
+        f.special = Arena.TRIPLE;
+        f.extra = 2;
+        f.loaded = true;
+        step(a, 1, Arena.SHOOT | shot(240, 30), 0);
+        assertEquals(3, a.arrows.size());
+        assertEquals(1, f.extra);
+        assertEquals(Arena.START_ARROWS, f.arrows);
+        step(a, 1, Arena.SWITCH, 0);
+        assertFalse(f.loaded);
+        a.arrows.clear();
+        a.stuck.clear();
+        g.hearts = 3;
+        g.safe = 0;
+        special(a, Arena.SEEK, 0, f.x, f.y - 5, 0, -0.3f); // zielt eigentlich nach oben
+        step(a, 90, 0, 0);
+        assertTrue("findet sein Ziel", g.hearts < 3);
+        a.arrows.clear();
+        a.stuck.clear();
+        Arena.Arrow p = special(a, Arena.BOUNCE, 0, f.x + 3, 21, 0.1f, 0.4f);
+        step(a, 6, 0, 0);
+        assertTrue("prallt vom Boden ab", p.bounces > 0 && p.y < 23);
+        assertTrue(a.stuck.isEmpty());
+    }
+
+    @Test public void warpNeverEndsInsideAWall() {
+        for (int i = 0; i < 400; i++) {
+            Arena a = arena(2);
+            Arena.Fighter f = a.fighters[0];
+            special(a, Arena.WARP, 0, random.nextInt(Arena.W), 9.5f, random.nextFloat() - 0.5f, random.nextFloat() * 0.5f);
+            for (int t = 0; t < 120; t++) step(a, 1, 0, 0);
+            assertTrue(a.arrows.isEmpty());
+            float x = f.x;
+            boolean moved = false;
+            for (int dir = 1; dir <= 2; dir++) for (int t = 0; t < 40; t++) {
+                step(a, 1, dir | (t % 20 < 14 ? Arena.JUMP : 0), 0);
+                moved |= Math.abs(Ground.delta(x, f.x)) > 0.3f;
+            }
+            StringBuilder map = new StringBuilder();
+            for (int y = (int) f.y - 5; y < f.y + 3; y++, map.append('\n')) for (int d = -4; d <= 4; d++) map.append(a.tile((int) f.x + d, y));
+            assertTrue("haengt bei " + f.x + "," + f.y + " stun " + f.stun + " lebt " + f.alive + "\n" + map, moved);
+        }
+    }
+
+    @Test public void threeLossesInARowEarnASpecialArrow() {
+        Arena a = arena(2);
+        for (int round = 1; round <= 4; round++) {
+            Arena.Fighter g = a.fighters[1];
+            assertEquals(round == 4, g.gloomy());
+            assertEquals(round == 4 ? Arena.GIFT : 0, g.extra);
+            if (round == 4) {
+                assertEquals(Arena.ICE, g.special);
+                assertTrue(g.loaded);
+                break;
+            }
+            g.alive = false;
+            while (a.phase != Game.END) step(a, 1, 0, 0);
+            assertEquals(0, a.picks(0));
+            assertEquals(round == 3 ? 1 : 0, a.picks(1));
+            assertEquals(round == 3, a.timer > 10 * Game.RATE);
+            a.pick(0, Arena.BLAST);
+            a.pick(1, Arena.ICE);
+            assertEquals(0, a.fighters[0].gift);
+            assertEquals(round == 3, a.hurry());
+            a = (Arena) Game.decode(a.encode());
+            a.newRound(random);
+            while (a.phase == Game.COUNTDOWN) a.advance(random);
+        }
+        a.fighters[0].alive = false;
+        while (a.phase != Game.END) step(a, 1, 0, 0);
+        assertFalse("ein Sieg macht alles gut", a.fighters[1].gloomy());
+    }
+
+    /** Computergegner duerfen nirgends festhaengen. */
+    @Test public void computersFindTheirWay() {
+        int still = 0, checks = 0;
+        for (int seed = 0; seed < 30; seed++) {
+            Random r = new Random(seed);
+            Arena a = new Arena();
+            a.join(0).id = 1;
+            a.newRound(r);
+            float[] x = new float[Game.SLOTS], y = new float[Game.SLOTS], most = new float[Game.SLOTS];
+            for (int t = 0; t < 1800 && a.phase != Game.END; t++) {
+                a.fighters[0].safe = 9; // der Mensch bleibt stehen und ist unverwundbar
+                a.apply(0, 0);
+                a.advance(r);
+                for (int s = 1; s < 3; s++) {
+                    Arena.Fighter f = a.fighters[s];
+                    if (!f.alive) continue;
+                    most[s] = Math.max(most[s], Math.abs(Ground.delta(x[s], f.x)) + Math.abs(y[s] - f.y));
+                    if (t % 150 != 149) continue;
+                    checks++;
+                    if (most[s] < 2) still++;
+                    x[s] = f.x;
+                    y[s] = f.y;
+                    most[s] = 0;
+                }
+            }
+        }
+        System.out.println("Computer steht still: " + still + " von " + checks);
+        assertTrue(still * 20 < checks);
+    }
+
     @Test public void computersFightAndEveryRoundEnds() {
         int shots = 0, hits = 0, longest = 0, moved = 0;
         for (int seed = 0; seed < 25; seed++) {
@@ -336,7 +507,7 @@ public class ArenaTest {
     @Test public void survivesEncodingAndPrediction() {
         Arena a = arena(4);
         for (int i = 0; i < 1500 && a.phase == Game.PLAY; i++) {
-            for (int s = 0; s < 4; s++) a.apply(s, random.nextInt(128) | random.nextInt(16384) << 8);
+            for (int s = 0; s < 4; s++) a.apply(s, random.nextInt(256) | random.nextInt(16384) << 8);
             a.advance(random);
             byte[] b = a.encode();
             assertTrue("" + b.length, b.length < 1400);

@@ -137,7 +137,7 @@ final class World extends Game {
     }
 
     /** Wie viele Startitems darf sich dieser Mitspieler nach der Runde aussuchen? */
-    int picks(int slot) {
+    @Override int picks(int slot) {
         Player p = slot < 0 ? null : players[slot];
         return phase != END || p == null || p.left ? 0 : slot == winner ? 1 : p.gloomy() ? 2 : 0;
     }

@@ -579,10 +579,10 @@ public class SessionTest {
         Arena.Fighter here = arena(2).fighters[2], there = arena(0).fighters[2];
         assertEquals(there.x, here.x, 0.01f);
         assertEquals(there.y, here.y, 0.01f);
-        int had = here.arrows;
+        int had = Arena.ammo(here);
         p.session.press(Arena.SHOOT | 200 << 8 | 60 << 16);
         run(0.6);
-        assertEquals("Schuss kommt trotz Verlusten an", had - 1, arena(0).fighters[2].arrows);
+        assertEquals("Schuss kommt trotz Verlusten an", had - 1, Arena.ammo(arena(0).fighters[2]));
     }
 
     @Test public void duelAloneAndPauseWork() {

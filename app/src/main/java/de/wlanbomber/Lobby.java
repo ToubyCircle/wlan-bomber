@@ -162,7 +162,7 @@ final class Lobby {
             games[i].setTextColor(on ? ACCENT : TEXT);
             games[i].setSelected(on);
         }
-        help.setText(kind == Game.ARENA ? "Rechts ziehen spannt den Bogen, loslassen schießt. Pfeile in der Wand sind Stufen.\n"
+        help.setText(kind == Game.ARENA ? "Rechts ziehen spannt den Bogen, loslassen schießt. In der Luft geht ein zweiter Sprung. Bunte Köcher enthalten Spezialpfeile, Pfeile in der Wand sind Stufen.\n"
                 + "Fässer, Seile, Fackeln und Mauern lassen sich benutzen. Wer stirbt, kehrt als Geist mit 3 Lichtern zurück."
                 : kind == Game.RACE ? "Drei Runden, sechs Karts. Freie Plätze fährt der Computer, es geht also auch allein.\n"
                 + "Links lenken und bremsen, Gas gibt das Kart selbst. Drift halten für Schub nach der Kurve."

@@ -23,7 +23,12 @@ final class ArenaView extends View {
             {0xFF5AA9E6, 0xFFD8F0FA, 0xFFA9CBE0, 0xFF7FB295, 0xFF6BB04A},
             {0xFF7A4E9C, 0xFFFFB37A, 0xFFB9748A, 0xFF80507A, 0xFF8AA544},
             {0xFF0E1533, 0xFF3E4A85, 0xFF343F73, 0xFF26305A, 0xFF4F8F6B}};
-    private static final int BITS = 160;
+    private static final int BITS = 160, CHOICE = 54; // Truemmer, Abstand der Auswahl
+    /** Je Pfeilart Name und Farbe. */
+    private static final String[] NAMES = {"Pfeile", "Sprengpfeile", "Eispfeile", "Schrumpfpfeile", "Dreifachpfeile", "Tauschpfeile", "Suchpfeile", "Prallpfeile"};
+    private static final String[] USES = {"", "explodieren beim Einschlag", "frieren Gegner ein", "machen Gegner winzig", "drei auf einen Schuss",
+            "bringen dich an den Einschlag oder tauschen dich mit dem Getroffenen", "fliegen dem nächsten Gegner nach", "prallen von Wänden ab"};
+    private static final int[] TINTS = {0xFFE2503F, 0xFFFF8A2B, 0xFF6FD3F7, 0xFFC583F5, 0xFFFFD45A, 0xFF45D6A8, 0xFFFF5F93, 0xFFB8D943};
 
     private final Session session;
     private final Sounds sounds;
@@ -35,11 +40,12 @@ final class ArenaView extends View {
     private final float dp;
 
     private boolean pad = true;
-    private float size = 1, padX, padY, jumpX, jumpY, hitX, hitY, insetLeft, insetRight;
+    private float size = 1, padX, padY, jumpX, jumpY, hitX, hitY, swapX, swapY, insetLeft, insetRight;
     private int stick = -1, jumpFinger = -1, bow = -1, move, keys;
     private float originX, originY, fingerX, fingerY, pullX, pullY, drawX, drawY;
     private int angle, power;
     private long hitAt;
+    private boolean choosing;
 
     private Session.View before;
     private long arrived, lastFrame;
@@ -88,6 +94,16 @@ final class ArenaView extends View {
         session.hold(bits);
     }
 
+    private float choiceY() { return getHeight() * 0.36f + 44 * dp; }
+
+    /** Der Knopf zum Wechseln erscheint nur mit Spezialpfeilen. */
+    private boolean canSwap() {
+        Session.View v = session.view;
+        if (v == null || v.slot < 0 || !(v.world instanceof Arena)) return false;
+        Arena.Fighter f = ((Arena) v.world).fighters[v.slot];
+        return f.alive && f.extra > 0;
+    }
+
     private void hit() {
         hitAt = SystemClock.uptimeMillis();
         performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
@@ -133,13 +149,27 @@ final class ArenaView extends View {
             case MotionEvent.ACTION_DOWN:
             case MotionEvent.ACTION_POINTER_DOWN:
                 requestUnbufferedDispatch(e);
+                if (choosing) {
+                    int k = Math.round((px - getWidth() / 2f) / (CHOICE * dp) + Arena.KINDS / 2f);
+                    if (Math.abs(py - choiceY()) < 30 * dp && k > 0 && k < Arena.KINDS) {
+                        session.choose(k);
+                        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                    }
+                    break;
+                }
                 if (px < getWidth() * 0.42f) {
                     if (stick >= 0) break;
                     stick = id;
                     originX = pad ? padX : px;
                     originY = pad ? padY : py;
                     steer(px, py);
-                } else if (Math.hypot(px - jumpX, py - jumpY) < 46 * dp) jumpFinger = id;
+                } else if (Math.hypot(px - jumpX, py - jumpY) < 46 * dp) {
+                    jumpFinger = id;
+                    session.press(Arena.JUMP); // auch ganz kurzes Antippen zaehlt
+                } else if (canSwap() && Math.hypot(px - swapX, py - swapY) < 32 * dp) {
+                    session.press(Arena.SWITCH);
+                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                }
                 else if (Math.hypot(px - hitX, py - hitY) < 40 * dp) hit();
                 else if (bow < 0) {
                     bow = id;
@@ -191,6 +221,8 @@ final class ArenaView extends View {
         if (bit != 0) keys |= bit;
         else if (code == KeyEvent.KEYCODE_E || code == KeyEvent.KEYCODE_BUTTON_B) {
             if (e.getRepeatCount() == 0) hit();
+        } else if (code == KeyEvent.KEYCODE_Q || code == KeyEvent.KEYCODE_BUTTON_X) {
+            if (e.getRepeatCount() == 0) session.press(Arena.SWITCH);
         } else return super.onKeyDown(code, e);
         send();
         return true;
@@ -466,19 +498,21 @@ final class ArenaView extends View {
             c.drawRect(sx - tile * 0.4f, sy + tile * 0.18f, sx + tile * 0.4f, sy + tile * 0.28f, paint);
             triangle(c, sx, sy - tile * 0.16f, tile * 0.16f, sy + tile * 0.12f, 0xFFFFD45A);
         }
-        for (Arena.Stuck s : a.stuck) shaft(c, px(s.x), py(s.y), s.angle * 360f / 256, s.owner, false, s.life < 90 && now / 150 % 2 == 0 ? 0.4f : 1, now);
+        for (Arena.Stuck s : a.stuck) shaft(c, px(s.x), py(s.y), s.angle * 360f / 256, s.owner, 0, false, s.life < 90 && now / 150 % 2 == 0 ? 0.4f : 1, now);
         for (float[] q : a.quivers) {
             float sx = px(q[0]), sy = py(q[1]) + (float) Math.sin(now / 250.0 + q[0]) * tile * 0.06f;
             if (!seen(sx, sy)) continue;
-            paint.setColor(0x40FFF1B0);
-            c.drawCircle(sx, sy, tile * 0.62f, paint);
+            int kind = (int) q[2];
+            paint.setColor(kind == 0 ? 0x40FFF1B0 : 0x70000000 | TINTS[kind] & 0xFFFFFF);
+            c.drawCircle(sx, sy, tile * (kind == 0 ? 0.62f : 0.7f + 0.05f * (float) Math.sin(now / 140.0)), paint);
             stroke(0xFFE8D9B5, tile * 0.07f);
             for (int i = -1; i <= 1; i++) c.drawLine(sx + i * tile * 0.1f, sy, sx + i * tile * 0.2f, sy - tile * 0.5f, paint);
-            stroke(0xFFE2503F, tile * 0.12f);
+            stroke(TINTS[kind], tile * 0.12f);
             for (int i = -1; i <= 1; i++) c.drawLine(sx + i * tile * 0.19f, sy - tile * 0.42f, sx + i * tile * 0.21f, sy - tile * 0.52f, paint);
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(0xFF8A5A30);
             c.drawRoundRect(sx - tile * 0.2f, sy - tile * 0.2f, sx + tile * 0.2f, sy + tile * 0.42f, tile * 0.1f, tile * 0.1f, paint);
+            if (kind != 0) icon(c, kind, sx, sy + tile * 0.18f, tile * 0.3f);
         }
         for (float[] l : a.lights) {
             float sx = px(l[0]), sy = py(l[1]) + (float) Math.sin(now / 300.0 + l[0] * 3) * tile * 0.15f;
@@ -489,7 +523,7 @@ final class ArenaView extends View {
         }
         for (Arena.Arrow p : a.arrows) {
             float sx = px(Ground.wrap(p.x + p.vx * t)), sy = py(p.y + p.vy * t);
-            shaft(c, sx, sy, (float) Math.toDegrees(Math.atan2(p.vy, p.vx)), p.owner, p.fire, 1, now);
+            shaft(c, sx, sy, (float) Math.toDegrees(Math.atan2(p.vy, p.vx)), p.owner, p.kind, p.fire, 1, now);
         }
         float water = a.flood();
         if (py(water) < getHeight()) {
@@ -507,7 +541,7 @@ final class ArenaView extends View {
     }
 
     /** Pfeil mit der Spitze bei tx, ty. */
-    private void shaft(Canvas c, float tx, float ty, float degrees, int owner, boolean fire, float solid, long now) {
+    private void shaft(Canvas c, float tx, float ty, float degrees, int owner, int kind, boolean fire, float solid, long now) {
         if (!seen(tx, ty)) return;
         c.save();
         c.rotate(degrees, tx, ty);
@@ -518,12 +552,17 @@ final class ArenaView extends View {
         c.drawLine(tx - tile * 1.02f, ty - tile * 0.1f, tx - tile * 0.84f, ty, paint);
         c.drawLine(tx - tile * 1.02f, ty + tile * 0.1f, tx - tile * 0.84f, ty, paint);
         paint.setStyle(Paint.Style.FILL);
+        float big = kind == 0 ? 1 : 1.7f;
+        if (kind != 0) {
+            paint.setColor(0x50000000 | TINTS[kind] & 0xFFFFFF);
+            c.drawCircle(tx - tile * 0.08f, ty, tile * 0.32f, paint);
+        }
         path.rewind();
-        path.moveTo(tx + tile * 0.08f, ty);
-        path.lineTo(tx - tile * 0.18f, ty - tile * 0.11f);
-        path.lineTo(tx - tile * 0.18f, ty + tile * 0.11f);
+        path.moveTo(tx + tile * 0.08f * big, ty);
+        path.lineTo(tx - tile * 0.18f * big, ty - tile * 0.11f * big);
+        path.lineTo(tx - tile * 0.18f * big, ty + tile * 0.11f * big);
         path.close();
-        paint.setColor(alpha | 0xDCE4EA);
+        paint.setColor(alpha | (kind == 0 ? 0xDCE4EA : TINTS[kind] & 0xFFFFFF));
         c.drawPath(path, paint);
         c.restore();
         if (fire) flame(c, tx, ty + tile * 0.1f, tile * 0.28f, now);
@@ -545,18 +584,35 @@ final class ArenaView extends View {
         if (f.safe > 0 && f.stun == 0 && now / 80 % 2 == 0) return; // blinkt nach einem Treffer
         boolean run = f.air == 0 && Math.abs(f.vx) > 0.03f;
         c.save();
+        if (f.small > 0) c.scale(0.55f, 0.55f, sx, sy);
         if (f.stun > 0) c.rotate(-84 * f.face, sx, sy - tile * 0.3f);
         else if (f.crouch) c.scale(1.12f, 0.6f, sx, sy);
         else if (f.air > 3) c.scale(0.94f, 1.07f, sx, sy);
-        figures.figure(c, s, sx, sy - r * 1.12f, r, look, run ? (float) Math.sin(now / 55.0) : 0, false);
+        figures.figure(c, s, sx, sy - r * 1.12f, r, look, run ? (float) Math.sin(now / 55.0) : 0, f.gloomy());
+        if (f.gloomy()) figures.misery(c, sx, sy - r * 1.12f, r, look, now);
         if (f.talent != 0) figures.outfit(c, f.talent, sx, sy - r * 1.12f, r, look, now);
         c.restore();
+        if (f.ice > 0) {
+            float wide = tile * 0.8f, high = tile * (f.tall() + 0.25f);
+            paint.setColor(0x90A8E6FF);
+            c.drawRoundRect(sx - wide, sy - high, sx + wide, sy, tile * 0.2f, tile * 0.2f, paint);
+            stroke(0xD0FFFFFF, tile * 0.07f);
+            c.drawRoundRect(sx - wide, sy - high, sx + wide, sy, tile * 0.2f, tile * 0.2f, paint);
+            c.drawLine(sx - wide * 0.6f, sy - high * 0.8f, sx - wide * 0.6f, sy - high * 0.45f, paint);
+            c.drawLine(sx - wide * 0.35f, sy - high * 0.8f, sx - wide * 0.35f, sy - high * 0.65f, paint);
+            paint.setStyle(Paint.Style.FILL);
+        }
         if (f.stun > 0) {
             for (int i = 0; i < 4; i++) { // Sternchen
                 double at = now / 180.0 + i * Math.PI / 2;
                 write(c, "★", sx + (float) Math.cos(at) * tile * 0.7f, sy - tile * 1.35f + (float) Math.sin(at) * tile * 0.2f, tile * 0.42f, 0xFFFFD45A, Paint.Align.CENTER);
             }
-        } else drawBow(c, f, s, sx, sy);
+        } else if (f.ice == 0) {
+            c.save();
+            if (f.small > 0) c.scale(0.7f, 0.7f, sx, sy - f.tall() * 0.6f * tile);
+            drawBow(c, f, s, sx, sy);
+            c.restore();
+        }
         if (s != v.slot) {
             float top = sy - tile * (f.tall() + 0.75f);
             write(c, name(v, a, s), sx, top - tile * 0.12f, Math.max(10 * dp, tile * 0.36f), 0xFFFFFFFF, Paint.Align.CENTER);
@@ -583,7 +639,7 @@ final class ArenaView extends View {
         if (f.aim) {
             double at = Math.toRadians(degrees);
             float far = tile * (reach + 0.42f - pull);
-            shaft(c, sx + (float) Math.cos(at) * far, hy + (float) Math.sin(at) * far, degrees, s, false, 1, 0);
+            shaft(c, sx + (float) Math.cos(at) * far, hy + (float) Math.sin(at) * far, degrees, s, f.loaded ? f.special : 0, false, 1, 0);
         }
     }
 
@@ -647,7 +703,7 @@ final class ArenaView extends View {
                 paint.setColor(fade | 0xFFF1B0);
                 c.drawCircle(sx, sy, tile * (0.6f + t * 1.2f), paint);
             } else {
-                stroke(fade | (b.kind == 1 ? 0xBFF3FF : 0xE8D9B5), tile * 0.14f);
+                stroke(fade | (b.kind == 1 ? 0xBFF3FF : b.kind == 2 ? 0xE8D9B5 : TINTS[b.kind - 1 + b.kind / 5] & 0xFFFFFF), tile * 0.14f);
                 for (int i = 0; i < 3; i++) c.drawCircle(sx, sy, tile * (0.5f + t * 2.4f - i * 0.35f > 0.1f ? 0.5f + t * 2.4f - i * 0.35f : 0.1f), paint);
                 paint.setStyle(Paint.Style.FILL);
             }
@@ -736,6 +792,10 @@ final class ArenaView extends View {
             c.drawLine(ax, 34 * dp, ax + 18 * dp, 20 * dp, paint);
             paint.setStyle(Paint.Style.FILL);
             shadowed(c, "× " + me.arrows, ax + 25 * dp, 34 * dp, 18 * dp, me.arrows == 0 ? 0xFFFF9A7C : 0xFFFFFFFF, Paint.Align.LEFT);
+            if (me.extra > 0) {
+                icon(c, me.special, ax + 78 * dp, 28 * dp, 11 * dp);
+                shadowed(c, "× " + me.extra, ax + 93 * dp, 34 * dp, 18 * dp, 0xFFFFFFFF, Paint.Align.LEFT);
+            }
         } else for (int i = 0; i < Arena.LIGHTS; i++) {
             paint.setColor(i < me.lights ? 0xFF9FF3FF : 0x66000000);
             c.drawCircle(lx + i * 24 * dp, 28 * dp, 8 * dp, paint);
@@ -748,6 +808,8 @@ final class ArenaView extends View {
         jumpY = h - 60 * dp;
         hitX = jumpX - 88 * dp;
         hitY = h - 44 * dp;
+        swapX = jumpX + 8 * dp;
+        swapY = jumpY - 80 * dp;
         boolean held = stick >= 0;
         int bits = move | keys;
         if (pad) controls.drawPad(c, padX, padY, radius, (bits & Arena.CROUCH) != 0 ? World.DOWN : (bits & Arena.LEFT) != 0 ? World.LEFT : (bits & Arena.RIGHT) != 0 ? World.RIGHT
@@ -755,6 +817,19 @@ final class ArenaView extends View {
         else controls.drawStick(c, held ? originX : padX, held ? originY : padY, size, held ? fingerX - originX : 0, held ? fingerY - originY : 0);
         if (me.alive) button(c, jumpX, jumpY, 40, "Sprung", jumpFinger >= 0, 0xFFF2A33A, 0xFF14181C);
         button(c, hitX, hitY, 32, me.alive ? "Schlag" : "Böe", now - hitAt < 130, me.alive || me.cool == 0 ? 0xD02B3640 : 0x602B3640, 0xFFE8EDF1);
+        if (me.alive && me.extra > 0) { // Pfeilart wechseln; der helle Ring zeigt, was aufliegt
+            paint.setColor(0xD02B3640);
+            c.drawCircle(swapX, swapY, 27 * dp, paint);
+            stroke(me.loaded ? TINTS[me.special] : 0xFFE8D2A6, 3 * dp);
+            c.drawCircle(swapX, swapY, 27 * dp, paint);
+            paint.setStyle(Paint.Style.FILL);
+            if (me.loaded) icon(c, me.special, swapX, swapY, 16 * dp);
+            else {
+                stroke(0xFFE8D2A6, 3 * dp);
+                c.drawLine(swapX - 11 * dp, swapY + 11 * dp, swapX + 11 * dp, swapY - 11 * dp, paint);
+                paint.setStyle(Paint.Style.FILL);
+            }
+        }
         if (bow >= 0 && power > 0 && me.alive) { // wie weit gespannt ist
             stroke(0x90FFFFFF, 3 * dp);
             c.drawLine(pullX, pullY, drawX, drawY, paint);
@@ -766,6 +841,58 @@ final class ArenaView extends View {
         }
     }
 
+    /** Rundes Zeichen einer Pfeilart. */
+    private void icon(Canvas c, int kind, float ix, float iy, float r) {
+        paint.setColor(TINTS[kind]);
+        c.drawCircle(ix, iy, r, paint);
+        int ink = 0xFF14181C;
+        float w = r * 0.2f;
+        stroke(ink, w);
+        switch (kind) {
+            case Arena.BLAST: // Funkenstern
+                for (int i = 0; i < 4; i++) ray(c, ix, iy, r * 0.62f, i * 45);
+                break;
+            case Arena.ICE: // Schneeflocke
+                for (int i = 0; i < 3; i++) ray(c, ix, iy, r * 0.7f, 30 + i * 60);
+                for (int i = 0; i < 6; i++) {
+                    double at = Math.toRadians(30 + i * 60);
+                    c.drawCircle(ix + (float) Math.cos(at) * r * 0.5f, iy + (float) Math.sin(at) * r * 0.5f, r * 0.06f, paint);
+                }
+                break;
+            case Arena.SHRINK: // von oben und unten zusammengedrueckt
+                for (int e = -1; e <= 1; e += 2) {
+                    c.drawLine(ix, iy + e * r * 0.7f, ix, iy + e * r * 0.2f, paint);
+                    c.drawLine(ix - r * 0.28f, iy + e * r * 0.45f, ix, iy + e * r * 0.17f, paint);
+                    c.drawLine(ix + r * 0.28f, iy + e * r * 0.45f, ix, iy + e * r * 0.17f, paint);
+                }
+                break;
+            case Arena.TRIPLE:
+                for (int i = -1; i <= 1; i++) c.drawLine(ix - r * 0.55f, iy, ix + r * (0.62f - 0.12f * Math.abs(i)), iy + i * r * 0.42f, paint);
+                break;
+            case Arena.WARP: // Tausch
+                for (int e = -1; e <= 1; e += 2) {
+                    float ly = iy + e * r * 0.26f;
+                    c.drawLine(ix - r * 0.55f, ly, ix + r * 0.55f, ly, paint);
+                    c.drawLine(ix + e * r * 0.55f, ly, ix + e * r * 0.27f, ly + e * r * 0.28f, paint);
+                }
+                break;
+            case Arena.SEEK: // Fadenkreuz
+                c.drawCircle(ix, iy, r * 0.42f, paint);
+                for (int i = 0; i < 2; i++) ray(c, ix, iy, r * 0.72f, i * 90);
+                break;
+            default: // Zickzack
+                c.drawLine(ix - r * 0.65f, iy - r * 0.35f, ix - r * 0.2f, iy + r * 0.4f, paint);
+                c.drawLine(ix - r * 0.2f, iy + r * 0.4f, ix + r * 0.2f, iy - r * 0.35f, paint);
+                c.drawLine(ix + r * 0.2f, iy - r * 0.35f, ix + r * 0.62f, iy + r * 0.3f, paint);
+        }
+        paint.setStyle(Paint.Style.FILL);
+    }
+
+    private void ray(Canvas c, float ix, float iy, float r, float degrees) {
+        float dx = (float) Math.cos(Math.toRadians(degrees)) * r, dy = (float) Math.sin(Math.toRadians(degrees)) * r;
+        c.drawLine(ix - dx, iy - dy, ix + dx, iy + dy, paint);
+    }
+
     private void button(Canvas c, float bx, float by, float r, String label, boolean down, int color, int textColor) {
         paint.setColor(color);
         c.drawCircle(bx, by, (down ? r - 4 : r) * dp, paint);
@@ -774,6 +901,7 @@ final class ArenaView extends View {
 
     private void drawMessage(Canvas c, Session.View v, Arena a) {
         String big = null, small = null;
+        choosing = false;
         if (v.absent != null) {
             big = "Pause";
             small = "Warte auf " + v.absent + " …" + (v.canGoOn ? "" : " Beenden über „Menü“.");
@@ -783,9 +911,15 @@ final class ArenaView extends View {
         } else if (a.phase == Game.COUNTDOWN) {
             big = String.valueOf((a.timer + Game.RATE - 1) / Game.RATE);
             small = "Kampf " + a.round;
+            if (v.slot >= 0 && a.fighters[v.slot].extra > 0) small += ": Du startest mit " + Arena.GIFT + " " + NAMES[a.fighters[v.slot].special] + "n";
         } else if (a.phase == Game.END) {
             big = result(v, a);
             small = "Gleich geht es weiter";
+            choosing = a.picks(v.slot) > 0;
+            if (choosing) {
+                Arena.Fighter me = a.fighters[v.slot];
+                small = me.gift != 0 ? NAMES[me.gift] + ": " + USES[me.gift] : me.losses + "-mal in Folge verloren: Such dir einen Spezialpfeil aus (" + (a.timer + Game.RATE - 1) / Game.RATE + ")";
+            } else if (a.picking()) small = "Jemand sucht sich noch einen Spezialpfeil aus";
         } else if (v.slot < 0) small = "Du schaust zu. In der nächsten Runde bist du dabei, wenn ein Platz frei ist.";
         else if (a.fighters[v.slot].left) small = "In der nächsten Runde bist du wieder dabei.";
         else if (SystemClock.uptimeMillis() < tipUntil) small = tip;
@@ -799,11 +933,20 @@ final class ArenaView extends View {
             text.setTextSize(bigSize);
             half = Math.max(half, text.measureText(big) / 2);
         }
+        if (choosing) half = Math.max(half, (Arena.KINDS - 1) * CHOICE * dp / 2);
         half += 20 * dp;
         paint.setColor(0xD914181C);
-        c.drawRoundRect(mx - half, my - (big == null ? 20 : 66) * dp, mx + half, my + 10 * dp, 12 * dp, 12 * dp, paint);
+        c.drawRoundRect(mx - half, my - (big == null ? 20 : 66) * dp, mx + half, choosing ? choiceY() + 32 * dp : my + 10 * dp, 12 * dp, 12 * dp, paint);
         if (big != null) write(c, big, mx, my - 24 * dp, bigSize, a.phase == Game.END && a.winner >= 0 ? Figures.COLORS[a.winner] : 0xFFFFFFFF, Paint.Align.CENTER);
         write(c, small, mx, my, 14 * dp, 0xFFE8EDF1, Paint.Align.CENTER);
+        for (int k = 1; k < Arena.KINDS && choosing; k++) {
+            float kx = mx + (k - Arena.KINDS / 2f) * CHOICE * dp;
+            if (a.fighters[v.slot].gift == k) {
+                paint.setColor(0xFFFFFFFF);
+                c.drawCircle(kx, choiceY(), 25 * dp, paint);
+            }
+            icon(c, k, kx, choiceY(), 21 * dp);
+        }
     }
 
     private static String result(Session.View v, Arena a) {
@@ -817,7 +960,7 @@ final class ArenaView extends View {
         before = v;
         Arena.Fighter f = v.slot < 0 ? null : a.fighters[v.slot];
         String d = "Kampf " + a.round + ", " + (v.absent != null ? "Pause, warte auf " + v.absent + ", " : "") + (a.phase == Game.COUNTDOWN ? "gleich geht es los"
-                : a.phase == Game.END ? result(v, a) : a.alive() + " übrig") + (f == null ? ", du schaust zu" : f.alive ? ", du lebst" : ", du spukst");
+                : a.phase == Game.END ? result(v, a) : a.alive() + " übrig") + (f == null ? ", du schaust zu" : f.alive ? ", du lebst, " + Arena.ammo(f) + " Pfeile" : ", du spukst") + (a.picks(v.slot) > 0 ? ", Spezialpfeil aussuchen" : "");
         if (!d.equals(described)) setContentDescription(described = d);
         if (old == null || !(old.world instanceof Arena) || old.world.game != a.game || old.world.round != a.round) {
             fresh = true;
@@ -845,17 +988,21 @@ final class ArenaView extends View {
         }
         if (f == null || old.slot != v.slot || o.fighters[v.slot] == null) return;
         Arena.Fighter q = o.fighters[v.slot];
-        if (f.hearts < q.hearts || f.stun > q.stun + 10) {
+        if (f.hearts < q.hearts || f.stun > q.stun + 10 || f.ice > q.ice + 10) {
             sounds.play(Sounds.HIT);
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-        } else if (f.arrows > q.arrows || f.lights > q.lights) sounds.play(Sounds.PICKUP);
+        } else if (f.small > q.small + 10) sounds.play(Sounds.CONFUSED);
+        else if (f.extra > q.extra || f.arrows > q.arrows || f.lights > q.lights) sounds.play(Sounds.PICKUP);
         if (f.stun > q.stun + 10) tell("Bewusstlos!", 1800);
+        if (f.ice > q.ice + 10) tell("Eingefroren!", 1800);
+        if (f.small > q.small + 10) tell("Geschrumpft! Du passt jetzt durch kleine Löcher", 2500);
+        if (f.extra > q.extra) tell(NAMES[f.special] + ": " + USES[f.special], 3000);
         if (q.alive && f.spirit()) tell("Du bist ein Geist! Sammle 3 Lichter, dann lebst du wieder.", 5000);
         if (f.alive && !q.alive) {
             tell("Du lebst wieder!", 2500);
             sounds.play(Sounds.WIN);
         }
-        if (f.alive && f.arrows == 0 && q.arrows > 0) tell("Keine Pfeile mehr: sammle neue oder schlag zu", 2500);
+        if (f.alive && Arena.ammo(f) == 0 && Arena.ammo(q) > 0) tell("Keine Pfeile mehr: sammle neue oder schlag zu", 2500);
     }
 
     private void tell(String s, long time) {

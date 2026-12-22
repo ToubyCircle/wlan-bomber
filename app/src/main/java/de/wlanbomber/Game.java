@@ -50,6 +50,8 @@ abstract class Game {
     /** Liefert false bei unsinnigen Daten. */
     protected abstract boolean read(ByteBuffer b);
 
+    /** Wie viel darf sich dieser Mitspieler nach der Runde aussuchen? */
+    int picks(int slot) { return 0; }
     /** Auswahl nach der Runde, falls das Spiel eine anbietet. */
     void pick(int slot, int choice) {}
     /** Kann es nach der Runde schon weitergehen? */
