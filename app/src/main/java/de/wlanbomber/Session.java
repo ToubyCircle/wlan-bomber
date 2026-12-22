@@ -350,7 +350,7 @@ final class Session {
                 else if (n != null) world.pick(i, n.choice());
             }
             // Alle fertig, oder niemand mehr da, gegen den man damit spielen koennte
-            if (world.hurry() || staying < Game.needs(world.kind())) world.timer = Math.min(world.timer, 2 * Game.RATE);
+            if (world.hurry() || staying < Game.needs(world.kind())) world.timer = Math.min(world.timer, 3 * Game.RATE);
         }
         if (world.phase == Game.END && world.timer == 0) {
             nextRound();

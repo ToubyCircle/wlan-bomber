@@ -5,7 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
-/** Kart-Rennen: drei Runden, vier Karts, freie Plaetze faehrt der Computer. */
+/** Kart-Rennen: drei Runden, sechs Karts, freie Plaetze faehrt der Computer. */
 final class Race extends Game {
     static final int LAPS = 3;
     /** Eingabe: Lenkung in den unteren drei Bit (1 bis 3 rechts, 5 bis 7 links), dazu Tasten. Gas gibt das Kart von selbst. */
@@ -262,7 +262,7 @@ final class Race extends Game {
     private static int draw(int place, Random random) {
         int r = random.nextInt(100);
         if (place == 1) return r < 45 ? OIL : r < 80 ? SHIELD : r < 95 ? BALL : TURBO;
-        if (place == 4) return r < 40 ? TURBO : r < 70 ? BALL : r < 95 ? STORM : SHIELD;
+        if (place >= SLOTS - 1) return r < 40 ? TURBO : r < 70 ? BALL : r < 95 ? STORM : SHIELD;
         return r < 28 ? TURBO : r < 62 ? BALL : r < 78 ? OIL : r < 90 ? SHIELD : STORM;
     }
 

@@ -160,7 +160,7 @@ final class Lobby {
             games[i].setTextColor(on ? ACCENT : TEXT);
             games[i].setSelected(on);
         }
-        help.setText(race ? "Drei Runden, vier Karts. Freie Plätze fährt der Computer, es geht also auch allein.\n"
+        help.setText(race ? "Drei Runden, sechs Karts. Freie Plätze fährt der Computer, es geht also auch allein.\n"
                 + "Links lenken und bremsen, Gas gibt das Kart selbst. Drift halten für Schub nach der Kurve."
                 : "Spreng dir einen Weg frei und bleib als Letzter übrig. Links laufen, rechts Bombe legen.\n"
                 + "In Kisten stecken Verbesserungen. Wer ausscheidet, spukt als Geist weiter.");
@@ -272,7 +272,7 @@ final class Lobby {
         start.setAlpha(can ? 1 : 0.5f);
         String h = net.hint();
         set(hint, !session.notice.isEmpty() ? session.notice : h != null ? h : !permitted ? "Ohne Berechtigungen klappt es nur im selben WLAN."
-                : ready > World.SLOTS ? "Vier können spielen, die anderen schauen zu."
+                : ready > World.SLOTS ? "Sechs können spielen, die anderen schauen zu."
                 : nodes.isEmpty() ? "Öffne die App auf den anderen Geräten. Sie finden sich von selbst, mit und ohne WLAN." : "");
         hint.setVisibility(hint.getText().length() == 0 ? View.GONE : View.VISIBLE);
         allow.setVisibility(permitted ? View.GONE : View.VISIBLE);

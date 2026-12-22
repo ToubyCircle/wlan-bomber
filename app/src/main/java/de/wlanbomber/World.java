@@ -21,7 +21,7 @@ final class World extends Game {
     static final int FUSE = 75, FIRE = 15, ROUND = 120 * RATE, PROTECTED = 60, REVIVE_EVERY = 10 * RATE;
     static final int MAX_BOMBS = 6, MAX_RANGE = 8, MAX_SPEED = 5, DRAW = -1;
     static final int[] DX = {0, 0, 1, 0, -1}, DY = {0, -1, 0, 1, 0};
-    private static final int[][] START = {{1, 1}, {W - 2, H - 2}, {W - 2, 1}, {1, H - 2}};
+    private static final int[][] START = {{1, 1}, {W - 2, H - 2}, {W - 2, 1}, {1, H - 2}, {W / 2, H - 2}, {W / 2, 1}};
     /** Reihenfolge, in der am Ende der Zeit die Waende zuwachsen. */
     private static final int[] SPIRAL = spiral();
 
@@ -99,7 +99,8 @@ final class World extends Game {
         for (int y = 0; y < H; y++)
             for (int x = 0; x < W; x++) {
                 boolean wall = x == 0 || y == 0 || x == W - 1 || y == H - 1 || x % 2 == 0 && y % 2 == 0;
-                boolean corner = Math.min(x, W - 1 - x) + Math.min(y, H - 1 - y) <= 3; // Platz zum Ausweichen
+                boolean corner = false; // Platz zum Ausweichen an jedem Startpunkt
+                for (int[] s : START) corner |= Math.abs(x - s[0]) + Math.abs(y - s[1]) <= 1;
                 cells[at(x, y)] = (byte) (wall ? WALL : !corner && random.nextInt(100) < 78 ? CRATE : EMPTY);
             }
         for (int s = 0; s < SLOTS; s++) {
@@ -461,7 +462,7 @@ final class World extends Game {
                 p.gift = p.gift2 = 0;
                 if (winner >= 0) p.losses = s == winner ? 0 : Math.min(99, p.losses + 1); // unentschieden zaehlt nicht
             }
-            if (picking()) timer = 10 * RATE; // Zeit zum Aussuchen
+            if (picking()) timer = 18 * RATE; // Zeit zum Aussuchen
         }
     }
 

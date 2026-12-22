@@ -56,10 +56,10 @@ public class RaceTest {
                 ticks++;
             }
             StringBuilder s = new StringBuilder(r.track().name + ": ");
-            for (int k = 0; k < 4; k++) s.append(r.racer(k).time / 30).append("s Platz ").append(r.racer(k).finish).append("  ");
+            for (int k = 0; k < Game.SLOTS; k++) s.append(r.racer(k).time / 30).append("s Platz ").append(r.racer(k).finish).append("  ");
             System.out.println(s);
             assertTrue(s.toString(), ticks > 45 * 30 && ticks < 130 * 30);
-            for (int k = 0; k < 4; k++) assertTrue(r.racer(k).finish > 0);
+            for (int k = 0; k < Game.SLOTS; k++) assertTrue(r.racer(k).finish > 0);
             assertTrue(r.karts[0].time > 0);
         }
     }
@@ -76,7 +76,7 @@ public class RaceTest {
             r.advance(random);
         }
         assertEquals(0, r.karts[0].lap);
-        assertEquals(4, r.karts[0].place);
+        assertEquals(Game.SLOTS, r.karts[0].place);
     }
 
     @Test public void endsEvenIfNobodyDrives() {
@@ -88,7 +88,9 @@ public class RaceTest {
             r.advance(random);
             assertTrue(++ticks <= Race.LIMIT);
         }
-        assertEquals(10, r.karts[0].finish + r.karts[1].finish + r.bots[2].finish + r.bots[3].finish);
+        int sum = 0;
+        for (int s = 0; s < Game.SLOTS; s++) sum += r.racer(s).finish;
+        assertEquals(21, sum);
         assertEquals(0, r.karts[0].wins + r.karts[1].wins);
     }
 
@@ -118,7 +120,7 @@ public class RaceTest {
         Race r = race(2, 1);
         Race.Kart a = r.karts[0], b = r.karts[1];
         Track t = r.track();
-        for (int s = 2; s < 4; s++) r.bots[s].finish = 5;
+        for (int s = 2; s < Game.SLOTS; s++) r.bots[s].finish = 5;
         a.x = t.x[20];
         a.y = t.y[20];
         a.angle = t.dir[20];
@@ -141,7 +143,7 @@ public class RaceTest {
             for (int s = 0; s < 3; s++) r.apply(s, drive(r, r.karts[s]));
             r.advance(random);
             byte[] b = r.encode();
-            assertTrue("passt in ein Paket: " + b.length, b.length < 900);
+            assertTrue("passt in ein Paket: " + b.length, b.length < 1200);
             Race copy = (Race) Game.decode(b);
             assertArrayEquals(b, copy.encode());
             // Vorausberechnung und Regeln fahren exakt gleich

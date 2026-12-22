@@ -490,10 +490,13 @@ final class GameView extends View {
         boolean closing = w.phase == World.PLAY && w.timer == 0;
         String clock = w.phase == World.COUNTDOWN ? "2:00" : w.phase == World.END ? "" : closing ? "Eng!" : seconds / 60 + ":" + (seconds % 60 < 10 ? "0" : "") + seconds % 60;
         write(c, clock, x, y, 20 * dp, closing || w.phase == World.PLAY && seconds <= 15 ? 0xFFFF7A5C : 0xFFE8EDF1, Paint.Align.LEFT);
+        int there = 0;
+        for (World.Player p : w.players) if (p != null) there++;
+        float line = there > 4 ? 19 : 26; // auch zu sechst Platz fuer das Steuerkreuz
         for (int s = 0; s < World.SLOTS; s++) {
             World.Player p = w.players[s];
             if (p == null) continue;
-            y += 26 * dp;
+            y += line * dp;
             int alpha = p.alive ? 0xFF000000 : 0x55000000;
             paint.setColor(Figures.COLORS[s] & 0xFFFFFF | alpha);
             c.drawCircle(x + 6 * dp, y - 5 * dp, 6 * dp, paint);
@@ -540,6 +543,8 @@ final class GameView extends View {
         write(c, value, x + 15 * dp, y + 5 * dp, 13 * dp, 0xFFE8EDF1, Paint.Align.LEFT);
     }
 
+    private static String left(World w) { return " (" + (w.timer + World.RATE - 1) / World.RATE + " s)"; }
+
     private float giftY() { return getHeight() * 0.64f; }
 
     private static String title(int kind) {
@@ -578,8 +583,8 @@ final class GameView extends View {
             if (choosing) {
                 World.Player me = w.players[v.slot];
                 small = me.gift != 0 && (picks == 1 || me.gift2 != 0) ? "Du startest mit " + gifts(me)
-                        : picks == 1 ? "Such dir etwas für die nächste Runde aus"
-                        : me.gift == 0 ? me.losses + "-mal in Folge verloren: Such dir zwei Items aus" : "Noch ein Item";
+                        : picks == 1 ? "Such dir etwas für die nächste Runde aus" + left(w)
+                        : me.gift == 0 ? me.losses + "-mal in Folge verloren: Such dir zwei Items aus" + left(w) : "Noch ein Item" + left(w);
             } else if (w.picking()) small = "Die anderen suchen sich Startitems aus";
         } else if (v.slot < 0) small = "Du schaust zu. In der nächsten Runde bist du dabei, wenn ein Platz frei ist.";
         else if (w.players[v.slot].left) small = "In der nächsten Runde bist du wieder dabei.";

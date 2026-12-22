@@ -1,6 +1,6 @@
 # WLAN-Bomber
 
-Zwei Spiele für bis zu 4 Spieler auf Android: ein Labyrinth mit Bomben und ein Kart-Rennen. Kein Server im Internet, kein Konto.
+Zwei Spiele für bis zu 6 Spieler auf Android: ein Labyrinth mit Bomben und ein Kart-Rennen. Kein Server im Internet, kein Konto.
 
 ## Spielen
 
@@ -29,7 +29,7 @@ Wer als Letzter übrig ist, gewinnt die Runde. Ausgeschiedene spuken bis zum Run
 
 ## Kart-Rennen
 
-Drei Runden mit vier Karts auf drei Strecken im Wechsel (Wiesenrunde, Dünenschleife, Polarnacht). Freie Plätze fährt der Computer, es geht auch allein.
+Drei Runden mit sechs Karts auf drei Strecken im Wechsel (Wiesenrunde, Dünenschleife, Polarnacht). Freie Plätze fährt der Computer, es geht auch allein.
 
 **Steuerung:** links lenken, nach unten bremsen; Gas gibt das Kart von selbst. „Drift“ halten macht Kurven enger, blaue Funken geben danach kurzen, orange langen Schub. Tasten: Pfeile oder WASD, Leertaste oder A für das Item, E oder B zum Driften.
 

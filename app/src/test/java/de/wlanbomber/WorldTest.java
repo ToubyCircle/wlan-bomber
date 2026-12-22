@@ -29,6 +29,17 @@ public class WorldTest {
 
     private void run(World w, int ticks) { for (int i = 0; i < ticks; i++) w.advance(random); }
 
+    @Test public void sixPlayersStartWithRoomToEscape() {
+        World w = world(6);
+        for (int s = 0; s < 6; s++) {
+            for (int o = 0; o < s; o++) assertTrue(w.players[s].cell() != w.players[o].cell());
+            int open = 0;
+            for (int d = 1; d <= 4; d++) if (w.cells[w.players[s].cell() + World.DX[d] + World.DY[d] * World.W] == World.EMPTY) open++;
+            assertTrue(open >= 2);
+        }
+        assertTrue(w.encode().length < 900);
+    }
+
     @Test public void turnsIntoLaneByItself() {
         World w = world(2);
         clear(w);

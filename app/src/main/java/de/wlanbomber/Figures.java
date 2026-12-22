@@ -4,10 +4,10 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
 
-/** Die vier Tierchen mit allem, was sie tragen; in beiden Spielen dieselben. */
+/** Die sechs Tierchen mit allem, was sie tragen; in beiden Spielen dieselben. */
 final class Figures {
-    static final int[] COLORS = {0xFFF4D35E, 0xFF4FA8F0, 0xFFEE6C9C, 0xFF7ED36B};
-    static final int[] SHADES = {0xFFC9A331, 0xFF2F7DBE, 0xFFBB4471, 0xFF52A043};
+    static final int[] COLORS = {0xFFF4D35E, 0xFF4FA8F0, 0xFFEE6C9C, 0xFF7ED36B, 0xFFAE8CF2, 0xFFE9EDF2};
+    static final int[] SHADES = {0xFFC9A331, 0xFF2F7DBE, 0xFFBB4471, 0xFF52A043, 0xFF7C5AC4, 0xFFA3AFBB};
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
@@ -20,7 +20,7 @@ final class Figures {
         paint.setColor(color);
     }
 
-    /** Vier Tierchen, die sich auch ohne Farbe an den Ohren unterscheiden. */
+    /** Sechs Tierchen, die sich auch ohne Farbe an den Ohren unterscheiden. */
     void figure(Canvas c, int slot, float x, float y, float r, int dir, float step, boolean gloomy) {
         int body = gloomy ? dull(COLORS[slot]) : COLORS[slot], shade = gloomy ? dull(SHADES[slot]) : SHADES[slot];
         paint.setColor(0x55000000);
@@ -44,6 +44,16 @@ final class Figures {
                     break;
                 case 2: // lange Ohren
                     c.drawOval(x + e * r * 0.36f - r * 0.2f, y - r * 1.35f, x + e * r * 0.36f + r * 0.2f, y - r * 0.3f, paint);
+                    break;
+                case 4: // kleine gebogene Hoerner
+                    path.moveTo(x + e * r * 0.3f, y - r * 0.66f);
+                    path.cubicTo(x + e * r * 0.4f, y - r * 1.05f, x + e * r * 0.75f, y - r * 1.05f, x + e * r * 0.95f, y - r * 1.3f);
+                    path.cubicTo(x + e * r * 1.05f, y - r * 0.9f, x + e * r * 0.95f, y - r * 0.6f, x + e * r * 0.7f, y - r * 0.4f);
+                    path.close();
+                    c.drawPath(path, paint);
+                    break;
+                case 5: // Schlappohren
+                    c.drawOval(x + e * r * 0.88f - r * 0.24f, y - r * 0.72f, x + e * r * 0.88f + r * 0.24f, y + r * 0.3f, paint);
                     break;
                 default: // Stielaugen einer Schnecke
                     stroke(shade, r * 0.16f);

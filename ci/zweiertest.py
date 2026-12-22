@@ -76,7 +76,7 @@ def play(name):
         for _ in range(3): ben.shell('input', 'tap', str(int(w * .5 + h * .05)), str(int(h * .64)))
         check(ben.shows('Startitem gewählt', 4) or ben.shows('Runde 2', 6), name + ': Startitem')
         ben.photo('startitem')
-    check(anna.shows('Runde 2', 25), name + ': naechste Runde')
+    check(anna.shows('Runde 2', 40), name + ': naechste Runde')
 
 boot_second()
 for phone, name in ((anna, 'Anna'), (ben, 'Ben')):

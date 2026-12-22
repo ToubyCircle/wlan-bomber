@@ -185,12 +185,12 @@ public class SessionTest {
         assertEquals(2, phones.get(2).session.view.slot);
     }
 
-    @Test public void fifthOnlyWatches() {
-        build(5);
+    @Test public void seventhOnlyWatches() {
+        build(7);
         phones.get(0).session.start(Game.BOMBER);
         run(4);
-        assertEquals(-1, phones.get(4).session.view.slot);
-        assertEquals(4, phones.get(4).world().alive());
+        assertEquals(-1, phones.get(6).session.view.slot);
+        assertEquals(6, phones.get(6).world().alive());
     }
 
     @Test public void playsOverRelay() {
@@ -315,7 +315,7 @@ public class SessionTest {
         run(3.6);
         assertEquals(World.END, phones.get(0).world().phase);
         phones.get(1).on = false;
-        run(12);
+        run(20);
         assertEquals(World.COUNTDOWN, phones.get(0).world().phase);
         assertEquals("N1", phones.get(0).session.view.absent);
         phones.get(1).on = true;
@@ -424,7 +424,7 @@ public class SessionTest {
     private void untilPlay() {
         for (int i = 0; phones.get(0).world().phase != World.PLAY || phones.get(1).world().phase != World.PLAY; i++) {
             run(0.1);
-            assertTrue(i < 200);
+            assertTrue(i < 300);
         }
     }
 

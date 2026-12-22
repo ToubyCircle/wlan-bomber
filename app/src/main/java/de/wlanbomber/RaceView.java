@@ -51,7 +51,7 @@ final class RaceView extends View {
     private final Path path = new Path();
     private final RectF area = new RectF();
     private final float dp;
-    private final Pose[] poses = {new Pose(), new Pose(), new Pose(), new Pose()};
+    private final Pose[] poses = new Pose[Race.SLOTS];
     private volatile Scenery scenery;
     private volatile int painting = -1;
 
@@ -78,6 +78,7 @@ final class RaceView extends View {
         super(c);
         this.session = session;
         this.sounds = sounds;
+        for (int s = 0; s < poses.length; s++) poses[s] = new Pose();
         dp = getResources().getDisplayMetrics().density;
         controls = new Controls(dp);
         text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
@@ -658,18 +659,18 @@ final class RaceView extends View {
     }
 
     private void results(Canvas c, Session.View v, Race r) {
-        float x = getWidth() / 2f, half = 170 * dp, top = getHeight() / 2f - 118 * dp;
+        float x = getWidth() / 2f, half = 170 * dp, tall = (70 + 32 * Race.SLOTS) * dp, top = (getHeight() - tall) / 2;
         paint.setColor(0xE014181C);
-        c.drawRoundRect(x - half, top, x + half, top + 226 * dp, 14 * dp, 14 * dp, paint);
+        c.drawRoundRect(x - half, top, x + half, top + tall, 14 * dp, 14 * dp, paint);
         String title = v.slot >= 0 ? r.karts[v.slot].finish == 1 ? "Du gewinnst!" : r.karts[v.slot].finish + ". Platz" : r.track().name;
         write(c, title, x, top + 38 * dp, 26 * dp, 0xFFFFD24A, Paint.Align.CENTER);
         for (int s = 0; s < Race.SLOTS; s++) {
             Race.Kart k = r.racer(s);
             if (k == null) continue;
-            float y = top + (38 + 36 * k.finish) * dp;
+            float y = top + (38 + 32 * k.finish) * dp;
             if (s == v.slot) {
                 paint.setColor(0x30FFFFFF);
-                c.drawRoundRect(x - half + 10 * dp, y - 24 * dp, x + half - 10 * dp, y + 9 * dp, 8 * dp, 8 * dp, paint);
+                c.drawRoundRect(x - half + 10 * dp, y - 22 * dp, x + half - 10 * dp, y + 9 * dp, 8 * dp, 8 * dp, paint);
             }
             write(c, k.finish + ".", x - half + 22 * dp, y, 17 * dp, 0xFFE8EDF1, Paint.Align.LEFT);
             paint.setColor(Figures.COLORS[s]);
@@ -678,7 +679,7 @@ final class RaceView extends View {
             write(c, (s == v.slot ? "Du" : human ? name(v, s) : "Computer") + (human && k.wins > 0 ? "  ★" + k.wins : ""), x - half + 72 * dp, y, 17 * dp, 0xFFE8EDF1, Paint.Align.LEFT);
             write(c, k.time > 0 ? time(k.time) : "–", x + half - 20 * dp, y, 17 * dp, 0xFFE8EDF1, Paint.Align.RIGHT);
         }
-        write(c, "Gleich geht es auf die nächste Strecke", x, top + 212 * dp, 13 * dp, 0xFF9AA7B2, Paint.Align.CENTER);
+        write(c, "Gleich geht es auf die nächste Strecke", x, top + tall - 11 * dp, 13 * dp, 0xFF9AA7B2, Paint.Align.CENTER);
     }
 
     // ---- Klaenge und Beschreibung ----

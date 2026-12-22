@@ -11,7 +11,7 @@ import java.util.Random;
  */
 abstract class Game {
     static final int BOMBER = 0, RACE = 1;
-    static final int RATE = 30, SLOTS = 4;
+    static final int RATE = 30, SLOTS = 6;
     static final int COUNTDOWN = 0, PLAY = 1, END = 2;
 
     /** Ein Mitspieler. */
