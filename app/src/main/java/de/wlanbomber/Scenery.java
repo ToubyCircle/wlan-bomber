@@ -23,6 +23,9 @@ final class Scenery {
     final Bitmap mini;
     private Bitmap floor;
     private int[] pixels = new int[0];
+    private static int columns = 560; // merkt sich das Geraet von Strecke zu Strecke
+    private float millis = 5;
+    private int frames;
 
     Scenery(Track t) {
         number = t.number;
@@ -156,12 +159,16 @@ final class Scenery {
         c.restore();
     }
 
+    String speed() { return columns + " Spalten, " + Math.round(millis * 10) / 10f + " ms"; }
+
     /**
      * Boden fuer eine Kamera bei x, y mit Blick entlang angle. focal und height in Bildpunkten und Karteneinheiten,
      * tall ist die Hoehe des Bodens im Bild. Das Ergebnis wird auf die volle Breite vergroessert.
      */
     Bitmap floor(float x, float y, float angle, float height, float focal, int wide, int tall) {
-        int w = 640, h = Math.max(1, tall * w / wide);
+        // Auf langsamen Geraeten mit weniger Bildpunkten rechnen, bis es fluessig ist
+        long begin = System.nanoTime();
+        int w = columns, h = Math.max(1, tall * w / wide);
         if (floor == null || floor.getWidth() != w || floor.getHeight() != h) {
             floor = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
             pixels = new int[w * h];
@@ -195,6 +202,11 @@ final class Scenery {
             }
         }
         floor.setPixels(pixels, 0, w, 0, 0, w, h);
+        millis += ((System.nanoTime() - begin) / 1e6f - millis) * 0.05f;
+        if (++frames % 40 == 0) {
+            if (millis > 7 && columns > 320) columns -= 80;
+            else if (millis < 3 && columns < 720) columns += 40;
+        }
         return floor;
     }
 }

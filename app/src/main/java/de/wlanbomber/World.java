@@ -23,7 +23,7 @@ final class World extends Game {
     static final int[] DX = {0, 0, 1, 0, -1}, DY = {0, -1, 0, 1, 0};
     private static final int[][] START = {{1, 1}, {W - 2, H - 2}, {W - 2, 1}, {1, H - 2}, {W / 2, H - 2}, {W / 2, 1}};
     /** Reihenfolge, in der am Ende der Zeit die Waende zuwachsen. */
-    private static final int[] SPIRAL = spiral();
+    static final int[] SPIRAL = spiral();
 
     /** Besondere Figuren, siehe Session.talent. */
     static final int TINKERER = 1, PHASER = 2, RUNNER = 3;
@@ -37,7 +37,7 @@ final class World extends Game {
         boolean gloomy() { return losses >= 3; }
         int x, y, dir = DOWN, bombs = 1, range = 2, speed, invulnerable;
         int remotes, ghost, confused; // Bomben mit Fernzuender; Schritte, die die Wirkung noch anhaelt
-        boolean alive = true, shield, kick;
+        boolean alive = true, shield, kick, bot;
         /** Ausgeschiedene spuken weiter: durch Waende laufen und Bomben kicken, sonst nichts. */
         boolean spirit() { return !alive && !left; }
         boolean passes() { return ghost > 0 || !alive; }
@@ -57,6 +57,7 @@ final class World extends Game {
     }
 
     int closed, winner = DRAW, ending;
+    boolean alone;
     /** Zur Wahl stehen: */
     static final int[] GIFTS = {BOMBS, RANGE, SPEED, SHIELD, REMOTE, KICK};
     final Player[] players = new Player[SLOTS];
@@ -64,7 +65,14 @@ final class World extends Game {
     List<Bomb> bombs = new ArrayList<>();
 
     @Override int kind() { return BOMBER; }
-    @Override Seat[] seats() { return players; }
+    @Override Seat[] seats() {
+        Seat[] out = new Seat[SLOTS];
+        for (int s = 0; s < SLOTS; s++) if (players[s] != null && !players[s].bot) out[s] = players[s];
+        return out;
+    }
+    @Override void vacate(int slot) { players[slot] = null; }
+    /** Wer allein angefangen hat, spielt gegen den Computer; sonst ist Schluss, wenn alle anderen gehen. */
+    @Override int needed() { return round == 0 || alone ? 1 : 2; }
     @Override Seat join(int slot) { return players[slot] = new Player(); }
     @Override void drop(int slot) { die(players[slot]); }
     @Override void predict(int slot, int input) { walk(players[slot], input); }
@@ -88,6 +96,7 @@ final class World extends Game {
     /** Neues Labyrinth; die Mitspieler stehen schon in players. */
     @Override void newRound(Random random) {
         round++;
+        castBot();
         phase = COUNTDOWN;
         timer = 3 * RATE;
         closed = ending = 0;
@@ -111,6 +120,7 @@ final class World extends Game {
             p.wins = old.wins;
             p.talent = old.talent;
             equip(p);
+            p.bot = old.bot;
             p.losses = old.losses;
             give(p, p.gift = old.gift);
             give(p, p.gift2 = old.gift2);
@@ -149,6 +159,22 @@ final class World extends Game {
         return false;
     }
 
+    /** Allein gegen den Computer; kommt jemand dazu, macht er Platz. */
+    private void castBot() {
+        int humans = 0, bot = -1, human = 0;
+        for (int s = 0; s < SLOTS; s++) {
+            if (players[s] == null) continue;
+            if (players[s].bot) bot = s;
+            else {
+                humans++;
+                human = s;
+            }
+        }
+        alone = humans == 1;
+        if (!alone && bot >= 0) players[bot] = null;
+        if (alone && bot < 0) (players[human == 1 ? 0 : 1] = new Player()).bot = true;
+    }
+
     int alive() {
         int n = 0;
         for (Player p : players) if (p != null && p.alive) n++;
@@ -157,7 +183,7 @@ final class World extends Game {
 
     // ---- Bewegung ----
 
-    private boolean solid(int c) { return cells[c] >= WALL && cells[c] <= BURNING; }
+    boolean solid(int c) { return cells[c] >= WALL && cells[c] <= BURNING; }
 
     Bomb bombAt(int c) {
         for (Bomb b : bombs) if (b.cell == c) return b;
@@ -432,6 +458,7 @@ final class World extends Game {
                 i = -1;
             }
         if (phase != PLAY) return;
+        for (int s = 0; s < SLOTS; s++) if (players[s] != null && players[s].bot && players[s].alive) apply(s, Rival.think(this, s, random));
         for (Player p : players) {
             if (p == null || !p.alive) continue;
             if (p.invulnerable > 0) p.invulnerable--;
@@ -462,6 +489,11 @@ final class World extends Game {
                 p.gift = p.gift2 = 0;
                 if (winner >= 0) p.losses = s == winner ? 0 : Math.min(99, p.losses + 1); // unentschieden zaehlt nicht
             }
+            for (int s = 0; s < SLOTS; s++) // der Computer waehlt sofort
+                if (players[s] != null && players[s].bot) {
+                    int first = 1 + random.nextInt(GIFTS.length);
+                    pick(s, first | first % GIFTS.length + 1 << 3);
+                }
             if (picking()) timer = 18 * RATE; // Zeit zum Aussuchen
         }
     }
@@ -500,9 +532,9 @@ final class World extends Game {
     @Override protected void write(ByteBuffer b) {
         int burning = 0;
         for (byte f : fire) if (f > 0) burning++;
-        b.put((byte) closed).put((byte) winner).put((byte) ending);
+        b.put((byte) (alone ? 1 : 0)).put((byte) closed).put((byte) winner).put((byte) ending);
         for (Player p : players) {
-            b.put((byte) (p == null ? 0 : 1 | (p.alive ? 2 : 0) | (p.shield ? 4 : 0) | (p.kick ? 8 : 0) | (p.left ? 16 : 0) | p.talent << 5));
+            b.put((byte) (p == null ? 0 : 1 | (p.alive ? 2 : 0) | (p.shield ? 4 : 0) | (p.kick ? 8 : 0) | (p.left ? 16 : 0) | p.talent << 5 | (p.bot ? 128 : 0)));
             if (p != null) b.putInt(p.id).putShort((short) p.x).putShort((short) p.y).put((byte) p.dir).put((byte) p.bombs)
                     .put((byte) p.range).put((byte) p.speed).put((byte) p.invulnerable).putShort((short) p.wins).putInt(p.ack)
                     .put((byte) p.remotes).put((byte) p.ghost).put((byte) p.confused)
@@ -517,6 +549,7 @@ final class World extends Game {
     }
 
     @Override protected boolean read(ByteBuffer b) {
+        alone = b.get() != 0;
         closed = b.get() & 0xFF;
         winner = b.get();
         ending = b.get();
@@ -529,6 +562,7 @@ final class World extends Game {
             p.kick = (flags & 8) != 0;
             p.left = (flags & 16) != 0;
             p.talent = flags >> 5 & 3;
+            p.bot = (flags & 128) != 0;
             p.id = b.getInt();
             p.x = b.getShort();
             p.y = b.getShort();

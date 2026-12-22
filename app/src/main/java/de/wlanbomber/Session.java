@@ -229,7 +229,7 @@ final class Session {
         // Es gilt das Spiel, das der Startende gewaehlt hat
         int kind = now - wished < WISH_TIME ? wishedKind : -1;
         for (Mesh.Node n : mesh.all()) if (kind < 0 && n.joined() && n.wishes()) kind = n.kind();
-        if (kind < 0 || ready.size() < Game.needs(kind)) return;
+        if (kind < 0) return;
         world = Game.create(kind);
         do world.game = random.nextInt(); while (world.game == 0);
         takeOver();
@@ -260,7 +260,7 @@ final class Session {
         for (int s = 0; s < Game.SLOTS; s++)
             if (world.seats()[s] != null && !ready.remove((Integer) world.seats()[s].id)) {
                 // Wer nur gerade nicht zu hoeren ist, behaelt den Platz; auf ihn wird gewartet
-                if (world.seats()[s].left || gone(world.seats()[s].id)) world.seats()[s] = null;
+                if (world.seats()[s].left || gone(world.seats()[s].id)) world.vacate(s);
             }
         for (int s = 0; s < Game.SLOTS && !ready.isEmpty(); s++)
             if (world.seats()[s] == null) {
@@ -271,7 +271,7 @@ final class Session {
             }
         int count = 0;
         for (Game.Seat p : world.seats()) if (p != null) count++;
-        if (count < Game.needs(world.kind())) world = null; // allein: zurueck zur Uebersicht
+        if (count < world.needed()) world = null; // allein: zurueck zur Uebersicht
         else {
             for (Game.Seat p : world.seats()) {
                 Mesh.Node n = p == null ? null : mesh.find(p.id);
@@ -350,7 +350,7 @@ final class Session {
                 else if (n != null) world.pick(i, n.choice());
             }
             // Alle fertig, oder niemand mehr da, gegen den man damit spielen koennte
-            if (world.hurry() || staying < Game.needs(world.kind())) world.timer = Math.min(world.timer, 3 * Game.RATE);
+            if (world.hurry() || staying < world.needed()) world.timer = Math.min(world.timer, 3 * Game.RATE);
         }
         if (world.phase == Game.END && world.timer == 0) {
             nextRound();
@@ -422,7 +422,7 @@ final class Session {
             Mesh.Node n = p == null || p.left || silent(p.id) ? null : mesh.find(p.id);
             wish |= n != null && n.wishes();
         }
-        if (!wish || now - waitingSince < 1500 || here() < Game.needs(world.kind()) || !mayContinue(true)) return true;
+        if (!wish || now - waitingSince < 1500 || here() < world.needed() || !mayContinue(true)) return true;
         for (int s = 0; s < Game.SLOTS; s++) {
             Game.Seat p = world.seats()[s];
             if (p == null || p.left || !silent(p.id)) continue;
@@ -526,6 +526,6 @@ final class Session {
         int missing = quiet > SILENT ? w.slotOf(host) : w.waiting;
         String absent = missing < 0 || missing == slot ? quiet > SILENT || missing >= 0 ? "Verbindung" : null
                 : names[missing] == null ? "Mitspieler" : names[missing];
-        view = new View(w, slot, names.clone(), stalled, absent, absent != null && slot >= 0 && quiet <= SILENT && here() >= Game.needs(w.kind()));
+        view = new View(w, slot, names.clone(), stalled, absent, absent != null && slot >= 0 && quiet <= SILENT && here() >= w.needed());
     }
 }

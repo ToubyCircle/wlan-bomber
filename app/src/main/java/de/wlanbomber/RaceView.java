@@ -710,7 +710,14 @@ final class RaceView extends View {
         else if (k.roll > 0 && q.roll == 0) sounds.play(Sounds.PICKUP);
         if (k.item > 0 && q.item == 0) tell(ITEMS[k.item]);
         if (k.slow > 0 && q.slow == 0) tell("Regenwolke! Du bist kurz langsamer");
+        if (r.clock / 150 != o.clock / 150) report();
         if (k.lap == Race.LAPS && q.lap == Race.LAPS - 1) tell("Letzte Runde!");
+    }
+
+    /** Fuer die Diagnose. */
+    private void report() {
+        Scenery s = scenery;
+        if (s != null) android.util.Log.i("wlanbomber", "Boden " + s.speed());
     }
 
     private void tell(String s) {

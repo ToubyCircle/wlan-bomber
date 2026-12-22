@@ -500,7 +500,7 @@ final class GameView extends View {
             int alpha = p.alive ? 0xFF000000 : 0x55000000;
             paint.setColor(Figures.COLORS[s] & 0xFFFFFF | alpha);
             c.drawCircle(x + 6 * dp, y - 5 * dp, 6 * dp, paint);
-            String name = s == v.slot ? "Du" : v.names[s] == null ? "Gerät" : v.names[s];
+            String name = s == v.slot ? "Du" : name(v, s);
             write(c, fit(name, 13 * dp, left - x - 40 * dp), x + 18 * dp, y, 13 * dp, 0xE8EDF1 | alpha, Paint.Align.LEFT);
             write(c, String.valueOf(p.wins), left - 8 * dp, y, 13 * dp, 0xF2A33A | alpha, Paint.Align.RIGHT);
         }
@@ -616,9 +616,14 @@ final class GameView extends View {
         write(c, small, x, y, smallSize, 0xFFE8EDF1, Paint.Align.CENTER);
     }
 
+    private static String name(Session.View v, int s) {
+        World.Player p = ((World) v.world).players[s];
+        return p != null && p.bot ? "Computer" : v.names[s] == null ? "Gerät" : v.names[s];
+    }
+
     private static String result(Session.View v) {
         int s = ((World) v.world).winner;
-        return s < 0 ? "Unentschieden" : s == v.slot ? "Du gewinnst!" : (v.names[s] == null ? "Gerät" : v.names[s]) + " gewinnt!";
+        return s < 0 ? "Unentschieden" : s == v.slot ? "Du gewinnst!" : (name(v, s)) + " gewinnt!";
     }
 
     // ---- Klaenge und Beschreibung ----

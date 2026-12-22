@@ -11,7 +11,7 @@ Zwei Spiele für bis zu 6 Spieler auf Android: ein Labyrinth mit Bomben und ein 
 
 ## Bomben
 
-Ab zwei Spielern.
+Für bis zu sechs Spieler. Wer allein ist, spielt gegen einen Computergegner; kommt jemand dazu, macht der Computer Platz.
 
 **Steuerung:** links laufen, rechts tippen für eine Bombe. Im Menü wählst du zwischen festem Steuerkreuz und einem Joystick, der unter dem Daumen entsteht, und stellst die Größe ein (60 bis 150 %). Man darf vor der Abzweigung lenken: Die Figur läuft bis dahin weiter und biegt dann ab. Tastatur und Gamepad gehen auch (Pfeile oder WASD, Leertaste oder A, Zünden mit E oder B). Mit „Menü“ oben links geht es zurück zur Übersicht.
 
@@ -49,7 +49,7 @@ Reißt die Verbindung ab oder wechselt jemand kurz die App, pausiert das Spiel, 
 ## Technik
 
 - `Game.java`: gemeinsame Grundlage beider Spiele, 30 Schritte pro Sekunde
-- `World.java`, `GameView.java`: Bomben
+- `World.java`, `GameView.java`: Bomben, `Rival.java`: der Computergegner
 - `Race.java`, `Track.java`, `RaceView.java`, `Scenery.java`: Kart-Rennen; der Boden wird Zeile für Zeile perspektivisch aus einer gemalten Karte berechnet
 - `Session.java`: Ein Gerät führt das Spiel und schickt jedes Mal den ganzen Stand, die anderen ihre Eingaben. Die eigene Figur läuft ohne Wartezeit und wird abgeglichen. Ist ein Mitspieler nicht zu hören, pausiert das Spiel, bis alle wieder da sind. Wer die App neu öffnet, bekommt seine Figur anhand des Namens zurück. Fällt das führende Gerät aus, übernimmt ein anderes, aber nur, wenn es die Mehrheit erreicht; so gibt es nie zwei Spiele und zwei Sieger.
 - `Mesh.java`, `Net.java`, `Direct.java`, `NearbyLinks.java`: Verbindung, UDP-Port 47475

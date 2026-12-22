@@ -28,11 +28,13 @@ abstract class Game {
 
     static Game create(int kind) { return kind == RACE ? new Race() : new World(); }
 
-    /** So viele braucht es mindestens. */
-    static int needs(int kind) { return kind == RACE ? 1 : 2; }
+    /** So viele muessen uebrig sein, damit es nach der Runde weitergeht. Anfangen kann man immer allein. */
+    int needed() { return 1; }
 
     abstract int kind();
+    /** Die Mitspieler, ohne Computergegner. */
     abstract Seat[] seats();
+    abstract void vacate(int slot);
     /** Setzt einen neuen Mitspieler auf einen freien Platz. */
     abstract Seat join(int slot);
     abstract void newRound(Random random);

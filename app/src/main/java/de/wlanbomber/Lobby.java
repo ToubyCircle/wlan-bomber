@@ -163,7 +163,7 @@ final class Lobby {
         help.setText(race ? "Drei Runden, sechs Karts. Freie Plätze fährt der Computer, es geht also auch allein.\n"
                 + "Links lenken und bremsen, Gas gibt das Kart selbst. Drift halten für Schub nach der Kurve."
                 : "Spreng dir einen Weg frei und bleib als Letzter übrig. Links laufen, rechts Bombe legen.\n"
-                + "In Kisten stecken Verbesserungen. Wer ausscheidet, spukt als Geist weiter.");
+                + "In Kisten stecken Verbesserungen. Wer ausscheidet, spukt als Geist weiter. Allein spielst du gegen den Computer.");
     }
 
     /** Tastatur weg und Eingabe abschliessen. */
@@ -265,9 +265,9 @@ final class Lobby {
         if (!session.isJoined() && !running) session.setJoined(true);
         int ready = session.ready();
         boolean in = session.isJoined(), race = Net.kind(activity) == Game.RACE,
-                can = !in || ready >= Game.needs(race ? Game.RACE : Game.BOMBER) && !running;
-        set(start, !in ? "Wieder mitspielen" : running ? "Spiel läuft, verbinde …" : race ? ready >= 2 ? "Rennen starten" : "Rennen gegen Computer starten"
-                : ready >= 2 ? "Spiel starten" : "Suche Mitspieler …");
+                can = !in || !running;
+        set(start, !in ? "Wieder mitspielen" : running ? "Spiel läuft, verbinde …"
+                : (race ? "Rennen " : "Spiel ") + (ready >= 2 ? "starten" : "gegen Computer starten"));
         start.setEnabled(can);
         start.setAlpha(can ? 1 : 0.5f);
         String h = net.hint();

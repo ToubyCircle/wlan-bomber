@@ -412,4 +412,29 @@ public class WorldTest {
         assertEquals(-1, find(w, World.REVIVE));
         assertFalse(p.alive);
     }
+
+    /** Spielt Runden, in denen der Computer gegen eine Figur antritt, die nur steht oder selbst ein Computer ist. */
+    @Test public void computerPlaysSensibly() {
+        int beatsIdle = 0, suicides = 0, crates = 0;
+        for (int seed = 0; seed < 60; seed++) {
+            Random r = new Random(seed);
+            World w = new World();
+            w.join(0).id = 100;
+            w.newRound(r);
+            assertTrue(w.players[1].bot);
+            int before = 0, after = 0;
+            for (byte c : w.cells) if (c == World.CRATE) before++;
+            while (w.phase != World.END) {
+                w.advance(r);
+                if (w.timer == World.ROUND - 40 * World.RATE) for (byte c : w.cells) if (c == World.CRATE) after++;
+                if (w.phase == World.PLAY && w.timer > 0 && !w.players[1].alive && w.players[0].alive && w.ending == 1) suicides++;
+            }
+            crates += after == 0 ? 0 : before - after;
+            if (w.winner == 1) beatsIdle++;
+            assertTrue(w.players[1].gift != 0 || w.winner != 1);
+        }
+        System.out.println("Computer: " + beatsIdle + "/60 gegen Stehende, " + suicides + " Eigentore, " + crates / 60 + " Kisten in 40 s");
+        assertTrue(beatsIdle >= 45);
+        assertTrue(suicides <= 8);
+    }
 }

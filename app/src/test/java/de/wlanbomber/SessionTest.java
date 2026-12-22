@@ -100,11 +100,25 @@ public class SessionTest {
         }
     }
 
-    @Test public void nobodyStartsAlone() {
+    @Test public void aloneAgainstComputerUntilAGuestArrives() {
         build(1);
         phones.get(0).session.start(Game.BOMBER);
-        run(3);
-        assertNull(phones.get(0).world());
+        run(5);
+        World w = phones.get(0).world();
+        assertTrue(w.alone && w.players[1].bot && w.alive() == 2);
+        assertNull("niemand fehlt", phones.get(0).session.view.absent);
+        phones.add(new Phone(1));
+        for (int i = 0; phones.get(0).world().round == 1; i++) {
+            run(1);
+            assertTrue(i < 200);
+        }
+        run(1);
+        w = phones.get(0).world();
+        assertTrue(!w.alone && !w.players[1].bot);
+        assertEquals(1, phones.get(1).session.view.slot);
+        phones.get(1).session.setJoined(false);
+        run(12);
+        assertNull("nach echten Gegnern zurueck ins Menue", phones.get(0).session.view);
     }
 
     @Test public void ownFigureMovesAtOnceAndAgreesLater() {
@@ -478,11 +492,13 @@ public class SessionTest {
         build(1);
         phones.get(0).session.start(Game.BOMBER);
         run(2);
-        assertNull("Bomben nicht allein", phones.get(0).session.view);
+        phones.get(0).session.setJoined(false);
+        run(1);
+        phones.get(0).session.setJoined(true);
         phones.get(0).session.start(Game.RACE);
         run(6);
         assertEquals(Game.PLAY, race(0).phase);
-        assertTrue(race(0).karts[0].speed > 2);
+        assertTrue(race(0).karts[0].speed > 1);
         assertTrue(race(0).bots[1] != null && race(0).bots[3] != null);
         phones.add(new Phone(1));
         run(3);

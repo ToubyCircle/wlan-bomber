@@ -50,6 +50,7 @@ final class Race extends Game {
         bots[slot] = null;
         return karts[slot] = new Kart();
     }
+    @Override void vacate(int slot) { karts[slot] = null; }
     @Override void drop(int slot) {} // das Kart faehrt von selbst weiter
 
     @Override void newRound(Random random) {

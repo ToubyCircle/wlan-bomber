@@ -126,7 +126,12 @@ check(back and 'warte auf' not in ben.text() and 'du schaust zu' not in anna.tex
 anna.shell('am', 'force-stop', APP)
 check(ben.shows('warte auf Anna', 20), 'Pause auch nach Absturz')
 ben.tap('Menü'); ben.tap('ZUM MENÜ')
-check(ben.shows('Suche Mitspieler', 60), 'Allein geht es zurueck zur Uebersicht')
+check(ben.shows('gegen Computer starten', 60), 'Allein geht es zurueck zur Uebersicht')
+ben.tap('Spiel gegen Computer starten')
+check(ben.shows('2 übrig', 20), 'Allein gegen den Computer')
+time.sleep(6)
+ben.photo('computer')
+ben.tap('Menü'); ben.tap('ZUM MENÜ')
 for phone in (anna, ben):
     for line in phone.shell('cmd', 'wifi', 'list-networks').splitlines():
         if re.match(r'\d+ ', line): phone.shell('cmd', 'wifi', 'forget-network', line.split()[0])
@@ -151,6 +156,8 @@ if meet('', 90):
     anna.photo('kart-anna'); ben.photo('kart-ben')
     for line in anna.shell('dumpsys', 'gfxinfo', APP).splitlines():
         if re.search('Total frames|Janky frames:|50th|90th', line): print('BILDER', line.strip())
+    for l in anna.adb('logcat', '-d').splitlines():
+        if 'Boden' in l: print('BILDER', l[-40:])
     ben.tap('Menü'); ben.tap('ZUM MENÜ')
     check(ben.shows('WLAN-Bomber', 10), 'Kart: zurueck ins Menue')
     time.sleep(3)
