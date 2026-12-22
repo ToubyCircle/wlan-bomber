@@ -444,6 +444,125 @@ public class ArenaTest {
         assertFalse("ein Sieg macht alles gut", a.fighters[1].gloomy());
     }
 
+    /** Ein bunter Koecher darf den ausgesuchten Pfeil nicht verdraengen. */
+    @Test public void chosenArrowSurvivesOtherQuivers() {
+        Arena a = open(2, 16);
+        Arena.Fighter f = a.fighters[0];
+        f.special = Arena.SEEK;
+        f.extra = Arena.GIFT;
+        f.loaded = true;
+        for (int kind : new int[] {Arena.ICE, Arena.BOUNCE, Arena.PLAIN, Arena.SEEK}) {
+            a.quivers.add(new float[] {f.x, f.y - 0.6f, kind});
+            step(a, 1, 0, 0);
+        }
+        assertEquals(Arena.SEEK, f.special);
+        assertTrue(f.loaded);
+        assertEquals(Arena.GIFT + 2, f.extra);
+        f = (a = (Arena) Game.decode(a.encode())).fighters[0];
+        assertEquals(2, Arena.count(f, Arena.ICE));
+        int[] order = {Arena.BOUNCE, Arena.PLAIN, Arena.ICE, Arena.SEEK, Arena.BOUNCE}; // der Knopf schaltet alle durch
+        for (int kind : order) {
+            step(a, 1, Arena.SWITCH, 0);
+            assertEquals(kind, f.loaded ? f.special : Arena.PLAIN);
+            assertEquals(Arena.GIFT + 2 + 4, Arena.specials(f));
+        }
+        for (int n = 0; n < 2; n++) {
+            a.arrows.clear();
+            step(a, 1, Arena.SHOOT | shot(192, 30), 0);
+            assertEquals(Arena.BOUNCE, a.arrows.get(0).kind);
+            step(a, 15, 0, 0);
+        }
+        assertFalse("danach wieder normale", f.loaded);
+        assertEquals(Arena.GIFT + 2 + 2, Arena.specials(f));
+    }
+
+    @Test public void hitsHealAndLosersGetExtraHearts() {
+        Arena a = open(3, 16);
+        Arena.Fighter f = a.fighters[0], g = a.fighters[1];
+        g.x = Ground.wrap(f.x + 9);
+        a.fighters[2].x = Ground.wrap(f.x + 45);
+        step(a, 2, 0, 0);
+        f.hearts = 1;
+        special(a, Arena.PLAIN, 0, g.x - 1, g.y - 0.6f, 0.5f, 0);
+        step(a, 4, 0, 0);
+        assertEquals("2 2", f.hearts + " " + g.hearts);
+        f.hearts = 1;
+        g.hearts = 1;
+        g.safe = 0;
+        special(a, Arena.PLAIN, 0, g.x - 1, g.y - 0.6f, 0.5f, 0);
+        step(a, 4, 0, 0);
+        assertFalse(g.alive);
+        assertEquals("ausgeschaltet: alles wieder voll", Arena.HEARTS, f.hearts);
+        Arena.Fighter o = a.fighters[2];
+        o.safe = 0;
+        special(a, Arena.PLAIN, 0, o.x - 1, o.y - 0.6f, 0.5f, 0);
+        step(a, 4, 0, 0);
+        assertTrue(o.hearts < Arena.HEARTS);
+        assertEquals("nie mehr als das Maximum", Arena.HEARTS, f.hearts);
+        f.safe = 0;
+        special(a, Arena.PLAIN, 0, f.x - 1, f.y - 0.6f, 0.5f, 0);
+        step(a, 4, 0, 0);
+        assertEquals("sich selbst treffen heilt nicht", Arena.HEARTS - 1, f.hearts);
+        for (int losses = 0; losses < 7; losses++) {
+            a.fighters[0].losses = losses;
+            a.newRound(random);
+            assertEquals(losses < 3 ? 3 : losses == 3 ? 4 : 5, a.fighters[0].hearts);
+        }
+    }
+
+    @Test public void talentsInTheArena() {
+        Arena a = open(2, 14);
+        Arena.Fighter f = a.fighters[0];
+        for (int talent : new int[] {World.ARCHER, World.SEEKER}) {
+            f.talent = talent;
+            for (int n = 0; n < 12; n++) {
+                a.arrows.clear();
+                step(a, 1, Arena.SHOOT | shot(192, 30), 0);
+                assertEquals(talent == World.ARCHER ? 3 : 1, a.arrows.size());
+                assertEquals(talent == World.ARCHER ? Arena.TRIPLE : Arena.SEEK, a.arrows.get(0).kind);
+                a.arrows.clear();
+                step(a, 12, 0, 0);
+            }
+            assertEquals("unendlich", Arena.START_ARROWS, f.arrows);
+        }
+        float[] far = new float[2];
+        for (int i = 0; i < 2; i++) {
+            f.talent = i == 0 ? 0 : World.RUNNER;
+            f.vx = 0;
+            float x = f.x;
+            step(a, 20, i == 0 ? Arena.RIGHT : Arena.LEFT, 0);
+            far[i] = Math.abs(Ground.delta(x, f.x));
+        }
+        assertTrue(far[0] + " " + far[1], far[1] > far[0] * 1.35f);
+        f.talent = World.PHASER;
+        a.fighters[1].safe = 100;
+        step(a, 1, 0, 0);
+        step(a, 60, Arena.JUMP, 0);
+        float y = f.y;
+        assertTrue("fliegt hoch: " + y, y < 13);
+        step(a, 30, 0, 0);
+        assertEquals("schwebt", y, f.y, 1.6f);
+        assertTrue(f.air > 0);
+        step(a, 90, Arena.CROUCH, 0);
+        assertEquals("landet", 0, f.air);
+        step(a, 1, 0, 0);
+        step(a, 400, Arena.JUMP, 0);
+        assertTrue("bleibt im Bild", f.y > 1);
+        assertTrue(Game.decode(a.encode()) != null);
+    }
+
+    @Test public void winnerWearsTheCrown() {
+        Arena a = arena(3);
+        for (Game.Seat s : a.seats()) assertFalse(s != null && s.crown);
+        a.fighters[0].alive = a.fighters[2].alive = false;
+        while (a.phase != Game.END) step(a, 1, 0, 0);
+        a.newRound(random);
+        a = (Arena) Game.decode(a.encode());
+        for (int s = 0; s < 3; s++) assertEquals(s == 1, a.fighters[s].crown);
+        a.newRound(random); // ohne Sieger keine Krone
+        for (int s = 0; s < 3; s++) assertFalse(a.fighters[s].crown);
+    }
+
     /** Computergegner duerfen nirgends festhaengen. */
     @Test public void computersFindTheirWay() {
         int still = 0, checks = 0;

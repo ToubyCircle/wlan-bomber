@@ -210,6 +210,27 @@ public class RaceTest {
         }
     }
 
+    @Test public void winnerWearsTheCrownAndRunnerIsFaster() {
+        Race r = race(2, 1);
+        r.karts[1].finish = 1;
+        r.karts[0].finish = 2;
+        r.newRound(random);
+        r = (Race) Game.decode(r.encode());
+        for (int s = 0; s < Game.SLOTS; s++) assertEquals(s == 1, r.racer(s).crown);
+        float[] speed = new float[2];
+        for (int i = 0; i < 2; i++) {
+            r = race(1, 1);
+            Race.Kart k = r.karts[0];
+            k.talent = i == 0 ? 0 : World.RUNNER;
+            place(r, 0, 5, 0);
+            for (int t = 0; t < 60; t++) {
+                r.drive(k, r.autopilot(k));
+                speed[i] = Math.max(speed[i], k.speed);
+            }
+        }
+        assertTrue(speed[0] + " " + speed[1], speed[1] > speed[0] * 1.08f);
+    }
+
     @Test public void trickGivesBoost() {
         for (int trick = 0; trick < 2; trick++) {
             Race r = race(1, 1);

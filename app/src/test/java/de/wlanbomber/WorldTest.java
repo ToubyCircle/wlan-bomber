@@ -293,6 +293,17 @@ public class WorldTest {
         return (World) Game.decode(w.encode());
     }
 
+    @Test public void winnerWearsTheCrown() {
+        World w = world(3);
+        w.winner = 2;
+        w.newRound(random);
+        w.players[1].talent = World.SEEKER;
+        w = (World) Game.decode(w.encode());
+        for (int s = 0; s < 3; s++) assertEquals(s == 2, w.players[s].crown);
+        assertEquals(World.SEEKER, w.players[1].talent);
+        assertFalse(w.players[1].bot);
+    }
+
     @Test public void tinkererAlwaysHasRemoteBombs() {
         World w = talented(World.TINKERER);
         World.Player p = w.players[0];

@@ -26,7 +26,7 @@ final class World extends Game {
     static final int[] SPIRAL = spiral();
 
     /** Besondere Figuren, siehe Session.talent. */
-    static final int TINKERER = 1, PHASER = 2, RUNNER = 3;
+    static final int TINKERER = 1, PHASER = 2, RUNNER = 3, ARCHER = 4, SEEKER = 5;
     /** So lange darf ein PHASER am Stueck in einer Wand stecken; im Freien ist die Zeit sofort wieder voll. */
     static final int PHASE_TIME = 2 * RATE;
 
@@ -96,6 +96,7 @@ final class World extends Game {
     /** Neues Labyrinth; die Mitspieler stehen schon in players. */
     @Override void newRound(Random random) {
         round++;
+        int king = winner;
         castBot();
         phase = COUNTDOWN;
         timer = 3 * RATE;
@@ -118,6 +119,7 @@ final class World extends Game {
             Player p = players[s] = new Player();
             p.id = old.id;
             p.wins = old.wins;
+            p.crown = s == king;
             p.talent = old.talent;
             equip(p);
             p.bot = old.bot;
@@ -534,11 +536,11 @@ final class World extends Game {
         for (byte f : fire) if (f > 0) burning++;
         b.put((byte) (alone ? 1 : 0)).put((byte) closed).put((byte) winner).put((byte) ending);
         for (Player p : players) {
-            b.put((byte) (p == null ? 0 : 1 | (p.alive ? 2 : 0) | (p.shield ? 4 : 0) | (p.kick ? 8 : 0) | (p.left ? 16 : 0) | p.talent << 5 | (p.bot ? 128 : 0)));
+            b.put((byte) (p == null ? 0 : 1 | (p.alive ? 2 : 0) | (p.shield ? 4 : 0) | (p.kick ? 8 : 0) | (p.left ? 16 : 0) | (p.crown ? 32 : 0) | (p.bot ? 128 : 0)));
             if (p != null) b.putInt(p.id).putShort((short) p.x).putShort((short) p.y).put((byte) p.dir).put((byte) p.bombs)
                     .put((byte) p.range).put((byte) p.speed).put((byte) p.invulnerable).putShort((short) p.wins).putInt(p.ack)
                     .put((byte) p.remotes).put((byte) p.ghost).put((byte) p.confused)
-                    .put((byte) p.losses).put((byte) p.gift).put((byte) p.gift2);
+                    .put((byte) p.losses).put((byte) p.gift).put((byte) p.gift2).put((byte) p.talent);
         }
         for (int i = 0; i < cells.length; i += 2) b.put((byte) (cells[i] << 4 | (i + 1 < cells.length ? cells[i + 1] : 0)));
         b.put((byte) burning);
@@ -561,7 +563,7 @@ final class World extends Game {
             p.shield = (flags & 4) != 0;
             p.kick = (flags & 8) != 0;
             p.left = (flags & 16) != 0;
-            p.talent = flags >> 5 & 3;
+            p.crown = (flags & 32) != 0;
             p.bot = (flags & 128) != 0;
             p.id = b.getInt();
             p.x = b.getShort();
@@ -579,6 +581,7 @@ final class World extends Game {
             p.losses = b.get();
             p.gift = b.get();
             p.gift2 = b.get();
+            p.talent = b.get();
             if (p.x < UNIT || p.y < UNIT || p.x >= (W - 1) * UNIT || p.y >= (H - 1) * UNIT || p.dir < UP || p.dir > LEFT) return false;
         }
         for (int i = 0; i < cells.length; i += 2) {

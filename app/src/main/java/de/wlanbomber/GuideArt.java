@@ -35,7 +35,7 @@ final class GuideArt {
                     "Bogen: irgendwo rechts ziehen, loslassen schießt. Die Punkte zeigen die Flugbahn", "Herzen und Pfeile"}};
 
     static final int CRATE = 100, SPIRIT = 101, BOX = 102, RAMP = 103, HOLE = 104, CUT = 105, PAD = 106, ROLLER = 107, ICE = 108, DRIFT = 109,
-            QUIVER = 110, STEPS = 111, BARREL = 112, WEIGHT = 113, TORCH = 114, TARGET = 115, SPRING = 116, LIGHT = 117, FLOOD = 118, POINTER = 119, LOSER = 120, HEART = 121;
+            QUIVER = 110, STEPS = 111, BARREL = 112, WEIGHT = 113, TORCH = 114, TARGET = 115, SPRING = 116, LIGHT = 117, FLOOD = 118, POINTER = 119, LOSER = 120, HEART = 121, CROWN = 122;
 
     static final Entry[][] ENTRIES = {{
             new Entry(CRATE, "Kisten", "Sprengen macht den Weg frei. In manchen steckt etwas zum Aufsammeln."),
@@ -50,6 +50,7 @@ final class GuideArt {
             new Entry(World.CONFUSE, "Verwirrung", "Bei den anderen ist kurz links und rechts vertauscht."),
             new Entry(SPIRIT, "Geist", "Wer ausscheidet, spukt weiter: durch Wände laufen und Bomben kicken."),
             new Entry(World.REVIVE, "Herz", "Holt es ein Geist, lebt er wieder. Lebende können es wegschnappen."),
+            new Entry(CROWN, "Krone", "Trägt, wer die letzte Runde gewonnen hat."),
             new Entry(LOSER, "Startitem", "Der Sieger sucht sich eins für die nächste Runde aus. Nach drei Niederlagen in Folge gibt es zwei, aber auch eine Regenwolke.")
     }, {
             new Entry(BOX, "Fragezeichen", "Durchfahren gibt ein zufälliges Item. Wer hinten liegt, bekommt stärkere."),
@@ -60,6 +61,7 @@ final class GuideArt {
             new Entry(DRIFT, "Drift", "Blaue Funken: kleiner Schub. Orange Funken: großer Schub."),
             new Entry(ROLLER, "Hindernis", "Rollt quer über die Straße. Berühren dreht dich."),
             new Entry(ICE, "Glatteis", "Hier rutscht das Kart. Früh und sanft lenken."),
+            new Entry(CROWN, "Krone", "Trägt, wer das letzte Rennen gewonnen hat."),
             new Entry(Race.TURBO, "Turbo", "Kräftiger Schub nach vorn."),
             new Entry(Race.OIL, "Ölfleck", "Fällt hinter dich. Wer hineinfährt, dreht sich."),
             new Entry(Race.BALL, "Suchkugel", "Jagt den Nächsten vor dir."),
@@ -71,8 +73,8 @@ final class GuideArt {
             new Entry(Race.MOLE, "Maulwurf", "Du gräbst dich durch, auch übers Gras, und wirfst beim Auftauchen andere um."),
             new Entry(Race.SWAP, "Platztausch", "Tauscht dich mit dem Nächsten vor dir.")
     }, {
-            new Entry(HEART, "Drei Herzen", "Ein Treffer kostet eins, ein Kopftreffer zwei."),
-            new Entry(QUIVER, "Köcher", "Bringt neue Pfeile. Bunte Köcher enthalten Spezialpfeile."),
+            new Entry(HEART, "Drei Herzen", "Ein Treffer kostet eins, ein Kopftreffer zwei. Triffst du jemanden, bekommst du eins zurück, schaltest du ihn aus, alle."),
+            new Entry(QUIVER, "Köcher", "Bringt neue Pfeile. Bunte Köcher enthalten Spezialpfeile, du kannst mehrere Sorten sammeln."),
             new Entry(Arena.BLAST, "Sprengpfeil", "Explodiert beim Einschlag und reißt ein Loch."),
             new Entry(Arena.ICE, "Eispfeil", "Friert Gegner ein. Ein Schlag zerbricht das Eis und tut weh."),
             new Entry(Arena.SHRINK, "Schrumpfpfeil", "Macht Gegner für 8 Sekunden winzig."),
@@ -89,7 +91,8 @@ final class GuideArt {
             new Entry(POINTER, "Pfeile am Rand", "Zeigen in der Farbe der Gegner, wo sie gerade sind."),
             new Entry(LIGHT, "Geist und Lichter", "Ausgeschiedene fliegen weiter und kehren mit 3 Lichtern zurück. Lebende können Lichter auslöschen."),
             new Entry(FLOOD, "Flut", "Nach 2 Minuten steigt das Wasser. Nach oben!"),
-            new Entry(LOSER, "Trostpfeil", "Nach drei Niederlagen in Folge suchst du dir einen Spezialpfeil für den Start aus.")
+            new Entry(CROWN, "Krone", "Trägt, wer den letzten Kampf gewonnen hat."),
+            new Entry(LOSER, "Trostpfeil", "Nach drei Niederlagen in Folge suchst du dir einen Spezialpfeil für den Start aus und hast vier Herzen, nach der vierten sogar fünf.")
     }};
 
     private static final String[] NAMES = {"Du", "Ben", "Mia", "Leo", "Oma", "Tim"};
@@ -238,6 +241,9 @@ final class GuideArt {
             case LOSER:
                 figures.figure(c, 0, x, y + r * 0.25f, r * 0.62f, World.RIGHT, 0, true);
                 figures.misery(c, x, y + r * 0.25f, r * 0.62f, World.RIGHT, 0);
+                break;
+            case CROWN:
+                figures.crown(c, x, y + r * 1.25f, r * 1.2f);
                 break;
             case BOX:
                 box(c, x, y, r * 0.8f, r * 0.8f, 0xFFF2A33A);

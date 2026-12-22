@@ -4,7 +4,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
 
-/** Die sechs Tierchen mit allem, was sie tragen; in beiden Spielen dieselben. */
+/** Die sechs Tierchen mit allem, was sie tragen; in allen Spielen dieselben. */
 final class Figures {
     static final int[] COLORS = {0xFFF4D35E, 0xFF4FA8F0, 0xFFEE6C9C, 0xFF7ED36B, 0xFFAE8CF2, 0xFFE9EDF2};
     static final int[] SHADES = {0xFFC9A331, 0xFF2F7DBE, 0xFFBB4471, 0xFF52A043, 0xFF7C5AC4, 0xFFA3AFBB};
@@ -167,6 +167,77 @@ final class Figures {
                 paint.setColor(0xFFFFFFFF);
                 c.drawRect(x + e * r * 0.42f - r * 0.3f, y + r * 0.97f, x + e * r * 0.42f + r * 0.3f, y + r * 1.08f, paint);
             }
+        } else if (talent == World.ARCHER) { // Waldlaeufer: Koecher mit drei bunten Pfeilen, Lederband, Feder
+            float back = dir == World.RIGHT ? -1 : 1;
+            for (int i = 0; i < 3; i++) {
+                float fx = x + back * r * (0.75f + i * 0.2f), fy = y - r * (0.75f - i * 0.12f);
+                stroke(0xFFE8D2A6, r * 0.07f);
+                c.drawLine(x + back * r * 0.7f, y + r * 0.1f, fx, fy, paint);
+                stroke(i == 0 ? 0xFFFFD45A : i == 1 ? 0xFFF08A3C : 0xFFD96AC0, r * 0.15f);
+                c.drawLine(fx, fy, fx - back * r * 0.03f, fy + r * 0.16f, paint);
+            }
+            stroke(0xFF7A4B26, r * 0.34f);
+            c.drawLine(x + back * r * 0.74f, y - r * 0.05f, x + back * r * 0.62f, y + r * 0.42f, paint);
+            stroke(0xFF7A4B26, r * 0.13f);
+            c.drawLine(x + back * r * 0.7f, y - r * 0.05f, x - back * r * 0.6f, y + r * 0.5f, paint);
+            paint.setStyle(Paint.Style.FILL);
+            c.drawRect(x - r * 0.84f, y - r * 0.6f, x + r * 0.84f, y - r * 0.42f, paint);
+            paint.setColor(0xFFFFD45A);
+            for (int i = -2; i <= 2; i++) c.drawCircle(x + i * r * 0.32f, y - r * 0.51f, r * 0.05f, paint);
+            stroke(0xFFD96AC0, r * 0.17f);
+            c.drawLine(x - back * r * 0.5f, y - r * 0.6f, x - back * r * 0.3f, y - r * 1.25f, paint);
+            stroke(0xFFFFFFFF, r * 0.05f);
+            c.drawLine(x - back * r * 0.5f, y - r * 0.6f, x - back * r * 0.33f, y - r * 1.15f, paint);
+            paint.setStyle(Paint.Style.FILL);
+        } else if (talent == World.SEEKER) { // Blechroboter: Helm mit Nieten, gruenes Sichtband, drehende Peilschuessel
+            paint.setColor(0xFF7F93A3);
+            c.drawRoundRect(x - r * 0.9f, y - r * 0.84f, x + r * 0.9f, y - r * 0.3f, r * 0.4f, r * 0.4f, paint);
+            paint.setColor(0xFFB9C8D3);
+            c.drawRoundRect(x - r * 0.9f, y - r * 0.84f, x + r * 0.9f, y - r * 0.5f, r * 0.34f, r * 0.34f, paint);
+            c.drawRoundRect(x - r * 0.62f, y + r * 0.3f, x + r * 0.62f, y + r * 0.58f, r * 0.08f, r * 0.08f, paint);
+            paint.setColor(0xFF4C5C69);
+            for (int i = -1; i <= 1; i++) c.drawCircle(x + i * r * 0.4f, y + r * 0.44f, r * 0.07f, paint);
+            for (int e = -1; e <= 1; e += 2) c.drawCircle(x + e * r * 0.72f, y - r * 0.44f, r * 0.07f, paint);
+            if (dir != World.UP) { // Sichtband mit wanderndem Licht
+                paint.setColor(0xFF1C2B2A);
+                c.drawRoundRect(x - r * 0.72f + look * r * 0.4f, y - r * 0.42f, x + r * 0.72f + look * r * 0.4f, y + r * 0.2f, r * 0.2f, r * 0.2f, paint);
+                float at = (float) Math.sin(now / 300.0) * r * 0.3f + look * r * 0.7f;
+                paint.setColor(0xFF58F0A0);
+                for (int e = -1; e <= 1; e += 2) c.drawOval(x + at + e * r * 0.2f - r * 0.11f, y - r * 0.24f, x + at + e * r * 0.2f + r * 0.11f, y, paint);
+            }
+            float turn = (float) Math.cos(now / 400.0);
+            stroke(0xFF4C5C69, r * 0.1f);
+            c.drawLine(x, y - r * 0.8f, x, y - r * 1.2f, paint);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(0xFFDCE6EC);
+            c.drawOval(x - r * (0.12f + 0.3f * Math.abs(turn)), y - r * 1.5f, x + r * (0.12f + 0.3f * Math.abs(turn)), y - r * 1.0f, paint);
+            paint.setColor(0xFFFF5F5F);
+            c.drawCircle(x + turn * r * 0.2f, y - r * 1.25f, r * 0.09f, paint);
+        }
+    }
+
+    /** Krone fuer den Sieger der letzten Runde. */
+    void crown(Canvas c, float x, float y, float r) {
+        float w = r * 0.6f, low = y - r * 0.68f, high = y - r * 1.4f;
+        for (int i = 0; i < 2; i++) { // dunkler Rand, damit sie sich auch von Gelb abhebt
+            float out = i == 0 ? r * 0.09f : 0;
+            path.rewind();
+            path.moveTo(x - w - out, low + out);
+            path.lineTo(x - w * 1.15f - out, high + r * 0.12f - out);
+            path.lineTo(x - w * 0.48f, low - r * 0.34f - out);
+            path.lineTo(x, high - out * 1.6f);
+            path.lineTo(x + w * 0.48f, low - r * 0.34f - out);
+            path.lineTo(x + w * 1.15f + out, high + r * 0.12f - out);
+            path.lineTo(x + w + out, low + out);
+            path.close();
+            paint.setColor(i == 0 ? 0xFF6E4A08 : 0xFFFFC928);
+            c.drawPath(path, paint);
+        }
+        paint.setColor(0xFFE09A12);
+        c.drawRect(x - w, low - r * 0.16f, x + w, low, paint);
+        for (int i = -1; i <= 1; i++) {
+            paint.setColor(i == 0 ? 0xFFE2403A : 0xFF3FA7F0);
+            c.drawCircle(x + i * w * 0.6f, low - r * 0.08f, r * 0.085f, paint);
         }
     }
 

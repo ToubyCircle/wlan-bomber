@@ -589,6 +589,7 @@ final class ArenaView extends View {
         int look = f.face > 0 ? World.RIGHT : World.LEFT;
         if (!f.alive) {
             figures.spirit(c, s, sx, sy - tile * 0.8f + (float) Math.sin(now / 260.0 + s) * tile * 0.08f, tile * 0.62f, look, s == v.slot ? 215 : 130);
+            if (f.crown) figures.crown(c, sx, sy - tile * 0.92f + (float) Math.sin(now / 260.0 + s) * tile * 0.08f, tile * 0.56f);
             for (int i = 0; i < f.lights; i++) {
                 paint.setColor(0xFF9FF3FF);
                 c.drawCircle(sx + (i - 0.5f) * tile * 0.35f, sy - tile * 1.9f, tile * 0.12f, paint);
@@ -601,10 +602,19 @@ final class ArenaView extends View {
         if (f.small > 0) c.scale(0.55f, 0.55f, sx, sy);
         if (f.stun > 0) c.rotate(-84 * f.face, sx, sy - tile * 0.3f);
         else if (f.crouch) c.scale(1.12f, 0.6f, sx, sy);
+        else if (f.air > 3 && f.talent == World.PHASER) c.rotate(f.vx * 110, sx, sy - tile * 0.8f); // legt sich in den Flug
         else if (f.air > 3) c.scale(0.94f, 1.07f, sx, sy);
         figures.figure(c, s, sx, sy - r * 1.12f, r, look, run ? (float) Math.sin(now / 55.0) : 0, f.gloomy());
         if (f.gloomy()) figures.misery(c, sx, sy - r * 1.12f, r, look, now);
+        if (f.talent == World.RUNNER && run) // Windstriche
+            for (int i = 0; i < 3; i++) {
+                stroke(0x90FFFFFF, tile * 0.07f);
+                float ly = sy - tile * (0.4f + i * 0.4f), from = sx - f.face * tile * (0.95f + 0.2f * (float) Math.sin(now / 60.0 + i * 2));
+                c.drawLine(from, ly, from - f.face * tile * 0.7f, ly, paint);
+                paint.setStyle(Paint.Style.FILL);
+            }
         if (f.talent != 0) figures.outfit(c, f.talent, sx, sy - r * 1.12f, r, look, now);
+        if (f.crown) figures.crown(c, sx, sy - r * 1.12f, r);
         c.restore();
         if (f.ice > 0) {
             float wide = tile * 0.8f, high = tile * (f.tall() + 0.25f);
@@ -653,7 +663,7 @@ final class ArenaView extends View {
         if (f.aim) {
             double at = Math.toRadians(degrees);
             float far = tile * (reach + 0.42f - pull);
-            shaft(c, sx + (float) Math.cos(at) * far, hy + (float) Math.sin(at) * far, degrees, s, f.loaded ? f.special : 0, false, 1, 0);
+            shaft(c, sx + (float) Math.cos(at) * far, hy + (float) Math.sin(at) * far, degrees, s, f.loaded ? f.special : Arena.plain(f), false, 1, 0);
         }
     }
 
@@ -793,22 +803,29 @@ final class ArenaView extends View {
             paint.setColor((f.alive ? 0xFF000000 : 0x60000000) | Figures.COLORS[s] & 0xFFFFFF);
             c.drawCircle(rx - 32 * dp, 20 * dp, 6 * dp, paint);
             write(c, "★" + f.wins, rx - 22 * dp, 24.5f * dp, 11 * dp, 0xFFFFD24A, Paint.Align.LEFT);
-            for (int i = 0; i < f.hearts; i++) heart(c, rx - (34 - 12 * i) * dp, 35 * dp, 4 * dp, 0xFFE23B4E);
+            for (int i = 0; i < f.hearts; i++) heart(c, rx - (34 - (f.hearts > 3 ? 8 : 12) * i) * dp, 35 * dp, 4 * dp, 0xFFE23B4E);
             rx -= 50 * dp;
         }
         if (v.slot < 0) return;
         Arena.Fighter me = a.fighters[v.slot];
         float lx = insetLeft + 98 * dp;
         if (me.alive) {
-            for (int i = 0; i < Arena.HEARTS; i++) heart(c, lx + i * 24 * dp, 28 * dp, 9 * dp, i < me.hearts ? 0xFFE23B4E : 0x66000000);
-            float ax = lx + 84 * dp;
+            for (int i = 0; i < Math.max(me.most(), me.hearts); i++) heart(c, lx + i * 24 * dp, 28 * dp, 9 * dp, i < me.hearts ? 0xFFE23B4E : 0x66000000);
+            float ax = lx + (12 + 24 * me.most()) * dp;
             stroke(0xFFE8D2A6, 2.5f * dp);
             c.drawLine(ax, 34 * dp, ax + 18 * dp, 20 * dp, paint);
             paint.setStyle(Paint.Style.FILL);
-            shadowed(c, "× " + me.arrows, ax + 25 * dp, 34 * dp, 18 * dp, me.arrows == 0 ? 0xFFFF9A7C : 0xFFFFFFFF, Paint.Align.LEFT);
-            if (me.extra > 0) {
-                icon(c, me.special, ax + 78 * dp, 28 * dp, 11 * dp);
-                shadowed(c, "× " + me.extra, ax + 93 * dp, 34 * dp, 18 * dp, 0xFFFFFFFF, Paint.Align.LEFT);
+            shadowed(c, (Arena.plain(me) != 0 ? "∞" : "× " + me.arrows), ax + 25 * dp, 34 * dp, 18 * dp, me.arrows == 0 ? 0xFFFF9A7C : 0xFFFFFFFF, Paint.Align.LEFT);
+            float kx = ax + 78 * dp;
+            for (int k = 1; k < Arena.KINDS; k++) { // alle Spezialpfeile, der aufgelegte mit hellem Rand
+                if (Arena.count(me, k) == 0) continue;
+                if (me.loaded && k == me.special) {
+                    paint.setColor(0xFFFFFFFF);
+                    c.drawCircle(kx, 28 * dp, 13.5f * dp, paint);
+                }
+                icon(c, k, kx, 28 * dp, 11 * dp);
+                shadowed(c, String.valueOf(Arena.count(me, k)), kx + 15 * dp, 33 * dp, 15 * dp, 0xFFFFFFFF, Paint.Align.LEFT);
+                kx += 40 * dp;
             }
         } else for (int i = 0; i < Arena.LIGHTS; i++) {
             paint.setColor(i < me.lights ? 0xFF9FF3FF : 0x66000000);
@@ -925,6 +942,7 @@ final class ArenaView extends View {
         } else if (a.phase == Game.COUNTDOWN) {
             big = String.valueOf((a.timer + Game.RATE - 1) / Game.RATE);
             small = "Kampf " + a.round;
+            if (v.slot >= 0 && a.fighters[v.slot].most() > Arena.HEARTS) small += ", " + a.fighters[v.slot].most() + " Herzen";
             if (v.slot >= 0 && a.fighters[v.slot].extra > 0) small += ": Du startest mit " + Arena.GIFT + " " + NAMES[a.fighters[v.slot].special] + "n";
         } else if (a.phase == Game.END) {
             big = result(v, a);
@@ -999,6 +1017,7 @@ final class ArenaView extends View {
             Arena.Fighter n = a.fighters[s], q = o.fighters[s];
             if (n == null || q == null) continue;
             if (n.hearts < q.hearts) burst(n.x, n.y - 1, 10, Figures.COLORS[s], 7);
+            else if (n.hearts > q.hearts && q.alive) burst(n.x, n.y - 1.6f, 5, 0xFFFF5C78, 4); // Herz zurueckbekommen
         }
         if (f == null || old.slot != v.slot || o.fighters[v.slot] == null) return;
         Arena.Fighter q = o.fighters[v.slot];
@@ -1006,11 +1025,11 @@ final class ArenaView extends View {
             sounds.play(Sounds.HIT);
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         } else if (f.small > q.small + 10) sounds.play(Sounds.CONFUSED);
-        else if (f.extra > q.extra || f.arrows > q.arrows || f.lights > q.lights) sounds.play(Sounds.PICKUP);
+        else if (f.hearts > q.hearts || Arena.specials(f) > Arena.specials(q) || f.arrows > q.arrows || f.lights > q.lights) sounds.play(Sounds.PICKUP);
         if (f.stun > q.stun + 10) tell("Bewusstlos!", 1800);
         if (f.ice > q.ice + 10) tell("Eingefroren!", 1800);
         if (f.small > q.small + 10) tell("Geschrumpft! Du passt jetzt durch kleine Löcher", 2500);
-        if (f.extra > q.extra) tell(NAMES[f.special] + ": " + USES[f.special], 3000);
+        for (int k = 1; k < Arena.KINDS; k++) if (Arena.count(f, k) > Arena.count(q, k)) tell(NAMES[k] + ": " + USES[k], 3000);
         if (q.alive && f.spirit()) tell("Du bist ein Geist! Sammle 3 Lichter, dann lebst du wieder.", 5000);
         if (f.alive && !q.alive) {
             tell("Du lebst wieder!", 2500);

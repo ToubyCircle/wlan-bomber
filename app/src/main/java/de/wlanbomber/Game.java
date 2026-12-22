@@ -18,6 +18,7 @@ abstract class Game {
     static class Seat {
         int id, ack, wins, talent;
         boolean left; // hat das Spiel verlassen
+        boolean crown; // hat die letzte Runde gewonnen
     }
 
     int game, epoch, tick, round, phase, timer;

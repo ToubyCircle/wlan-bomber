@@ -71,7 +71,7 @@ final class Session {
     private final Map<Integer, Long> gaps = new HashMap<>();
     private final List<String> outages = new ArrayList<>();
     private final List<Long> outageTimes = new ArrayList<>();
-    private Game world;
+    Game world; // nur fuer die Tests nicht privat
     private int host;
     private long heard, waitingSince, leaderlessSince;
     private boolean stalled;
@@ -295,6 +295,8 @@ final class Session {
             case "batman": return World.TINKERER;
             case "superman": return World.PHASER;
             case "flash": return World.RUNNER;
+            case "arrow": return World.ARCHER;
+            case "ironman": return World.SEEKER;
             default: return 0;
         }
     }

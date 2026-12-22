@@ -79,7 +79,8 @@ final class Race extends Game {
         List<Integer> grid = new ArrayList<>();
         for (int i = 0; i < SLOTS; i++) grid.add(random.nextInt(i + 1), i);
         for (int s = 0; s < SLOTS; s++) {
-            Kart old = karts[s], k = new Kart();
+            Kart old = karts[s], k = new Kart(), last = racer(s);
+            k.crown = last != null && last.finish == 1;
             if (old != null) {
                 k.id = old.id;
                 k.ack = old.ack;
@@ -173,7 +174,7 @@ final class Race extends Game {
         }
         if (ground == Track.PAD && !spinning && !dug) k.boost = Math.max(k.boost, 22);
         boolean brake = (input & BRAKE) != 0;
-        float want = TOP * k.pace, rate = 0.045f;
+        float quick = k.talent == World.RUNNER ? 1.12f : 1, want = TOP * k.pace * quick, rate = 0.045f;
         if (k.slow > 0) want *= 0.62f;
         if (ground == Track.OFF && k.boost == 0 && !dug) {
             want = Math.min(want, 1.5f);
@@ -182,10 +183,10 @@ final class Race extends Game {
         if (ground == Track.PATH) want *= 0.95f;
         if (k.boost > 0) {
             k.boost--;
-            want = Math.max(want, 5f);
+            want = Math.max(want, 5f * quick);
             rate = 0.16f;
         } else if (k.band > 0) {
-            want = Math.max(want, TOP * 1.33f);
+            want = Math.max(want, TOP * 1.33f * quick);
             rate = 0.1f;
         } else if (brake) {
             want = -0.9f;
@@ -588,7 +589,7 @@ final class Race extends Game {
         b.putShort((short) clock).put((byte) finished).putShort((short) firstHuman);
         for (int s = 0; s < SLOTS; s++) {
             Kart k = racer(s);
-            b.put((byte) (k == null ? 0 : karts[s] != null ? 1 | (k.left ? 4 : 0) : 2));
+            b.put((byte) (k == null ? 0 : (karts[s] != null ? 1 | (k.left ? 4 : 0) : 2) | (k.crown ? 8 : 0)));
             if (k == null) continue;
             if (k == karts[s]) b.putInt(k.id).putInt(k.ack).putShort((short) k.wins).put((byte) k.talent);
             else b.putFloat(k.pace);
@@ -621,6 +622,7 @@ final class Race extends Game {
             int kind = b.get();
             if (kind == 0) continue;
             Kart k = new Kart();
+            k.crown = (kind & 8) != 0;
             if ((kind & 1) != 0) {
                 karts[s] = k;
                 k.left = (kind & 4) != 0;

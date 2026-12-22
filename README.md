@@ -45,17 +45,19 @@ Drei Runden mit sechs Karts auf fünf Strecken im Wechsel (Wiesenrunde, Dünensc
 - **Maulwurf:** 3 Sekunden unter der Erde, unverwundbar und auch im Gras schnell. Beim Auftauchen wirft er um, wer darüber steht.
 - **Platztausch:** tauscht Platz und Tempo mit dem Nächsten vor dir.
 
+In allen drei Spielen trägt der Sieger in der nächsten Runde eine Krone.
+
 ## Bogenkampf
 
 Kampf von der Seite auf einer Karte, die rechts nahtlos wieder links beginnt (96 Felder, rund drei bis vier Bildschirme; einmal herumlaufen dauert knapp 15 Sekunden). Sechs von acht Bauteilen werden jede Runde neu zusammengewürfelt. Wer allein ist, kämpft gegen zwei Computergegner.
 
 **Steuerung:** links laufen, springen (hoch), in der Luft ein zweites Mal springen und ducken (runter). Rechts irgendwo ziehen spannt den Bogen wie eine Schleuder, die erwartete Flugbahn ist zu sehen, loslassen schießt. „Schlag“ betäubt für 2,5 Sekunden, bricht Mauern und wirft heranfliegende Pfeile zurück. Ducken und springen lässt durch Holzstege fallen.
 
-- Drei Herzen; ein Treffer kostet eines, ein Kopftreffer zwei.
+- Drei Herzen; ein Treffer kostet eines, ein Kopftreffer zwei. Wer trifft, bekommt eines zurück, wer jemanden ausschaltet, alle.
 - Pfeile, die in einer Wand stecken, sind Stufen. Geduckt zieht man sie wieder heraus, vom Boden sammelt man sie im Vorbeilaufen auf.
 - Fässer explodieren und reißen Löcher, Gewichte fallen, wenn man ihr Seil durchschießt, Zielscheiben spenden Pfeile, Sprungpilze schleudern hoch.
-- Bunte Köcher enthalten Spezialpfeile: Sprengpfeil, Eispfeil (friert ein), Schrumpfpfeil, Dreifachpfeil, Tauschpfeil (bringt dich an den Einschlag oder tauscht dich mit dem Getroffenen), Suchpfeil und Prallpfeil. Der runde Knopf über „Sprung“ wechselt zwischen normalen und besonderen.
-- Wer dreimal in Folge verloren hat, sieht geknickt aus, darf sich dafür aber einen Spezialpfeil aussuchen und startet mit drei Stück davon.
+- Bunte Köcher enthalten Spezialpfeile: Sprengpfeil, Eispfeil (friert ein), Schrumpfpfeil, Dreifachpfeil, Tauschpfeil (bringt dich an den Einschlag oder tauscht dich mit dem Getroffenen), Suchpfeil und Prallpfeil. Man kann mehrere Sorten sammeln; der runde Knopf über „Sprung“ schaltet durch.
+- Wer dreimal in Folge verloren hat, sieht geknickt aus, darf sich dafür aber einen Spezialpfeil aussuchen und startet mit drei Stück davon und vier Herzen, nach der nächsten Niederlage mit fünf.
 - Ein Pfeil durch eine Fackel brennt und steckt Holzstege an.
 - Ausgeschiedene fliegen als Geist durch Wände, stoßen andere mit einer Böe weg und kehren zurück, wenn sie drei Lichter eingesammelt haben. Lebende können die Lichter auslöschen.
 - Nach 2 Minuten steigt die Flut.

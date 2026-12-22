@@ -554,6 +554,42 @@ public class SessionTest {
 
     private Arena arena(int nr) { return (Arena) phones.get(nr).session.view.world; }
 
+    /** Antippen, senden, naechste Runde: Es muss genau die gewaehlte Pfeilart sein und auch nach dem Loslaufen bleiben. */
+    @Test public void chosenArrowArrivesInTheNextFight() {
+        build(2);
+        phones.get(0).session.start(Game.ARENA);
+        run(5);
+        for (int kind = 1; kind < Arena.KINDS; kind++) {
+            int lead = 0; // wer startet, fuehrt
+            for (int slot = 0; slot < 2; slot++) {
+                Arena a = (Arena) phones.get(lead).session.world;
+                int me = a.slotOf(phones.get(slot).mesh.id);
+                a.fighters[me].losses = 2;
+                a.fighters[1 - me].losses = 0;
+                a.fighters[me].alive = false;
+                for (int n = 0; arena(slot).phase != Game.END; n++) {
+                    run(0.1);
+                    assertTrue("Art " + kind + " Platz " + slot + "/" + me + " Phase " + arena(slot).phase + " Runde " + arena(slot).round + " lebt " + arena(0).alive() + " haengt " + phones.get(0).session.view.stalled, n < 100);
+                }
+                phones.get(slot).session.choose(kind % 7 + 1); // erst eine andere, dann die richtige
+                run(0.3);
+                phones.get(slot).session.choose(kind);
+                for (int n = 0; arena(slot).phase != Game.PLAY; n++) {
+                    run(0.1);
+                    assertTrue(n < 300);
+                }
+                run(4);
+                for (int q = 0; q < 2; q++) {
+                    Arena.Fighter f = arena(q).fighters[me];
+                    if (!f.alive) continue;
+                    assertEquals(kind, f.special);
+                    assertTrue(f.loaded && f.extra >= Arena.GIFT);
+                    assertTrue(arena(q).fighters[1 - me].crown && !f.crown);
+                }
+            }
+        }
+    }
+
     @Test public void duelIsSmoothAndShotsArrive() {
         delay = 40;
         jitter = 30;

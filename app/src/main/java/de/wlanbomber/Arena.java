@@ -28,7 +28,10 @@ final class Arena extends Game {
         int stun, safe, cool, swing, air, angle, power, lights;
         int losses, gift; // Niederlagen in Folge, ausgesuchte Pfeilart
         boolean gloomy() { return losses >= 3; }
-        int ice, small, special, extra; // eingefroren, geschrumpft, Art und Zahl der Spezialpfeile
+        /** Hoechstzahl der Herzen: Pechvoegel haben eins mehr, beim zweiten Mal hintereinander zwei. */
+        int most() { return HEARTS + Math.max(0, Math.min(2, losses - 2)); }
+        int ice, small, special, extra; // eingefroren, geschrumpft, gewaehlte Art und Zahl der Spezialpfeile
+        final int[] stock = new int[KINDS]; // was von den anderen Arten noch da ist
         boolean alive = true, aim, crouch, jumped, bot;
         boolean twice, loaded; // Doppelsprung verbraucht; Spezialpfeil aufgelegt
         boolean spirit() { return !alive && !left; }
@@ -52,6 +55,7 @@ final class Arena extends Game {
             f.air = air;
             f.crouch = crouch;
             f.jumped = jumped;
+            f.talent = talent;
             f.twice = twice;
             return f;
         }
@@ -85,6 +89,7 @@ final class Arena extends Game {
     final List<Blast> blasts = new ArrayList<>();
     int number, barrels, clock, winner = -1, ending;
     byte[] targets = new byte[0]; // Schritte bis zur naechsten Belohnung
+    private int[] cutter = new int[0]; // wer das Seil durchtrennt hat, sonst -1
     float[] weights = new float[0]; // Fallhoehe: 0 haengt, darueber gefallen, -1 weg
     private Ground ground = Ground.get(0);
 
@@ -105,6 +110,7 @@ final class Arena extends Game {
         ground = Ground.get(number);
         targets = new byte[ground.targets.length / 2];
         weights = new float[ground.weights.length / 2];
+        java.util.Arrays.fill(cutter = new int[weights.length], -1);
     }
 
     @Override void newRound(Random random) {
@@ -112,6 +118,7 @@ final class Arena extends Game {
         phase = COUNTDOWN;
         timer = 3 * RATE;
         clock = ending = 0;
+        int king = winner;
         winner = -1;
         prepare(random.nextInt(30000));
         java.util.Arrays.fill(broken, (byte) 0);
@@ -143,9 +150,11 @@ final class Arena extends Game {
             f.id = old.id;
             f.ack = old.ack;
             f.wins = old.wins;
+            f.crown = s == king;
             f.talent = old.talent;
             f.bot = old.bot;
             f.losses = old.losses;
+            f.hearts = f.most();
             if (old.gift != PLAIN) {
                 f.special = old.gift;
                 f.extra = GIFT;
@@ -268,7 +277,17 @@ final class Arena extends Game {
             if (f.ice > 0) f.ice--;
             input = 0;
         }
-        if ((input & SWITCH) != 0 && f.extra > 0) f.loaded = !f.loaded;
+        if (f.extra == 0) { // aufgebraucht: die naechste Art liegt bereit
+            f.loaded = false;
+            take(f, 0);
+        }
+        if ((input & SWITCH) != 0 && f.extra > 0) {
+            if (!f.loaded) f.loaded = true;
+            else if (!take(f, f.special)) {
+                f.loaded = false;
+                take(f, 0);
+            }
+        }
         if (f.extra == 0) f.loaded = false;
         else if (f.arrows == 0) f.loaded = true;
         f.aim = (input & AIM) != 0 && ammo(f) > 0;
@@ -279,7 +298,7 @@ final class Arena extends Game {
         boolean down = (input & CROUCH) != 0, grounded = f.air == 0;
         if (down) f.crouch = true;
         else if (f.crouch && !blocked(f.x, f.y, f.small > 0 ? TALL * 0.55f : TALL)) f.crouch = false; // unter niedriger Decke bleibt man gebueckt
-        float want = ((input & RIGHT) != 0 ? RUN : 0) - ((input & LEFT) != 0 ? RUN : 0);
+        float run = f.talent == World.RUNNER ? RUN * 1.5f : RUN, want = ((input & RIGHT) != 0 ? run : 0) - ((input & LEFT) != 0 ? run : 0);
         if (want != 0) f.face = want > 0 ? 1 : -1;
         if (f.aim) f.face = f.angle < 64 || f.angle > 192 ? 1 : -1;
         if (f.crouch) want *= 0.45f;
@@ -301,8 +320,13 @@ final class Arena extends Game {
             f.jumped = f.twice = true;
         }
         if (!jump) f.jumped = false;
-        if (!jump && f.vy < -0.2f && f.vy > -LEAP - 0.01f) f.vy *= 0.8f;
-        f.vy = Math.min(0.62f, f.vy + GRAVITY);
+        boolean hover = f.talent == World.PHASER && !grounded && !stunned;
+        if (!hover && !jump && f.vy < -0.2f && f.vy > -LEAP - 0.01f) f.vy *= 0.8f;
+        if (hover && f.vy > -0.3f) { // fliegt: hoch steigt, runter sinkt, sonst schwebt er fast
+            float lift = jump ? -0.26f : down ? 0.4f : 0.03f;
+            f.vy += (lift - f.vy) * 0.2f;
+            if (f.y < 3) f.vy = Math.max(0, f.vy);
+        } else f.vy = Math.min(0.62f, f.vy + GRAVITY);
 
         float nx = f.x + f.vx;
         if (blocked(nx, f.y, f.tall())) {
@@ -347,13 +371,39 @@ final class Arena extends Game {
 
     static float speed(int power) { return 0.24f + power / 63f * 0.54f; }
 
+    /** Nimmt die naechste vorhandene Art nach dieser zur Hand; false, wenn keine mehr kommt. */
+    private static boolean take(Fighter f, int after) {
+        for (int k = after + 1; k < KINDS; k++) {
+            if (k == f.special ? f.extra == 0 : f.stock[k] == 0) continue;
+            if (k == f.special) return true;
+            f.stock[f.special] = f.extra;
+            f.special = k;
+            f.extra = f.stock[k];
+            f.stock[k] = 0;
+            return true;
+        }
+        return false;
+    }
+
+    /** So viele hat er von dieser besonderen Art. */
+    static int count(Fighter f, int kind) { return kind == f.special ? f.extra : f.stock[kind]; }
+
+    static int specials(Fighter f) {
+        int n = 0;
+        for (int k = 1; k < KINDS; k++) n += count(f, k);
+        return n;
+    }
+
     /** Alle Pfeile zusammen. */
-    static int ammo(Fighter f) { return f.arrows + f.extra; }
+    static int ammo(Fighter f) { return f.arrows + specials(f); }
+
+    /** Womit er ohne Spezialpfeil schiesst; manche haben davon unendlich viele. */
+    static int plain(Fighter f) { return f.talent == World.ARCHER ? TRIPLE : f.talent == World.SEEKER ? SEEK : PLAIN; }
 
     /** Hier verlaesst ein Pfeil den Bogen. */
     static Arrow nock(Fighter f, int angle, int power) {
         Arrow a = new Arrow();
-        a.kind = f.loaded && f.extra > 0 ? f.special : PLAIN;
+        a.kind = f.loaded && f.extra > 0 ? f.special : plain(f);
         double r = angle * Math.PI / 128;
         a.vx = (float) StrictMath.cos(r) * speed(power);
         a.vy = (float) StrictMath.sin(r) * speed(power);
@@ -412,8 +462,8 @@ final class Arena extends Game {
                 a.owner = slot;
                 arrows.add(a);
             }
-            if (kind == PLAIN) f.arrows--;
-            else f.extra--;
+            if (f.loaded && f.extra > 0) f.extra--;
+            else if (plain(f) == PLAIN) f.arrows--;
             f.cool = RELOAD;
         }
         if ((input & HIT) != 0 && f.swing == 0 && f.cool == 0) strike(slot);
@@ -430,7 +480,7 @@ final class Arena extends Game {
             if (s == slot || o == null || !o.alive || o.safe > 0 || o.stun > 0) continue;
             if (Math.abs(Ground.delta(cx, o.x)) < 1.15f && Math.abs(o.y - o.tall() / 2 - cy) < 1.3f) {
                 if (o.ice > 0) { // Eisblock zerschlagen
-                    hurt(o, 1, f.face * 0.3f);
+                    hurt(o, 1, f.face * 0.3f, slot);
                     continue;
                 }
                 o.stun = STUN;
@@ -490,9 +540,12 @@ final class Arena extends Game {
         blasts.add(b);
     }
 
-    private void hurt(Fighter f, int damage, float push) {
+    /** by ist, wer getroffen hat, oder -1. Er bekommt ein Herz zurueck, fuers Ausschalten alle. */
+    private void hurt(Fighter f, int damage, float push, int by) {
         if (!f.alive || f.safe > 0) return;
         f.hearts -= damage;
+        Fighter winner = by < 0 ? null : fighters[by];
+        if (winner != null && winner != f && winner.alive) winner.hearts = f.hearts <= 0 ? winner.most() : Math.min(winner.most(), winner.hearts + 1);
         f.safe = CALM;
         f.ice = 0;
         f.vx = push;
@@ -502,6 +555,7 @@ final class Arena extends Game {
         f.hearts = 0;
         f.alive = f.aim = f.crouch = false;
         f.stun = f.lights = f.small = f.extra = 0;
+        java.util.Arrays.fill(f.stock, 0);
         f.cool = 30;
         // Die Pfeile des Ausgeschiedenen bleiben liegen
         if (f.arrows > 0 && quivers.size() < MAX_QUIVERS) quivers.add(new float[] {f.x, f.y - 0.5f, PLAIN});
@@ -510,10 +564,10 @@ final class Arena extends Game {
 
     private void explodeBarrel(int i, int by) {
         barrels &= ~(1 << i);
-        explode(ground.barrels[2 * i], ground.barrels[2 * i + 1], 2.7f, 2);
+        explode(ground.barrels[2 * i], ground.barrels[2 * i + 1], 2.7f, 2, by);
     }
 
-    private void explode(float x, float y, float r, int damage) {
+    private void explode(float x, float y, float r, int damage, int by) {
         blast(x, y, 0);
         for (int cy = floor(y - r); cy <= floor(y + r); cy++)
             for (int cx = floor(x - r); cx <= floor(x + r); cx++) {
@@ -521,11 +575,14 @@ final class Arena extends Game {
                 if (dx * dx + dy * dy < r * r) smash(cx, cy);
             }
         for (Fighter f : fighters)
-            if (f != null && f.alive && near(x, y, f.x, f.y - 0.8f, r + 0.6f)) hurt(f, damage, (Ground.delta(x, f.x) >= 0 ? 1 : -1) * 0.4f);
+            if (f != null && f.alive && near(x, y, f.x, f.y - 0.8f, r + 0.6f)) hurt(f, damage, (Ground.delta(x, f.x) >= 0 ? 1 : -1) * 0.4f, by);
         for (int i = 0; i < weights.length; i++)
-            if (weights[i] == 0 && near(x, y, ground.weights[2 * i], ground.weights[2 * i + 1], r + 0.5f)) weights[i] = 0.01f;
+            if (weights[i] == 0 && near(x, y, ground.weights[2 * i], ground.weights[2 * i + 1], r + 0.5f)) {
+                weights[i] = 0.01f;
+                cutter[i] = by;
+            }
         for (int i = 0; i < ground.barrels.length / 2; i++) // Kettenreaktion
-            if ((barrels >> i & 1) != 0 && near(x, y, ground.barrels[2 * i], ground.barrels[2 * i + 1], r + 0.8f)) explodeBarrel(i, -1);
+            if ((barrels >> i & 1) != 0 && near(x, y, ground.barrels[2 * i], ground.barrels[2 * i + 1], r + 0.8f)) explodeBarrel(i, by);
     }
 
     private void ignite(int cx, int cy) {
@@ -553,8 +610,8 @@ final class Arena extends Game {
                 return true;
             }
             boolean head = f.tall() == TALL && up > TALL - 0.5f;
-            hurt(f, head || a.kind == BLAST ? 2 : 1, Math.signum(a.vx) * 0.22f);
-            if (a.kind == BLAST) explode(a.x, a.y, 1.8f, 1);
+            hurt(f, head || a.kind == BLAST ? 2 : 1, Math.signum(a.vx) * 0.22f, a.owner);
+            if (a.kind == BLAST) explode(a.x, a.y, 1.8f, 1, a.owner);
             if (a.kind == ICE) freeze(f);
             return true;
         }
@@ -573,7 +630,10 @@ final class Arena extends Game {
             }
         for (int i = 0; i < weights.length; i++) {
             float wx = ground.weights[2 * i], wy = ground.weights[2 * i + 1];
-            if (weights[i] == 0 && Math.abs(Ground.delta(wx, a.x)) < 0.22f && a.y > ground.anchors[i] && a.y < wy) weights[i] = 0.01f; // Seil durchtrennt
+            if (weights[i] == 0 && Math.abs(Ground.delta(wx, a.x)) < 0.22f && a.y > ground.anchors[i] && a.y < wy) { // Seil durchtrennt
+                weights[i] = 0.01f;
+                cutter[i] = a.owner;
+            }
         }
         for (int i = lights.size() - 1; i >= 0; i--)
             if (near(a.x, a.y, lights.get(i)[0], lights.get(i)[1], 0.6f)) lights.remove(i);
@@ -609,7 +669,7 @@ final class Arena extends Game {
     private boolean lands(Arrow a, float fromX, float fromY) {
         switch (a.kind) {
             case BLAST:
-                explode(a.x, a.y, 1.8f, 1);
+                explode(a.x, a.y, 1.8f, 1, a.owner);
                 return true;
             case ICE:
             case SHRINK:
@@ -716,7 +776,7 @@ final class Arena extends Game {
         if (phase != PLAY) return;
         clock++;
         float water = flood();
-        for (Fighter f : fighters) if (f != null && f.alive && f.y - 0.6f > water && clock % 30 == 0) hurt(f, 1, 0);
+        for (Fighter f : fighters) if (f != null && f.alive && f.y - 0.6f > water && clock % 30 == 0) hurt(f, 1, 0, -1);
         if (alive() > 1) ending = 0;
         else if (++ending > RATE) {
             phase = END;
@@ -741,7 +801,7 @@ final class Arena extends Game {
             int[] f = fires.get(i);
             int cx = f[0] % W, cy = f[0] / W;
             if (--f[1] == 40) for (int d = -1; d <= 1; d += 2) if (random.nextInt(10) < 7) ignite(cx + d, cy);
-            for (Fighter o : fighters) if (o != null && o.alive && near(cx + 0.5f, cy - 0.2f, o.x, o.y - 0.3f, 0.8f)) hurt(o, 1, 0);
+            for (Fighter o : fighters) if (o != null && o.alive && near(cx + 0.5f, cy - 0.2f, o.x, o.y - 0.3f, 0.8f)) hurt(o, 1, 0, -1);
             if (f[1] > 0) continue;
             smash(cx, cy);
             fires.remove(f);
@@ -758,7 +818,7 @@ final class Arena extends Game {
             weights[i] += 0.12f + weights[i] * 0.09f;
             float x = ground.weights[2 * i], y = ground.weights[2 * i + 1] + weights[i];
             for (Fighter f : fighters)
-                if (f != null && f.alive && Math.abs(Ground.delta(x, f.x)) < 1 && y > f.y - f.tall() - 0.3f && y < f.y + 0.4f) hurt(f, 2, Ground.delta(x, f.x) >= 0 ? 0.25f : -0.25f);
+                if (f != null && f.alive && Math.abs(Ground.delta(x, f.x)) < 1 && y > f.y - f.tall() - 0.3f && y < f.y + 0.4f) hurt(f, 2, Ground.delta(x, f.x) >= 0 ? 0.25f : -0.25f, cutter[i]);
             if (!solid(x, y + 0.6f) && y < H - 1) continue;
             weights[i] = -1;
             blast(x, y, 2);
@@ -772,21 +832,21 @@ final class Arena extends Game {
             for (int i = quivers.size() - 1; i >= 0; i--)
                 if (near(f.x, f.y - 0.6f, quivers.get(i)[0], quivers.get(i)[1], 1.1f)) {
                     int kind = (int) quivers.get(i)[2];
-                    if (kind == PLAIN ? f.arrows >= MAX_ARROWS : kind == f.special && f.extra >= MAX_EXTRA) continue;
+                    if (kind == PLAIN ? f.arrows >= MAX_ARROWS || plain(f) != PLAIN : count(f, kind) >= MAX_EXTRA) continue;
                     quivers.remove(i);
                     if (kind == PLAIN) f.arrows = Math.min(MAX_ARROWS, f.arrows + 3);
-                    else { // eine andere Art ersetzt die alte
-                        f.extra = Math.min(MAX_EXTRA, (f.special == kind ? f.extra : 0) + 2);
+                    else if (kind == f.special || specials(f) == 0) {
                         f.special = kind;
+                        f.extra = Math.min(MAX_EXTRA, f.extra + 2);
                         f.loaded = true;
-                    }
+                    } else f.stock[kind] = Math.min(MAX_EXTRA, f.stock[kind] + 2); // die gewaehlte Art bleibt aufgelegt
                 }
-            for (int i = stuck.size() - 1; i >= 0 && f.arrows < MAX_ARROWS; i--) {
+            for (int i = stuck.size() - 1; i >= 0 && f.arrows < MAX_ARROWS && (plain(f) == PLAIN || f.crouch); i--) {
                 Stuck p = stuck.get(i);
                 // Stufen nimmt man nur gebueckt mit, sonst zoege man sich die Treppe selbst weg
                 if (p.step && !f.crouch || !near(f.x, f.y - 0.4f, p.step ? tail(p) : p.x, p.y, 0.95f)) continue;
                 stuck.remove(i);
-                f.arrows++;
+                if (plain(f) == PLAIN) f.arrows++;
             }
         }
     }
@@ -847,7 +907,10 @@ final class Arena extends Game {
                     .put((byte) f.face).put((byte) f.hearts).put((byte) f.arrows).put((byte) f.stun).put((byte) f.safe).put((byte) f.cool)
                     .put((byte) f.swing).put((byte) f.air).put((byte) f.angle).put((byte) f.power).put((byte) f.lights)
                     .put((byte) f.ice).put((byte) f.small).put((byte) (f.special | (f.loaded ? 8 : 0))).put((byte) f.extra)
-                    .put((byte) f.losses).put((byte) f.gift);
+                    .put((byte) f.losses).put((byte) (f.gift | (f.crown ? 8 : 0)));
+            int packed = 0;
+            for (int k = 1; k < KINDS; k++) packed |= f.stock[k] << 3 * k;
+            b.putInt(packed);
         }
         b.put((byte) arrows.size());
         for (Arrow a : arrows) b.putShort(fine(a.x)).putShort(fine(a.y)).putShort((short) (a.vx * 16384)).putShort((short) (a.vy * 16384))
@@ -920,7 +983,10 @@ final class Arena extends Game {
             f.loaded = (kind & 8) != 0;
             f.extra = b.get();
             f.losses = b.get();
-            f.gift = b.get() & 7;
+            int gift = b.get(), packed = b.getInt();
+            f.gift = gift & 7;
+            f.crown = (gift & 8) != 0;
+            for (int k = 1; k < KINDS; k++) f.stock[k] = packed >> 3 * k & 7;
             if (!sane(f.x, f.y) || !(Math.abs(f.vx) < 2) || !(Math.abs(f.vy) < 2)) return false;
         }
         for (int i = b.get(); i > 0; i--) {

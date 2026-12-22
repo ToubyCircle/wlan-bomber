@@ -429,6 +429,7 @@ final class GameView extends View {
             if (p.spirit()) {
                 figures.spirit(c, s, left + shownX[s] / World.UNIT * tile, top + shownY[s] / World.UNIT * tile
                         + (float) Math.sin(now / 260.0 + s) * tile * 0.06f, tile * 0.4f, p.dir, s == v.slot ? 215 : 120);
+                if (p.crown) figures.crown(c, left + shownX[s] / World.UNIT * tile, top + shownY[s] / World.UNIT * tile + (float) Math.sin(now / 260.0 + s) * tile * 0.06f - tile * 0.08f, tile * 0.36f);
                 continue;
             }
             if (p.invulnerable > 0 && now / 90 % 2 == 0) continue; // blinkt nach einem Treffer
@@ -447,6 +448,7 @@ final class GameView extends View {
             int layer = faded ? c.saveLayerAlpha(x - tile, y - tile, x + tile, y + tile, p.ghost < 45 && now / 120 % 2 == 0 ? 220 : 120) : -1;
             figures.figure(c, s, x, y, tile * 0.42f, p.dir, walking ? (float) Math.sin(now / 55.0) : 0, p.gloomy());
             figures.outfit(c, p.talent, x, y, tile * 0.42f, p.dir, now);
+            if (p.crown) figures.crown(c, x, y, tile * 0.42f);
             if (p.gloomy()) figures.misery(c, x, y, tile * 0.42f, p.dir, now);
             if (layer >= 0) c.restoreToCount(layer);
             if (p.confused > 0) write(c, "?", x + (float) Math.sin(now / 150.0) * tile * 0.25f, y - tile * 0.45f, tile * 0.55f, 0xFFFFB454, Paint.Align.CENTER);
