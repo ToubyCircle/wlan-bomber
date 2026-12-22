@@ -23,6 +23,7 @@ public final class MainActivity extends Activity {
     private FrameLayout root;
     private Lobby lobby;
     private GameView game;
+    private RaceView race;
     private Button menu, goOn;
     private Sounds sounds;
     private Net net;
@@ -31,17 +32,21 @@ public final class MainActivity extends Activity {
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
             handler.postDelayed(this, 100);
-            boolean playing = net.session.view != null;
-            if (playing != (game.getVisibility() == View.VISIBLE)) {
+            Session.View v = net.session.view;
+            boolean playing = v != null;
+            View wanted = v == null ? lobby.view : v.world.kind() == Game.RACE ? race : game;
+            if (wanted.getVisibility() != View.VISIBLE) {
                 game.reset();
+                race.reset();
                 game.setControls(Net.pad(MainActivity.this), Net.size(MainActivity.this));
+                race.setControls(Net.pad(MainActivity.this), Net.size(MainActivity.this));
                 lobby.finishTyping();
-                game.setVisibility(playing ? View.VISIBLE : View.GONE);
+                game.setVisibility(wanted == game ? View.VISIBLE : View.GONE);
+                race.setVisibility(wanted == race ? View.VISIBLE : View.GONE);
                 menu.setVisibility(playing ? View.VISIBLE : View.GONE);
                 lobby.view.setVisibility(playing ? View.GONE : View.VISIBLE);
-                if (playing) game.requestFocus();
+                if (playing) wanted.requestFocus();
             }
-            Session.View v = net.session.view;
             boolean offer = v != null && v.canGoOn;
             if (offer) goOn.setText("Ohne " + v.absent + " weiter");
             goOn.setVisibility(offer ? View.VISIBLE : View.GONE);
@@ -79,6 +84,9 @@ public final class MainActivity extends Activity {
         game.setVisibility(View.GONE);
         lobby.view.setVisibility(View.VISIBLE);
         root.addView(game);
+        race = new RaceView(this, net.session, sounds);
+        race.setVisibility(View.GONE);
+        root.addView(race);
         float dp = getResources().getDisplayMetrics().density;
         menu = lobby.menuButton();
         menu.setVisibility(View.GONE);
@@ -117,6 +125,7 @@ public final class MainActivity extends Activity {
         net.stop(isFinishing() || net.session.view == null);
         root.setOnApplyWindowInsetsListener(null);
         root.removeView(game);
+        root.removeView(race);
         root.removeView(menu);
         root.removeView(goOn);
         sounds.release();
@@ -144,7 +153,7 @@ public final class MainActivity extends Activity {
     }
 
     void startPressed() {
-        if (net.session.isJoined()) net.session.start();
+        if (net.session.isJoined()) net.session.start(Net.kind(this));
         else net.session.setJoined(true);
     }
 

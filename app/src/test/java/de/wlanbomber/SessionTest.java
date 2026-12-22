@@ -29,7 +29,7 @@ public class SessionTest {
             session = new Session(mesh, () -> now, new Random(nr));
         }
         int id() { return 100 + nr; }
-        World world() { return session.view == null ? null : session.view.world; }
+        World world() { return session.view == null ? null : (World) session.view.world; }
         World.Player me() { return world().players[session.view.slot]; }
     }
 
@@ -91,7 +91,7 @@ public class SessionTest {
     @Test public void anyoneCanStartAndAllSeeTheSame() {
         build(4);
         assertEquals(4, phones.get(2).session.ready());
-        phones.get(2).session.start();
+        phones.get(2).session.start(Game.BOMBER);
         run(2);
         for (Phone p : phones) {
             assertEquals(phones.get(0).world().game, p.world().game);
@@ -102,7 +102,7 @@ public class SessionTest {
 
     @Test public void nobodyStartsAlone() {
         build(1);
-        phones.get(0).session.start();
+        phones.get(0).session.start(Game.BOMBER);
         run(3);
         assertNull(phones.get(0).world());
     }
@@ -112,7 +112,7 @@ public class SessionTest {
         jitter = 60;
         loss = 0.1;
         build(2);
-        phones.get(1).session.start();
+        phones.get(1).session.start(Game.BOMBER);
         run(6);
         Phone p = phones.get(1);
         assertEquals(World.PLAY, p.world().phase);
@@ -137,7 +137,7 @@ public class SessionTest {
         jitter = 40;
         loss = 0.1;
         build(3);
-        phones.get(0).session.start();
+        phones.get(0).session.start(Game.BOMBER);
         run(6);
         Phone p = phones.get(2);
         int jumps = 0, moves = 0;
@@ -155,7 +155,7 @@ public class SessionTest {
 
     @Test public void lastOneReturnsToLobby() {
         build(2);
-        phones.get(0).session.start();
+        phones.get(0).session.start(Game.BOMBER);
         run(5);
         phones.get(1).session.setJoined(false);
         run(8);
@@ -164,14 +164,14 @@ public class SessionTest {
         assertEquals(1, phones.get(0).session.ready());
         phones.get(1).session.setJoined(true);
         run(2);
-        phones.get(1).session.start();
+        phones.get(1).session.start(Game.BOMBER);
         run(2);
         assertNotNull(phones.get(0).world());
     }
 
     @Test public void lateArrivalWatchesThenPlays() {
         build(2);
-        phones.get(1).session.start();
+        phones.get(1).session.start(Game.BOMBER);
         run(5);
         phones.add(new Phone(2));
         run(2);
@@ -187,7 +187,7 @@ public class SessionTest {
 
     @Test public void fifthOnlyWatches() {
         build(5);
-        phones.get(0).session.start();
+        phones.get(0).session.start(Game.BOMBER);
         run(4);
         assertEquals(-1, phones.get(4).session.view.slot);
         assertEquals(4, phones.get(4).world().alive());
@@ -197,7 +197,7 @@ public class SessionTest {
         cut.add("0-2");
         build(3);
         assertEquals(1, phones.get(0).mesh.relays(phones.get(0).mesh.find(102)));
-        phones.get(2).session.start();
+        phones.get(2).session.start(Game.BOMBER);
         run(6);
         Phone p = phones.get(2);
         int x = p.me().x;
@@ -220,7 +220,7 @@ public class SessionTest {
 
     @Test public void shortOutageDoesNotThrowBack() {
         build(2);
-        phones.get(0).session.start();
+        phones.get(0).session.start(Game.BOMBER);
         run(6);
         for (int ms : new int[] {300, 700, 1500, 2500}) {
             shift(phones.get(1), 1, 75, "vorher");
@@ -237,7 +237,7 @@ public class SessionTest {
     @Test public void deadWifiFallsBackToBluetoothWithoutSplit() {
         bluetooth = true;
         build(2);
-        phones.get(1).session.start();
+        phones.get(1).session.start(Game.BOMBER);
         run(6);
         fastCut.add("0-1");
         shift(phones.get(1), 5, 75, "Wegwechsel");
@@ -249,7 +249,7 @@ public class SessionTest {
 
     @Test public void leaderLeavingEndsQuickly() {
         build(2);
-        phones.get(1).session.start();
+        phones.get(1).session.start(Game.BOMBER);
         run(6);
         phones.get(0).session.setJoined(false);
         run(3);
@@ -263,7 +263,7 @@ public class SessionTest {
         delay = 40;
         jitter = 30;
         build(3);
-        phones.get(0).session.start();
+        phones.get(0).session.start(Game.BOMBER);
         run(6);
         phones.get(2).session.dropBomb(); // bleibt auf der eigenen Bombe stehen
         run(3.5);
@@ -279,7 +279,7 @@ public class SessionTest {
     /** Startet eine Partie und laeuft bis mitten in die erste Runde. */
     private void play(int n) {
         build(n);
-        phones.get(0).session.start();
+        phones.get(0).session.start(Game.BOMBER);
         run(6);
     }
 
@@ -399,7 +399,7 @@ public class SessionTest {
         phones.get(1).mesh.setName("Superman");
         phones.get(2).mesh.setName("Flash");
         run(2);
-        phones.get(0).session.start();
+        phones.get(0).session.start(Game.BOMBER);
         run(6);
         for (Phone p : phones) {
             assertEquals(World.PHASER, p.world().players[1].talent);
@@ -472,9 +472,73 @@ public class SessionTest {
         assertEquals(1, phones.get(1).world().picks(1));
     }
 
+    private Race race(int nr) { return (Race) phones.get(nr).session.view.world; }
+
+    @Test public void raceAloneAgainstComputerAndLateGuest() {
+        build(1);
+        phones.get(0).session.start(Game.BOMBER);
+        run(2);
+        assertNull("Bomben nicht allein", phones.get(0).session.view);
+        phones.get(0).session.start(Game.RACE);
+        run(6);
+        assertEquals(Game.PLAY, race(0).phase);
+        assertTrue(race(0).karts[0].speed > 2);
+        assertTrue(race(0).bots[1] != null && race(0).bots[3] != null);
+        phones.add(new Phone(1));
+        run(3);
+        assertEquals(-1, phones.get(1).session.view.slot);
+        for (int i = 0; race(0).round == 1; i++) {
+            run(1);
+            assertTrue(i < 280);
+        }
+        run(1);
+        assertEquals(1, phones.get(1).session.view.slot);
+        assertNull(race(0).bots[1]);
+    }
+
+    @Test public void raceIsSmoothAndTheSameEverywhere() {
+        delay = 40;
+        jitter = 30;
+        loss = 0.05;
+        build(3);
+        phones.get(2).session.start(Game.RACE);
+        run(6);
+        Phone p = phones.get(2);
+        for (Phone q : phones) assertEquals(race(0).game, race(q.nr).game);
+        int jumps = 0;
+        for (int i = 0; i < 600; i++) {
+            Race.Kart k = race(2).karts[2];
+            Track t = race(2).track();
+            int n = t.nearest(k.x, k.y), at = (n + 12) % t.count;
+            float off = Race.wrap((float) Math.atan2(t.y[at] - k.y, t.x[at] - k.x) - k.angle);
+            p.session.hold(Race.steering(Math.max(-3, Math.min(3, Math.round(off * 6)))));
+            float x = k.x, y = k.y;
+            run(0.0333);
+            k = race(2).karts[2];
+            if (Math.hypot(k.x - x, k.y - y) > 16) jumps++; // bei Schub zwei Schritte auf einmal
+        }
+        assertTrue("Spruenge " + jumps, jumps < 4);
+        Race.Kart here = race(2).karts[2], there = race(0).karts[2];
+        assertTrue(Math.hypot(here.x - there.x, here.y - there.y) < 40);
+        assertTrue(here.lap >= 1);
+    }
+
+    @Test public void raceGoesOnWhenTheLeaderLeaves() {
+        build(2);
+        phones.get(0).session.start(Game.RACE);
+        run(8);
+        phones.get(0).session.setJoined(false);
+        run(3);
+        assertNull(phones.get(0).session.view);
+        int tick = race(1).tick;
+        run(1);
+        assertTrue(race(1).tick > tick + 25);
+        assertTrue(race(1).karts[0].left);
+    }
+
     @Test public void quickTapCounts() {
         build(2);
-        phones.get(0).session.start();
+        phones.get(0).session.start(Game.BOMBER);
         run(6);
         int x = phones.get(1).me().x;
         phones.get(1).session.steer(World.LEFT, 0);
@@ -489,7 +553,7 @@ public class SessionTest {
         jitter = 40;
         loss = 0.15;
         build(4);
-        phones.get(3).session.start();
+        phones.get(3).session.start(Game.BOMBER);
         run(5);
         bytes = 0;
         int rounds = 0;

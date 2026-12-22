@@ -1,6 +1,5 @@
 package de.wlanbomber;
 
-import java.nio.BufferUnderflowException;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
@@ -11,11 +10,10 @@ import java.util.Random;
  * Der komplette Stand passt in ein einziges Paket; dadurch schaden Paketverluste nicht,
  * und jedes Geraet kann das Spiel jederzeit uebernehmen.
  */
-final class World {
-    static final int W = 15, H = 11, UNIT = 256, RATE = 30, SLOTS = 4;
+final class World extends Game {
+    static final int W = 15, H = 11, UNIT = 256;
     static final int EMPTY = 0, WALL = 1, CRATE = 2, BURNING = 3, BOMBS = 4, RANGE = 5, SPEED = 6, SHIELD = 7,
             REMOTE = 8, GHOST = 9, SWAP = 10, KICK = 11, CONFUSE = 12, REVIVE = 13;
-    static final int COUNTDOWN = 0, PLAY = 1, END = 2;
     static final int NONE = 0, UP = 1, RIGHT = 2, DOWN = 3, LEFT = 4, DROP = 8, DETONATE = 16; // Eingabe
     /** Ab diesem Bit steht die Ausweichrichtung, falls es in der eigentlichen nicht weitergeht. */
     static final int SECOND = 5;
@@ -32,16 +30,14 @@ final class World {
     /** So lange darf ein PHASER am Stueck in einer Wand stecken; im Freien ist die Zeit sofort wieder voll. */
     static final int PHASE_TIME = 2 * RATE;
 
-    static final class Player {
-        int talent;
+    static final class Player extends Seat {
         int losses; // Niederlagen in Folge
         int gift, gift2; // ausgesuchte Startitems fuer die naechste Runde, 0 = keines
         /** Ab drei Niederlagen in Folge: geknicktes Aussehen, dafuer zwei Startitems. */
         boolean gloomy() { return losses >= 3; }
-        int id, x, y, dir = DOWN, bombs = 1, range = 2, speed, invulnerable, wins, ack;
+        int x, y, dir = DOWN, bombs = 1, range = 2, speed, invulnerable;
         int remotes, ghost, confused; // Bomben mit Fernzuender; Schritte, die die Wirkung noch anhaelt
         boolean alive = true, shield, kick;
-        boolean left; // hat das Spiel verlassen und spukt deshalb auch nicht weiter
         /** Ausgeschiedene spuken weiter: durch Waende laufen und Bomben kicken, sonst nichts. */
         boolean spirit() { return !alive && !left; }
         boolean passes() { return ghost > 0 || !alive; }
@@ -60,16 +56,19 @@ final class World {
         }
     }
 
-    int game, epoch, tick, round, phase, timer, closed, winner = DRAW, ending;
-    /** Auf diesen Mitspieler wird gerade gewartet, sonst -1. */
-    int waiting = -1;
-    /** Schritte, bis es nach einer Pause weitergeht. */
-    int hold;
+    int closed, winner = DRAW, ending;
     /** Zur Wahl stehen: */
     static final int[] GIFTS = {BOMBS, RANGE, SPEED, SHIELD, REMOTE, KICK};
     final Player[] players = new Player[SLOTS];
     byte[] cells = new byte[W * H], fire = new byte[W * H];
     List<Bomb> bombs = new ArrayList<>();
+
+    @Override int kind() { return BOMBER; }
+    @Override Seat[] seats() { return players; }
+    @Override Seat join(int slot) { return players[slot] = new Player(); }
+    @Override void drop(int slot) { die(players[slot]); }
+    @Override void predict(int slot, int input) { walk(players[slot], input); }
+    @Override boolean hurry() { return !picking(); }
 
     static int at(int cx, int cy) { return cy * W + cx; }
 
@@ -87,7 +86,7 @@ final class World {
     }
 
     /** Neues Labyrinth; die Mitspieler stehen schon in players. */
-    void newRound(Random random) {
+    @Override void newRound(Random random) {
         round++;
         phase = COUNTDOWN;
         timer = 3 * RATE;
@@ -133,7 +132,7 @@ final class World {
     }
 
     /** Uebernimmt die Auswahl: zwei Nummern aus GIFTS ab 1, je drei Bit. */
-    void pick(int slot, int choice) {
+    @Override void pick(int slot, int choice) {
         int allowed = picks(slot), first = choice & 7, second = choice >> 3 & 7;
         if (allowed == 0 || first > GIFTS.length || second > GIFTS.length || first == second && first != 0) return;
         players[slot].gift = first == 0 ? 0 : GIFTS[first - 1];
@@ -147,11 +146,6 @@ final class World {
             if (n > 0 && (players[s].gift == 0 || n > 1 && players[s].gift2 == 0)) return true;
         }
         return false;
-    }
-
-    int slotOf(int id) {
-        for (int s = 0; s < SLOTS; s++) if (players[s] != null && players[s].id == id) return s;
-        return -1;
     }
 
     int alive() {
@@ -237,7 +231,7 @@ final class World {
     // ---- Regeln, nur auf dem Geraet, das das Spiel fuehrt ----
 
     /** Eine Eingabe entspricht genau einem Schritt der Figur. */
-    void apply(int slot, int input) {
+    @Override void apply(int slot, int input) {
         Player p = players[slot];
         if (phase != PLAY || p == null || p.left) return;
         if (!p.alive) {
@@ -414,7 +408,7 @@ final class World {
     }
 
     /** Alles, was von selbst geschieht. */
-    void advance(Random random) {
+    @Override void advance(Random random) {
         tick++;
         if (timer > 0) timer--;
         if (phase == COUNTDOWN) {
@@ -502,12 +496,10 @@ final class World {
 
     // ---- Uebertragung ----
 
-    byte[] encode() {
+    @Override protected void write(ByteBuffer b) {
         int burning = 0;
         for (byte f : fire) if (f > 0) burning++;
-        ByteBuffer b = ByteBuffer.allocate(26 + SLOTS * 29 + (cells.length + 1) / 2 + 1 + burning * 2 + 1 + bombs.size() * 6);
-        b.putInt(game).putInt(epoch).putInt(tick).putShort((short) round).put((byte) phase).putShort((short) timer)
-                .put((byte) closed).put((byte) winner).put((byte) ending).put((byte) waiting).put((byte) hold);
+        b.put((byte) closed).put((byte) winner).put((byte) ending);
         for (Player p : players) {
             b.put((byte) (p == null ? 0 : 1 | (p.alive ? 2 : 0) | (p.shield ? 4 : 0) | (p.kick ? 8 : 0) | (p.left ? 16 : 0) | p.talent << 5));
             if (p != null) b.putInt(p.id).putShort((short) p.x).putShort((short) p.y).put((byte) p.dir).put((byte) p.bombs)
@@ -521,72 +513,54 @@ final class World {
         b.put((byte) bombs.size());
         for (Bomb m : bombs) b.put((byte) m.cell).put((byte) m.fuse).put((byte) m.owner).put((byte) m.range)
                 .put((byte) (m.dir | (m.remote ? 8 : 0))).put((byte) m.slide);
-        byte[] out = new byte[b.position()];
-        System.arraycopy(b.array(), 0, out, 0, out.length);
-        return out;
     }
 
-    /** Liefert null bei beschaedigten Daten. */
-    static World decode(byte[] data) {
-        try {
-            ByteBuffer b = ByteBuffer.wrap(data);
-            World w = new World();
-            w.game = b.getInt();
-            w.epoch = b.getInt();
-            w.tick = b.getInt();
-            w.round = b.getShort();
-            w.phase = b.get();
-            w.timer = b.getShort();
-            w.closed = b.get() & 0xFF;
-            w.winner = b.get();
-            w.ending = b.get();
-            w.waiting = b.get();
-            w.hold = b.get();
-            for (int s = 0; s < SLOTS; s++) {
-                int flags = b.get();
-                if ((flags & 1) == 0) continue;
-                Player p = w.players[s] = new Player();
-                p.alive = (flags & 2) != 0;
-                p.shield = (flags & 4) != 0;
-                p.kick = (flags & 8) != 0;
-                p.left = (flags & 16) != 0;
-                p.talent = flags >> 5 & 3;
-                p.id = b.getInt();
-                p.x = b.getShort();
-                p.y = b.getShort();
-                p.dir = b.get();
-                p.bombs = b.get();
-                p.range = b.get();
-                p.speed = b.get();
-                p.invulnerable = b.get();
-                p.wins = b.getShort();
-                p.ack = b.getInt();
-                p.remotes = b.get();
-                p.ghost = b.get() & 0xFF;
-                p.confused = b.get() & 0xFF;
-                p.losses = b.get();
-                p.gift = b.get();
-                p.gift2 = b.get();
-                if (p.x < UNIT || p.y < UNIT || p.x >= (W - 1) * UNIT || p.y >= (H - 1) * UNIT || p.dir < UP || p.dir > LEFT) return null;
-            }
-            for (int i = 0; i < w.cells.length; i += 2) {
-                int v = b.get();
-                w.cells[i] = (byte) (v >> 4 & 15);
-                if (i + 1 < w.cells.length) w.cells[i + 1] = (byte) (v & 15);
-            }
-            for (int n = b.get() & 0xFF; n > 0; n--) w.fire[b.get() & 0xFF] = b.get();
-            for (int n = b.get(); n > 0; n--) {
-                Bomb m = new Bomb(b.get() & 0xFF, b.get(), b.get(), b.get());
-                int rolling = b.get();
-                m.dir = rolling & 7;
-                m.remote = (rolling & 8) != 0;
-                m.slide = b.get();
-                if (m.dir > LEFT || m.cell >= w.cells.length || m.owner < 0 || m.owner >= SLOTS) return null;
-                w.bombs.add(m);
-            }
-            return w.winner >= SLOTS || w.waiting >= SLOTS || w.phase < COUNTDOWN || w.phase > END ? null : w;
-        } catch (BufferUnderflowException | ArrayIndexOutOfBoundsException e) {
-            return null;
+    @Override protected boolean read(ByteBuffer b) {
+        closed = b.get() & 0xFF;
+        winner = b.get();
+        ending = b.get();
+        for (int s = 0; s < SLOTS; s++) {
+            int flags = b.get();
+            if ((flags & 1) == 0) continue;
+            Player p = players[s] = new Player();
+            p.alive = (flags & 2) != 0;
+            p.shield = (flags & 4) != 0;
+            p.kick = (flags & 8) != 0;
+            p.left = (flags & 16) != 0;
+            p.talent = flags >> 5 & 3;
+            p.id = b.getInt();
+            p.x = b.getShort();
+            p.y = b.getShort();
+            p.dir = b.get();
+            p.bombs = b.get();
+            p.range = b.get();
+            p.speed = b.get();
+            p.invulnerable = b.get();
+            p.wins = b.getShort();
+            p.ack = b.getInt();
+            p.remotes = b.get();
+            p.ghost = b.get() & 0xFF;
+            p.confused = b.get() & 0xFF;
+            p.losses = b.get();
+            p.gift = b.get();
+            p.gift2 = b.get();
+            if (p.x < UNIT || p.y < UNIT || p.x >= (W - 1) * UNIT || p.y >= (H - 1) * UNIT || p.dir < UP || p.dir > LEFT) return false;
         }
+        for (int i = 0; i < cells.length; i += 2) {
+            int v = b.get();
+            cells[i] = (byte) (v >> 4 & 15);
+            if (i + 1 < cells.length) cells[i + 1] = (byte) (v & 15);
+        }
+        for (int n = b.get() & 0xFF; n > 0; n--) fire[b.get() & 0xFF] = b.get();
+        for (int n = b.get(); n > 0; n--) {
+            Bomb m = new Bomb(b.get() & 0xFF, b.get(), b.get(), b.get());
+            int rolling = b.get();
+            m.dir = rolling & 7;
+            m.remote = (rolling & 8) != 0;
+            m.slide = b.get();
+            if (m.dir > LEFT || m.cell >= cells.length || m.owner < 0 || m.owner >= SLOTS) return false;
+            bombs.add(m);
+        }
+        return winner < SLOTS;
     }
 }

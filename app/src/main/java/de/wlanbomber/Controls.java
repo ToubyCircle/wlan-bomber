@@ -15,11 +15,14 @@ final class Controls {
 
     float radius(boolean pad, float size) { return (pad ? 64 : 42) * dp * size; }
 
-    void drawPad(Canvas c, float x, float y, float r, int direction) {
+    void drawPad(Canvas c, float x, float y, float r, int direction) { drawPad(c, x, y, r, direction, true); }
+
+    void drawPad(Canvas c, float x, float y, float r, int direction, boolean up) {
         paint.setColor(0x1CFFFFFF);
         c.drawCircle(x, y, r, paint);
         float arm = r * 0.27f;
         for (int d = World.UP; d <= World.LEFT; d++) {
+            if (d == World.UP && !up) continue;
             float dx = World.DX[d], dy = World.DY[d];
             boolean on = d == direction;
             paint.setColor(on ? 0xFFF2A33A : 0x33FFFFFF);

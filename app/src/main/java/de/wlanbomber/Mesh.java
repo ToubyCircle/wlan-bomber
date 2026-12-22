@@ -29,6 +29,7 @@ final class Mesh {
 
     static final int JOINED = 1, WISH = 2; // Zustand: spielt mit / moechte starten
     static final int CHOICE = 2; // ab diesem Bit: gewaehlte Startitems, siehe Session.choose
+    static final int KIND = 8; // ab diesem Bit: gewuenschtes Spiel
     private static final int MAX_NODES = 32;
     private static final long NODE_TIMEOUT = 9000, LINK_TIMEOUT = 5000, QUIET = 250;
 
@@ -44,6 +45,7 @@ final class Mesh {
         private volatile long seen;
         Node(int id) { this.id = id; }
         boolean joined() { return (status & JOINED) != 0; }
+        int kind() { return status >> KIND & 3; }
         int choice() { return status >> CHOICE & 63; }
         boolean wishes() { return (status & WISH) != 0; }
     }
@@ -187,9 +189,9 @@ final class Mesh {
         List<Integer> ids = new ArrayList<>();
         for (Node n : nodes.values()) if (link(n) != null) ids.add(n.id);
         byte[] n = name.getBytes(StandardCharsets.UTF_8);
-        ByteBuffer b = ByteBuffer.allocate(6 + ids.size() * 4 + n.length).put((byte) ids.size());
+        ByteBuffer b = ByteBuffer.allocate(7 + ids.size() * 4 + n.length).put((byte) ids.size());
         for (int i : ids) b.putInt(i);
-        emit(Packet.BEACON, b.put((byte) status).putInt(game).put(n).array(), announce);
+        emit(Packet.BEACON, b.putShort((short) status).putInt(game).put(n).array(), announce);
     }
 
     synchronized void bye(Collection<? extends Link> announce) { emit(Packet.BYE, new byte[0], announce); }
@@ -292,12 +294,12 @@ final class Mesh {
     }
 
     private static void readBeacon(Node n, byte[] payload) {
-        if (payload.length == 0 || payload[0] < 0 || payload.length < 6 + payload[0] * 4) return;
+        if (payload.length == 0 || payload[0] < 0 || payload.length < 7 + payload[0] * 4) return;
         ByteBuffer b = ByteBuffer.wrap(payload);
         Set<Integer> ids = new HashSet<>();
         for (int i = b.get(); i > 0; i--) ids.add(b.getInt());
         n.neighbours = ids;
-        n.status = b.get() & 0xFF;
+        n.status = b.getShort() & 0xFFFF;
         n.game = b.getInt();
         String s = new String(payload, b.position(), Math.min(96, b.remaining()), StandardCharsets.UTF_8);
         if (!s.isEmpty()) n.name = s;

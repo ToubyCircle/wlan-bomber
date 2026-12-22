@@ -136,6 +136,27 @@ ok = meet('', 240)
 check(ok, 'Ohne WLAN gefunden')
 for phone in (anna, ben): phone.diagnosis()
 if ok: play('ohne')
+# Kart-Rennen: Ben waehlt und startet, Anna faehrt mit und nach seinem Ausstieg allein weiter
+ben.tap('Menü'); ben.tap('ZUM MENÜ')
+if meet('', 90):
+    ben.tap('Kart-Rennen')
+    ben.photo('auswahl')
+    ben.tap('Rennen starten')
+    check(anna.shows('Rennen 1', 20) and ben.shows('Rennen 1', 20), 'Kart: beide im Rennen')
+    anna.shell('dumpsys', 'gfxinfo', APP, 'reset')
+    check(anna.shows('Runde 1, Platz', 20), 'Kart: Rennen laeuft')
+    anna.photo('kart-start')
+    walk(anna, 1, 0, 1500)
+    time.sleep(4)
+    anna.photo('kart-anna'); ben.photo('kart-ben')
+    for line in anna.shell('dumpsys', 'gfxinfo', APP).splitlines():
+        if re.search('Total frames|Janky frames:|50th|90th', line): print('BILDER', line.strip())
+    ben.tap('Menü'); ben.tap('ZUM MENÜ')
+    check(ben.shows('WLAN-Bomber', 10), 'Kart: zurueck ins Menue')
+    time.sleep(3)
+    check('Rennen 1' in anna.text() and 'warte auf' not in anna.text(), 'Kart: Anna faehrt weiter')
+else: check(False, 'Kart: wieder gefunden')
+
 # Ben bekommt eine neuere Version, Anna holt sie sich ohne WLAN von ihm
 def code(phone): return int(re.search(r'versionCode=(\d+)', phone.shell('dumpsys', 'package', APP))[1])
 before = code(anna)

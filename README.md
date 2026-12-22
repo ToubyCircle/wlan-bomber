@@ -1,13 +1,17 @@
 # WLAN-Bomber
 
-Labyrinth-Spiel mit Bomben für 2 bis 4 Spieler auf Android. Kein Server im Internet, kein Konto.
+Zwei Spiele für bis zu 4 Spieler auf Android: ein Labyrinth mit Bomben und ein Kart-Rennen. Kein Server im Internet, kein Konto.
 
 ## Spielen
 
 1. `wlan-bomber.apk` aus **Releases** auf allen Geräten installieren und öffnen.
 2. Berechtigungen erlauben. Bluetooth, WLAN und Standort einschalten.
 3. Wer mag, trägt im Menü seinen Namen ein. Er bleibt gespeichert.
-4. Die Geräte finden sich von selbst. Sobald zwei da sind, kann jeder „Spiel starten“ antippen.
+4. Die Geräte finden sich von selbst. Im Menü „Bomben“ oder „Kart-Rennen“ wählen und starten. Es gilt die Wahl dessen, der startet.
+
+## Bomben
+
+Ab zwei Spielern.
 
 **Steuerung:** links laufen, rechts tippen für eine Bombe. Im Menü wählst du zwischen festem Steuerkreuz und einem Joystick, der unter dem Daumen entsteht, und stellst die Größe ein (60 bis 150 %). Man darf vor der Abzweigung lenken: Die Figur läuft bis dahin weiter und biegt dann ab. Tastatur und Gamepad gehen auch (Pfeile oder WASD, Leertaste oder A, Zünden mit E oder B). Mit „Menü“ oben links geht es zurück zur Übersicht.
 
@@ -23,6 +27,14 @@ Labyrinth-Spiel mit Bomben für 2 bis 4 Spieler auf Android. Kein Server im Inte
 
 Wer als Letzter übrig ist, gewinnt die Runde. Ausgeschiedene spuken bis zum Rundenende als Geist weiter: Sie laufen durch Wände und kicken Bomben, können aber nichts legen oder gewinnen. Solange jemand spukt, erscheint etwa alle 10 Sekunden ein Herz: Holt es ein Geist, lebt er wieder; nimmt es ein Lebender, ist es weg. Es liegt nur dort, wo die Lebenden ohne Sprengen hinkommen. Nach 2 Minuten wachsen die Wände von außen zu. Der Sieger sucht sich ein Startitem für die nächste Runde aus (Bombe, Reichweite, Tempo, Schild, Fernzünder oder Kick). Wer dreimal in Folge verloren hat, darf sich zwei aussuchen, sieht dafür aber bis zum nächsten Sieg ziemlich geknickt aus. Dann geht es von selbst weiter, die Siege werden gezählt. Wer später dazukommt, schaut zu und spielt ab der nächsten Runde mit.
 
+## Kart-Rennen
+
+Drei Runden mit vier Karts auf drei Strecken im Wechsel (Wiesenrunde, Dünenschleife, Polarnacht). Freie Plätze fährt der Computer, es geht auch allein.
+
+**Steuerung:** links lenken, nach unten bremsen; Gas gibt das Kart von selbst. „Drift“ halten macht Kurven enger, blaue Funken geben danach kurzen, orange langen Schub. Tasten: Pfeile oder WASD, Leertaste oder A für das Item, E oder B zum Driften.
+
+**Items aus den Fragezeichen-Kisten:** Turbo, Ölfleck (nach hinten), Suchkugel (jagt den Nächsten vor dir), Schild, Regenwolke (bremst alle anderen). Wer hinten liegt, bekommt die stärkeren.
+
 ## Verbindung
 
 Reißt die Verbindung ab oder wechselt jemand kurz die App, pausiert das Spiel, bis alle wieder da sind. Ab drei Spielern geht es auf Wunsch mit „Ohne … weiter“ ohne den Fehlenden weiter.
@@ -36,10 +48,11 @@ Reißt die Verbindung ab oder wechselt jemand kurz die App, pausiert das Spiel, 
 
 ## Technik
 
-- `World.java`: Spielregeln, 30 Schritte pro Sekunde, nur ganze Zahlen
+- `Game.java`: gemeinsame Grundlage beider Spiele, 30 Schritte pro Sekunde
+- `World.java`, `GameView.java`: Bomben
+- `Race.java`, `Track.java`, `RaceView.java`, `Scenery.java`: Kart-Rennen; der Boden wird Zeile für Zeile perspektivisch aus einer gemalten Karte berechnet
 - `Session.java`: Ein Gerät führt das Spiel und schickt jedes Mal den ganzen Stand, die anderen ihre Eingaben. Die eigene Figur läuft ohne Wartezeit und wird abgeglichen. Ist ein Mitspieler nicht zu hören, pausiert das Spiel, bis alle wieder da sind. Wer die App neu öffnet, bekommt seine Figur anhand des Namens zurück. Fällt das führende Gerät aus, übernimmt ein anderes, aber nur, wenn es die Mehrheit erreicht; so gibt es nie zwei Spiele und zwei Sieger.
 - `Mesh.java`, `Net.java`, `Direct.java`, `NearbyLinks.java`: Verbindung, UDP-Port 47475
 - `Updates.java`, `Installer.java`: Versionsvergleich und Weitergabe der App. Dieses Format darf sich nie ändern.
-- `GameView.java`: Zeichnen, Steuerung, Klänge
 - Jeder Push auf `main` prüft den Code, baut die APK und lässt zwei Emulatoren gegeneinander spielen (`ci/`). Nur wenn alles besteht, erscheint sie unter **Releases**.
 - `app/debug.keystore` ist ein reiner Test-Schlüssel.

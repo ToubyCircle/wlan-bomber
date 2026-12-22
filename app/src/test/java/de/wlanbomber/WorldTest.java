@@ -135,12 +135,12 @@ public class WorldTest {
         run(w, 3);
         byte[] b = w.encode();
         assertTrue("passt in ein Paket: " + b.length, b.length < 700);
-        assertArrayEquals(b, World.decode(b).encode());
-        for (int cut = 0; cut < b.length; cut++) assertNull(World.decode(java.util.Arrays.copyOf(b, cut)));
+        assertArrayEquals(b, Game.decode(b).encode());
+        for (int cut = 0; cut < b.length; cut++) assertNull((World) Game.decode(java.util.Arrays.copyOf(b, cut)));
         for (int i = 0; i < 20000; i++) { // beschaedigte Daten duerfen nichts zum Absturz bringen
             byte[] bad = b.clone();
             bad[random.nextInt(bad.length)] = (byte) random.nextInt();
-            World d = World.decode(bad);
+            Game d = Game.decode(bad);
             if (d != null) d.encode();
         }
     }
@@ -279,7 +279,7 @@ public class WorldTest {
         w.newRound(random);
         run(w, 90);
         clear(w);
-        return World.decode(w.encode());
+        return (World) Game.decode(w.encode());
     }
 
     @Test public void tinkererAlwaysHasRemoteBombs() {
@@ -378,7 +378,7 @@ public class WorldTest {
         w.die(w.players[0]);
         run(w, 310);
         assertTrue(find(w, World.REVIVE) >= 0);
-        assertArrayEquals(w.encode(), World.decode(w.encode()).encode());
+        assertArrayEquals(w.encode(), Game.decode(w.encode()).encode());
     }
 
     @Test public void heartRevivesSpiritOrIsDestroyedByTheLiving() {

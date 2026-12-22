@@ -28,7 +28,8 @@ final class Lobby {
     private final float dp;
     private final TextView hint, players;
     private final Button start, allow, load;
-    private final TextView versions;
+    private final TextView versions, help;
+    private final Button[] games = new Button[2];
     private final EditText name;
     private Net shown;
 
@@ -54,9 +55,7 @@ final class Lobby {
         TextView title = label(a, 30, ACCENT);
         title.setText("WLAN-Bomber");
         one.addView(title);
-        TextView help = label(a, 15, DIM);
-        help.setText("Spreng dir einen Weg frei und bleib als Letzter übrig. Links laufen, rechts Bombe legen.\n"
-                + "In Kisten stecken Verbesserungen. Wer ausscheidet, spukt als Geist weiter.");
+        help = label(a, 15, DIM);
         help.setPadding(0, px(8), px(24), 0);
         one.addView(help);
         Button controls = button(a, 0xFF2B3640, TEXT);
@@ -111,12 +110,28 @@ final class Lobby {
         players = label(a, 17, TEXT);
         players.setLineSpacing(0, 1.25f);
         two.addView(players, margins(8));
+        LinearLayout choice = new LinearLayout(a);
+        for (int i = 0; i < games.length; i++) {
+            int kind = i == 0 ? Game.BOMBER : Game.RACE;
+            games[i] = button(a, 0xFF2B3640, TEXT);
+            games[i].setTextSize(15);
+            games[i].setText(i == 0 ? "Bomben" : "Kart-Rennen");
+            games[i].setOnClickListener(v -> {
+                finishTyping();
+                Net.setKind(a, kind);
+                showGame();
+            });
+            LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, -2, 1);
+            if (i > 0) half.leftMargin = px(8);
+            choice.addView(games[i], half);
+        }
+        two.addView(choice, margins(12));
         start = button(a, ACCENT, 0xFF14181C);
         start.setOnClickListener(v -> {
             finishTyping();
             a.startPressed();
         });
-        two.addView(start, margins(18));
+        two.addView(start, margins(8));
         hint = label(a, 14, DIM);
         two.addView(hint, margins(12));
         versions = label(a, 14, ACCENT);
@@ -129,6 +144,26 @@ final class Lobby {
         allow.setText("Berechtigungen erlauben");
         allow.setOnClickListener(v -> a.askPermissions());
         two.addView(allow, margins(8));
+        showGame();
+    }
+
+    /** Hebt das gewaehlte Spiel hervor und erklaert es. */
+    private void showGame() {
+        boolean race = Net.kind(activity) == Game.RACE;
+        for (int i = 0; i < games.length; i++) {
+            boolean on = (i == 1) == race;
+            GradientDrawable shape = new GradientDrawable();
+            shape.setColor(on ? 0xFF4A3A20 : 0xFF2B3640);
+            shape.setCornerRadius(12 * dp);
+            shape.setStroke(px(2), on ? ACCENT : 0xFF2B3640);
+            games[i].setBackground(new RippleDrawable(ColorStateList.valueOf(0x44FFFFFF), shape, null));
+            games[i].setTextColor(on ? ACCENT : TEXT);
+            games[i].setSelected(on);
+        }
+        help.setText(race ? "Drei Runden, vier Karts. Freie Plätze fährt der Computer, es geht also auch allein.\n"
+                + "Links lenken und bremsen, Gas gibt das Kart selbst. Drift halten für Schub nach der Kurve."
+                : "Spreng dir einen Weg frei und bleib als Letzter übrig. Links laufen, rechts Bombe legen.\n"
+                + "In Kisten stecken Verbesserungen. Wer ausscheidet, spukt als Geist weiter.");
     }
 
     /** Tastatur weg und Eingabe abschliessen. */
@@ -229,8 +264,10 @@ final class Lobby {
         // Wer das Spiel verlassen hat, ist wieder bereit, sobald es vorbei ist
         if (!session.isJoined() && !running) session.setJoined(true);
         int ready = session.ready();
-        boolean in = session.isJoined(), can = !in || ready >= 2;
-        set(start, !in ? "Wieder mitspielen" : ready >= 2 ? "Spiel starten" : running ? "Spiel läuft, verbinde …" : "Suche Mitspieler …");
+        boolean in = session.isJoined(), race = Net.kind(activity) == Game.RACE,
+                can = !in || ready >= Game.needs(race ? Game.RACE : Game.BOMBER) && !running;
+        set(start, !in ? "Wieder mitspielen" : running ? "Spiel läuft, verbinde …" : race ? ready >= 2 ? "Rennen starten" : "Rennen gegen Computer starten"
+                : ready >= 2 ? "Spiel starten" : "Suche Mitspieler …");
         start.setEnabled(can);
         start.setAlpha(can ? 1 : 0.5f);
         String h = net.hint();
