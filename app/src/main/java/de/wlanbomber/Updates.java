@@ -7,11 +7,14 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 
 /**
  * Vergleicht Versionen mit den Geraeten in der Naehe und holt von ihnen auf Wunsch die neuere App.
@@ -43,6 +46,8 @@ final class Updates {
     private final Map<Integer, Peer> peers = new ConcurrentHashMap<>();
     /** Wege, ueber die Pakete einer anderen Spielversion kommen. */
     private final Map<Mesh.Link, Long> strangers = new ConcurrentHashMap<>();
+    /** Adressen, von denen kuerzlich eine Begruessung kam. Sie bekommen die Antwort direkt, falls das Netz Rundrufe verschluckt. */
+    private final Map<Mesh.Link, Long> heard = new ConcurrentHashMap<>();
     private volatile byte[] own;
     private byte[] ownHash = new byte[32];
     private volatile long served = Long.MIN_VALUE / 2;
@@ -88,6 +93,21 @@ final class Updates {
         Peer best = null;
         for (Peer p : peers.values()) if (near(p) && p.code > code && p.size > 0 && (best == null || p.code > best.code)) best = p;
         return best;
+    }
+
+    /** Geraete in der Naehe, mit denen man erst nach einem Update spielen kann. */
+    List<Peer> apart() {
+        List<Peer> out = new ArrayList<>();
+        for (Peer p : peers.values()) if (near(p) && !p.compatible()) out.add(p);
+        out.sort((a, b) -> Integer.compare(a.id, b.id));
+        return out;
+    }
+
+    /** Ist eines davon gerade ueber einen Weg dieser Art erreichbar? */
+    boolean apartBy(Predicate<Mesh.Link> kind) {
+        long now = clock.getAsLong();
+        for (Peer p : apart()) for (Map.Entry<Mesh.Link, Long> e : p.links.entrySet()) if (now - e.getValue() < ALIVE && kind.test(e.getKey())) return true;
+        return false;
     }
 
     /** Ein Geraet mit aelterer Version oder null. */
@@ -148,6 +168,10 @@ final class Updates {
                 .putInt(code).putInt(size).put(h).put(v.length > 0 ? (byte) v.length : 0).put(v).put(n).array();
         for (Mesh.Link l : to) l.send(b);
         long now = clock.getAsLong();
+        heard.values().removeIf(t -> now - t > 60_000);
+        Set<Mesh.Link> reached = new HashSet<>();
+        for (Mesh.Link l : to) reached.add(l);
+        for (Mesh.Link l : heard.keySet()) if (!reached.contains(l)) l.send(b);
         for (Peer p : peers.values()) {
             p.links.values().removeIf(t -> now - t > ALIVE);
             if (!near(p) && p != source) peers.remove(p.id);
@@ -245,6 +269,7 @@ final class Updates {
         p.name = new String(name, StandardCharsets.UTF_8);
         p.seen = clock.getAsLong();
         p.links.put(from, p.seen);
+        if (!from.slow() && heard.size() < 50) heard.put(from, p.seen);
     }
 
     private void serve(long key, int first, int count, Mesh.Link to) {

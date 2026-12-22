@@ -38,6 +38,8 @@ def try_update(what, alt, wlan):
         calm()
         if 'neuere Version' in anna.text(): seen = int(time.time() - start) + 1
     check(seen, f'{what}: alte erkennt neue (nach {seen} s)')
+    check('Update nötig' in ben.text() or 'Anna (' in ben.text(), what + ': steht beim neuen in der Liste')
+    ben.photo('liste-neu'); anna.photo('liste-alt')
     hits = 0
     for _ in range(12):
         hits += 'neuere Version' in anna.text()
@@ -47,7 +49,11 @@ def try_update(what, alt, wlan):
     if not seen or hits < 12:
         anna.diagnosis(); ben.diagnosis()
     if seen:
-        anna.shows('Update holen', 20)
+        w, h = size(anna)
+        if 'Update holen' not in anna.text(): # in alten Versionen liegt der Knopf unter dem Bildschirmrand
+            print('Knopf erst nach dem Scrollen sichtbar')
+            anna.shell('input', 'swipe', str(int(w * .75)), str(int(h * .8)), str(int(w * .75)), str(int(h * .2)), '400')
+            time.sleep(1)
         anna.tap('Update holen')
         text = ''
         for _ in range(60):

@@ -77,6 +77,20 @@ public class UpdatesTest {
         assertNull("nicht mehr da", old.newest());
     }
 
+    /** Verschluckt der Router Rundrufe, kommt nur alle 10 s etwas durch. Die Antwort muss trotzdem laufend ankommen. */
+    @Test public void answersDirectlyWhenBroadcastsAreSwallowed() {
+        there.back = here;
+        here.back = there;
+        fresh.offer(new byte[5000]);
+        for (int i = 0; i < 40; i++) {
+            old.announce(i % 10 == 0 ? Collections.singletonList(there) : Collections.<Mesh.Link>emptyList());
+            fresh.announce(Collections.<Mesh.Link>emptyList());
+            deliver();
+            now += 1000;
+            assertNotNull("Sekunde " + i, old.newest());
+        }
+    }
+
     @Test public void appArrivesCompleteDespiteLoss() {
         byte[] apk = prepare(321_174);
         loss = 0.2;
