@@ -1,6 +1,7 @@
 package de.wlanbomber;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.net.ConnectivityManager;
 import android.net.LinkProperties;
 import android.net.Network;
@@ -97,15 +98,31 @@ final class Net {
 
     Net(Context c) {
         context = c.getApplicationContext();
-        String n = Settings.Global.getString(c.getContentResolver(), Settings.Global.DEVICE_NAME);
         Random random = new Random();
-        mesh = new Mesh(random.nextInt(), n == null || n.trim().isEmpty() ? Build.MODEL : n.trim(), SystemClock::elapsedRealtime);
+        mesh = new Mesh(random.nextInt(), savedName(c), SystemClock::elapsedRealtime);
         session = new Session(mesh, SystemClock::elapsedRealtime, random);
         connectivity = context.getSystemService(ConnectivityManager.class);
         WifiManager wm = context.getSystemService(WifiManager.class);
         multicastLock = wm.createMulticastLock("wlanbomber");
         wifiLock = wm.createWifiLock(Build.VERSION.SDK_INT >= 29 ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY
                 : WifiManager.WIFI_MODE_FULL_HIGH_PERF, "wlanbomber:spiel");
+    }
+
+    private static SharedPreferences settings(Context c) { return c.getSharedPreferences("spiel", Context.MODE_PRIVATE); }
+
+    /** Der eingetragene Name, sonst der des Geraets. */
+    private static String savedName(Context c) {
+        String own = settings(c).getString("name", "").trim();
+        if (!own.isEmpty()) return own;
+        String device = Settings.Global.getString(c.getContentResolver(), Settings.Global.DEVICE_NAME);
+        return device == null || device.trim().isEmpty() ? Build.MODEL : device.trim();
+    }
+
+    /** Aendert den Spielernamen, auch fuer kuenftige Starts; leer steht fuer den Geraetenamen. */
+    void rename(String name) {
+        settings(context).edit().putString("name", name.trim()).apply();
+        mesh.setName(savedName(context));
+        announceSoon();
     }
 
     void start() {

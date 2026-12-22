@@ -4,9 +4,16 @@ import android.content.Context;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.content.res.ColorStateList;
+import android.text.Editable;
+import android.text.InputFilter;
+import android.text.InputType;
+import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -21,6 +28,8 @@ final class Lobby {
     private final float dp;
     private final TextView hint, players;
     private final Button start, allow;
+    private final EditText name;
+    private Net shown;
 
     Lobby(MainActivity a) {
         activity = a;
@@ -28,6 +37,7 @@ final class Lobby {
         view = new LinearLayout(a);
         view.setBackgroundColor(0xFF14181C);
         view.setGravity(Gravity.CENTER);
+        view.setFocusableInTouchMode(true); // sonst springt die Tastatur beim Start auf
         view.setPadding(px(48), px(16), px(48), px(16));
 
         LinearLayout one = column(a), two = column(a);
@@ -35,7 +45,10 @@ final class Lobby {
         scroll.setFillViewport(true);
         scroll.addView(one);
         view.addView(scroll, new LinearLayout.LayoutParams(0, -1, 1));
-        view.addView(two, new LinearLayout.LayoutParams(0, -1, 1));
+        ScrollView right = new ScrollView(a);
+        right.setFillViewport(true);
+        right.addView(two);
+        view.addView(right, new LinearLayout.LayoutParams(0, -1, 1));
 
         TextView title = label(a, 30, ACCENT);
         title.setText("WLAN-Bomber");
@@ -51,11 +64,40 @@ final class Lobby {
         diagnosis.setOnClickListener(v -> a.showDiagnosis());
         one.addView(diagnosis);
 
+        TextView caption = label(a, 14, DIM);
+        caption.setText("Dein Name");
+        two.addView(caption);
+        name = new EditText(a);
+        name.setId(View.generateViewId());
+        caption.setLabelFor(name.getId());
+        name.setTextSize(19);
+        name.setTextColor(TEXT);
+        name.setHintTextColor(DIM);
+        name.setHint("Name eintragen");
+        name.setSingleLine(true);
+        name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PERSON_NAME | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        name.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        name.setFilters(new InputFilter[] {new InputFilter.LengthFilter(Mesh.MAX_NAME)});
+        name.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(Editable s) {
+                if (name.hasFocus() && shown != null) shown.rename(s.toString());
+            }
+        });
+        name.setOnEditorActionListener((v, action, event) -> {
+            finishTyping();
+            return true;
+        });
+        two.addView(name, margins(0));
         players = label(a, 17, TEXT);
         players.setLineSpacing(0, 1.25f);
-        two.addView(players);
+        two.addView(players, margins(8));
         start = button(a, ACCENT, 0xFF14181C);
-        start.setOnClickListener(v -> a.startPressed());
+        start.setOnClickListener(v -> {
+            finishTyping();
+            a.startPressed();
+        });
         two.addView(start, margins(18));
         hint = label(a, 14, DIM);
         two.addView(hint, margins(12));
@@ -63,6 +105,15 @@ final class Lobby {
         allow.setText("Berechtigungen erlauben");
         allow.setOnClickListener(v -> a.askPermissions());
         two.addView(allow, margins(8));
+    }
+
+    /** Tastatur weg und Eingabe abschliessen. */
+    void finishTyping() {
+        if (!name.hasFocus()) return;
+        activity.getSystemService(InputMethodManager.class).hideSoftInputFromWindow(name.getWindowToken(), 0);
+        view.requestFocus();
+        name.clearFocus();
+        if (shown != null) name.setText(shown.mesh.name); // leer: wieder der Name des Geraets
     }
 
     private int px(float d) { return Math.round(d * dp); }
@@ -115,6 +166,10 @@ final class Lobby {
     private static void set(TextView t, String s) { if (!s.contentEquals(t.getText())) t.setText(s); }
 
     void update(Net net, boolean permitted) {
+        if (shown != net) {
+            shown = net;
+            if (!name.hasFocus()) name.setText(net.mesh.name);
+        }
         Session session = net.session;
         List<Mesh.Node> nodes = net.mesh.all();
         nodes.sort((a, b) -> a.name.equals(b.name) ? Integer.compare(a.id, b.id) : a.name.compareTo(b.name));

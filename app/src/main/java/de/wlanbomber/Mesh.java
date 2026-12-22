@@ -62,7 +62,8 @@ final class Mesh {
     }
 
     final int id;
-    final String name;
+    static final int MAX_NAME = 16;
+    volatile String name;
     volatile Listener listener;
     /** Waehrend eines Spiels ruht die Suche nach weiteren Geraeten. */
     volatile boolean playing;
@@ -75,9 +76,11 @@ final class Mesh {
 
     Mesh(int id, String name, LongSupplier clock) {
         this.id = id;
-        this.name = name.substring(0, Math.min(24, name.length()));
+        setName(name);
         this.clock = clock;
     }
+
+    void setName(String n) { name = n.substring(0, Math.min(MAX_NAME, n.length())).trim(); }
 
     /** Liefert, ob sich etwas geaendert hat und die Kennung sofort neu verbreitet werden sollte. */
     boolean setStatus(int status, int game) {

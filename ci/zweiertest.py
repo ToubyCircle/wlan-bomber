@@ -25,6 +25,7 @@ def calm():
         if 'responding' in d.text(): d.tap('Wait')
 
 failed = []
+ben_name = 'Ben'
 
 def check(ok, what):
     print(('OK   ' if ok else 'FEHLT ') + what, flush=True)
@@ -36,7 +37,7 @@ def meet(way, seconds):
     while time.time() - start < seconds:
         calm()
         a, b = anna.text(), ben.text()
-        if f'Ben ({way}' in a and f'Anna ({way}' in b and 'Spiel starten' in a and 'Spiel starten' in b:
+        if f'{ben_name} ({way}' in a and f'Anna ({way}' in b and 'Spiel starten' in a and 'Spiel starten' in b:
             print('ZWEI verbunden ueber', way, 'nach', int(time.time() - start), 's', flush=True)
             return True
         time.sleep(3)
@@ -87,6 +88,17 @@ if ok: play('wlan')
 ben.tap('Menü'); ben.tap('ZUM MENÜ')
 check(ben.shows('WLAN-Bomber', 10), 'Zurueck ins Menue')
 check(meet('WLAN', 60), 'Danach kann man wieder starten')
+for label, (x1, y1, x2, y2) in ben.screen():
+    if label == 'Ben':
+        ben.shell('input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2))
+time.sleep(2)
+ben.shell('input', 'keyevent', 'KEYCODE_MOVE_END')
+ben.shell('input', 'text', 'jamin')
+ben.shell('input', 'keyevent', 'KEYCODE_ENTER')
+time.sleep(2)
+ben.photo('name')
+ben_name = 'Benjamin'
+check(anna.shows('Benjamin (WLAN', 15), 'Neuer Name kommt beim anderen an')
 ben.tap('Spiel starten')
 check(anna.shows('Runde 1', 20), 'Zweite Partie')
 anna.shell('am', 'force-stop', APP)

@@ -6,7 +6,8 @@ Labyrinth-Spiel mit Bomben für 2 bis 4 Spieler auf Android. Kein Server im Inte
 
 1. `wlan-bomber.apk` aus **Releases** auf allen Geräten installieren und öffnen.
 2. Berechtigungen erlauben. Bluetooth, WLAN und Standort einschalten.
-3. Die Geräte finden sich von selbst. Sobald zwei da sind, kann jeder „Spiel starten“ antippen.
+3. Wer mag, trägt im Menü seinen Namen ein. Er bleibt gespeichert.
+4. Die Geräte finden sich von selbst. Sobald zwei da sind, kann jeder „Spiel starten“ antippen.
 
 **Steuerung:** links ziehen zum Laufen, rechts tippen für eine Bombe. Man darf vor der Abzweigung lenken: Die Figur läuft bis dahin weiter und biegt dann ab. Tastatur und Gamepad gehen auch (Pfeile oder WASD, Leertaste oder A, Zünden mit E oder B). Mit „Menü“ oben links geht es zurück zur Übersicht.
 

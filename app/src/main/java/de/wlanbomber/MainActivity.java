@@ -34,6 +34,7 @@ public final class MainActivity extends Activity {
             boolean playing = net.session.view != null;
             if (playing != (game.getVisibility() == View.VISIBLE)) {
                 game.reset();
+                lobby.finishTyping();
                 game.setVisibility(playing ? View.VISIBLE : View.GONE);
                 menu.setVisibility(playing ? View.VISIBLE : View.GONE);
                 lobby.view.setVisibility(playing ? View.GONE : View.VISIBLE);
