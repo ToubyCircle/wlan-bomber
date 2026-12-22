@@ -293,6 +293,21 @@ public class WorldTest {
         }
     }
 
+    @Test public void tinkererLaysAsManyRemoteBombsAsCollected() {
+        World w = talented(World.TINKERER);
+        for (int i = 0; i < 5; i++) {
+            w.cells[w.players[0].cell()] = World.BOMBS;
+            w.apply(0, World.NONE);
+        }
+        for (int i = 0; i < 100; i++) w.apply(0, World.RIGHT | World.DROP);
+        run(w, 200);
+        assertEquals(6, w.bombs.size());
+        for (World.Bomb b : w.bombs) assertTrue(b.remote);
+        w.apply(0, World.DETONATE);
+        w.advance(random);
+        assertEquals(0, w.bombs.size());
+    }
+
     @Test public void phaserWalksThroughWallsButCannotHideInside() {
         World w = talented(World.PHASER);
         World.Player p = w.players[0];
