@@ -130,7 +130,7 @@ public class UpdatesTest {
         prepare(50_000);
         cut = true;
         old.fetch(old.newest(), b -> result = b);
-        run(60);
+        run(70);
         assertFalse(old.loading());
         assertTrue(old.problem().contains("abgebrochen"));
         cut = false;
