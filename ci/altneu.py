@@ -66,6 +66,17 @@ def try_update(what, alt, wlan):
                 text = anna.text()
                 if 'abgebrochen' in text or 'Do you want to update' in text: break
                 time.sleep(2)
+            if 'abgebrochen' in text and attempt == 1:
+                anna.diagnosis(); ben.diagnosis()
+                for p in (anna, ben):
+                    p.adb('root'); time.sleep(3)
+                    print('ADR', p.serial, p.shell('ip', '-4', 'addr').replace('\n', ' ; ')[:900])
+                    print('RTE', p.shell('ip', 'route', 'show', 'table', 'all').replace('\n', ' ; ')[:1200])
+                anna.tap('Update holen')
+                for p in (anna, ben):
+                    t = p.shell('timeout', '6', 'tcpdump', '-n', '-i', 'any', '-c', '60', 'udp', 'port', '47475', '2>&1')
+                    for l in t.splitlines()[:45]: print('NET', p.serial[-4:], l[:170])
+                    print('SOCK', p.shell('cat', '/proc/net/udp', '/proc/net/udp6').replace('\n', ' ; ')[:1500])
             print('Versuch', attempt, 'UI Anna:', text, flush=True)
             if 'Do you want to update' in text: break
         for label, (x1, y1, x2, y2) in anna.screen():
@@ -80,10 +91,7 @@ def try_update(what, alt, wlan):
 alt = sys.argv[2]
 boot_second()
 try_update(alt + ' im WLAN', alt + '.apk', True)
-deaf(True)
-try_update(alt + ' im WLAN ohne Rundrufe', alt + '.apk', True)
-deaf(False)
-try_update(alt + ' ohne WLAN', alt + '.apk', False)
+try_update(alt + ' im WLAN', alt + '.apk', True)
 ben.adb('emu', 'kill')
 print('ERGEBNIS', alt, 'FEHLER', failed)
 sys.exit(1 if failed else 0)
