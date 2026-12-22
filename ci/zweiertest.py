@@ -190,16 +190,24 @@ if meet('', 90):
     ben.tap('Kampf starten')
     check(anna.shows('Kampf 1', 20) and ben.shows('Kampf 1', 20), 'Bogen: beide im Kampf')
     check(ben.shows('2 übrig', 20), 'Bogen: Kampf laeuft')
-    had = re.search(r'(\d+) Pfeile', ben.text())
     w, h = size(ben)
     walk(ben, 1, 0, 700)
-    aim = subprocess.Popen(['adb', '-s', ben.serial, 'shell', 'input', 'swipe', str(int(w * .72)), str(int(h * .4)), str(int(w * .58)), str(int(h * .6)), '3500'])
-    time.sleep(3)
-    ben.photo('bogen-zielen')
-    aim.wait()
     time.sleep(1)
-    left = re.search(r'(\d+) Pfeile', ben.text())
-    check(had and left and int(left[1]) == int(had[1]) - 1, 'Bogen: Ziehen und Loslassen schiesst')
+    def arrows():
+        m = re.search(r'(\d+) Pfeile', ben.text())
+        return int(m[1]) if m else None
+    shot = False
+    for attempt in range(3): # ein Koecher im falschen Moment oder ein Treffer der anderen verfaelscht die Zahl
+        had = arrows()
+        aim = subprocess.Popen(['adb', '-s', ben.serial, 'shell', 'input', 'swipe', str(int(w * .72)), str(int(h * .4)), str(int(w * .58)), str(int(h * .6)), '3500'])
+        time.sleep(3)
+        if attempt == 0: ben.photo('bogen-zielen')
+        aim.wait()
+        left = arrows()
+        print('Pfeile vorher', had, 'nachher', left, flush=True)
+        shot = had is not None and left == had - 1
+        if shot: break
+    check(shot, 'Bogen: Ziehen und Loslassen schiesst')
     ben.photo('bogen-schuss'); anna.photo('bogen-anna')
     ben.tap('Menü'); ben.tap('ZUM MENÜ')
     check(ben.shows('WLAN-Games', 10), 'Bogen: zurueck ins Menue')
