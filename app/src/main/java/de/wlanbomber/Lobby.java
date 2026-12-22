@@ -82,8 +82,7 @@ final class Lobby {
         LinearLayout.LayoutParams below = margins(8);
         below.rightMargin = px(24);
         LinearLayout pair = new LinearLayout(a);
-        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, -2, 1);
-        pair.addView(guide, half);
+        pair.addView(guide, new LinearLayout.LayoutParams(0, -2, 1));
         LinearLayout.LayoutParams other = new LinearLayout.LayoutParams(0, -2, 1);
         other.leftMargin = px(8);
         pair.addView(diagnosis, other);
