@@ -55,17 +55,19 @@ def try_update(what, alt, wlan):
         anna.diagnosis(); ben.diagnosis()
     if seen:
         w, h = size(anna)
-        if 'Update holen' not in anna.text(): # in alten Versionen liegt der Knopf unter dem Bildschirmrand
-            print('Knopf erst nach dem Scrollen sichtbar')
-            anna.shell('input', 'swipe', str(int(w * .75)), str(int(h * .8)), str(int(w * .75)), str(int(h * .2)), '400')
-            time.sleep(1)
-        anna.tap('Update holen')
-        text = ''
-        for _ in range(60):
-            text = anna.text()
-            if 'Update holen' not in text and 'geladen' not in text and re.search(r'\bupdate\b', text, re.I): break
-            time.sleep(2)
-        print('UI Anna:', text, flush=True)
+        for attempt in range(1, 4):
+            if 'Update holen' not in anna.text(): # in alten Versionen liegt der Knopf unter dem Bildschirmrand
+                print('Knopf erst nach dem Scrollen sichtbar')
+                anna.shell('input', 'swipe', str(int(w * .75)), str(int(h * .8)), str(int(w * .75)), str(int(h * .2)), '400')
+                time.sleep(1)
+            anna.tap('Update holen')
+            text, end = '', time.time() + 90
+            while time.time() < end:
+                text = anna.text()
+                if 'abgebrochen' in text or 'Do you want to update' in text: break
+                time.sleep(2)
+            print('Versuch', attempt, 'UI Anna:', text, flush=True)
+            if 'Do you want to update' in text: break
         for label, (x1, y1, x2, y2) in anna.screen():
             if label.lower() in ('update', 'install'): anna.shell('input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2))
         for _ in range(30):

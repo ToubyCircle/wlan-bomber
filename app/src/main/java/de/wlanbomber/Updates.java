@@ -25,7 +25,7 @@ final class Updates {
     private static final int MAGIC = 0x57424D55; // "WBMU"
     private static final byte HELLO = 21, REQUEST = 22, DATA = 23;
     static final int CHUNK = 1000, FAST = 24, SLOW = 12, LIMIT = 40_000_000;
-    private static final long ALIVE = 5000, PATIENCE = 20_000;
+    private static final long ALIVE = 5000, PATIENCE = 60_000;
 
     static final class Peer {
         final int id;
