@@ -17,15 +17,15 @@ jobs:
       - run: gradle --no-daemon testReleaseUnitTest lintRelease assembleRelease
       - run: cat */build/reports/lint-results-release.txt
         if: always()
-      - run: mv app/build/outputs/apk/release/app-release.apk wlan-bomber.apk
+      - run: mv app/build/outputs/apk/release/app-release.apk wlan-games.apk
       - name: Neuere Ausgabe fuer den Update-Test
         run: |
           GITHUB_RUN_NUMBER=$((GITHUB_RUN_NUMBER + 1)) gradle --no-daemon assembleRelease
-          mkdir neuer && mv app/build/outputs/apk/release/app-release.apk neuer/wlan-bomber-neuer.apk
+          mkdir neuer && mv app/build/outputs/apk/release/app-release.apk neuer/wlan-games-neuer.apk
       - uses: actions/upload-artifact@v4
-        with: { name: neuer, path: neuer/wlan-bomber-neuer.apk }
+        with: { name: neuer, path: neuer/wlan-games-neuer.apk }
       - uses: actions/upload-artifact@v4
-        with: { name: apk, path: 'wlan-bomber.apk' }
+        with: { name: apk, path: 'wlan-games.apk' }
 
   # Zwei echte Exemplare der App spielen gegeneinander, mit und ohne WLAN
   emulator:
@@ -60,4 +60,4 @@ jobs:
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           v="$(sed -n 's/^app.major=//p' gradle.properties).${{ github.run_number }}"
-          gh release create "v$v" wlan-bomber.apk --target "$GITHUB_SHA" --title "WLAN-Bomber $v" --notes "wlan-bomber.apk auf allen Geräten installieren."
+          gh release create "v$v" wlan-games.apk --target "$GITHUB_SHA" --title "WLAN-Games $v" --notes "wlan-games.apk auf allen Geräten installieren."

@@ -4,7 +4,7 @@ import html, re, subprocess, time
 APP = 'de.wlanbomber'
 
 class Device:
-    def __init__(self, serial, apk='wlan-bomber.apk', activity='.MainActivity'):
+    def __init__(self, serial, apk='wlan-games.apk', activity='.MainActivity'):
         self.serial, self.apk, self.activity = serial, apk, activity
 
     def adb(self, *args, timeout=60):

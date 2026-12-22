@@ -6,6 +6,7 @@ android {
     namespace 'de.wlanbomber'
     compileSdk 35
     defaultConfig {
+        // Bleibt trotz des neuen Namens WLAN-Games so, sonst lehnt Android Updates ab
         applicationId 'de.wlanbomber'
         minSdk 26
         targetSdk 34

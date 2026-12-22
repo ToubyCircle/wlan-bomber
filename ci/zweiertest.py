@@ -118,7 +118,7 @@ check(ok, 'Im WLAN gefunden')
 if ok: play('wlan')
 
 ben.tap('Menü'); ben.tap('ZUM MENÜ')
-check(ben.shows('WLAN-Bomber', 10), 'Zurueck ins Menue')
+check(ben.shows('WLAN-Games', 10), 'Zurueck ins Menue')
 check(meet('WLAN', 60), 'Danach kann man wieder starten')
 for label, (x1, y1, x2, y2) in ben.screen():
     if label == 'Ben':
@@ -177,7 +177,7 @@ if meet('', 90):
     for l in anna.adb('logcat', '-d').splitlines():
         if 'Boden' in l: print('BILDER', l[-40:])
     ben.tap('Menü'); ben.tap('ZUM MENÜ')
-    check(ben.shows('WLAN-Bomber', 10), 'Kart: zurueck ins Menue')
+    check(ben.shows('WLAN-Games', 10), 'Kart: zurueck ins Menue')
     time.sleep(3)
     check('Rennen 1' in anna.text() and 'warte auf' not in anna.text(), 'Kart: Anna faehrt weiter')
 else: check(False, 'Kart: wieder gefunden')
@@ -202,14 +202,14 @@ if meet('', 90):
     check(had and left and int(left[1]) == int(had[1]) - 1, 'Bogen: Ziehen und Loslassen schiesst')
     ben.photo('bogen-schuss'); anna.photo('bogen-anna')
     ben.tap('Menü'); ben.tap('ZUM MENÜ')
-    check(ben.shows('WLAN-Bomber', 10), 'Bogen: zurueck ins Menue')
+    check(ben.shows('WLAN-Games', 10), 'Bogen: zurueck ins Menue')
 else: check(False, 'Bogen: wieder gefunden')
 
 # Ben bekommt eine neuere Version, Anna holt sie sich ohne WLAN von ihm
 def code(phone): return int(re.search(r'versionCode=(\d+)', phone.shell('dumpsys', 'package', APP))[1])
 before = code(anna)
 for phone in (anna, ben): phone.shell('am', 'force-stop', APP)
-print(ben.adb('install', '-r', '-g', 'wlan-bomber-neuer.apk', timeout=180).strip())
+print(ben.adb('install', '-r', '-g', 'wlan-games-neuer.apk', timeout=180).strip())
 anna.shell('appops', 'set', APP, 'REQUEST_INSTALL_PACKAGES', 'allow')
 for phone in (anna, ben): phone.start()
 check(anna.shows('neuere Version', 180), 'Neuere Version erkannt')

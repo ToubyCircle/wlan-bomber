@@ -173,7 +173,7 @@ public final class MainActivity extends Activity {
         Updates.Peer from = net.updates.newest();
         if (from == null) return;
         if (!getPackageManager().canRequestPackageInstalls()) {
-            Toast.makeText(this, "Erlaube WLAN-Bomber einmal, Apps zu installieren. Komm dann zurück und tippe noch einmal.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Erlaube WLAN-Games einmal, Apps zu installieren. Komm dann zurück und tippe noch einmal.", Toast.LENGTH_LONG).show();
             startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.fromParts("package", getPackageName(), null)));
             return;
         }

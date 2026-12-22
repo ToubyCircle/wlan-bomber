@@ -53,7 +53,7 @@ final class Lobby {
         view.addView(right, new LinearLayout.LayoutParams(0, -1, 1));
 
         TextView title = label(a, 30, ACCENT);
-        title.setText("WLAN-Bomber");
+        title.setText("WLAN-Games");
         one.addView(title);
         help = label(a, 15, DIM);
         help.setPadding(0, px(8), px(24), 0);

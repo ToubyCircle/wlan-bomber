@@ -1,10 +1,10 @@
-# WLAN-Bomber
+# WLAN-Games
 
 Drei Spiele für bis zu 6 Spieler auf Android: ein Labyrinth mit Bomben, ein Kart-Rennen und ein Bogenkampf. Kein Server im Internet, kein Konto.
 
 ## Spielen
 
-1. `wlan-bomber.apk` aus **Releases** auf allen Geräten installieren und öffnen.
+1. `wlan-games.apk` aus **Releases** auf allen Geräten installieren und öffnen.
 2. Berechtigungen erlauben. Bluetooth, WLAN und Standort einschalten.
 3. Wer mag, trägt im Menü seinen Namen ein. Er bleibt gespeichert.
 4. Die Geräte finden sich von selbst. Im Menü „Bomben“, „Kart-Rennen“ oder „Bogenkampf“ wählen und starten. Es gilt die Wahl dessen, der startet. „So geht’s“ erklärt jedes Spiel mit Bildern.
