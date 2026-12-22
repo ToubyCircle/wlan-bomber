@@ -133,8 +133,7 @@ final class Updates {
         got = new boolean[(p.size + CHUNK - 1) / CHUNK];
         have = requested = 0;
         progressed = clock.getAsLong();
-        source = p;
-        request();
+        source = p; // die erste Anfrage stellt step(), im UI-Thread darf nichts gesendet werden
     }
 
     /** Etwa einmal pro Sekunde. */
