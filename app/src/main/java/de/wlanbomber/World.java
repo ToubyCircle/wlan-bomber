@@ -34,6 +34,10 @@ final class World {
 
     static final class Player {
         int talent;
+        int losses; // Niederlagen in Folge
+        int gift, gift2; // ausgesuchte Startitems fuer die naechste Runde, 0 = keines
+        /** Ab drei Niederlagen in Folge: geknicktes Aussehen, dafuer zwei Startitems. */
+        boolean gloomy() { return losses >= 3; }
         int id, x, y, dir = DOWN, bombs = 1, range = 2, speed, invulnerable, wins, ack;
         int remotes, ghost, confused; // Bomben mit Fernzuender; Schritte, die die Wirkung noch anhaelt
         boolean alive = true, shield, kick;
@@ -61,6 +65,8 @@ final class World {
     int waiting = -1;
     /** Schritte, bis es nach einer Pause weitergeht. */
     int hold;
+    /** Zur Wahl stehen: */
+    static final int[] GIFTS = {BOMBS, RANGE, SPEED, SHIELD, REMOTE, KICK};
     final Player[] players = new Player[SLOTS];
     byte[] cells = new byte[W * H], fire = new byte[W * H];
     List<Bomb> bombs = new ArrayList<>();
@@ -105,6 +111,9 @@ final class World {
             p.wins = old.wins;
             p.talent = old.talent;
             equip(p);
+            p.losses = old.losses;
+            give(p, p.gift = old.gift);
+            give(p, p.gift2 = old.gift2);
             p.ack = old.ack;
             p.x = START[s][0] * UNIT + UNIT / 2;
             p.y = START[s][1] * UNIT + UNIT / 2;
@@ -115,6 +124,29 @@ final class World {
         if (p.talent == TINKERER) p.remotes = REMOTES;
         if (p.talent == PHASER) p.ghost = PHASE_TIME;
         if (p.talent == RUNNER) p.speed = MAX_SPEED;
+    }
+
+    /** Wie viele Startitems darf sich dieser Mitspieler nach der Runde aussuchen? */
+    int picks(int slot) {
+        Player p = slot < 0 ? null : players[slot];
+        return phase != END || p == null || p.left ? 0 : slot == winner ? 1 : p.gloomy() ? 2 : 0;
+    }
+
+    /** Uebernimmt die Auswahl: zwei Nummern aus GIFTS ab 1, je drei Bit. */
+    void pick(int slot, int choice) {
+        int allowed = picks(slot), first = choice & 7, second = choice >> 3 & 7;
+        if (allowed == 0 || first > GIFTS.length || second > GIFTS.length || first == second && first != 0) return;
+        players[slot].gift = first == 0 ? 0 : GIFTS[first - 1];
+        players[slot].gift2 = second == 0 || allowed < 2 ? 0 : GIFTS[second - 1];
+    }
+
+    /** Fehlt bei jemandem noch eine Auswahl? */
+    boolean picking() {
+        for (int s = 0; s < SLOTS; s++) {
+            int n = picks(s);
+            if (n > 0 && (players[s].gift == 0 || n > 1 && players[s].gift2 == 0)) return true;
+        }
+        return false;
     }
 
     int slotOf(int id) {
@@ -224,13 +256,6 @@ final class World {
         if ((input & DETONATE) != 0) for (Bomb b : bombs) if (b.remote && b.owner == slot) b.fuse = 0;
         int c = p.cell();
         switch (cells[c]) {
-            case BOMBS: p.bombs = Math.min(MAX_BOMBS, p.bombs + 1); break;
-            case RANGE: p.range = Math.min(MAX_RANGE, p.range + 1); break;
-            case SPEED: p.speed = Math.min(MAX_SPEED, p.speed + 1); break;
-            case SHIELD: p.shield = true; break;
-            case REMOTE: p.remotes = REMOTES; break;
-            case GHOST: p.ghost = GHOST_TIME; break;
-            case KICK: p.kick = true; break;
             case CONFUSE:
                 for (Player o : players) if (o != null && o != p && o.alive) o.confused = CONFUSE_TIME;
                 break;
@@ -238,7 +263,7 @@ final class World {
                 cells[c] = EMPTY;
                 swap(p);
                 return;
-            default:
+            default: give(p, cells[c]);
         }
         if (cells[c] >= BOMBS) cells[c] = EMPTY;
         if ((input & DROP) == 0 || cells[c] != EMPTY || bombAt(c) != null) return;
@@ -375,6 +400,19 @@ final class World {
         if (fire[b.cell] > 0) b.fuse = 0;
     }
 
+    private static void give(Player p, int kind) {
+        switch (kind) {
+            case BOMBS: p.bombs = Math.min(MAX_BOMBS, p.bombs + 1); break;
+            case RANGE: p.range = Math.min(MAX_RANGE, p.range + 1); break;
+            case SPEED: p.speed = Math.min(MAX_SPEED, p.speed + 1); break;
+            case SHIELD: p.shield = true; break;
+            case REMOTE: p.remotes = REMOTES; break;
+            case GHOST: p.ghost = GHOST_TIME; break;
+            case KICK: p.kick = true; break;
+            default:
+        }
+    }
+
     /** Alles, was von selbst geschieht. */
     void advance(Random random) {
         tick++;
@@ -423,6 +461,13 @@ final class World {
                     winner = s;
                     players[s].wins++;
                 }
+            for (int s = 0; s < SLOTS; s++) {
+                Player p = players[s];
+                if (p == null) continue;
+                p.gift = p.gift2 = 0;
+                if (winner >= 0) p.losses = s == winner ? 0 : Math.min(99, p.losses + 1); // unentschieden zaehlt nicht
+            }
+            if (picking()) timer = 10 * RATE; // Zeit zum Aussuchen
         }
     }
 
@@ -460,14 +505,15 @@ final class World {
     byte[] encode() {
         int burning = 0;
         for (byte f : fire) if (f > 0) burning++;
-        ByteBuffer b = ByteBuffer.allocate(26 + SLOTS * 26 + (cells.length + 1) / 2 + 1 + burning * 2 + 1 + bombs.size() * 6);
+        ByteBuffer b = ByteBuffer.allocate(26 + SLOTS * 29 + (cells.length + 1) / 2 + 1 + burning * 2 + 1 + bombs.size() * 6);
         b.putInt(game).putInt(epoch).putInt(tick).putShort((short) round).put((byte) phase).putShort((short) timer)
                 .put((byte) closed).put((byte) winner).put((byte) ending).put((byte) waiting).put((byte) hold);
         for (Player p : players) {
             b.put((byte) (p == null ? 0 : 1 | (p.alive ? 2 : 0) | (p.shield ? 4 : 0) | (p.kick ? 8 : 0) | (p.left ? 16 : 0) | p.talent << 5));
             if (p != null) b.putInt(p.id).putShort((short) p.x).putShort((short) p.y).put((byte) p.dir).put((byte) p.bombs)
                     .put((byte) p.range).put((byte) p.speed).put((byte) p.invulnerable).putShort((short) p.wins).putInt(p.ack)
-                    .put((byte) p.remotes).put((byte) p.ghost).put((byte) p.confused);
+                    .put((byte) p.remotes).put((byte) p.ghost).put((byte) p.confused)
+                    .put((byte) p.losses).put((byte) p.gift).put((byte) p.gift2);
         }
         for (int i = 0; i < cells.length; i += 2) b.put((byte) (cells[i] << 4 | (i + 1 < cells.length ? cells[i + 1] : 0)));
         b.put((byte) burning);
@@ -518,6 +564,9 @@ final class World {
                 p.remotes = b.get();
                 p.ghost = b.get() & 0xFF;
                 p.confused = b.get() & 0xFF;
+                p.losses = b.get();
+                p.gift = b.get();
+                p.gift2 = b.get();
                 if (p.x < UNIT || p.y < UNIT || p.x >= (W - 1) * UNIT || p.y >= (H - 1) * UNIT || p.dir < UP || p.dir > LEFT) return null;
             }
             for (int i = 0; i < w.cells.length; i += 2) {

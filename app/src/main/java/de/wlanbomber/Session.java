@@ -64,7 +64,7 @@ final class Session {
     /** Empfangen wird in anderen Threads; verarbeitet wird alles in step(). */
     private final Queue<Message> inbox = new ConcurrentLinkedQueue<>();
     private volatile boolean joined = true, drop, detonate, goOn;
-    private volatile int direction, tapped;
+    private volatile int direction, tapped, choice;
     private volatile long wished = Long.MIN_VALUE / 2;
 
     private final Map<Integer, Long> gaps = new HashMap<>();
@@ -109,6 +109,17 @@ final class Session {
         wished = clock.getAsLong();
     }
 
+    /** Antippen eines Startitems: waehlt es oder nimmt es zurueck. choice enthaelt bis zu zwei Nummern aus World.GIFTS. */
+    void choose(int number) {
+        View v = view;
+        int allowed = v == null ? 0 : v.world.picks(v.slot), first = choice & 7, second = choice >> 3 & 7;
+        if (allowed == 0) return;
+        if (allowed == 1) choice = number;
+        else if (number == first) choice = second;
+        else if (number == second) choice = first;
+        else choice = first == 0 ? number : second == 0 ? first | number << 3 : second | number << 3; // das aeltere weicht
+    }
+
     /** Nicht laenger auf Fehlende warten. */
     void goOn() { goOn = true; }
 
@@ -145,7 +156,8 @@ final class Session {
         mesh.calm = watch(now);
         // Im Spiel bedeutet derselbe Wunsch: ohne die Fehlenden weiter
         boolean wish = joined && (now - wished < WISH_TIME || world != null && goOn);
-        return mesh.setStatus((joined ? Mesh.JOINED : 0) | (wish ? Mesh.WISH : 0), world == null ? 0 : world.game);
+        if (world == null || world.phase != World.END) choice = 0;
+        return mesh.setStatus((joined ? Mesh.JOINED : 0) | choice << Mesh.CHOICE | (wish ? Mesh.WISH : 0), world == null ? 0 : world.game);
     }
 
     /** Fuehrt Buch ueber Aussetzer; liefert, ob alle Mitspieler zu hoeren sind oder es erst seit kurzem nicht sind. */
@@ -312,6 +324,20 @@ final class Session {
     // ---- Fuehrendes Geraet ----
 
     private void lead(int input, long now) {
+        if (world.phase == World.END) {
+            int staying = 0;
+            for (int i = 0; i < World.SLOTS; i++) {
+                World.Player p = world.players[i];
+                if (p == null || p.left) continue;
+                if (gone(p.id)) p.left = true;
+                else staying++;
+                Mesh.Node n = mesh.find(p.id);
+                if (p.id == mesh.id) world.pick(i, choice);
+                else if (n != null) world.pick(i, n.choice());
+            }
+            // Alle fertig, oder niemand mehr da, gegen den man damit spielen koennte
+            if (!world.picking() || staying < 2) world.timer = Math.min(world.timer, 2 * World.RATE);
+        }
         if (world.phase == World.END && world.timer == 0) {
             nextRound();
             if (world == null) return;

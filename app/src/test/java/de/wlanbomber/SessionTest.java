@@ -409,6 +409,69 @@ public class SessionTest {
         shift(phones.get(1), 1.5, 75, "durch Waende");
     }
 
+    /** Dieses Geraet sprengt sich selbst; danach laeuft die Auswahl. */
+    private void lose(int nr) {
+        int round = phones.get(nr).world().round;
+        phones.get(nr).session.dropBomb();
+        for (int i = 0; phones.get(nr).world().phase != World.END; i++) {
+            run(0.1);
+            assertTrue(i < 60);
+        }
+        run(0.3);
+        assertEquals(round, phones.get(nr).world().round);
+    }
+
+    private void untilPlay() {
+        for (int i = 0; phones.get(0).world().phase != World.PLAY || phones.get(1).world().phase != World.PLAY; i++) {
+            run(0.1);
+            assertTrue(i < 200);
+        }
+    }
+
+    @Test public void winnerPicksStartItem() {
+        loss = 0.1;
+        play(2);
+        lose(0);
+        phones.get(0).session.choose(6); // nach einer Niederlage noch keine Wahl
+        phones.get(1).session.choose(3);
+        phones.get(1).session.choose(2);
+        run(1.5);
+        assertEquals(World.RANGE, phones.get(0).world().players[1].gift);
+        untilPlay();
+        for (Phone p : phones) {
+            assertEquals(2, p.world().round);
+            assertEquals("3 0", p.world().players[1].range + " " + p.world().players[1].speed);
+            assertEquals("2 false", p.world().players[0].range + " " + p.world().players[0].kick);
+        }
+        lose(1);
+        untilPlay(); // N0 waehlt nichts
+        assertEquals(2, phones.get(1).world().players[1].range);
+        assertEquals(0, phones.get(1).world().players[0].gift);
+    }
+
+    @Test public void threeLossesInARowGiveTwoItems() {
+        play(2);
+        for (int i = 1; i <= 3; i++) {
+            lose(1);
+            assertEquals(i, phones.get(0).world().players[1].losses);
+            assertEquals(i < 3 ? 0 : 2, phones.get(1).world().picks(1));
+            if (i < 3) untilPlay();
+        }
+        Session s = phones.get(1).session;
+        for (int n : new int[] {1, 2, 2, 4, 6}) { // Bombe, Reichweite, doch nicht, Schild, Kick statt Bombe
+            s.choose(n);
+            run(0.2);
+        }
+        untilPlay();
+        World.Player p = phones.get(0).world().players[1];
+        assertTrue(p.gloomy() && p.shield && p.kick);
+        assertEquals("1 2", p.bombs + " " + p.range);
+        lose(0);
+        assertEquals("nach einem Sieg vorbei", 0, phones.get(0).world().players[1].losses);
+        assertEquals(1, phones.get(0).world().players[0].losses);
+        assertEquals(1, phones.get(1).world().picks(1));
+    }
+
     @Test public void quickTapCounts() {
         build(2);
         phones.get(0).session.start();

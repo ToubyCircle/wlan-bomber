@@ -39,7 +39,8 @@ final class GameView extends View {
     private int stick = -1, direction, previous, keys;
     private long turned;
     private float detonateX, detonateY;
-    private boolean canDetonate;
+    private boolean canDetonate, choosing;
+    private static final int GIFT = 52; // Abstand der Startitems
     private String tip = "";
     private long tipUntil;
     private float originX, originY, fingerX, fingerY;
@@ -70,6 +71,14 @@ final class GameView extends View {
             case MotionEvent.ACTION_DOWN:
             case MotionEvent.ACTION_POINTER_DOWN:
                 requestUnbufferedDispatch(e); // Bewegungen ohne Verzoegerung melden
+                if (choosing) { // Startitem fuer die naechste Runde
+                    int g = Math.round((e.getX(i) - getWidth() / 2f) / (GIFT * dp) + (World.GIFTS.length - 1) / 2f);
+                    if (Math.abs(e.getY(i) - giftY()) < 30 * dp && g >= 0 && g < World.GIFTS.length) {
+                        session.choose(g + 1);
+                        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                        break;
+                    }
+                }
                 if (e.getX(i) >= getWidth() / 2f) {
                     if (canDetonate && Math.hypot(e.getX(i) - detonateX, e.getY(i) - detonateY) < 44 * dp) detonate();
                     else drop();
@@ -433,12 +442,13 @@ final class GameView extends View {
                 for (int i = 2; i > 0; i--) {
                     float bx = x - World.DX[p.dir] * tile * 0.3f * i, by = y - World.DY[p.dir] * tile * 0.3f * i;
                     int trail = c.saveLayerAlpha(bx - tile, by - tile, bx + tile, by + tile, 100 - i * 30);
-                    figure(c, s, bx, by, tile * 0.4f, p.dir, 0);
+                    figure(c, s, bx, by, tile * 0.4f, p.dir, 0, p.gloomy());
                     c.restoreToCount(trail);
                 }
             int layer = faded ? c.saveLayerAlpha(x - tile, y - tile, x + tile, y + tile, p.ghost < 45 && now / 120 % 2 == 0 ? 220 : 120) : -1;
-            figure(c, s, x, y, tile * 0.42f, p.dir, walking ? (float) Math.sin(now / 55.0) : 0);
+            figure(c, s, x, y, tile * 0.42f, p.dir, walking ? (float) Math.sin(now / 55.0) : 0, p.gloomy());
             outfit(c, p.talent, x, y, tile * 0.42f, p.dir, now);
+            if (p.gloomy()) misery(c, x, y, tile * 0.42f, p.dir, now);
             if (layer >= 0) c.restoreToCount(layer);
             if (p.confused > 0) write(c, "?", x + (float) Math.sin(now / 150.0) * tile * 0.25f, y - tile * 0.45f, tile * 0.55f, 0xFFFFB454, Paint.Align.CENTER);
             if (p.shield) {
@@ -460,10 +470,11 @@ final class GameView extends View {
     }
 
     /** Vier Tierchen, die sich auch ohne Farbe an den Ohren unterscheiden. */
-    private void figure(Canvas c, int slot, float x, float y, float r, int dir, float step) {
+    private void figure(Canvas c, int slot, float x, float y, float r, int dir, float step, boolean gloomy) {
+        int body = gloomy ? dull(COLORS[slot]) : COLORS[slot], shade = gloomy ? dull(SHADES[slot]) : SHADES[slot];
         paint.setColor(0x55000000);
         c.drawOval(x - r * 0.8f, y + r * 0.7f, x + r * 0.8f, y + r * 1.1f, paint);
-        paint.setColor(SHADES[slot]);
+        paint.setColor(shade);
         c.drawCircle(x - r * 0.4f, y + r * (0.82f - 0.16f * Math.max(0, step)), r * 0.28f, paint);
         c.drawCircle(x + r * 0.4f, y + r * (0.82f - 0.16f * Math.max(0, -step)), r * 0.28f, paint);
         y -= Math.abs(step) * r * 0.06f;
@@ -484,24 +495,68 @@ final class GameView extends View {
                     c.drawOval(x + e * r * 0.36f - r * 0.2f, y - r * 1.35f, x + e * r * 0.36f + r * 0.2f, y - r * 0.3f, paint);
                     break;
                 default: // Stielaugen einer Schnecke
-                    stroke(SHADES[slot], r * 0.16f);
+                    stroke(shade, r * 0.16f);
                     c.drawLine(x + e * r * 0.3f, y - r * 0.5f, x + e * r * 0.5f, y - r * 1.1f, paint);
                     paint.setStyle(Paint.Style.FILL);
                     c.drawCircle(x + e * r * 0.5f, y - r * 1.12f, r * 0.18f, paint);
             }
         }
         c.drawRoundRect(x - r * 0.85f, y - r * 0.8f, x + r * 0.85f, y + r * 0.8f, r * 0.7f, r * 0.7f, paint);
-        paint.setColor(COLORS[slot]);
+        paint.setColor(body);
         c.drawRoundRect(x - r * 0.85f, y - r * 0.8f, x + r * 0.85f, y + r * 0.62f, r * 0.7f, r * 0.7f, paint);
         if (dir == World.UP) return; // von hinten
         float look = dir == World.RIGHT ? 0.28f : dir == World.LEFT ? -0.28f : 0;
+        if (gloomy) look *= 0.6f;
         for (int e = -1; e <= 1; e += 2) {
             float ex = x + r * (e * 0.32f + look), ey = y - r * 0.12f;
             paint.setColor(0xFFFFFFFF);
             c.drawOval(ex - r * 0.22f, ey - r * 0.29f, ex + r * 0.22f, ey + r * 0.29f, paint);
             paint.setColor(0xFF14181C);
-            c.drawCircle(ex + r * look * 0.3f, ey + r * 0.05f, r * 0.13f, paint);
+            c.drawCircle(ex + r * look * 0.3f, ey + r * (gloomy ? 0.14f : 0.05f), r * 0.13f, paint);
+            if (!gloomy) continue;
+            paint.setColor(body); // haengende Lider
+            path.rewind();
+            path.moveTo(ex - r * 0.26f, ey - r * 0.34f);
+            path.lineTo(ex + r * 0.26f, ey - r * 0.34f);
+            path.lineTo(ex + r * 0.26f, ey + r * (e > 0 ? 0.08f : -0.12f));
+            path.lineTo(ex - r * 0.26f, ey + r * (e > 0 ? -0.12f : 0.08f));
+            path.close();
+            c.drawPath(path, paint);
         }
+        if (!gloomy) return;
+        path.rewind(); // Mundwinkel nach unten
+        path.moveTo(x + r * (look - 0.22f), y + r * 0.5f);
+        path.cubicTo(x + r * (look - 0.12f), y + r * 0.28f, x + r * (look + 0.12f), y + r * 0.28f, x + r * (look + 0.22f), y + r * 0.5f);
+        stroke(0xFF14181C, r * 0.09f);
+        c.drawPath(path, paint);
+        paint.setStyle(Paint.Style.FILL);
+    }
+
+    /** Farbe mit Grau gemischt. */
+    private static int dull(int color) {
+        int out = 0xFF;
+        for (int shift = 16; shift >= 0; shift -= 8) out = out << 8 | ((color >> shift & 0xFF) * 5 + 0x78 * 5) / 10;
+        return out;
+    }
+
+    /** Eigene kleine Regenwolke und ein Pflaster fuer alle, die gerade nur verlieren. */
+    private void misery(Canvas c, float x, float y, float r, int dir, long now) {
+        float drift = (float) Math.sin(now / 500.0) * r * 0.12f, cy = y - r * 1.45f;
+        paint.setColor(0xFF6FB7E8);
+        for (int i = 0; i < 3; i++) {
+            float fall = (now / 6 + i * 37) % 100 / 100f;
+            float dx = x + drift + (i - 1) * r * 0.42f;
+            c.drawOval(dx - r * 0.05f, cy + r * (0.2f + fall * 0.8f), dx + r * 0.05f, cy + r * (0.38f + fall * 0.8f), paint);
+        }
+        paint.setColor(0xFF9AA7B2);
+        c.drawCircle(x + drift - r * 0.42f, cy + r * 0.06f, r * 0.28f, paint);
+        c.drawCircle(x + drift + r * 0.42f, cy + r * 0.06f, r * 0.26f, paint);
+        c.drawCircle(x + drift, cy - r * 0.08f, r * 0.38f, paint);
+        c.drawRoundRect(x + drift - r * 0.68f, cy + r * 0.02f, x + drift + r * 0.66f, cy + r * 0.32f, r * 0.15f, r * 0.15f, paint);
+        if (dir == World.UP) return;
+        stroke(0xFFF0CFA0, r * 0.17f);
+        c.drawLine(x - r * 0.62f, y + r * 0.2f, x - r * 0.38f, y + r * 0.36f, paint);
+        paint.setStyle(Paint.Style.FILL);
     }
 
     /** Eigene Ausstattung der besonderen Figuren; die Farbe des Spielers bleibt erkennbar. */
@@ -650,7 +705,23 @@ final class GameView extends View {
         write(c, value, x + 15 * dp, y + 5 * dp, 13 * dp, 0xFFE8EDF1, Paint.Align.LEFT);
     }
 
+    private float giftY() { return getHeight() * 0.64f; }
+
+    private static String title(int kind) {
+        switch (kind) {
+            case World.BOMBS: return "einer Bombe mehr";
+            case World.RANGE: return "mehr Reichweite";
+            case World.SPEED: return "mehr Tempo";
+            case World.SHIELD: return "Schild";
+            case World.REMOTE: return "3 Fernzündern";
+            default: return "Bomben-Kick";
+        }
+    }
+
+    private static String gifts(World.Player p) { return title(p.gift) + (p.gift2 == 0 ? "" : " und " + title(p.gift2)); }
+
     private void drawMessage(Canvas c, Session.View v) {
+        choosing = false;
         World w = v.world;
         String big = null, small = null;
         if (v.absent != null) {
@@ -663,9 +734,18 @@ final class GameView extends View {
         else if (w.phase == World.COUNTDOWN) {
             big = String.valueOf((w.timer + World.RATE - 1) / World.RATE);
             small = "Runde " + w.round;
+            if (v.slot >= 0 && w.players[v.slot].gift != 0) small += ": Du startest mit " + gifts(w.players[v.slot]);
         } else if (w.phase == World.END) {
             big = result(v);
             small = "Gleich geht es weiter";
+            int picks = w.picks(v.slot);
+            choosing = picks > 0;
+            if (choosing) {
+                World.Player me = w.players[v.slot];
+                small = me.gift != 0 && (picks == 1 || me.gift2 != 0) ? "Du startest mit " + gifts(me)
+                        : picks == 1 ? "Such dir etwas für die nächste Runde aus"
+                        : me.gift == 0 ? me.losses + "-mal in Folge verloren: Such dir zwei Items aus" : "Noch ein Item";
+            } else if (w.picking()) small = "Die anderen suchen sich Startitems aus";
         } else if (v.slot < 0) small = "Du schaust zu. In der nächsten Runde bist du dabei, wenn ein Platz frei ist.";
         else if (w.players[v.slot].left) small = "In der nächsten Runde bist du wieder dabei.";
         else if (SystemClock.uptimeMillis() < tipUntil) small = tip;
@@ -675,12 +755,23 @@ final class GameView extends View {
         float half = text.measureText(small) / 2;
         if (big != null) {
             text.setTextSize(bigSize);
+            bigSize *= Math.min(1, (tile * World.W - 40 * dp) / text.measureText(big)); // lange Namen einpassen
+            text.setTextSize(bigSize);
             half = Math.max(half, text.measureText(big) / 2);
         }
+        if (choosing) half = Math.max(half, World.GIFTS.length * GIFT * dp / 2);
         half += 20 * dp;
-        float y = big == null ? top + tile * World.H - 14 * dp : getHeight() / 2f + 26 * dp;
+        float y = big == null ? top + tile * World.H - 14 * dp : choosing ? giftY() - 38 * dp : getHeight() / 2f + 26 * dp;
         paint.setColor(0xD914181C);
-        c.drawRoundRect(x - half, y - (big == null ? 20 : 72) * dp, x + half, y + 10 * dp, 12 * dp, 12 * dp, paint);
+        c.drawRoundRect(x - half, y - (big == null ? 20 : 72) * dp, x + half, choosing ? giftY() + 32 * dp : y + 10 * dp, 12 * dp, 12 * dp, paint);
+        for (int i = 0; i < World.GIFTS.length && choosing; i++) {
+            float gx = x + (i - (World.GIFTS.length - 1) / 2f) * GIFT * dp, gy = giftY();
+            if (World.GIFTS[i] == w.players[v.slot].gift || World.GIFTS[i] == w.players[v.slot].gift2) {
+                paint.setColor(0xFFF2A33A);
+                c.drawRoundRect(gx - 25 * dp, gy - 25 * dp, gx + 25 * dp, gy + 25 * dp, 11 * dp, 11 * dp, paint);
+            }
+            drawPrize(c, World.GIFTS[i], gx, gy, 21 * dp);
+        }
         if (big != null) write(c, big, x, y - 28 * dp, bigSize, w.winner >= 0 ? COLORS[w.winner] : 0xFFFFFFFF, Paint.Align.CENTER);
         write(c, small, x, y, smallSize, 0xFFE8EDF1, Paint.Align.CENTER);
     }
@@ -697,7 +788,7 @@ final class GameView extends View {
         World w = v.world;
         Session.View old = before;
         before = v;
-        String d = "Runde " + w.round + ", " + (v.absent != null ? "Pause, warte auf " + v.absent + ", " : "") + (w.phase == World.COUNTDOWN ? "gleich geht es los" : w.phase == World.END ? result(v)
+        String d = "Runde " + w.round + ", " + (v.absent != null ? "Pause, warte auf " + v.absent + ", " : "") + (w.phase == World.COUNTDOWN ? "gleich geht es los" : w.phase == World.END ? result(v) + (w.picks(v.slot) == 0 ? "" : w.players[v.slot].gift == 0 ? " Startitem aussuchen" : " Startitem gewählt")
                 : w.alive() + " übrig") + (v.slot < 0 ? ", du schaust zu" : w.players[v.slot].alive ? ", du lebst" : ", du spukst");
         if (!d.equals(described)) setContentDescription(described = d);
         if (old == null || old.world.game != w.game || old.world.round != w.round) return;

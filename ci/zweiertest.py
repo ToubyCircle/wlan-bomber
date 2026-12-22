@@ -71,6 +71,11 @@ def play(name):
     time.sleep(1)
     anna.photo(name + '-bombe'); ben.photo(name + '-bombe-ben')
     check(ben.shows('du lebst', 5) and (ben.shows('Du gewinnst!', 8) or ben.shows('Runde 2', 8)), name + ': Bombe wirkt auf beiden Geraeten')
+    if name == 'ohne':
+        w, h = size(ben)
+        for _ in range(3): ben.shell('input', 'tap', str(int(w * .5 + h * .05)), str(int(h * .64)))
+        check(ben.shows('Startitem gewählt', 4) or ben.shows('Runde 2', 6), name + ': Startitem')
+        ben.photo('startitem')
     check(anna.shows('Runde 2', 25), name + ': naechste Runde')
 
 boot_second()

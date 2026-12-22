@@ -28,6 +28,7 @@ final class Mesh {
     interface Listener { void received(int type, int origin, byte[] payload); }
 
     static final int JOINED = 1, WISH = 2; // Zustand: spielt mit / moechte starten
+    static final int CHOICE = 2; // ab diesem Bit: gewaehlte Startitems, siehe Session.choose
     private static final int MAX_NODES = 32;
     private static final long NODE_TIMEOUT = 9000, LINK_TIMEOUT = 5000, QUIET = 250;
 
@@ -43,6 +44,7 @@ final class Mesh {
         private volatile long seen;
         Node(int id) { this.id = id; }
         boolean joined() { return (status & JOINED) != 0; }
+        int choice() { return status >> CHOICE & 63; }
         boolean wishes() { return (status & WISH) != 0; }
     }
 
@@ -283,7 +285,7 @@ final class Mesh {
         Set<Integer> ids = new HashSet<>();
         for (int i = b.get(); i > 0; i--) ids.add(b.getInt());
         n.neighbours = ids;
-        n.status = b.get();
+        n.status = b.get() & 0xFF;
         n.game = b.getInt();
         String s = new String(payload, b.position(), Math.min(96, b.remaining()), StandardCharsets.UTF_8);
         if (!s.isEmpty()) n.name = s;

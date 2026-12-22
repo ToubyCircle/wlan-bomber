@@ -21,7 +21,7 @@ Labyrinth-Spiel mit Bomben für 2 bis 4 Spieler auf Android. Kein Server im Inte
 - **Kick:** Bomben wegrollen, indem man dagegenläuft
 - **Verwirrung:** vertauscht 5 Sekunden lang die Steuerung aller anderen
 
-Wer als Letzter übrig ist, gewinnt die Runde. Ausgeschiedene spuken bis zum Rundenende als Geist weiter: Sie laufen durch Wände und kicken Bomben, können aber nichts legen oder gewinnen. Solange jemand spukt, erscheint etwa alle 10 Sekunden ein Herz: Holt es ein Geist, lebt er wieder; nimmt es ein Lebender, ist es weg. Es liegt nur dort, wo die Lebenden ohne Sprengen hinkommen. Nach 2 Minuten wachsen die Wände von außen zu. Danach startet von selbst die nächste Runde, die Siege werden gezählt. Wer später dazukommt, schaut zu und spielt ab der nächsten Runde mit.
+Wer als Letzter übrig ist, gewinnt die Runde. Ausgeschiedene spuken bis zum Rundenende als Geist weiter: Sie laufen durch Wände und kicken Bomben, können aber nichts legen oder gewinnen. Solange jemand spukt, erscheint etwa alle 10 Sekunden ein Herz: Holt es ein Geist, lebt er wieder; nimmt es ein Lebender, ist es weg. Es liegt nur dort, wo die Lebenden ohne Sprengen hinkommen. Nach 2 Minuten wachsen die Wände von außen zu. Der Sieger sucht sich ein Startitem für die nächste Runde aus (Bombe, Reichweite, Tempo, Schild, Fernzünder oder Kick). Wer dreimal in Folge verloren hat, darf sich zwei aussuchen, sieht dafür aber bis zum nächsten Sieg ziemlich geknickt aus. Dann geht es von selbst weiter, die Siege werden gezählt. Wer später dazukommt, schaut zu und spielt ab der nächsten Runde mit.
 
 ## Verbindung
 
