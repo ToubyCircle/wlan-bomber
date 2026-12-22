@@ -117,7 +117,7 @@ final class Direct {
                     rest(5000);
                     break;
                 case HOST:
-                    if (guests > 0 || mesh.hasAnyFastLink()) until = now() + 15_000; // wird gebraucht
+                    if (guests > 0 || mesh.updating || mesh.hasAnyFastLink()) until = now() + 15_000; // wird gebraucht
                     else {
                         manager.removeGroup(channel, null);
                         openNext = false;
@@ -125,7 +125,7 @@ final class Direct {
                     }
                     break;
                 case GUEST:
-                    if (mesh.hasAnyFastLink()) until = now() + 15_000;
+                    if (mesh.updating || mesh.hasAnyFastLink()) until = now() + 15_000;
                     else { // Gruppe besteht noch, aber niemand antwortet
                         manager.removeGroup(channel, null);
                         openNext = random.nextBoolean();

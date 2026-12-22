@@ -30,7 +30,7 @@ Reißt die Verbindung ab oder wechselt jemand kurz die App, pausiert das Spiel, 
 Übernommen aus WLAN-Funk: gemeinsames WLAN oder Hotspot, Wi-Fi Direct und Bluetooth (Google Nearby) gleichzeitig, jedes Gerät ist Relais. Während einer Partie ruht die Suche, damit nichts stockt; fehlt jemand länger als 2,5 Sekunden, wird sofort neu gesucht. Sind alle im selben WLAN oder Hotspot, bleibt Wi-Fi Direct aus, weil es das WLAN bremst.
 
 - Am flüssigsten läuft es im selben WLAN oder über einen Hotspot, über Bluetooth reagieren die Mitspieler etwas später.
-- Alle Geräte brauchen dieselbe Hauptversion der App, sonst sehen sie sich nicht.
+- **Verschiedene Versionen:** Ab 5.11 zeigt das Menü, wenn jemand eine neuere oder ältere Version hat. Mit „Update holen“ kommt die neuere App direkt vom anderen Gerät, ohne Internet. Android fragt vor der Installation nach. Angenommen wird nur dieselbe App mit demselben Schlüssel und höherer Nummer. Bis 5.10 muss die APK einmal von Hand installiert werden.
 - WLAN-Funk vorher ausschalten: Beide Apps benutzen sonst gleichzeitig Wi-Fi Direct und stören sich.
 - WLANs mit Client-Isolation (oft Gäste-WLANs) blockieren den Weg über WLAN.
 
@@ -39,6 +39,7 @@ Reißt die Verbindung ab oder wechselt jemand kurz die App, pausiert das Spiel, 
 - `World.java`: Spielregeln, 30 Schritte pro Sekunde, nur ganze Zahlen
 - `Session.java`: Ein Gerät führt das Spiel und schickt jedes Mal den ganzen Stand, die anderen ihre Eingaben. Die eigene Figur läuft ohne Wartezeit und wird abgeglichen. Ist ein Mitspieler nicht zu hören, pausiert das Spiel, bis alle wieder da sind. Wer die App neu öffnet, bekommt seine Figur anhand des Namens zurück. Fällt das führende Gerät aus, übernimmt ein anderes, aber nur, wenn es die Mehrheit erreicht; so gibt es nie zwei Spiele und zwei Sieger.
 - `Mesh.java`, `Net.java`, `Direct.java`, `NearbyLinks.java`: Verbindung, UDP-Port 47475
+- `Updates.java`, `Installer.java`: Versionsvergleich und Weitergabe der App. Dieses Format darf sich nie ändern.
 - `GameView.java`: Zeichnen, Steuerung, Klänge
 - Jeder Push auf `main` prüft den Code, baut die APK und lässt zwei Emulatoren gegeneinander spielen (`ci/`). Nur wenn alles besteht, erscheint sie unter **Releases**.
 - `app/debug.keystore` ist ein reiner Test-Schlüssel.

@@ -69,6 +69,11 @@ final class Mesh {
     static final int MAX_NAME = 16;
     volatile String name;
     volatile Listener listener;
+    /** Erhaelt alles, was kein Paket dieser Spielversion ist. */
+    interface Others { void received(byte[] data, int offset, int length, Link from); }
+    volatile Others others;
+    /** Verbindungen werden fuer ein Update gebraucht, auch ohne gemeinsames Spiel. */
+    volatile boolean updating;
     volatile boolean playing;
     /** Solange eine Partie ungestoert laeuft, ruht jede Suche. Fehlt jemand, wird neu gesucht. */
     volatile boolean calm;
@@ -228,10 +233,17 @@ final class Mesh {
     // ---- Empfangen und Weiterleiten ----
 
     /** Liefert, ob das Paket von einem anderen Geraet mit dieser App stammt. */
-    synchronized boolean receive(byte[] data, int offset, int length, Link from) {
+    boolean receive(byte[] data, int offset, int length, Link from) {
         Packet p = Packet.decode(data, offset, length);
-        if (p == null || p.via == id) return false;
-        if (!departed.contains(p.via)) process(p, from);
+        if (p == null) {
+            Others o = others;
+            if (o != null) o.received(data, offset, length, from);
+            return false;
+        }
+        if (p.via == id) return false;
+        synchronized (this) {
+            if (!departed.contains(p.via)) process(p, from);
+        }
         return true;
     }
 

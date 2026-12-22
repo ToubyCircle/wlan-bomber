@@ -1,0 +1,153 @@
+package de.wlanbomber;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+import java.util.ArrayDeque;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.Random;
+
+public class UpdatesTest {
+    private long now = 100_000;
+    private final Random random = new Random(7);
+    private final Deque<Runnable> air = new ArrayDeque<>();
+    private final Mesh oldMesh = new Mesh(1, "Alt", () -> now), newMesh = new Mesh(2, "Neu", () -> now);
+    private final Updates old = new Updates(oldMesh, 10, "5.10", () -> now), fresh = new Updates(newMesh, 11, "6.11", () -> now);
+    private double loss;
+    private boolean spoil, cut;
+    private byte[] result;
+
+    private final class Way implements Mesh.Link {
+        final Mesh to;
+        Mesh.Link back;
+        Way(Mesh to) { this.to = to; }
+        @Override public boolean slow() { return false; }
+        @Override public void send(byte[] d) {
+            if (cut || random.nextDouble() < loss) return;
+            byte[] copy = d.clone();
+            if (spoil && copy.length > 500) copy[100] ^= 1;
+            air.add(() -> to.receive(copy, 0, copy.length, back));
+        }
+    }
+
+    private final Way there = new Way(newMesh), here = new Way(oldMesh);
+
+    private byte[] prepare(int size) {
+        there.back = here;
+        here.back = there;
+        byte[] apk = new byte[size];
+        random.nextBytes(apk);
+        fresh.offer(apk);
+        old.offer(new byte[] {1});
+        for (int i = 0; i < 4; i++) hello();
+        return apk;
+    }
+
+    private void hello() {
+        old.announce(Collections.singletonList(there));
+        fresh.announce(Collections.singletonList(here));
+        deliver();
+        now += 1000;
+    }
+
+    private void deliver() { while (!air.isEmpty()) air.poll().run(); }
+
+    private void run(int seconds) {
+        for (int i = 0; i < seconds * 30 && old.loading(); i++, now += 33) {
+            old.step();
+            deliver();
+        }
+    }
+
+    @Test public void bothSeeWhoIsNewer() {
+        prepare(5000);
+        assertEquals("Neu 6.11", old.newest().name + " " + old.newest().version);
+        assertNull(old.older());
+        assertNull(fresh.newest());
+        assertEquals("5.10", fresh.older().version);
+        assertFalse(old.stranger());
+        now += 10_000;
+        assertNull("nicht mehr da", old.newest());
+    }
+
+    @Test public void appArrivesCompleteDespiteLoss() {
+        byte[] apk = prepare(321_174);
+        loss = 0.2;
+        old.fetch(old.newest(), b -> result = b);
+        run(60);
+        assertArrayEquals(apk, result);
+        assertFalse(old.loading());
+    }
+
+    @Test public void damagedFileIsRejected() {
+        prepare(50_000);
+        spoil = true;
+        old.fetch(old.newest(), b -> result = b);
+        run(60);
+        assertNull(result);
+        assertTrue(old.problem().contains("beschädigt"));
+    }
+
+    @Test public void givesUpWhenTheOtherIsGone() {
+        prepare(50_000);
+        cut = true;
+        old.fetch(old.newest(), b -> result = b);
+        run(60);
+        assertFalse(old.loading());
+        assertTrue(old.problem().contains("abgebrochen"));
+        cut = false;
+        hello();
+        old.fetch(old.newest(), b -> result = b);
+        run(60);
+        assertNotNull(result);
+    }
+
+    @Test public void worksOverBluetoothBundles() {
+        byte[] apk = prepare(200_000);
+        BundledLink a = new BundledLink(oldMesh) {}, b = new BundledLink(newMesh) {};
+        now += 6000; // nur noch der langsame Weg
+        fresh.announce(Collections.singletonList(b));
+        a.receive(b.take());
+        old.fetch(old.newest(), r -> result = r);
+        for (int i = 0; i < 2000 && old.loading(); i++, now += 60) {
+            old.step();
+            byte[] x = a.take(), y = b.take();
+            if (x != null) b.receive(x);
+            if (y != null) a.receive(y);
+            assertTrue("passt in ein Nearby-Paket", y == null || y.length < 32_000);
+        }
+        assertArrayEquals(apk, result);
+    }
+
+    @Test public void noticesOldVersionsThatCannotUpdate() {
+        prepare(5000);
+        Way other = new Way(oldMesh);
+        byte[] beacon = new byte[40];
+        beacon[0] = 'W';
+        beacon[1] = 'B';
+        beacon[2] = 'M';
+        beacon[3] = '4';
+        oldMesh.receive(beacon, 0, 40, other);
+        assertTrue(old.stranger());
+        random.nextBytes(beacon);
+        for (int i = 0; i < 20_000; i++) { // Unsinn im Netz darf nichts zum Absturz bringen
+            byte[] junk = new byte[random.nextInt(90)];
+            random.nextBytes(junk);
+            if (junk.length > 5) {
+                junk[0] = 'W';
+                junk[1] = 'B';
+                junk[2] = 'M';
+                junk[3] = 'U';
+                junk[4] = (byte) (21 + random.nextInt(3));
+            }
+            oldMesh.receive(junk, 0, junk.length, other);
+        }
+    }
+}

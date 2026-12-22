@@ -136,6 +136,30 @@ ok = meet('', 240)
 check(ok, 'Ohne WLAN gefunden')
 for phone in (anna, ben): phone.diagnosis()
 if ok: play('ohne')
+# Ben bekommt eine neuere Version, Anna holt sie sich ohne WLAN von ihm
+def code(phone): return int(re.search(r'versionCode=(\d+)', phone.shell('dumpsys', 'package', APP))[1])
+before = code(anna)
+for phone in (anna, ben): phone.shell('am', 'force-stop', APP)
+print(ben.adb('install', '-r', '-g', 'wlan-bomber-neuer.apk', timeout=180).strip())
+anna.shell('appops', 'set', APP, 'REQUEST_INSTALL_PACKAGES', 'allow')
+for phone in (anna, ben): phone.start()
+check(anna.shows('neuere Version', 180), 'Neuere Version erkannt')
+check(ben.shows('hat noch Version', 20), 'Aeltere Version erkannt')
+anna.photo('update')
+anna.tap('Update holen')
+time.sleep(2)
+for _ in range(20):
+    text = anna.text()
+    if 'Update holen' not in text and 'geladen' not in text and re.search(r'\bupdate\b', text, re.I): break
+    time.sleep(2)
+print('UI Anna:', text)
+anna.photo('installieren')
+for label, (x1, y1, x2, y2) in anna.screen():
+    if label.lower() in ('update', 'install'): anna.shell('input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2))
+for _ in range(20):
+    if code(anna) > before: break
+    time.sleep(2)
+check(code(anna) == before + 1 == code(ben), 'Update vom anderen Geraet installiert')
 check(all([phone.log() for phone in (anna, ben)]), 'Kein Absturz')
 ben.adb('emu', 'kill')
 sys.exit(1 if failed else 0)

@@ -13,4 +13,14 @@ final class BuildInfo {
             return "?";
         }
     }
+
+    /** Fortlaufende Nummer des Builds. */
+    @SuppressWarnings("deprecation")
+    static int code(Context c) {
+        try {
+            return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode;
+        } catch (PackageManager.NameNotFoundException e) {
+            return 0;
+        }
+    }
 }

@@ -148,6 +148,21 @@ public final class MainActivity extends Activity {
         else net.session.setJoined(true);
     }
 
+    /** Holt die neuere App vom anderen Geraet und startet die Installation. */
+    void loadUpdate() {
+        Updates.Peer from = net.updates.newest();
+        if (from == null) return;
+        if (!getPackageManager().canRequestPackageInstalls()) {
+            Toast.makeText(this, "Erlaube WLAN-Bomber einmal, Apps zu installieren. Komm dann zurück und tippe noch einmal.", Toast.LENGTH_LONG).show();
+            startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.fromParts("package", getPackageName(), null)));
+            return;
+        }
+        net.updates.fetch(from, apk -> new Thread(() -> {
+            String problem = Installer.install(getApplicationContext(), apk);
+            if (problem != null) handler.post(() -> Toast.makeText(this, problem, Toast.LENGTH_LONG).show());
+        }, "installieren").start());
+    }
+
     void showDiagnosis() {
         AlertDialog d = new AlertDialog.Builder(this).setTitle("Diagnose").setMessage(net.diagnosis()).setPositiveButton("Schließen", null).create();
         d.show();

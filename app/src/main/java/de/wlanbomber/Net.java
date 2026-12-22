@@ -62,6 +62,7 @@ final class Net {
 
     final Mesh mesh;
     final Session session;
+    final Updates updates;
     private final Context context;
     private final Map<InetAddress, UdpLink> udpLinks = new ConcurrentHashMap<>();
     private final ConnectivityManager connectivity;
@@ -101,6 +102,7 @@ final class Net {
         Random random = new Random();
         mesh = new Mesh(random.nextInt(), savedName(c), SystemClock::elapsedRealtime);
         session = new Session(mesh, SystemClock::elapsedRealtime, random);
+        updates = new Updates(mesh, BuildInfo.code(c), BuildInfo.version(c), SystemClock::elapsedRealtime);
         connectivity = context.getSystemService(ConnectivityManager.class);
         WifiManager wm = context.getSystemService(WifiManager.class);
         multicastLock = wm.createMulticastLock("wlanbomber");
@@ -145,6 +147,13 @@ final class Net {
         launch(() -> receiveLoop(false), "empfang-direkt");
         launch(this::beaconLoop, "suche");
         launch(this::gameLoop, "spiel");
+        launch(() -> {
+            try {
+                updates.offer(Installer.ownApk(context));
+            } catch (IOException e) {
+                lastError = "Eigene App nicht lesbar: " + e.getMessage();
+            }
+        }, "app-lesen");
     }
 
     /** goodbye: abmelden, damit niemand wartet. */
@@ -204,6 +213,7 @@ final class Net {
         long next = System.nanoTime();
         while (running) {
             if (session.step()) announceSoon();
+            updates.step();
             next += 1_000_000_000L / World.RATE;
             long wait = next - System.nanoTime();
             if (wait < -200_000_000L) next = System.nanoTime(); // nach einer Pause nicht im Zeitraffer aufholen
@@ -275,6 +285,8 @@ final class Net {
             // Manche Router verschlucken Rundrufe: dann jede Adresse des Netzes einzeln ansprechen
             if (round % 10 == 3 && !mesh.playing && !mesh.hasAnyFastLink()) for (Subnet s : subnets) to.addAll(everyone(s));
             mesh.tick(to);
+            updates.announce(to);
+            mesh.updating = updates.active();
             synchronized (bell) {
                 try {
                     if (!rung && running) bell.wait(1000);
@@ -357,6 +369,7 @@ final class Net {
         b.append("Gesendet ").append(sent).append(", empfangen WLAN ").append(wifiIn).append(", direkt ").append(localIn)
                 .append("\nLetzter Fehler: ").append(lastError).append('\n');
         for (Mesh.Node m : mesh.all()) b.append(m.name).append(": ").append(mesh.ways(m, this::kind)).append('\n');
+        b.append("Versionen in der Nähe: ").append(updates.describe()).append('\n');
         b.append("Aussetzer im Spiel: ").append(session.outages()).append('\n');
         NearbyLinks n = nearby;
         Direct d = direct;

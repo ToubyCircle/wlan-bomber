@@ -27,7 +27,8 @@ final class Lobby {
     private final MainActivity activity;
     private final float dp;
     private final TextView hint, players;
-    private final Button start, allow;
+    private final Button start, allow, load;
+    private final TextView versions;
     private final EditText name;
     private Net shown;
 
@@ -118,6 +119,12 @@ final class Lobby {
         two.addView(start, margins(18));
         hint = label(a, 14, DIM);
         two.addView(hint, margins(12));
+        versions = label(a, 14, ACCENT);
+        two.addView(versions, margins(12));
+        load = button(a, 0xFF2B3640, TEXT);
+        load.setTextSize(15);
+        load.setOnClickListener(v -> a.loadUpdate());
+        two.addView(load, margins(8));
         allow = button(a, 0xFF2B3640, TEXT);
         allow.setText("Berechtigungen erlauben");
         allow.setOnClickListener(v -> a.askPermissions());
@@ -187,6 +194,23 @@ final class Lobby {
 
     private static void set(TextView t, String s) { if (!s.contentEquals(t.getText())) t.setText(s); }
 
+    private void showVersions(Updates u) {
+        Updates.Peer newer = u.newest(), older = u.older();
+        String s = "";
+        if (u.loading()) s = "Update wird geladen: " + u.percent() + " %";
+        else if (!u.problem().isEmpty()) s = u.problem();
+        else if (newer != null) s = newer.name + " hat die neuere Version " + newer.version + "."
+                + (newer.compatible() ? "" : " Zusammen spielen geht erst nach dem Update.");
+        else if (older != null) s = older.name + " hat noch Version " + older.version + ". Tippt dort auf „Update holen“."
+                + (older.compatible() ? "" : " Vorher könnt ihr nicht zusammen spielen.");
+        else if (u.stranger()) s = "In der Nähe läuft eine ältere Version, die nicht mitspielen kann. Installiert dort einmal die neue APK von Hand.";
+        set(versions, s);
+        versions.setVisibility(s.isEmpty() ? View.GONE : View.VISIBLE);
+        boolean can = newer != null && !u.loading();
+        if (can) set(load, "Update holen (" + newer.version + ")");
+        load.setVisibility(can ? View.VISIBLE : View.GONE);
+    }
+
     void update(Net net, boolean permitted) {
         if (shown != net) {
             shown = net;
@@ -215,5 +239,6 @@ final class Lobby {
                 : nodes.isEmpty() ? "Öffne die App auf den anderen Geräten. Sie finden sich von selbst, mit und ohne WLAN." : "");
         hint.setVisibility(hint.getText().length() == 0 ? View.GONE : View.VISIBLE);
         allow.setVisibility(permitted ? View.GONE : View.VISIBLE);
+        showVersions(net.updates);
     }
 }
