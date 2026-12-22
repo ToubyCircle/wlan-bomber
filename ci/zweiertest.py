@@ -84,8 +84,13 @@ ok = meet('WLAN', 150)
 check(ok, 'Im WLAN gefunden')
 if ok: play('wlan')
 
+ben.tap('Menü'); ben.tap('Zum Menü')
+check(ben.shows('WLAN-Bomber', 10), 'Zurueck ins Menue')
+check(meet('WLAN', 60), 'Danach kann man wieder starten')
+ben.tap('Spiel starten')
+check(anna.shows('Runde 1', 20), 'Zweite Partie')
 anna.shell('am', 'force-stop', APP)
-check(ben.shows('Suche Mitspieler', 40), 'Allein geht es zurueck zur Uebersicht')
+check(ben.shows('Suche Mitspieler', 60), 'Allein geht es zurueck zur Uebersicht')
 for phone in (anna, ben):
     for line in phone.shell('cmd', 'wifi', 'list-networks').splitlines():
         if re.match(r'\d+ ', line): phone.shell('cmd', 'wifi', 'forget-network', line.split()[0])

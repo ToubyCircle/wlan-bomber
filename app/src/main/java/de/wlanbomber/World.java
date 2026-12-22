@@ -13,9 +13,13 @@ import java.util.Random;
  */
 final class World {
     static final int W = 15, H = 11, UNIT = 256, RATE = 30, SLOTS = 4;
-    static final int EMPTY = 0, WALL = 1, CRATE = 2, BURNING = 3, BOMBS = 4, RANGE = 5, SPEED = 6, SHIELD = 7;
+    static final int EMPTY = 0, WALL = 1, CRATE = 2, BURNING = 3, BOMBS = 4, RANGE = 5, SPEED = 6, SHIELD = 7,
+            REMOTE = 8, GHOST = 9, SWAP = 10, KICK = 11, CONFUSE = 12;
     static final int COUNTDOWN = 0, PLAY = 1, END = 2;
-    static final int NONE = 0, UP = 1, RIGHT = 2, DOWN = 3, LEFT = 4, DROP = 8; // Eingabe: Richtung, dazu Bombe legen
+    static final int NONE = 0, UP = 1, RIGHT = 2, DOWN = 3, LEFT = 4, DROP = 8, DETONATE = 16; // Eingabe
+    /** Ab diesem Bit steht die Ausweichrichtung, falls es in der eigentlichen nicht weitergeht. */
+    static final int SECOND = 5;
+    static final int GHOST_TIME = 6 * RATE, CONFUSE_TIME = 5 * RATE, REMOTES = 3, SLIDE = 4;
     static final int FUSE = 75, FIRE = 15, ROUND = 120 * RATE, PROTECTED = 60;
     static final int MAX_BOMBS = 6, MAX_RANGE = 8, MAX_SPEED = 5, DRAW = -1;
     static final int[] DX = {0, 0, 1, 0, -1}, DY = {0, -1, 0, 1, 0};
@@ -25,19 +29,15 @@ final class World {
 
     static final class Player {
         int id, x, y, dir = DOWN, bombs = 1, range = 2, speed, invulnerable, wins, ack;
-        boolean alive = true, shield;
+        int remotes, ghost, confused; // Bomben mit Fernzuender; Schritte, die die Wirkung noch anhaelt
+        boolean alive = true, shield, kick;
         int cell() { return (y >> 8) * W + (x >> 8); }
         int step() { return 34 + speed * 6; } // 4 bis 7,5 Felder pro Sekunde
-        Player copy() {
-            Player p = new Player();
-            p.id = id; p.x = x; p.y = y; p.dir = dir; p.bombs = bombs; p.range = range; p.speed = speed;
-            p.invulnerable = invulnerable; p.wins = wins; p.ack = ack; p.alive = alive; p.shield = shield;
-            return p;
-        }
     }
 
     static final class Bomb {
-        int cell, fuse, owner, range;
+        int cell, fuse, owner, range, dir, slide; // dir und slide: rollt nach einem Tritt
+        boolean remote;
         Bomb(int cell, int fuse, int owner, int range) {
             this.cell = cell;
             this.fuse = fuse;
@@ -47,6 +47,8 @@ final class World {
     }
 
     int game, epoch, tick, round, phase, timer, closed, winner = DRAW, ending;
+    /** Auf diesen Mitspieler wird gerade gewartet, sonst -1. */
+    int waiting = -1;
     final Player[] players = new Player[SLOTS];
     byte[] cells = new byte[W * H], fire = new byte[W * H];
     List<Bomb> bombs = new ArrayList<>();
@@ -73,6 +75,7 @@ final class World {
         timer = 3 * RATE;
         closed = ending = 0;
         winner = DRAW;
+        waiting = -1;
         bombs.clear();
         fire = new byte[W * H];
         for (int y = 0; y < H; y++)
@@ -115,6 +118,32 @@ final class World {
 
     private boolean free(int c) { return !solid(c) && bombAt(c) == null; }
 
+    private static boolean border(int c) {
+        int x = c % W, y = c / W;
+        return x == 0 || y == 0 || x == W - 1 || y == H - 1;
+    }
+
+    /** Als Geist geht es durch alles ausser dem Rand. */
+    private boolean open(Player p, int c) { return p.ghost > 0 ? !border(c) : free(c); }
+    private boolean blocked(Player p, int c) { return p.ghost > 0 ? border(c) : solid(c); }
+
+    /** Ein Schritt nach einer Eingabe, ohne Folgen fuer andere. So rechnet jedes Geraet die eigene Figur voraus. */
+    void walk(Player p, int input) {
+        int first = input & 7, second = input >> SECOND & 7;
+        if (p.confused > 0) {
+            p.confused--;
+            first = opposite(first);
+            second = opposite(second);
+        }
+        int x = p.x, y = p.y;
+        move(p, first);
+        // Noch keine Abzweigung oder ein Hindernis: weiter in der anderen Richtung
+        if (p.x == x && p.y == y && second != NONE && second != first) move(p, second);
+        if (p.ghost > 0) p.ghost--;
+    }
+
+    static int opposite(int dir) { return dir < UP || dir > LEFT ? NONE : (dir + 1) % 4 + 1; }
+
     /**
      * Ein Schritt in eine Richtung. Eine Figur steht hoechstens in einer Achse neben der Feldmitte; beim Abbiegen
      * gleitet sie von selbst in den Gang. Haengt nur vom sichtbaren Stand ab, damit jedes Geraet die eigene Figur
@@ -129,9 +158,9 @@ final class World {
         int off = (across & 255) - 128;
         if (off != 0) {
             int lane = across >> 8, ahead = (along >> 8) + d;
-            if (!free(cell(horizontal, ahead, lane))) {
+            if (!open(p, cell(horizontal, ahead, lane))) {
                 lane += Integer.signum(off);
-                if (!free(cell(horizontal, ahead, lane)) || solid(cell(horizontal, along >> 8, lane))) return;
+                if (!open(p, cell(horizontal, ahead, lane)) || blocked(p, cell(horizontal, along >> 8, lane))) return;
             }
             int way = lane * UNIT + 128 - across, part = Math.min(budget, Math.abs(way));
             across += Integer.signum(way) * part;
@@ -140,7 +169,7 @@ final class World {
         if (budget > 0) {
             int c = along >> 8, toCentre = (c * UNIT + 128 - along) * d, next = cell(horizontal, c + d, across >> 8);
             // Wer schon halb auf einem Feld steht, auf das jemand eine Bombe legt, darf weitergehen
-            boolean go = free(next) || toCentre < 0 && !solid(next);
+            boolean go = open(p, next) || toCentre < 0 && !blocked(p, next);
             along += d * (go ? budget : Math.min(budget, Math.max(0, toCentre)));
         }
         p.x = horizontal ? along : across;
@@ -157,20 +186,102 @@ final class World {
     void apply(int slot, int input) {
         Player p = players[slot];
         if (phase != PLAY || p == null || !p.alive) return;
-        move(p, input & 7);
+        int x = p.x, y = p.y;
+        boolean ghost = p.ghost > 0;
+        walk(p, input);
+        if (p.kick && !ghost && (input & 7) != NONE && p.x == x && p.y == y) kick(p);
+        if (ghost && p.ghost == 0 && !free(p.cell())) leaveWall(p);
+        if ((input & DETONATE) != 0) for (Bomb b : bombs) if (b.remote && b.owner == slot) b.fuse = 0;
         int c = p.cell();
         switch (cells[c]) {
             case BOMBS: p.bombs = Math.min(MAX_BOMBS, p.bombs + 1); break;
             case RANGE: p.range = Math.min(MAX_RANGE, p.range + 1); break;
             case SPEED: p.speed = Math.min(MAX_SPEED, p.speed + 1); break;
             case SHIELD: p.shield = true; break;
+            case REMOTE: p.remotes = REMOTES; break;
+            case GHOST: p.ghost = GHOST_TIME; break;
+            case KICK: p.kick = true; break;
+            case CONFUSE:
+                for (Player o : players) if (o != null && o != p && o.alive) o.confused = CONFUSE_TIME;
+                break;
+            case SWAP:
+                cells[c] = EMPTY;
+                swap(p);
+                return;
             default:
         }
         if (cells[c] >= BOMBS) cells[c] = EMPTY;
         if ((input & DROP) == 0 || cells[c] != EMPTY || bombAt(c) != null) return;
         int laid = 0;
         for (Bomb b : bombs) if (b.owner == slot) laid++;
-        if (laid < p.bombs) bombs.add(new Bomb(c, FUSE, slot, p.range));
+        if (laid >= p.bombs) return;
+        Bomb b = new Bomb(c, FUSE, slot, p.range);
+        b.remote = p.remotes > 0;
+        if (b.remote) p.remotes--;
+        bombs.add(b);
+    }
+
+    /** Tauscht den Platz mit einem Gegner, reihum statt zufaellig. */
+    private void swap(Player p) {
+        List<Player> others = new ArrayList<>();
+        for (Player o : players) if (o != null && o != p && o.alive) others.add(o);
+        if (others.isEmpty()) return;
+        Player o = others.get(tick % others.size());
+        int x = p.x, y = p.y;
+        p.x = o.x;
+        p.y = o.y;
+        o.x = x;
+        o.y = y;
+        // Wer als Geist in einer Wand stand, schickt den anderen nicht hinein
+        for (Player q : new Player[] {p, o}) if (q.ghost == 0 && solid(q.cell())) leaveWall(q);
+    }
+
+    /** Die Zeit als Geist ist um: auf das naechste freie Feld. */
+    private void leaveWall(Player p) {
+        int cx = p.x >> 8, cy = p.y >> 8, best = -1, far = Integer.MAX_VALUE;
+        for (int c = 0; c < cells.length; c++) {
+            int d = Math.abs(c % W - cx) + Math.abs(c / W - cy);
+            if (d < far && free(c)) {
+                far = d;
+                best = c;
+            }
+        }
+        if (best < 0) {
+            p.alive = false;
+            return;
+        }
+        p.x = best % W * UNIT + UNIT / 2;
+        p.y = best / W * UNIT + UNIT / 2;
+    }
+
+    private void kick(Player p) {
+        Bomb b = bombAt(p.cell() + DX[p.dir] + DY[p.dir] * W);
+        if (b == null || b.dir != NONE || !rolls(b, p.dir)) return;
+        b.dir = p.dir;
+        b.slide = 0;
+    }
+
+    private boolean rolls(Bomb b, int dir) {
+        int next = b.cell + DX[dir] + DY[dir] * W;
+        if (cells[next] != EMPTY || bombAt(next) != null) return false;
+        for (Player p : players) if (p != null && p.alive && p.cell() == next) return false;
+        return true;
+    }
+
+    private void roll(Bomb b) {
+        if (b.dir == NONE) return;
+        if (b.slide == 0 && !rolls(b, b.dir)) {
+            b.dir = NONE;
+            return;
+        }
+        if (++b.slide < SLIDE) return;
+        b.slide = 0;
+        if (!rolls(b, b.dir)) { // inzwischen steht dort etwas
+            b.dir = NONE;
+            return;
+        }
+        b.cell += DX[b.dir] + DY[b.dir] * W;
+        if (fire[b.cell] > 0) b.fuse = 0;
     }
 
     /** Alles, was von selbst geschieht. */
@@ -186,7 +297,11 @@ final class World {
         }
         for (int c = 0; c < fire.length; c++)
             if (fire[c] > 0 && --fire[c] == 0 && cells[c] == BURNING) cells[c] = (byte) prize(random);
-        for (Bomb b : bombs) b.fuse--;
+        for (Bomb b : bombs) {
+            roll(b);
+            if (b.remote && !(players[b.owner] != null && players[b.owner].alive)) b.remote = false; // zuendet niemand mehr
+            if (!b.remote && b.fuse > 0) b.fuse--;
+        }
         for (int i = 0; i < bombs.size(); i++)
             if (bombs.get(i).fuse <= 0) {
                 explode(bombs.get(i));
@@ -219,7 +334,8 @@ final class World {
 
     private static int prize(Random random) {
         int r = random.nextInt(100);
-        return r < 13 ? BOMBS : r < 26 ? RANGE : r < 35 ? SPEED : r < 40 ? SHIELD : EMPTY;
+        return r < 11 ? BOMBS : r < 22 ? RANGE : r < 29 ? SPEED : r < 33 ? SHIELD : r < 37 ? REMOTE : r < 41 ? GHOST
+                : r < 45 ? SWAP : r < 49 ? KICK : r < 52 ? CONFUSE : EMPTY;
     }
 
     private void close(int c) {
@@ -250,19 +366,21 @@ final class World {
     byte[] encode() {
         int burning = 0;
         for (byte f : fire) if (f > 0) burning++;
-        ByteBuffer b = ByteBuffer.allocate(24 + SLOTS * 23 + (cells.length + 1) / 2 + 1 + burning * 2 + 1 + bombs.size() * 4);
+        ByteBuffer b = ByteBuffer.allocate(25 + SLOTS * 26 + (cells.length + 1) / 2 + 1 + burning * 2 + 1 + bombs.size() * 6);
         b.putInt(game).putInt(epoch).putInt(tick).putShort((short) round).put((byte) phase).putShort((short) timer)
-                .put((byte) closed).put((byte) winner).put((byte) ending);
+                .put((byte) closed).put((byte) winner).put((byte) ending).put((byte) waiting);
         for (Player p : players) {
-            b.put((byte) (p == null ? 0 : 1 | (p.alive ? 2 : 0) | (p.shield ? 4 : 0)));
+            b.put((byte) (p == null ? 0 : 1 | (p.alive ? 2 : 0) | (p.shield ? 4 : 0) | (p.kick ? 8 : 0)));
             if (p != null) b.putInt(p.id).putShort((short) p.x).putShort((short) p.y).put((byte) p.dir).put((byte) p.bombs)
-                    .put((byte) p.range).put((byte) p.speed).put((byte) p.invulnerable).putShort((short) p.wins).putInt(p.ack);
+                    .put((byte) p.range).put((byte) p.speed).put((byte) p.invulnerable).putShort((short) p.wins).putInt(p.ack)
+                    .put((byte) p.remotes).put((byte) p.ghost).put((byte) p.confused);
         }
         for (int i = 0; i < cells.length; i += 2) b.put((byte) (cells[i] << 4 | (i + 1 < cells.length ? cells[i + 1] : 0)));
         b.put((byte) burning);
         for (int c = 0; c < fire.length; c++) if (fire[c] > 0) b.put((byte) c).put(fire[c]);
         b.put((byte) bombs.size());
-        for (Bomb m : bombs) b.put((byte) m.cell).put((byte) m.fuse).put((byte) m.owner).put((byte) m.range);
+        for (Bomb m : bombs) b.put((byte) m.cell).put((byte) m.fuse).put((byte) m.owner).put((byte) m.range)
+                .put((byte) (m.dir | (m.remote ? 8 : 0))).put((byte) m.slide);
         byte[] out = new byte[b.position()];
         System.arraycopy(b.array(), 0, out, 0, out.length);
         return out;
@@ -282,12 +400,14 @@ final class World {
             w.closed = b.get() & 0xFF;
             w.winner = b.get();
             w.ending = b.get();
+            w.waiting = b.get();
             for (int s = 0; s < SLOTS; s++) {
                 int flags = b.get();
                 if ((flags & 1) == 0) continue;
                 Player p = w.players[s] = new Player();
                 p.alive = (flags & 2) != 0;
                 p.shield = (flags & 4) != 0;
+                p.kick = (flags & 8) != 0;
                 p.id = b.getInt();
                 p.x = b.getShort();
                 p.y = b.getShort();
@@ -298,20 +418,27 @@ final class World {
                 p.invulnerable = b.get();
                 p.wins = b.getShort();
                 p.ack = b.getInt();
+                p.remotes = b.get();
+                p.ghost = b.get() & 0xFF;
+                p.confused = b.get() & 0xFF;
                 if (p.x < UNIT || p.y < UNIT || p.x >= (W - 1) * UNIT || p.y >= (H - 1) * UNIT || p.dir < UP || p.dir > LEFT) return null;
             }
             for (int i = 0; i < w.cells.length; i += 2) {
                 int v = b.get();
-                w.cells[i] = (byte) (v >> 4 & 7);
-                if (i + 1 < w.cells.length) w.cells[i + 1] = (byte) (v & 7);
+                w.cells[i] = (byte) (v >> 4 & 15);
+                if (i + 1 < w.cells.length) w.cells[i + 1] = (byte) (v & 15);
             }
             for (int n = b.get() & 0xFF; n > 0; n--) w.fire[b.get() & 0xFF] = b.get();
             for (int n = b.get(); n > 0; n--) {
                 Bomb m = new Bomb(b.get() & 0xFF, b.get(), b.get(), b.get());
-                if (m.cell >= w.cells.length || m.owner < 0 || m.owner >= SLOTS) return null;
+                int rolling = b.get();
+                m.dir = rolling & 7;
+                m.remote = (rolling & 8) != 0;
+                m.slide = b.get();
+                if (m.dir > LEFT || m.cell >= w.cells.length || m.owner < 0 || m.owner >= SLOTS) return null;
                 w.bombs.add(m);
             }
-            return w.winner >= SLOTS || w.phase < COUNTDOWN || w.phase > END ? null : w;
+            return w.winner >= SLOTS || w.waiting >= SLOTS || w.phase < COUNTDOWN || w.phase > END ? null : w;
         } catch (BufferUnderflowException | ArrayIndexOutOfBoundsException e) {
             return null;
         }

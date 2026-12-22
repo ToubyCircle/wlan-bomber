@@ -249,7 +249,10 @@ final class Net {
                 rung = false;
             }
         }
-        mesh.bye(announceLinks());
+        for (int i = 0; i < 3; i++) { // einzelne Pakete gehen verloren
+            mesh.bye(announceLinks());
+            pause(30);
+        }
         closeSocket(wifiSocket);
         closeSocket(localSocket);
     }

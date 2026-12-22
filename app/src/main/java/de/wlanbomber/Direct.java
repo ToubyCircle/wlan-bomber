@@ -78,6 +78,16 @@ final class Direct {
         handler.postDelayed(this::step, 1000);
         try {
             if (state == State.HOST || state == State.GUEST) check();
+            if (mesh.playing) { // waehrend einer Partie bleibt alles, wie es ist
+                if (state == State.JOINING) {
+                    manager.cancelConnect(channel, null);
+                    rest(3000);
+                }
+                if (state != State.OPENING) {
+                    until = Math.max(until, now() + 3000);
+                    return;
+                }
+            }
             if (now() < until) return;
             switch (state) {
                 case IDLE:
@@ -117,10 +127,6 @@ final class Direct {
     }
 
     private void next() {
-        if (mesh.playing) { // die Suche bringt das WLAN ins Stocken
-            rest(3000);
-            return;
-        }
         boolean onWifi = mesh.hasAnyFastLink();
         // In einem gemeinsamen WLAN genuegt ein Gastgeber fuer alle, die ausserhalb sind
         if (onWifi && !mesh.isFirstOfFastGroup()) {

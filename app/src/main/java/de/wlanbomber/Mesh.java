@@ -27,7 +27,7 @@ final class Mesh {
 
     static final int JOINED = 1, WISH = 2; // Zustand: spielt mit / moechte starten
     private static final int MAX_NODES = 32;
-    private static final long NODE_TIMEOUT = 6000, LINK_TIMEOUT = 4000;
+    private static final long NODE_TIMEOUT = 6000, LINK_TIMEOUT = 4000, QUIET = 250;
 
     static final class Node {
         final int id;
@@ -36,8 +36,9 @@ final class Mesh {
         volatile int status, game;
         private volatile int relays;
         private volatile Set<Integer> neighbours = Collections.emptySet();
-        private volatile Link fast, slow;
-        private volatile long seen, fastSeen, slowSeen;
+        /** Alle Wege zu diesem Nachbarn und wann zuletzt etwas darueber kam. */
+        private final Map<Link, Long> links = new ConcurrentHashMap<>();
+        private volatile long seen;
         Node(int id) { this.id = id; }
         boolean joined() { return (status & JOINED) != 0; }
         boolean wishes() { return (status & WISH) != 0; }
@@ -69,7 +70,7 @@ final class Mesh {
     private final LongSupplier clock;
     private final Map<Integer, Node> nodes = new ConcurrentHashMap<>();
     /** Abgemeldete Geraete: verspaetete Pakete duerfen sie nicht wieder auftauchen lassen. Kennungen gelten nur einmal. */
-    private final Set<Integer> departed = new HashSet<>();
+    private final Set<Integer> departed = ConcurrentHashMap.newKeySet();
     private int beaconSeq, stateSeq, inputSeq;
 
     Mesh(int id, String name, LongSupplier clock) {
@@ -89,6 +90,15 @@ final class Mesh {
     List<Node> all() { return new ArrayList<>(nodes.values()); }
 
     Node find(int nodeId) { return nodes.get(nodeId); }
+
+    /** Hat sich das Geraet abgemeldet, ist also nicht bloss gerade unerreichbar? */
+    boolean departed(int nodeId) { return departed.contains(nodeId); }
+
+    /** Wie lange kam von diesem Geraet nichts mehr an? */
+    long silence(int nodeId) {
+        Node n = nodes.get(nodeId);
+        return n == null ? Long.MAX_VALUE : clock.getAsLong() - n.seen;
+    }
 
     /** Zahl der Geraete dazwischen, 0 bei direkter Verbindung. */
     int relays(Node n) { return link(n) != null ? 0 : n.relays; }
@@ -122,9 +132,17 @@ final class Mesh {
     }
 
     private Link link(Node n) {
-        long now = clock.getAsLong();
-        if (n.fast != null && now - n.fastSeen < LINK_TIMEOUT) return n.fast;
-        return n.slow != null && now - n.slowSeen < LINK_TIMEOUT ? n.slow : null;
+        long now = clock.getAsLong(), best = 0;
+        Link out = null;
+        for (Map.Entry<Link, Long> e : n.links.entrySet()) {
+            long age = now - e.getValue();
+            if (age >= LINK_TIMEOUT) continue;
+            boolean better = out == null || (out.slow() == e.getKey().slow() ? age < best : out.slow());
+            if (!better) continue;
+            out = e.getKey();
+            best = age;
+        }
+        return out;
     }
 
     // ---- Senden ----
@@ -133,6 +151,7 @@ final class Mesh {
     synchronized void tick(Collection<? extends Link> announce) {
         long now = clock.getAsLong();
         nodes.values().removeIf(n -> now - n.seen > NODE_TIMEOUT);
+        for (Node n : nodes.values()) n.links.values().removeIf(t -> now - t >= LINK_TIMEOUT);
         List<Integer> ids = new ArrayList<>();
         for (Node n : nodes.values()) if (link(n) != null) ids.add(n.id);
         byte[] n = name.getBytes(StandardCharsets.UTF_8);
@@ -151,7 +170,13 @@ final class Mesh {
 
     private void reply(Packet p, Node n) {
         Link l = link(n);
-        if (l != null) l.send(p.encode());
+        if (l == null) return;
+        l.send(p.encode());
+        // Im Spiel kommt staendig etwas an. Bleibt es auf dem besten Weg still, alle Wege zugleich nutzen,
+        // statt auf einem toten zu warten; doppelt Eintreffendes wird ohnehin verworfen
+        Long heard = n.links.get(l);
+        if (playing && heard != null && clock.getAsLong() - heard > QUIET)
+            for (Link other : n.links.keySet()) if (other != l) other.send(p.encode());
     }
 
     private Packet own(int type, int seq, byte[] payload) {
@@ -187,13 +212,7 @@ final class Mesh {
         long now = clock.getAsLong();
         Node via = node(p.via);
         if (via == null) return;
-        if (from.slow()) {
-            via.slow = from;
-            via.slowSeen = now;
-        } else {
-            via.fast = from;
-            via.fastSeen = now;
-        }
+        via.links.put(from, now);
         via.seen = now;
         if (p.origin == id || departed.contains(p.origin)) return;
         Node origin = node(p.origin);

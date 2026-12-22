@@ -42,7 +42,7 @@ final class Lobby {
         one.addView(title);
         TextView help = label(a, 15, DIM);
         help.setText("Spreng dir einen Weg frei und bleib als Letzter übrig.\n\nLinks ziehen: laufen\nRechts tippen: Bombe legen\n\n"
-                + "In Kisten stecken mehr Bomben, mehr Reichweite, mehr Tempo und ein Schild gegen einen Treffer.");
+                + "In Kisten stecken Verbesserungen: mehr Bomben, Reichweite und Tempo, Schild, Fernzünder, Geist, Platztausch, Kick und Verwirrung.");
         help.setPadding(0, px(8), px(24), 0);
         one.addView(help);
         TextView diagnosis = label(a, 14, DIM);
@@ -101,6 +101,17 @@ final class Lobby {
         return b;
     }
 
+    Button menuButton() {
+        Button b = button(activity, 0xFF2B3640, TEXT);
+        b.setText("Menü");
+        b.setTextSize(15);
+        b.setMinHeight(0);
+        b.setMinimumHeight(0);
+        b.setPadding(0, 0, 0, 0);
+        b.setFocusable(false); // Pfeiltasten gehoeren der Figur
+        return b;
+    }
+
     private static void set(TextView t, String s) { if (!s.contentEquals(t.getText())) t.setText(s); }
 
     void update(Net net, boolean permitted) {
@@ -114,13 +125,15 @@ final class Lobby {
             running |= n.game != 0;
         }
         set(players, s.toString());
+        // Wer das Spiel verlassen hat, ist wieder bereit, sobald es vorbei ist
+        if (!session.isJoined() && !running && !nodes.isEmpty()) session.setJoined(true);
         int ready = session.ready();
         boolean in = session.isJoined(), can = !in || ready >= 2;
         set(start, !in ? "Wieder mitspielen" : ready >= 2 ? "Spiel starten" : running ? "Spiel läuft, verbinde …" : "Suche Mitspieler …");
         start.setEnabled(can);
         start.setAlpha(can ? 1 : 0.5f);
         String h = net.hint();
-        set(hint, h != null ? h : !permitted ? "Ohne Berechtigungen klappt es nur im selben WLAN."
+        set(hint, !session.notice.isEmpty() ? session.notice : h != null ? h : !permitted ? "Ohne Berechtigungen klappt es nur im selben WLAN."
                 : ready > World.SLOTS ? "Vier können spielen, die anderen schauen zu."
                 : nodes.isEmpty() ? "Öffne die App auf den anderen Geräten. Sie finden sich von selbst, mit und ohne WLAN." : "");
         hint.setVisibility(hint.getText().length() == 0 ? View.GONE : View.VISIBLE);

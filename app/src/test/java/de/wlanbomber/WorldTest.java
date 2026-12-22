@@ -144,4 +144,101 @@ public class WorldTest {
             if (d != null) d.encode();
         }
     }
+
+    private World duel() {
+        World w = world(2);
+        clear(w);
+        return w;
+    }
+
+    private static int in(int first, int second) { return first | second << World.SECOND; }
+
+    @Test public void earlyTurnKeepsWalkingUntilTheGap() {
+        World w = duel();
+        World.Player p = w.players[0];
+        for (int i = 0; i < 9; i++) w.apply(0, World.RIGHT); // kurz hinter x=2, dort ist unten Mauer
+        assertEquals(2, p.x >> 8);
+        for (int i = 0; i < 12; i++) w.apply(0, in(World.DOWN, World.RIGHT));
+        assertEquals(3 * 256 + 128, p.x);
+        assertTrue(p.y >= 2 * 256);
+    }
+
+    @Test public void remoteBombWaitsForItsOwner() {
+        World w = duel();
+        w.players[0].remotes = 1;
+        w.apply(0, World.DROP);
+        for (int i = 0; i < 20; i++) w.apply(0, World.RIGHT);
+        for (int i = 0; i < 12; i++) w.apply(0, World.DOWN);
+        run(w, 300);
+        assertEquals(1, w.bombs.size());
+        w.apply(1, World.DETONATE);
+        w.advance(random);
+        assertEquals("nur der Besitzer zuendet", 1, w.bombs.size());
+        w.apply(0, World.DETONATE);
+        w.advance(random);
+        assertEquals(0, w.bombs.size());
+        assertTrue(w.players[0].alive);
+        assertEquals(0, w.players[0].remotes);
+    }
+
+    @Test public void ghostPassesWallsAndNeverStaysInside() {
+        int through = 0;
+        for (int seed = 0; seed < 300; seed++) {
+            World w = world(2);
+            World.Player p = w.players[0];
+            p.ghost = World.GHOST_TIME;
+            boolean inside = false;
+            int dir = 2 + random.nextInt(2);
+            for (int i = 0; i < World.GHOST_TIME; i++) {
+                if (random.nextInt(9) == 0) dir = 1 + random.nextInt(4);
+                w.apply(0, dir);
+                int c = p.cell();
+                assertTrue(c % World.W > 0 && c % World.W < World.W - 1 && c / World.W > 0 && c / World.W < World.H - 1);
+                inside |= w.cells[c] == World.WALL || w.cells[c] == World.CRATE;
+            }
+            assertEquals(0, p.ghost);
+            if (inside) through++;
+            for (int i = 0; i < 60; i++) {
+                assertFalse(w.cells[p.cell()] == World.WALL || w.cells[p.cell()] == World.CRATE);
+                w.apply(0, 1 + random.nextInt(4));
+            }
+        }
+        assertTrue(through > 200);
+    }
+
+    @Test public void swapExchangesPlaces() {
+        World w = duel();
+        w.cells[w.players[0].cell()] = World.SWAP;
+        w.apply(0, World.NONE);
+        assertEquals(World.at(13, 9), w.players[0].cell());
+        assertEquals(World.at(1, 1), w.players[1].cell());
+        assertEquals(World.EMPTY, w.cells[World.at(1, 1)]);
+    }
+
+    @Test public void kickedBombRollsToTheNextObstacle() {
+        World w = duel();
+        w.players[0].kick = true;
+        w.cells[World.at(8, 1)] = World.CRATE;
+        w.bombs.add(new World.Bomb(World.at(3, 1), World.FUSE, 1, 2));
+        for (int i = 0; i < 40; i++) {
+            w.apply(0, i < 14 ? World.RIGHT : World.NONE);
+            w.advance(random);
+        }
+        assertEquals(World.at(7, 1), w.bombs.get(0).cell);
+        assertEquals(World.NONE, w.bombs.get(0).dir);
+    }
+
+    @Test public void confusionReversesOthersForAWhile() {
+        World w = duel();
+        w.cells[w.players[1].cell()] = World.CONFUSE;
+        w.apply(1, World.NONE);
+        int x = w.players[0].x;
+        w.apply(0, World.LEFT);
+        assertTrue(w.players[0].x > x);
+        assertEquals(0, w.players[1].confused);
+        for (int i = 0; i < World.CONFUSE_TIME; i++) w.apply(0, World.NONE);
+        x = w.players[0].x;
+        w.apply(0, World.RIGHT);
+        assertTrue(w.players[0].x > x);
+    }
 }

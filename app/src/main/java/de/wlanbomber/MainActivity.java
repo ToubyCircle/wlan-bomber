@@ -10,8 +10,10 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
@@ -21,6 +23,7 @@ public final class MainActivity extends Activity {
     private FrameLayout root;
     private Lobby lobby;
     private GameView game;
+    private Button menu;
     private Sounds sounds;
     private Net net;
     private boolean asked, permitted;
@@ -32,6 +35,7 @@ public final class MainActivity extends Activity {
             if (playing != (game.getVisibility() == View.VISIBLE)) {
                 game.reset();
                 game.setVisibility(playing ? View.VISIBLE : View.GONE);
+                menu.setVisibility(playing ? View.VISIBLE : View.GONE);
                 lobby.view.setVisibility(playing ? View.GONE : View.VISIBLE);
                 if (playing) game.requestFocus();
             }
@@ -69,6 +73,21 @@ public final class MainActivity extends Activity {
         game.setVisibility(View.GONE);
         lobby.view.setVisibility(View.VISIBLE);
         root.addView(game);
+        float dp = getResources().getDisplayMetrics().density;
+        menu = lobby.menuButton();
+        menu.setVisibility(View.GONE);
+        menu.setOnClickListener(v -> askToLeave());
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(Math.round(76 * dp), Math.round(40 * dp), Gravity.TOP | Gravity.START);
+        p.topMargin = Math.round(8 * dp);
+        p.leftMargin = Math.round(8 * dp);
+        root.addView(menu, p);
+        root.setOnApplyWindowInsetsListener((v, insets) -> { // neben die Kameraaussparung
+            int cutout = Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null ? insets.getDisplayCutout().getSafeInsetLeft() : 0;
+            p.leftMargin = cutout + Math.round(8 * dp);
+            menu.setLayoutParams(p);
+            return v.onApplyWindowInsets(insets);
+        });
+        root.requestApplyInsets();
         permitted = Permissions.missing(this).length == 0;
         net.openLinks();
         handler.post(refresh);
@@ -82,7 +101,9 @@ public final class MainActivity extends Activity {
     @Override protected void onStop() {
         handler.removeCallbacksAndMessages(null);
         net.stop();
+        root.setOnApplyWindowInsetsListener(null);
         root.removeView(game);
+        root.removeView(menu);
         sounds.release();
         super.onStop();
     }
@@ -98,8 +119,12 @@ public final class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     @Override public void onBackPressed() {
         if (net.session.view == null) super.onBackPressed();
-        else new AlertDialog.Builder(this).setMessage("Spiel verlassen?")
-                .setPositiveButton("Verlassen", (d, i) -> net.session.setJoined(false))
+        else askToLeave();
+    }
+
+    private void askToLeave() {
+        new AlertDialog.Builder(this).setMessage("Zurück zum Menü? Die anderen spielen ohne dich weiter.")
+                .setPositiveButton("Zum Menü", (d, i) -> net.session.setJoined(false))
                 .setNegativeButton("Weiterspielen", null).show();
     }
 

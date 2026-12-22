@@ -30,7 +30,14 @@ final class GameView extends View {
     private long lastFrame;
     private float tile, left, top, insetLeft, insetRight;
 
-    private int stick = -1, direction, keys;
+    /** So lange wirkt die vorige Richtung nach einem Abbiegen nach, damit man frueh lenken kann. */
+    private static final long EARLY = 350;
+    private int stick = -1, direction, previous, keys;
+    private long turned;
+    private float detonateX, detonateY;
+    private boolean canDetonate;
+    private String tip = "";
+    private long tipUntil;
     private float originX, originY, fingerX, fingerY;
     private long pressed;
 
@@ -57,7 +64,11 @@ final class GameView extends View {
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
             case MotionEvent.ACTION_POINTER_DOWN:
-                if (e.getX(i) >= getWidth() / 2f) drop();
+                requestUnbufferedDispatch(e); // Bewegungen ohne Verzoegerung melden
+                if (e.getX(i) >= getWidth() / 2f) {
+                    if (canDetonate && Math.hypot(e.getX(i) - detonateX, e.getY(i) - detonateY) < 44 * dp) detonate();
+                    else drop();
+                }
                 else if (stick < 0) {
                     stick = e.getPointerId(i);
                     originX = fingerX = e.getX(i);
@@ -83,12 +94,15 @@ final class GameView extends View {
     private void drag(float x, float y) {
         fingerX = x;
         fingerY = y;
-        float dx = x - originX, dy = y - originY, far = (float) Math.hypot(dx, dy), limit = 40 * dp;
-        if (far < 9 * dp) return;
+        float dx = x - originX, dy = y - originY, far = (float) Math.hypot(dx, dy), limit = 26 * dp;
+        if (far < 7 * dp) return;
         boolean wasHorizontal = direction == World.LEFT || direction == World.RIGHT;
         // Die bisherige Achse etwas bevorzugen, damit schraege Finger nicht flattern
         boolean horizontal = Math.abs(dx) * (wasHorizontal ? 1.25f : 1) > Math.abs(dy) * (wasHorizontal || direction == 0 ? 1 : 1.25f);
-        turn(horizontal ? dx > 0 ? World.RIGHT : World.LEFT : dy > 0 ? World.DOWN : World.UP);
+        int h = dx > 0 ? World.RIGHT : World.LEFT, v = dy > 0 ? World.DOWN : World.UP;
+        // Bei schraegem Daumen ist die schwaechere Richtung der Ausweg, wenn die staerkere versperrt ist
+        boolean slanted = Math.min(Math.abs(dx), Math.abs(dy)) > 0.4f * Math.max(Math.abs(dx), Math.abs(dy));
+        turn(horizontal ? h : v, slanted ? horizontal ? v : h : World.NONE);
         if (far > limit) { // der Knueppel wandert mit, dadurch wirken Richtungswechsel sofort
             originX = x - dx / far * limit;
             originY = y - dy / far * limit;
@@ -97,16 +111,29 @@ final class GameView extends View {
 
     private void release() {
         stick = -1;
-        turn(World.NONE);
+        turn(World.NONE, World.NONE);
     }
 
-    private void turn(int dir) {
-        direction = dir;
-        session.steer(dir);
+    private void turn(int dir, int second) {
+        long now = SystemClock.uptimeMillis();
+        if (dir != direction) {
+            previous = direction;
+            turned = now;
+            direction = dir;
+        }
+        // Vor der Abzweigung schon gelenkt: bis dahin in der alten Richtung weiterlaufen
+        if (second == World.NONE && now - turned < EARLY && previous != World.NONE && (previous - dir) % 2 != 0) second = previous;
+        session.steer(dir, dir == World.NONE ? World.NONE : second);
+    }
+
+    private void detonate() {
+        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+        session.detonate();
     }
 
     private void drop() {
         pressed = SystemClock.uptimeMillis();
+        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
         session.dropBomb();
     }
 
@@ -122,17 +149,18 @@ final class GameView extends View {
 
     @Override public boolean onKeyDown(int code, KeyEvent e) {
         int dir = key(code);
-        if (dir != World.NONE) turn(keys = dir);
+        if (dir != World.NONE) turn(keys = dir, World.NONE);
         else if (code == KeyEvent.KEYCODE_SPACE || code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_DPAD_CENTER) {
             if (e.getRepeatCount() == 0) drop();
-        } else return super.onKeyDown(code, e);
+        } else if (code == KeyEvent.KEYCODE_E || code == KeyEvent.KEYCODE_BUTTON_B) detonate();
+        else return super.onKeyDown(code, e);
         return true;
     }
 
     @Override public boolean onKeyUp(int code, KeyEvent e) {
         int dir = key(code);
         if (dir == World.NONE) return super.onKeyUp(code, e);
-        if (dir == keys) turn(keys = World.NONE);
+        if (dir == keys) turn(keys = World.NONE, World.NONE);
         return true;
     }
 
@@ -162,6 +190,12 @@ final class GameView extends View {
         float passed = Math.min(0.1f, (now - lastFrame) / 1000f);
         lastFrame = now;
         react(v);
+        // Die Nachwirkung endet auch bei ruhig liegendem Daumen
+        if (direction != World.NONE && now - turned >= EARLY && previous != World.NONE) {
+            previous = World.NONE;
+            if (stick >= 0) drag(fingerX, fingerY);
+            else turn(direction, World.NONE);
+        }
 
         float inset = Math.max(insetLeft, insetRight), side = 104 * dp + inset;
         tile = Math.min(getHeight() / (float) World.H, (getWidth() - 2 * side) / World.W);
@@ -169,7 +203,15 @@ final class GameView extends View {
         top = (getHeight() - tile * World.H) / 2;
 
         drawBoard(c, w, now);
-        for (World.Bomb b : w.bombs) drawBomb(c, centreX(b.cell), centreY(b.cell), tile * (0.36f + 0.05f * (float) Math.sin(b.fuse * 0.45)), true);
+        for (World.Bomb b : w.bombs) {
+            float x = centreX(b.cell) + World.DX[b.dir] * tile * b.slide / World.SLIDE, y = centreY(b.cell) + World.DY[b.dir] * tile * b.slide / World.SLIDE;
+            drawBomb(c, x, y, tile * (b.remote ? 0.36f : 0.36f + 0.05f * (float) Math.sin(b.fuse * 0.45)), !b.remote);
+            if (!b.remote) continue;
+            paint.setColor(COLORS[b.owner]);
+            c.drawCircle(x, y, tile * 0.13f, paint);
+            paint.setColor(now / 300 % 2 == 0 ? 0xFFFF4B33 : 0xFF5A1A12);
+            c.drawCircle(x, y, tile * 0.08f, paint);
+        }
         drawFire(c, w);
         drawPlayers(c, v, passed, now);
         drawSides(c, v, now);
@@ -269,6 +311,46 @@ final class GameView extends View {
             stroke(0xFF1F7FCB, r * 0.24f);
             c.drawPath(path, paint);
             paint.setStyle(Paint.Style.FILL);
+        } else if (kind == World.REMOTE) { // Fernbedienung
+            stroke(0xFF39434D, r * 0.12f);
+            c.drawLine(x, y - r * 0.4f, x + r * 0.25f, y - r * 0.8f, paint);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(0xFF39434D);
+            c.drawRoundRect(x - r * 0.42f, y - r * 0.45f, x + r * 0.42f, y + r * 0.78f, r * 0.15f, r * 0.15f, paint);
+            paint.setColor(0xFFFF4B33);
+            c.drawCircle(x, y + r * 0.1f, r * 0.24f, paint);
+        } else if (kind == World.GHOST) {
+            path.moveTo(x - r * 0.55f, y + r * 0.7f);
+            path.lineTo(x - r * 0.55f, y - r * 0.1f);
+            path.cubicTo(x - r * 0.55f, y - r * 0.9f, x + r * 0.55f, y - r * 0.9f, x + r * 0.55f, y - r * 0.1f);
+            path.lineTo(x + r * 0.55f, y + r * 0.7f);
+            path.lineTo(x + r * 0.28f, y + r * 0.45f);
+            path.lineTo(x, y + r * 0.7f);
+            path.lineTo(x - r * 0.28f, y + r * 0.45f);
+            path.close();
+            paint.setColor(0xFF7C6BD6);
+            c.drawPath(path, paint);
+            paint.setColor(0xFFFFFFFF);
+            c.drawCircle(x - r * 0.2f, y - r * 0.12f, r * 0.12f, paint);
+            c.drawCircle(x + r * 0.2f, y - r * 0.12f, r * 0.12f, paint);
+        } else if (kind == World.SWAP) { // zwei Pfeile gegeneinander
+            for (int d = -1; d <= 1; d += 2) {
+                path.moveTo(x - d * r * 0.55f, y + d * r * 0.28f);
+                path.lineTo(x + d * r * 0.55f, y + d * r * 0.28f);
+                path.lineTo(x + d * r * 0.25f, y + d * r * 0.28f - r * 0.27f);
+                path.moveTo(x + d * r * 0.55f, y + d * r * 0.28f);
+                path.lineTo(x + d * r * 0.25f, y + d * r * 0.28f + r * 0.27f);
+            }
+            stroke(0xFFC2388A, r * 0.17f);
+            c.drawPath(path, paint);
+            paint.setStyle(Paint.Style.FILL);
+        } else if (kind == World.KICK) { // Bombe mit Schweif
+            stroke(0xFF1F9AA3, r * 0.16f);
+            for (int i = -1; i <= 1; i++) c.drawLine(x - r * 0.72f, y + i * r * 0.32f, x - r * (i == 0 ? 0.3f : 0.2f), y + i * r * 0.32f, paint);
+            paint.setStyle(Paint.Style.FILL);
+            drawBomb(c, x + r * 0.28f, y + r * 0.05f, r * 0.42f, false);
+        } else if (kind == World.CONFUSE) {
+            write(c, "?", x, y + r * 0.62f, r * 1.7f, 0xFFD9730D, Paint.Align.CENTER);
         } else {
             path.moveTo(x, y - r * 0.7f);
             path.lineTo(x + r * 0.6f, y - r * 0.45f);
@@ -315,7 +397,11 @@ final class GameView extends View {
             if (p.invulnerable > 0 && now / 90 % 2 == 0) continue; // blinkt nach einem Treffer
             float x = left + shownX[s] / World.UNIT * tile, y = top + shownY[s] / World.UNIT * tile;
             boolean walking = Math.abs(dx) + Math.abs(dy) > 6;
+            // Als Geist durchscheinend; kurz vor dem Ende flackert es
+            int layer = p.ghost > 0 ? c.saveLayerAlpha(x - tile, y - tile, x + tile, y + tile, p.ghost < 45 && now / 120 % 2 == 0 ? 220 : 120) : -1;
             figure(c, s, x, y, tile * 0.42f, p.dir, walking ? (float) Math.sin(now / 55.0) : 0);
+            if (layer >= 0) c.restoreToCount(layer);
+            if (p.confused > 0) write(c, "?", x + (float) Math.sin(now / 150.0) * tile * 0.25f, y - tile * 0.45f, tile * 0.55f, 0xFFFFB454, Paint.Align.CENTER);
             if (p.shield) {
                 stroke(0xCC63E6A8, tile * 0.06f);
                 c.drawCircle(x, y, tile * 0.52f, paint);
@@ -396,7 +482,7 @@ final class GameView extends View {
 
     private void drawSides(Canvas c, Session.View v, long now) {
         World w = v.world;
-        float x = insetLeft + 12 * dp, y = 28 * dp;
+        float x = insetLeft + 12 * dp, y = 78 * dp; // darueber liegt die Menuetaste
         int seconds = (w.timer + World.RATE - 1) / World.RATE;
         boolean closing = w.phase == World.PLAY && w.timer == 0;
         String clock = w.phase == World.COUNTDOWN ? "2:00" : w.phase == World.END ? "" : closing ? "Eng!" : seconds / 60 + ":" + (seconds % 60 < 10 ? "0" : "") + seconds % 60;
@@ -416,11 +502,12 @@ final class GameView extends View {
         if (v.slot < 0) return;
         World.Player me = w.players[v.slot];
         int[] kinds = {World.BOMBS, World.RANGE, World.SPEED, World.SHIELD}, values = {me.bombs, me.range, me.speed, me.shield ? 1 : 0};
-        for (int i = 0; i < 4; i++) {
-            float px = middle + (i % 2 == 0 ? -34 : 10) * dp, py = (24 + i / 2 * 32) * dp;
-            drawPrize(c, kinds[i], px, py, 10 * dp);
-            write(c, String.valueOf(values[i]), px + 15 * dp, py + 5 * dp, 13 * dp, 0xFFE8EDF1, Paint.Align.LEFT);
-        }
+        for (int i = 0; i < 4; i++) stock(c, i, middle, kinds[i], String.valueOf(values[i]));
+        int place = 4;
+        if (me.kick) stock(c, place++, middle, World.KICK, "");
+        if (me.remotes > 0) stock(c, place++, middle, World.REMOTE, String.valueOf(me.remotes));
+        if (me.ghost > 0) stock(c, place++, middle, World.GHOST, me.ghost / World.RATE + 1 + "s");
+        if (me.confused > 0) stock(c, place, middle, World.CONFUSE, me.confused / World.RATE + 1 + "s");
         // Steuerknueppel und Bombentaste
         float homeX = (insetLeft + left) / 2, homeY = getHeight() - 78 * dp;
         float ox = stick < 0 ? homeX : originX, oy = stick < 0 ? homeY : originY;
@@ -433,12 +520,30 @@ final class GameView extends View {
         paint.setColor(down ? 0xFFFFC46B : 0xFFF2A33A);
         c.drawCircle(middle, homeY, (down ? 37 : 41) * dp, paint);
         drawBomb(c, middle - 2 * dp, homeY + 3 * dp, 19 * dp, false);
+        // Zuendtaste, solange eigene Bomben mit Fernzuender liegen
+        canDetonate = false;
+        for (World.Bomb b : w.bombs) canDetonate |= b.remote && b.owner == v.slot;
+        if (!canDetonate) return;
+        detonateX = middle;
+        detonateY = homeY - 82 * dp;
+        paint.setColor(0xFFE0402A);
+        c.drawCircle(detonateX, detonateY, 32 * dp, paint);
+        write(c, "Zünden", detonateX, detonateY + 5 * dp, 13 * dp, 0xFFFFFFFF, Paint.Align.CENTER);
+    }
+
+    /** Ein Feld in der Uebersicht der eigenen Verbesserungen, zwei je Zeile. */
+    private void stock(Canvas c, int place, float middle, int kind, String value) {
+        float x = middle + (place % 2 == 0 ? -34 : 10) * dp, y = (20 + place / 2 * 28) * dp;
+        drawPrize(c, kind, x, y, 10 * dp);
+        write(c, value, x + 15 * dp, y + 5 * dp, 13 * dp, 0xFFE8EDF1, Paint.Align.LEFT);
     }
 
     private void drawMessage(Canvas c, Session.View v) {
         World w = v.world;
         String big = null, small = null;
-        if (w.phase == World.COUNTDOWN) {
+        if (v.stalled) small = "Verbindung unterbrochen …";
+        else if (w.waiting >= 0) small = w.waiting == v.slot ? "Verbindung unterbrochen …" : "Warte auf " + (v.names[w.waiting] == null ? "Mitspieler" : v.names[w.waiting]) + " …";
+        else if (w.phase == World.COUNTDOWN) {
             big = String.valueOf((w.timer + World.RATE - 1) / World.RATE);
             small = "Runde " + w.round;
         } else if (w.phase == World.END) {
@@ -446,6 +551,7 @@ final class GameView extends View {
             small = "Gleich geht es weiter";
         } else if (v.slot < 0) small = "Du schaust zu. In der nächsten Runde bist du dabei, wenn ein Platz frei ist.";
         else if (!w.players[v.slot].alive) small = "Erwischt! Warte auf die nächste Runde.";
+        else if (SystemClock.uptimeMillis() < tipUntil) small = tip;
         if (small == null) return;
         float x = getWidth() / 2f, bigSize = 34 * dp, smallSize = 14 * dp;
         text.setTextSize(smallSize);
@@ -485,7 +591,7 @@ final class GameView extends View {
                 break;
             }
         for (World.Bomb b : w.bombs)
-            if (o.bombAt(b.cell) == null) {
+            if (w.bombs.size() > o.bombs.size() && o.bombAt(b.cell) == null) {
                 sounds.play(Sounds.LAY);
                 break;
             }
@@ -493,7 +599,23 @@ final class GameView extends View {
         if (w.phase == World.END && o.phase != World.END && w.winner >= 0) sounds.play(Sounds.WIN);
         if (v.slot < 0 || old.slot != v.slot) return;
         World.Player p = w.players[v.slot], q = o.players[v.slot];
-        if (p.bombs > q.bombs || p.range > q.range || p.speed > q.speed || p.shield && !q.shield) sounds.play(Sounds.PICKUP);
+        String got = p.remotes > q.remotes ? "Fernzünder: Die nächsten 3 Bomben zündest du selbst"
+                : p.ghost > q.ghost ? "Geist: 6 Sekunden durch Wände und Kisten laufen"
+                : p.kick && !q.kick ? "Kick: Lauf gegen eine Bombe, dann rollt sie weg"
+                : p.confused > q.confused ? "Verwirrt! Deine Steuerung ist vertauscht"
+                : Math.abs(p.x - q.x) + Math.abs(p.y - q.y) > 2 * World.UNIT && q.ghost == 0 ? "Platztausch!" : null;
+        if (got != null) {
+            tip = got;
+            tipUntil = SystemClock.uptimeMillis() + 2500;
+            sounds.play(p.confused > q.confused ? Sounds.CONFUSED : Sounds.PICKUP);
+        } else if (p.bombs > q.bombs || p.range > q.range || p.speed > q.speed || p.shield && !q.shield) sounds.play(Sounds.PICKUP);
+        for (int s = 0; s < World.SLOTS && got == null; s++) // selbst andere verwirrt
+            if (s != v.slot && w.players[s] != null && o.players[s] != null && w.players[s].confused > o.players[s].confused && p.confused <= q.confused) {
+                tip = "Verwirrung!";
+                tipUntil = SystemClock.uptimeMillis() + 1500;
+                sounds.play(Sounds.CONFUSED);
+                break;
+            }
         if (q.alive && !p.alive || q.shield && !p.shield) {
             sounds.play(Sounds.HIT);
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);

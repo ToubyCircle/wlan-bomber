@@ -9,9 +9,9 @@ import java.util.Random;
 
 /** Kurze, selbst berechnete Klaenge. */
 final class Sounds {
-    static final int LAY = 0, BOOM = 1, PICKUP = 2, HIT = 3, WIN = 4, BEEP = 5;
+    static final int LAY = 0, BOOM = 1, PICKUP = 2, HIT = 3, WIN = 4, BEEP = 5, CONFUSED = 6;
     private static final int RATE = 22050;
-    private final AudioTrack[] tracks = new AudioTrack[6];
+    private final AudioTrack[] tracks = new AudioTrack[7];
 
     Sounds() {
         tracks[LAY] = track(tones(0.07, 0.5, 190, 140));
@@ -19,6 +19,7 @@ final class Sounds {
         tracks[PICKUP] = track(tones(0.06, 0.4, 660, 880, 1320));
         tracks[HIT] = track(tones(0.12, 0.6, 440, 330, 220, 147));
         tracks[WIN] = track(tones(0.13, 0.5, 523, 659, 784, 1047, 784, 1047));
+        tracks[CONFUSED] = track(tones(0.08, 0.4, 520, 390, 560, 350));
         tracks[BEEP] = track(tones(0.09, 0.35, 880));
     }
 

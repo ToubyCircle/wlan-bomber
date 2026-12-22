@@ -8,14 +8,17 @@ Labyrinth-Spiel mit Bomben für 2 bis 4 Spieler auf Android. Kein Server im Inte
 2. Berechtigungen erlauben. Bluetooth, WLAN und Standort einschalten.
 3. Die Geräte finden sich von selbst. Sobald zwei da sind, kann jeder „Spiel starten“ antippen.
 
-**Steuerung:** links ziehen zum Laufen, rechts tippen für eine Bombe. Tastatur und Gamepad gehen auch (Pfeile oder WASD, Leertaste oder A).
+**Steuerung:** links ziehen zum Laufen, rechts tippen für eine Bombe. Man darf vor der Abzweigung lenken: Die Figur läuft bis dahin weiter und biegt dann ab. Tastatur und Gamepad gehen auch (Pfeile oder WASD, Leertaste oder A, Zünden mit E oder B). Mit „Menü“ oben links geht es zurück zur Übersicht.
 
 **In Kisten stecken:**
 
-- mehr Bomben gleichzeitig (bis 6)
-- mehr Reichweite (bis 8 Felder)
-- mehr Tempo (5 Stufen)
-- Schild, hält einen Treffer ab
+- mehr Bomben gleichzeitig (bis 6), mehr Reichweite (bis 8 Felder), mehr Tempo (5 Stufen)
+- **Schild:** hält einen Treffer ab
+- **Fernzünder:** Die nächsten 3 Bomben gehen erst auf Tastendruck hoch
+- **Geist:** 6 Sekunden durch Wände, Kisten und Bomben laufen
+- **Platztausch:** tauscht sofort den Platz mit einem Gegner
+- **Kick:** Bomben wegrollen, indem man dagegenläuft
+- **Verwirrung:** vertauscht 5 Sekunden lang die Steuerung aller anderen
 
 Wer als Letzter übrig ist, gewinnt die Runde. Nach 2 Minuten wachsen die Wände von außen zu. Danach startet von selbst die nächste Runde, die Siege werden gezählt. Wer später dazukommt, schaut zu und spielt ab der nächsten Runde mit.
 
@@ -24,13 +27,14 @@ Wer als Letzter übrig ist, gewinnt die Runde. Nach 2 Minuten wachsen die Wände
 Übernommen aus WLAN-Funk: gemeinsames WLAN oder Hotspot, Wi-Fi Direct und Bluetooth (Google Nearby) gleichzeitig, jedes Gerät ist Relais. Während einer Partie ruht die Suche, damit nichts stockt.
 
 - Am flüssigsten läuft es im selben WLAN oder über einen Hotspot, über Bluetooth reagieren die Mitspieler etwas später.
+- Alle Geräte brauchen dieselbe Hauptversion der App, sonst sehen sie sich nicht.
 - WLAN-Funk vorher ausschalten: Beide Apps benutzen sonst gleichzeitig Wi-Fi Direct und stören sich.
 - WLANs mit Client-Isolation (oft Gäste-WLANs) blockieren den Weg über WLAN.
 
 ## Technik
 
 - `World.java`: Spielregeln, 30 Schritte pro Sekunde, nur ganze Zahlen
-- `Session.java`: Ein Gerät führt das Spiel und schickt jedes Mal den ganzen Stand, die anderen ihre Eingaben. Die eigene Figur läuft ohne Wartezeit und wird abgeglichen. Fällt das führende Gerät aus, übernimmt nach etwa 1,5 Sekunden ein anderes.
+- `Session.java`: Ein Gerät führt das Spiel und schickt jedes Mal den ganzen Stand, die anderen ihre Eingaben. Die eigene Figur läuft ohne Wartezeit und wird abgeglichen. Ist ein Mitspieler nicht zu hören, wartet das Spiel bis zu 6 Sekunden. Fällt das führende Gerät aus, übernimmt ein anderes, aber nur, wenn es die Mehrheit erreicht; so gibt es nie zwei Spiele und zwei Sieger.
 - `Mesh.java`, `Net.java`, `Direct.java`, `NearbyLinks.java`: Verbindung, UDP-Port 47475
 - `GameView.java`: Zeichnen, Steuerung, Klänge
 - Jeder Push auf `main` prüft den Code, baut die APK und lässt zwei Emulatoren gegeneinander spielen (`ci/`). Nur wenn alles besteht, erscheint sie unter **Releases**.
