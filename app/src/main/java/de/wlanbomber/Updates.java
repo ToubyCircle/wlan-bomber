@@ -171,7 +171,9 @@ final class Updates {
         heard.values().removeIf(t -> now - t > 60_000);
         Set<Mesh.Link> reached = new HashSet<>();
         for (Mesh.Link l : to) reached.add(l);
-        for (Mesh.Link l : heard.keySet()) if (!reached.contains(l)) l.send(b);
+        Set<Mesh.Link> direct = new HashSet<>(heard.keySet());
+        direct.addAll(mesh.direct()); // Mitspieler, die nur einzeln erreichbar sind
+        for (Mesh.Link l : direct) if (!reached.contains(l)) l.send(b);
         for (Peer p : peers.values()) {
             p.links.values().removeIf(t -> now - t > ALIVE);
             if (!near(p) && p != source) peers.remove(p.id);

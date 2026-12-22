@@ -91,6 +91,23 @@ public class UpdatesTest {
         }
     }
 
+    /** Beide kennen sich schon als Mitspieler, Rundrufe kommen aber nie an. */
+    @Test public void playersLearnTheVersionWithoutBroadcasts() {
+        there.back = here;
+        here.back = there;
+        fresh.offer(new byte[5000]);
+        for (int i = 0; i < 10; i++) {
+            oldMesh.tick(i == 0 ? Collections.singletonList(there) : Collections.<Mesh.Link>emptyList());
+            newMesh.tick(Collections.<Mesh.Link>emptyList());
+            old.announce(Collections.<Mesh.Link>emptyList());
+            fresh.announce(Collections.<Mesh.Link>emptyList());
+            deliver();
+            now += 1000;
+        }
+        assertNotNull(old.newest());
+        assertNotNull(fresh.older());
+    }
+
     @Test public void appArrivesCompleteDespiteLoss() {
         byte[] apk = prepare(321_174);
         loss = 0.2;

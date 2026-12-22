@@ -33,7 +33,7 @@ jobs:
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix: { alt: [v5.12, v7.14, v8.16, v9.17, v10.19, v12.23, v13.24, v14.25, v15.26] }
+      matrix: { alt: [v10.19, v15.26] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

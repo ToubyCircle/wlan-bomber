@@ -38,6 +38,11 @@ def try_update(what, alt, wlan):
         calm()
         if 'neuere Version' in anna.text(): seen = int(time.time() - start) + 1
     check(seen, f'{what}: alte erkennt neue (nach {seen} s)')
+    for _ in range(20): # der Emulator haengt nach dem Start manchmal noch
+        calm()
+        if 'Dein Name' in ben.text(): break
+        time.sleep(3)
+    print('UI Ben:', ben.text(), flush=True)
     check('Update nötig' in ben.text() or 'Anna (' in ben.text(), what + ': steht beim neuen in der Liste')
     ben.photo('liste-neu'); anna.photo('liste-alt')
     hits = 0
