@@ -16,12 +16,12 @@ Labyrinth-Spiel mit Bomben für 2 bis 4 Spieler auf Android. Kein Server im Inte
 - mehr Bomben gleichzeitig (bis 6), mehr Reichweite (bis 8 Felder), mehr Tempo (5 Stufen)
 - **Schild:** hält einen Treffer ab
 - **Fernzünder:** Die nächsten 3 Bomben gehen erst auf Tastendruck hoch
-- **Geist:** 6 Sekunden durch Wände, Kisten und Bomben laufen
+- **Wandläufer:** 6 Sekunden durch Wände, Kisten und Bomben laufen
 - **Platztausch:** tauscht sofort den Platz mit einem Gegner
 - **Kick:** Bomben wegrollen, indem man dagegenläuft
 - **Verwirrung:** vertauscht 5 Sekunden lang die Steuerung aller anderen
 
-Wer als Letzter übrig ist, gewinnt die Runde. Nach 2 Minuten wachsen die Wände von außen zu. Danach startet von selbst die nächste Runde, die Siege werden gezählt. Wer später dazukommt, schaut zu und spielt ab der nächsten Runde mit.
+Wer als Letzter übrig ist, gewinnt die Runde. Ausgeschiedene spuken bis zum Rundenende als Geist weiter: Sie laufen durch Wände und kicken Bomben, können aber nichts legen, einsammeln oder gewinnen. Nach 2 Minuten wachsen die Wände von außen zu. Danach startet von selbst die nächste Runde, die Siege werden gezählt. Wer später dazukommt, schaut zu und spielt ab der nächsten Runde mit.
 
 ## Verbindung
 

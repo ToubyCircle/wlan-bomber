@@ -233,7 +233,10 @@ final class Session {
         for (int s = 0; s < World.SLOTS; s++) {
             World.Player p = world.players[s];
             if (p == null) continue;
-            if (gone(p.id)) p.alive = false;
+            if (gone(p.id) && !p.left) {
+                world.die(p);
+                p.left = true;
+            }
             if (p.id == mesh.id) {
                 world.apply(s, input);
                 p.ack = queued[s] = ++seq;
@@ -273,7 +276,7 @@ final class Session {
             end("Verbindung verloren. Die Runde zählt nicht.");
             return true;
         }
-        for (World.Player p : world.players) if (p != null && silent(p.id)) p.alive = false;
+        for (World.Player p : world.players) if (p != null && p.alive && silent(p.id)) world.die(p);
         world.waiting = -1;
         waitingSince = Long.MAX_VALUE;
         return false;
@@ -331,7 +334,7 @@ final class Session {
             end("Verbindung verloren. Die Runde zählt nicht.");
             return;
         }
-        if (slot < 0 || world.phase != World.PLAY || !world.players[slot].alive) pending.clear();
+        if (slot < 0 || world.phase != World.PLAY || world.players[slot].left) pending.clear();
         // Ohne Verbindung stehen bleiben: Alles, was man jetzt liefe, muesste nachher zurueckgenommen werden
         else if (!stalled && world.waiting < 0 && pending.size() < MAX_PENDING) pending.add(new int[] {++seq, input});
         // Auch ohne Eingaben senden, damit das fuehrende Geraet weiss, dass dieses noch da ist
@@ -351,7 +354,7 @@ final class Session {
         World w = World.decode(world.encode());
         int slot = w.slotOf(mesh.id);
         // Eigene Figur um die noch unbestaetigten Eingaben vorausrechnen
-        if (slot >= 0 && host != mesh.id && w.phase == World.PLAY && w.players[slot].alive)
+        if (slot >= 0 && host != mesh.id && w.phase == World.PLAY && !w.players[slot].left)
             for (int[] i : pending) w.walk(w.players[slot], i[1]);
         for (int s = 0; s < names.length; s++) {
             World.Player p = w.players[s];

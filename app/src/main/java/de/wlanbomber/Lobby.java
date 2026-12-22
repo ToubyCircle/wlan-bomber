@@ -55,7 +55,7 @@ final class Lobby {
         one.addView(title);
         TextView help = label(a, 15, DIM);
         help.setText("Spreng dir einen Weg frei und bleib als Letzter übrig.\n\nLinks ziehen: laufen\nRechts tippen: Bombe legen\n\n"
-                + "In Kisten stecken Verbesserungen: mehr Bomben, Reichweite und Tempo, Schild, Fernzünder, Geist, Platztausch, Kick und Verwirrung.");
+                + "In Kisten stecken Verbesserungen: mehr Bomben, Reichweite und Tempo, Schild, Fernzünder, Wandläufer, Platztausch, Kick und Verwirrung.\n\nWer ausscheidet, spukt als Geist weiter und kann Bomben kicken.");
         help.setPadding(0, px(8), px(24), 0);
         one.addView(help);
         TextView diagnosis = label(a, 14, DIM);

@@ -393,7 +393,12 @@ final class GameView extends View {
             shownId[s] = p.id;
             shownX[s] += jump ? dx : dx * follow;
             shownY[s] += jump ? dy : dy * follow;
-            if (!p.alive) continue;
+            if (p.left) continue;
+            if (p.spirit()) {
+                spirit(c, s, left + shownX[s] / World.UNIT * tile, top + shownY[s] / World.UNIT * tile
+                        + (float) Math.sin(now / 260.0 + s) * tile * 0.06f, tile * 0.4f, p.dir, s == v.slot ? 215 : 120);
+                continue;
+            }
             if (p.invulnerable > 0 && now / 90 % 2 == 0) continue; // blinkt nach einem Treffer
             float x = left + shownX[s] / World.UNIT * tile, y = top + shownY[s] / World.UNIT * tile;
             boolean walking = Math.abs(dx) + Math.abs(dy) > 6;
@@ -465,6 +470,30 @@ final class GameView extends View {
         }
     }
 
+    /** Ausgeschiedene schweben als Gespenst in ihrer Farbe weiter. */
+    private void spirit(Canvas c, int slot, float x, float y, float r, int dir, int alpha) {
+        int layer = c.saveLayerAlpha(x - r * 1.5f, y - r * 1.5f, x + r * 1.5f, y + r * 1.5f, alpha);
+        for (int i = 0; i < 2; i++) { // heller Rand, darin die Farbe des Spielers
+            float s = r * (i == 0 ? 1 : 0.82f);
+            path.rewind();
+            path.moveTo(x - s * 0.8f, y + s);
+            path.lineTo(x - s * 0.8f, y - s * 0.1f);
+            path.cubicTo(x - s * 0.8f, y - s * 1.25f, x + s * 0.8f, y - s * 1.25f, x + s * 0.8f, y - s * 0.1f);
+            path.lineTo(x + s * 0.8f, y + s);
+            path.lineTo(x + s * 0.4f, y + s * 0.65f);
+            path.lineTo(x, y + s);
+            path.lineTo(x - s * 0.4f, y + s * 0.65f);
+            path.close();
+            paint.setColor(i == 0 ? 0xFFFFFFFF : COLORS[slot]);
+            c.drawPath(path, paint);
+        }
+        float look = dir == World.RIGHT ? 0.18f : dir == World.LEFT ? -0.18f : 0, up = dir == World.UP ? 0.15f : 0;
+        paint.setColor(0xFF14181C);
+        for (int e = -1; e <= 1; e += 2)
+            c.drawOval(x + r * (e * 0.27f + look - 0.12f), y - r * (0.4f + up), x + r * (e * 0.27f + look + 0.12f), y - r * (0.02f + up), paint);
+        c.restoreToCount(layer);
+    }
+
     // ---- Raender: Stand und Bedienung ----
 
     private void write(Canvas c, String s, float x, float y, float size, int color, Paint.Align align) {
@@ -501,8 +530,9 @@ final class GameView extends View {
         float right = left + tile * World.W, middle = (right + getWidth() - insetRight) / 2;
         if (v.slot < 0) return;
         World.Player me = w.players[v.slot];
+        boolean alive = me.alive;
         int[] kinds = {World.BOMBS, World.RANGE, World.SPEED, World.SHIELD}, values = {me.bombs, me.range, me.speed, me.shield ? 1 : 0};
-        for (int i = 0; i < 4; i++) stock(c, i, middle, kinds[i], String.valueOf(values[i]));
+        for (int i = 0; i < 4 && alive; i++) stock(c, i, middle, kinds[i], String.valueOf(values[i]));
         int place = 4;
         if (me.kick) stock(c, place++, middle, World.KICK, "");
         if (me.remotes > 0) stock(c, place++, middle, World.REMOTE, String.valueOf(me.remotes));
@@ -516,12 +546,13 @@ final class GameView extends View {
         paint.setColor(0x66FFFFFF);
         float dx = stick < 0 ? 0 : fingerX - originX, dy = stick < 0 ? 0 : fingerY - originY;
         c.drawCircle(ox + dx, oy + dy, 19 * dp, paint);
+        canDetonate = false;
+        if (!alive) return; // Gespenster legen keine Bomben
         boolean down = now - pressed < 130;
         paint.setColor(down ? 0xFFFFC46B : 0xFFF2A33A);
         c.drawCircle(middle, homeY, (down ? 37 : 41) * dp, paint);
         drawBomb(c, middle - 2 * dp, homeY + 3 * dp, 19 * dp, false);
         // Zuendtaste, solange eigene Bomben mit Fernzuender liegen
-        canDetonate = false;
         for (World.Bomb b : w.bombs) canDetonate |= b.remote && b.owner == v.slot;
         if (!canDetonate) return;
         detonateX = middle;
@@ -550,7 +581,7 @@ final class GameView extends View {
             big = result(v);
             small = "Gleich geht es weiter";
         } else if (v.slot < 0) small = "Du schaust zu. In der nächsten Runde bist du dabei, wenn ein Platz frei ist.";
-        else if (!w.players[v.slot].alive) small = "Erwischt! Warte auf die nächste Runde.";
+        else if (w.players[v.slot].left) small = "In der nächsten Runde bist du wieder dabei.";
         else if (SystemClock.uptimeMillis() < tipUntil) small = tip;
         if (small == null) return;
         float x = getWidth() / 2f, bigSize = 34 * dp, smallSize = 14 * dp;
@@ -581,7 +612,7 @@ final class GameView extends View {
         Session.View old = before;
         before = v;
         String d = "Runde " + w.round + ", " + (w.phase == World.COUNTDOWN ? "gleich geht es los" : w.phase == World.END ? result(v)
-                : w.alive() + " übrig") + (v.slot < 0 ? ", du schaust zu" : w.players[v.slot].alive ? ", du lebst" : ", du bist raus");
+                : w.alive() + " übrig") + (v.slot < 0 ? ", du schaust zu" : w.players[v.slot].alive ? ", du lebst" : ", du spukst");
         if (!d.equals(described)) setContentDescription(described = d);
         if (old == null || old.world.game != w.game || old.world.round != w.round) return;
         World o = old.world;
@@ -600,11 +631,14 @@ final class GameView extends View {
         if (v.slot < 0 || old.slot != v.slot) return;
         World.Player p = w.players[v.slot], q = o.players[v.slot];
         String got = p.remotes > q.remotes ? "Fernzünder: Die nächsten 3 Bomben zündest du selbst"
-                : p.ghost > q.ghost ? "Geist: 6 Sekunden durch Wände und Kisten laufen"
+                : p.ghost > q.ghost ? "Wandläufer: 6 Sekunden durch Wände und Kisten laufen"
                 : p.kick && !q.kick ? "Kick: Lauf gegen eine Bombe, dann rollt sie weg"
                 : p.confused > q.confused ? "Verwirrt! Deine Steuerung ist vertauscht"
-                : Math.abs(p.x - q.x) + Math.abs(p.y - q.y) > 2 * World.UNIT && q.ghost == 0 ? "Platztausch!" : null;
-        if (got != null) {
+                : Math.abs(p.x - q.x) + Math.abs(p.y - q.y) > 2 * World.UNIT && q.ghost == 0 && p.alive ? "Platztausch!" : null;
+        if (q.alive && p.spirit() && w.phase == World.PLAY) {
+            tip = "Erwischt! Als Geist läufst du durch Wände und kickst Bomben.";
+            tipUntil = SystemClock.uptimeMillis() + 4000;
+        } else if (got != null) {
             tip = got;
             tipUntil = SystemClock.uptimeMillis() + 2500;
             sounds.play(p.confused > q.confused ? Sounds.CONFUSED : Sounds.PICKUP);
@@ -616,7 +650,7 @@ final class GameView extends View {
                 sounds.play(Sounds.CONFUSED);
                 break;
             }
-        if (q.alive && !p.alive || q.shield && !p.shield) {
+        if (q.alive && !p.alive || q.shield && !p.shield) { // getroffen
             sounds.play(Sounds.HIT);
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         }

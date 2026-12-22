@@ -314,6 +314,23 @@ public class SessionTest {
         assertNull(phones.get(1).world());
     }
 
+    @Test public void spiritMovesSmoothlyOnAllPhones() {
+        delay = 40;
+        jitter = 30;
+        build(3);
+        phones.get(0).session.start();
+        run(6);
+        phones.get(2).session.dropBomb(); // bleibt auf der eigenen Bombe stehen
+        run(3.5);
+        Phone p = phones.get(2);
+        assertTrue(p.me().spirit());
+        assertEquals(World.PLAY, p.world().phase);
+        shift(p, 5, 75, "Geist");
+        p.session.steer(0, 0);
+        run(1);
+        assertEquals(p.me().x + "," + p.me().y, phones.get(1).world().players[2].x + "," + phones.get(1).world().players[2].y);
+    }
+
     @Test public void quickTapCounts() {
         build(2);
         phones.get(0).session.start();

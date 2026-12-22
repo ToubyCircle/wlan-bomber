@@ -241,4 +241,35 @@ public class WorldTest {
         w.apply(0, World.RIGHT);
         assertTrue(w.players[0].x > x);
     }
+
+    @Test public void spiritWalksThroughWallsAndKicksButDoesNothingElse() {
+        World w = world(3);
+        World.Player p = w.players[0];
+        w.die(p);
+        for (int i = 0; i < 100; i++) w.apply(0, World.RIGHT);
+        assertEquals("nur der Rand haelt auf", 13 * 256 + 128, p.x);
+        for (int i = 0; i < 100; i++) w.apply(0, World.LEFT);
+        clear(w);
+        w.cells[World.at(2, 1)] = World.SHIELD;
+        w.bombs.add(new World.Bomb(World.at(4, 1), World.FUSE, 1, 2));
+        for (int i = 0; i < 26; i++) {
+            w.apply(0, World.RIGHT | World.DROP);
+            w.advance(random);
+        }
+        assertEquals(World.SHIELD, w.cells[World.at(2, 1)]);
+        assertEquals("keine eigene Bombe", 1, w.bombs.size());
+        assertTrue("gekickt", w.bombs.get(0).cell > World.at(4, 1));
+        w.fire[p.cell()] = 5;
+        for (int i = 0; i < 40; i++) w.advance(random);
+        assertEquals("beendet die Runde nicht", World.PLAY, w.phase);
+        assertEquals(2, w.alive());
+        assertFalse(p.alive);
+        w.players[1].left = true;
+        w.die(w.players[1]);
+        int x = w.players[1].x;
+        w.apply(1, World.LEFT);
+        assertEquals(x, w.players[1].x);
+        w.newRound(random);
+        assertTrue(w.players[0].alive);
+    }
 }

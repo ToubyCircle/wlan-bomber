@@ -31,6 +31,10 @@ final class World {
         int id, x, y, dir = DOWN, bombs = 1, range = 2, speed, invulnerable, wins, ack;
         int remotes, ghost, confused; // Bomben mit Fernzuender; Schritte, die die Wirkung noch anhaelt
         boolean alive = true, shield, kick;
+        boolean left; // hat das Spiel verlassen und spukt deshalb auch nicht weiter
+        /** Ausgeschiedene spuken weiter: durch Waende laufen und Bomben kicken, sonst nichts. */
+        boolean spirit() { return !alive && !left; }
+        boolean passes() { return ghost > 0 || !alive; }
         int cell() { return (y >> 8) * W + (x >> 8); }
         int step() { return 34 + speed * 6; } // 4 bis 7,5 Felder pro Sekunde
     }
@@ -124,8 +128,8 @@ final class World {
     }
 
     /** Als Geist geht es durch alles ausser dem Rand. */
-    private boolean open(Player p, int c) { return p.ghost > 0 ? !border(c) : free(c); }
-    private boolean blocked(Player p, int c) { return p.ghost > 0 ? border(c) : solid(c); }
+    private boolean open(Player p, int c) { return p.passes() ? !border(c) : free(c); }
+    private boolean blocked(Player p, int c) { return p.passes() ? border(c) : solid(c); }
 
     /** Ein Schritt nach einer Eingabe, ohne Folgen fuer andere. So rechnet jedes Geraet die eigene Figur voraus. */
     void walk(Player p, int input) {
@@ -185,7 +189,14 @@ final class World {
     /** Eine Eingabe entspricht genau einem Schritt der Figur. */
     void apply(int slot, int input) {
         Player p = players[slot];
-        if (phase != PLAY || p == null || !p.alive) return;
+        if (phase != PLAY || p == null || p.left) return;
+        if (!p.alive) {
+            int before = p.cell();
+            walk(p, input);
+            Bomb b = p.cell() == before ? null : bombAt(p.cell());
+            if (b != null) push(b, p.dir);
+            return;
+        }
         int x = p.x, y = p.y;
         boolean ghost = p.ghost > 0;
         walk(p, input);
@@ -247,7 +258,7 @@ final class World {
             }
         }
         if (best < 0) {
-            p.alive = false;
+            die(p);
             return;
         }
         p.x = best % W * UNIT + UNIT / 2;
@@ -256,9 +267,18 @@ final class World {
 
     private void kick(Player p) {
         Bomb b = bombAt(p.cell() + DX[p.dir] + DY[p.dir] * W);
-        if (b == null || b.dir != NONE || !rolls(b, p.dir)) return;
-        b.dir = p.dir;
+        if (b != null) push(b, p.dir);
+    }
+
+    private void push(Bomb b, int dir) {
+        if (b.dir != NONE || !rolls(b, dir)) return;
+        b.dir = dir;
         b.slide = 0;
+    }
+
+    void die(Player p) {
+        p.alive = p.shield = p.kick = false;
+        p.speed = p.ghost = p.confused = p.remotes = p.invulnerable = 0;
     }
 
     private boolean rolls(Bomb b, int dir) {
@@ -315,7 +335,7 @@ final class World {
                 if (p.shield) {
                     p.shield = false;
                     p.invulnerable = PROTECTED;
-                } else p.alive = false;
+                } else die(p);
             }
         }
         if (timer == 0 && tick % 6 == 0 && closed < SPIRAL.length) close(SPIRAL[closed++]);
@@ -342,7 +362,7 @@ final class World {
         cells[c] = WALL;
         fire[c] = 0;
         bombs.removeIf(b -> b.cell == c);
-        for (Player p : players) if (p != null && p.cell() == c) p.alive = false;
+        for (Player p : players) if (p != null && p.alive && p.cell() == c) die(p);
     }
 
     private void explode(Bomb b) {
@@ -370,7 +390,7 @@ final class World {
         b.putInt(game).putInt(epoch).putInt(tick).putShort((short) round).put((byte) phase).putShort((short) timer)
                 .put((byte) closed).put((byte) winner).put((byte) ending).put((byte) waiting);
         for (Player p : players) {
-            b.put((byte) (p == null ? 0 : 1 | (p.alive ? 2 : 0) | (p.shield ? 4 : 0) | (p.kick ? 8 : 0)));
+            b.put((byte) (p == null ? 0 : 1 | (p.alive ? 2 : 0) | (p.shield ? 4 : 0) | (p.kick ? 8 : 0) | (p.left ? 16 : 0)));
             if (p != null) b.putInt(p.id).putShort((short) p.x).putShort((short) p.y).put((byte) p.dir).put((byte) p.bombs)
                     .put((byte) p.range).put((byte) p.speed).put((byte) p.invulnerable).putShort((short) p.wins).putInt(p.ack)
                     .put((byte) p.remotes).put((byte) p.ghost).put((byte) p.confused);
@@ -408,6 +428,7 @@ final class World {
                 p.alive = (flags & 2) != 0;
                 p.shield = (flags & 4) != 0;
                 p.kick = (flags & 8) != 0;
+                p.left = (flags & 16) != 0;
                 p.id = b.getInt();
                 p.x = b.getShort();
                 p.y = b.getShort();
