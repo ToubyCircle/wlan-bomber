@@ -29,7 +29,7 @@ final class Lobby {
     private final TextView hint, players;
     private final Button start, allow, load;
     private final TextView versions, help;
-    private final Button[] games = new Button[2];
+    private final Button[] games = new Button[3];
     private final EditText name;
     private Net shown;
 
@@ -112,10 +112,12 @@ final class Lobby {
         two.addView(players, margins(8));
         LinearLayout choice = new LinearLayout(a);
         for (int i = 0; i < games.length; i++) {
-            int kind = i == 0 ? Game.BOMBER : Game.RACE;
+            int kind = i;
             games[i] = button(a, 0xFF2B3640, TEXT);
-            games[i].setTextSize(15);
-            games[i].setText(i == 0 ? "Bomben" : "Kart-Rennen");
+            games[i].setTextSize(14);
+            games[i].setSingleLine(true);
+            games[i].setPadding(px(4), 0, px(4), 0);
+            games[i].setText(i == Game.BOMBER ? "Bomben" : i == Game.RACE ? "Kart-Rennen" : "Bogenkampf");
             games[i].setOnClickListener(v -> {
                 finishTyping();
                 Net.setKind(a, kind);
@@ -149,9 +151,9 @@ final class Lobby {
 
     /** Hebt das gewaehlte Spiel hervor und erklaert es. */
     private void showGame() {
-        boolean race = Net.kind(activity) == Game.RACE;
+        int kind = Net.kind(activity);
         for (int i = 0; i < games.length; i++) {
-            boolean on = (i == 1) == race;
+            boolean on = i == kind;
             GradientDrawable shape = new GradientDrawable();
             shape.setColor(on ? 0xFF4A3A20 : 0xFF2B3640);
             shape.setCornerRadius(12 * dp);
@@ -160,7 +162,9 @@ final class Lobby {
             games[i].setTextColor(on ? ACCENT : TEXT);
             games[i].setSelected(on);
         }
-        help.setText(race ? "Drei Runden, sechs Karts. Freie Plätze fährt der Computer, es geht also auch allein.\n"
+        help.setText(kind == Game.ARENA ? "Rechts ziehen spannt den Bogen, loslassen schießt. Pfeile in der Wand sind Stufen.\n"
+                + "Fässer, Seile, Fackeln und Mauern lassen sich benutzen. Wer stirbt, kehrt als Geist mit 3 Lichtern zurück."
+                : kind == Game.RACE ? "Drei Runden, sechs Karts. Freie Plätze fährt der Computer, es geht also auch allein.\n"
                 + "Links lenken und bremsen, Gas gibt das Kart selbst. Drift halten für Schub nach der Kurve."
                 : "Spreng dir einen Weg frei und bleib als Letzter übrig. Links laufen, rechts Bombe legen.\n"
                 + "In Kisten stecken Verbesserungen. Wer ausscheidet, spukt als Geist weiter. Allein spielst du gegen den Computer.");
@@ -264,10 +268,9 @@ final class Lobby {
         // Wer das Spiel verlassen hat, ist wieder bereit, sobald es vorbei ist
         if (!session.isJoined() && !running) session.setJoined(true);
         int ready = session.ready();
-        boolean in = session.isJoined(), race = Net.kind(activity) == Game.RACE,
-                can = !in || !running;
+        boolean in = session.isJoined(), can = !in || !running;
         set(start, !in ? "Wieder mitspielen" : running ? "Spiel läuft, verbinde …"
-                : (race ? "Rennen " : "Spiel ") + (ready >= 2 ? "starten" : "gegen Computer starten"));
+                : (Net.kind(activity) == Game.RACE ? "Rennen " : Net.kind(activity) == Game.ARENA ? "Kampf " : "Spiel ") + (ready >= 2 ? "starten" : "gegen Computer starten"));
         start.setEnabled(can);
         start.setAlpha(can ? 1 : 0.5f);
         String h = net.hint();

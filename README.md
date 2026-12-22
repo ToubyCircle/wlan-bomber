@@ -1,13 +1,13 @@
 # WLAN-Bomber
 
-Zwei Spiele für bis zu 6 Spieler auf Android: ein Labyrinth mit Bomben und ein Kart-Rennen. Kein Server im Internet, kein Konto.
+Drei Spiele für bis zu 6 Spieler auf Android: ein Labyrinth mit Bomben, ein Kart-Rennen und ein Bogenkampf. Kein Server im Internet, kein Konto.
 
 ## Spielen
 
 1. `wlan-bomber.apk` aus **Releases** auf allen Geräten installieren und öffnen.
 2. Berechtigungen erlauben. Bluetooth, WLAN und Standort einschalten.
 3. Wer mag, trägt im Menü seinen Namen ein. Er bleibt gespeichert.
-4. Die Geräte finden sich von selbst. Im Menü „Bomben“ oder „Kart-Rennen“ wählen und starten. Es gilt die Wahl dessen, der startet.
+4. Die Geräte finden sich von selbst. Im Menü „Bomben“, „Kart-Rennen“ oder „Bogenkampf“ wählen und starten. Es gilt die Wahl dessen, der startet.
 
 ## Bomben
 
@@ -42,6 +42,20 @@ Drei Runden mit sechs Karts auf drei Strecken im Wechsel (Wiesenrunde, Dünensch
 - **Maulwurf:** 3 Sekunden unter der Erde, unverwundbar und auch im Gras schnell. Beim Auftauchen wirft er um, wer darüber steht.
 - **Platztausch:** tauscht Platz und Tempo mit dem Nächsten vor dir.
 
+## Bogenkampf
+
+Kampf von der Seite auf einer Karte, die rechts nahtlos wieder links beginnt (96 Felder, rund drei bis vier Bildschirme; einmal herumlaufen dauert knapp 15 Sekunden). Sechs von acht Bauteilen werden jede Runde neu zusammengewürfelt. Wer allein ist, kämpft gegen zwei Computergegner.
+
+**Steuerung:** links laufen, springen (hoch) und ducken (runter). Rechts irgendwo ziehen spannt den Bogen wie eine Schleuder, die erwartete Flugbahn ist zu sehen, loslassen schießt. „Schlag“ betäubt für 2,5 Sekunden, bricht Mauern und wirft heranfliegende Pfeile zurück. Ducken und springen lässt durch Holzstege fallen.
+
+- Drei Herzen; ein Treffer kostet eines, ein Kopftreffer zwei.
+- Pfeile, die in einer Wand stecken, sind Stufen. Geduckt zieht man sie wieder heraus, vom Boden sammelt man sie im Vorbeilaufen auf.
+- Fässer explodieren und reißen Löcher, Gewichte fallen, wenn man ihr Seil durchschießt, Zielscheiben spenden Pfeile, Sprungpilze schleudern hoch.
+- Ein Pfeil durch eine Fackel brennt und steckt Holzstege an.
+- Ausgeschiedene fliegen als Geist durch Wände, stoßen andere mit einer Böe weg und kehren zurück, wenn sie drei Lichter eingesammelt haben. Lebende können die Lichter auslöschen.
+- Nach 2 Minuten steigt die Flut.
+- Pfeile am Bildrand zeigen in der Farbe des Mitspielers, wo er ist.
+
 ## Verbindung
 
 Reißt die Verbindung ab oder wechselt jemand kurz die App, pausiert das Spiel, bis alle wieder da sind. Ab drei Spielern geht es auf Wunsch mit „Ohne … weiter“ ohne den Fehlenden weiter.
@@ -60,6 +74,7 @@ Reißt die Verbindung ab oder wechselt jemand kurz die App, pausiert das Spiel, 
 - `Race.java`, `Track.java`, `RaceView.java`, `Scenery.java`: Kart-Rennen; der Boden wird Zeile für Zeile perspektivisch aus einer gemalten Karte berechnet
 - `Session.java`: Ein Gerät führt das Spiel und schickt jedes Mal den ganzen Stand, die anderen ihre Eingaben. Die eigene Figur läuft ohne Wartezeit und wird abgeglichen. Ist ein Mitspieler nicht zu hören, pausiert das Spiel, bis alle wieder da sind. Wer die App neu öffnet, bekommt seine Figur anhand des Namens zurück. Fällt das führende Gerät aus, übernimmt ein anderes, aber nur, wenn es die Mehrheit erreicht; so gibt es nie zwei Spiele und zwei Sieger.
 - `Mesh.java`, `Net.java`, `Direct.java`, `NearbyLinks.java`: Verbindung, UDP-Port 47475
+- `Arena.java`, `Ground.java`, `Archer.java`, `ArenaView.java`: Bogenkampf (Regeln, Gelände, Computergegner, Ansicht)
 - `Updates.java`, `Installer.java`: Versionsvergleich und Weitergabe der App. Dieses Format darf sich nie ändern.
 - Jeder Push auf `main` prüft den Code, baut die APK und lässt zwei Emulatoren gegeneinander spielen (`ci/`). Nur wenn alles besteht, erscheint sie unter **Releases**.
 - `app/debug.keystore` ist ein reiner Test-Schlüssel.

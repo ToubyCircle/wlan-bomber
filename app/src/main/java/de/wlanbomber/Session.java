@@ -437,11 +437,12 @@ final class Session {
         ByteBuffer b = ByteBuffer.wrap(payload);
         int slot = world.slotOf(origin);
         if (b.getInt() != world.game || slot < 0) return;
-        for (int i = b.getInt() - b.remaining() + 1; b.hasRemaining(); i++) {
-            int input = b.get();
+        int newest = b.getInt();
+        for (int i = newest - b.remaining() / 4 + 1; b.remaining() >= 4; i++) {
+            int input = b.getInt();
             if (i <= queued[slot]) continue;
             queued[slot] = i;
-            queues[slot].add(new int[] {i, input & 0xFF});
+            queues[slot].add(new int[] {i, input});
         }
     }
 
@@ -497,8 +498,8 @@ final class Session {
         // Ohne Verbindung stehen bleiben: Alles, was man jetzt liefe, muesste nachher zurueckgenommen werden
         else if (!stalled && world.waiting < 0 && world.hold == 0 && pending.size() < MAX_PENDING) pending.add(new int[] {++seq, input});
         // Auch ohne Eingaben senden, damit das fuehrende Geraet weiss, dass dieses noch da ist
-        ByteBuffer b = ByteBuffer.allocate(8 + pending.size()).putInt(world.game).putInt(seq);
-        for (int[] i : pending) b.put((byte) i[1]);
+        ByteBuffer b = ByteBuffer.allocate(8 + 4 * pending.size()).putInt(world.game).putInt(seq);
+        for (int[] i : pending) b.putInt(i[1]);
         mesh.broadcast(Packet.INPUT, b.array());
     }
 

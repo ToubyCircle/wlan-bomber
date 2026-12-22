@@ -165,6 +165,26 @@ if meet('', 90):
     check('Rennen 1' in anna.text() and 'warte auf' not in anna.text(), 'Kart: Anna faehrt weiter')
 else: check(False, 'Kart: wieder gefunden')
 
+# Bogenkampf: Anna verlaesst das Rennen, Ben startet den Kampf und schiesst
+anna.tap('Menü'); anna.tap('ZUM MENÜ')
+if meet('', 90):
+    ben.tap('Bogenkampf')
+    ben.photo('auswahl3')
+    ben.tap('Kampf starten')
+    check(anna.shows('Kampf 1', 20) and ben.shows('Kampf 1', 20), 'Bogen: beide im Kampf')
+    check(ben.shows('2 übrig', 20), 'Bogen: Kampf laeuft')
+    w, h = size(ben)
+    walk(ben, 1, 0, 700)
+    aim = subprocess.Popen(['adb', '-s', ben.serial, 'shell', 'input', 'swipe', str(int(w * .72)), str(int(h * .4)), str(int(w * .58)), str(int(h * .6)), '3500'])
+    time.sleep(3)
+    ben.photo('bogen-zielen')
+    aim.wait()
+    time.sleep(1)
+    ben.photo('bogen-schuss'); anna.photo('bogen-anna')
+    ben.tap('Menü'); ben.tap('ZUM MENÜ')
+    check(ben.shows('WLAN-Bomber', 10), 'Bogen: zurueck ins Menue')
+else: check(False, 'Bogen: wieder gefunden')
+
 # Ben bekommt eine neuere Version, Anna holt sie sich ohne WLAN von ihm
 def code(phone): return int(re.search(r'versionCode=(\d+)', phone.shell('dumpsys', 'package', APP))[1])
 before = code(anna)

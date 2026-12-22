@@ -552,6 +552,62 @@ public class SessionTest {
         assertTrue(race(1).karts[0].left);
     }
 
+    private Arena arena(int nr) { return (Arena) phones.get(nr).session.view.world; }
+
+    @Test public void duelIsSmoothAndShotsArrive() {
+        delay = 40;
+        jitter = 30;
+        loss = 0.1;
+        build(3);
+        phones.get(2).session.start(Game.ARENA);
+        run(5);
+        for (Phone q : phones) {
+            assertEquals(arena(0).game, arena(q.nr).game);
+            assertEquals(3, arena(q.nr).alive());
+        }
+        Phone p = phones.get(2);
+        for (int i = 0; i < 300; i++) {
+            if (i % 20 == 0) p.session.hold((random.nextBoolean() ? Arena.LEFT : Arena.RIGHT) | (random.nextInt(3) == 0 ? Arena.JUMP : 0));
+            Arena.Fighter f = arena(2).fighters[2];
+            float x = f.x, y = f.y;
+            run(0.0333);
+            f = arena(2).fighters[2];
+            assertTrue("Schritt " + i, Math.abs(Ground.delta(x, f.x)) + Math.abs(y - f.y) < 2.4f);
+        }
+        p.session.hold(0);
+        run(1);
+        Arena.Fighter here = arena(2).fighters[2], there = arena(0).fighters[2];
+        assertEquals(there.x, here.x, 0.01f);
+        assertEquals(there.y, here.y, 0.01f);
+        int had = here.arrows;
+        p.session.press(Arena.SHOOT | 200 << 8 | 60 << 16);
+        run(0.6);
+        assertEquals("Schuss kommt trotz Verlusten an", had - 1, arena(0).fighters[2].arrows);
+    }
+
+    @Test public void duelAloneAndPauseWork() {
+        build(1);
+        phones.get(0).session.start(Game.ARENA);
+        run(5);
+        assertEquals(3, arena(0).alive());
+        assertTrue(arena(0).fighters[1].bot && arena(0).fighters[2].bot);
+        assertNull(phones.get(0).session.view.absent);
+        phones.get(0).session.setJoined(false);
+        run(1);
+        phones.add(new Phone(1));
+        phones.get(0).session.setJoined(true);
+        run(3);
+        phones.get(1).session.start(Game.ARENA);
+        run(5);
+        assertEquals(2, arena(0).alive());
+        phones.get(1).on = false;
+        run(4);
+        assertEquals("N1", phones.get(0).session.view.absent);
+        phones.get(1).on = true;
+        run(6);
+        assertNull(phones.get(0).session.view.absent);
+    }
+
     @Test public void quickTapCounts() {
         build(2);
         phones.get(0).session.start(Game.BOMBER);

@@ -24,6 +24,7 @@ public final class MainActivity extends Activity {
     private Lobby lobby;
     private GameView game;
     private RaceView race;
+    private ArenaView arena;
     private Button menu, goOn;
     private Sounds sounds;
     private Net net;
@@ -34,15 +35,18 @@ public final class MainActivity extends Activity {
             handler.postDelayed(this, 100);
             Session.View v = net.session.view;
             boolean playing = v != null;
-            View wanted = v == null ? lobby.view : v.world.kind() == Game.RACE ? race : game;
+            View wanted = v == null ? lobby.view : v.world.kind() == Game.RACE ? race : v.world.kind() == Game.ARENA ? arena : game;
             if (wanted.getVisibility() != View.VISIBLE) {
                 game.reset();
                 race.reset();
+                arena.reset();
+                arena.setControls(Net.pad(MainActivity.this), Net.size(MainActivity.this));
                 game.setControls(Net.pad(MainActivity.this), Net.size(MainActivity.this));
                 race.setControls(Net.pad(MainActivity.this), Net.size(MainActivity.this), Net.steering(MainActivity.this));
                 lobby.finishTyping();
                 game.setVisibility(wanted == game ? View.VISIBLE : View.GONE);
                 race.setVisibility(wanted == race ? View.VISIBLE : View.GONE);
+                arena.setVisibility(wanted == arena ? View.VISIBLE : View.GONE);
                 menu.setVisibility(playing ? View.VISIBLE : View.GONE);
                 lobby.view.setVisibility(playing ? View.GONE : View.VISIBLE);
                 if (playing) wanted.requestFocus();
@@ -87,6 +91,9 @@ public final class MainActivity extends Activity {
         race = new RaceView(this, net.session, sounds);
         race.setVisibility(View.GONE);
         root.addView(race);
+        arena = new ArenaView(this, net.session, sounds);
+        arena.setVisibility(View.GONE);
+        root.addView(arena);
         float dp = getResources().getDisplayMetrics().density;
         menu = lobby.menuButton();
         menu.setVisibility(View.GONE);
@@ -126,6 +133,7 @@ public final class MainActivity extends Activity {
         root.setOnApplyWindowInsetsListener(null);
         root.removeView(game);
         root.removeView(race);
+        root.removeView(arena);
         root.removeView(menu);
         root.removeView(goOn);
         sounds.release();

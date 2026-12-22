@@ -10,7 +10,7 @@ import java.util.Random;
  * und jedes Geraet kann es jederzeit uebernehmen.
  */
 abstract class Game {
-    static final int BOMBER = 0, RACE = 1;
+    static final int BOMBER = 0, RACE = 1, ARENA = 2;
     static final int RATE = 30, SLOTS = 6;
     static final int COUNTDOWN = 0, PLAY = 1, END = 2;
 
@@ -26,7 +26,7 @@ abstract class Game {
     /** Schritte, bis es nach einer Pause weitergeht. */
     int hold;
 
-    static Game create(int kind) { return kind == RACE ? new Race() : new World(); }
+    static Game create(int kind) { return kind == RACE ? new Race() : kind == ARENA ? new Arena() : new World(); }
 
     /** So viele muessen uebrig sein, damit es nach der Runde weitergeht. Anfangen kann man immer allein. */
     int needed() { return 1; }
@@ -76,7 +76,7 @@ abstract class Game {
         try {
             ByteBuffer b = ByteBuffer.wrap(data);
             int kind = b.get();
-            if (kind != BOMBER && kind != RACE) return null;
+            if (kind < BOMBER || kind > ARENA) return null;
             Game g = create(kind);
             g.game = b.getInt();
             g.epoch = b.getInt();
