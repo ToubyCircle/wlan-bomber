@@ -77,6 +77,37 @@ public class UpdatesTest {
         assertNull("nicht mehr da", old.newest());
     }
 
+    /** Verschluckt der Router Rundrufe, kommt nur alle 10 s etwas durch. Die Antwort muss trotzdem laufend ankommen. */
+    @Test public void answersDirectlyWhenBroadcastsAreSwallowed() {
+        there.back = here;
+        here.back = there;
+        fresh.offer(new byte[5000]);
+        for (int i = 0; i < 40; i++) {
+            old.announce(i % 10 == 0 ? Collections.singletonList(there) : Collections.<Mesh.Link>emptyList());
+            fresh.announce(Collections.<Mesh.Link>emptyList());
+            deliver();
+            now += 1000;
+            if (i > 0) assertNotNull("Sekunde " + i, old.newest()); // die erste Antwort braucht einen Takt
+        }
+    }
+
+    /** Beide kennen sich schon als Mitspieler, Rundrufe kommen aber nie an. */
+    @Test public void playersLearnTheVersionWithoutBroadcasts() {
+        there.back = here;
+        here.back = there;
+        fresh.offer(new byte[5000]);
+        for (int i = 0; i < 10; i++) {
+            oldMesh.tick(i == 0 ? Collections.singletonList(there) : Collections.<Mesh.Link>emptyList());
+            newMesh.tick(Collections.<Mesh.Link>emptyList());
+            old.announce(Collections.<Mesh.Link>emptyList());
+            fresh.announce(Collections.<Mesh.Link>emptyList());
+            deliver();
+            now += 1000;
+        }
+        assertNotNull(old.newest());
+        assertNotNull(fresh.older());
+    }
+
     @Test public void appArrivesCompleteDespiteLoss() {
         byte[] apk = prepare(321_174);
         loss = 0.2;
@@ -84,6 +115,24 @@ public class UpdatesTest {
         run(60);
         assertArrayEquals(apk, result);
         assertFalse(old.loading());
+    }
+
+    /** Der zuletzt gehoerte Weg fuehrt in einer Richtung ins Leere, der andere geht. */
+    @Test public void otherWayWhenTheBestIsDead() {
+        byte[] apk = prepare(200_000);
+        Mesh.Link dead = new Mesh.Link() {
+            @Override public void send(byte[] d) {}
+            @Override public boolean slow() { return false; }
+        };
+        Way lying = new Way(oldMesh);
+        lying.back = dead;
+        old.fetch(old.newest(), b -> result = b);
+        for (int i = 0; i < 20 && old.loading(); i++) {
+            fresh.announce(java.util.Arrays.asList(here, lying)); // der tote Weg meldet sich immer als letzter
+            deliver();
+            run(1);
+        }
+        assertArrayEquals(apk, result);
     }
 
     @Test public void damagedFileIsRejected() {
@@ -99,7 +148,7 @@ public class UpdatesTest {
         prepare(50_000);
         cut = true;
         old.fetch(old.newest(), b -> result = b);
-        run(60);
+        run(70);
         assertFalse(old.loading());
         assertTrue(old.problem().contains("abgebrochen"));
         cut = false;

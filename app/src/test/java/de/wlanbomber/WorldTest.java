@@ -293,6 +293,38 @@ public class WorldTest {
         return (World) Game.decode(w.encode());
     }
 
+    /** Mit Fernzuendern darf der Computer nicht neben seiner eigenen Bombe erstarren. */
+    @Test public void computerUsesRemoteBombs() {
+        int frozen = 0, blasts = 0;
+        for (int seed = 0; seed < 60; seed++) {
+            Random r = new Random(seed);
+            World w = new World();
+            w.join(0).id = 1;
+            w.join(1).id = 2;
+            w.newRound(r);
+            while (w.phase == Game.COUNTDOWN) w.advance(r);
+            int still = 0, longest = 0, remote = 0;
+            for (int t = 0; t < 1500 && w.phase == Game.PLAY; t++) {
+                World.Player p = w.players[1];
+                w.players[0].invulnerable = 9;
+                p.remotes = 3;
+                int x = p.x, y = p.y;
+                w.apply(1, Rival.think(w, 1, r));
+                w.advance(r);
+                int now = 0;
+                for (World.Bomb b : w.bombs) if (b.remote) now++;
+                if (now < remote) blasts++;
+                remote = now;
+                still = p.x == x && p.y == y ? still + 1 : 0;
+                longest = Math.max(longest, still);
+            }
+            if (longest > 240) frozen++;
+        }
+        System.out.println("Fernzuender: erstarrt " + frozen + "/60, gezuendet " + blasts);
+        assertTrue(frozen <= 1);
+        assertTrue(blasts > 300);
+    }
+
     @Test public void winnerWearsTheCrown() {
         World w = world(3);
         w.winner = 2;

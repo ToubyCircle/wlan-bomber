@@ -5,19 +5,20 @@ import java.util.Random;
 
 /** Der Computergegner im Bomben-Spiel. Er sieht nur, was auch ein Mitspieler sieht, und reagiert mit etwas Verzoegerung. */
 final class Rival {
-    private static final int SAFE = 100_000, CELLS = World.W * World.H;
+    /** Fernzuender: Die eigenen zuendet er selbst, bei fremden kann es jederzeit so weit sein, wegkommen will man trotzdem. */
+    private static final int MINE = 5000, THEIRS = 70, SAFE = 100_000, CELLS = World.W * World.H;
 
     private Rival() {}
 
     /** Schritte, bis es auf jedem Feld brennt; 0 = brennt schon, SAFE = keine Gefahr. extra ist eine gedachte Bombe. */
-    static int[] danger(World w, World.Bomb extra) {
+    static int[] danger(World w, int slot, World.Bomb extra) {
         int[] out = new int[CELLS];
         Arrays.fill(out, SAFE);
         int n = w.bombs.size() + (extra == null ? 0 : 1);
         World.Bomb[] bombs = w.bombs.toArray(new World.Bomb[n]);
         if (extra != null) bombs[n - 1] = extra;
         int[] fuse = new int[n];
-        for (int i = 0; i < n; i++) fuse[i] = bombs[i].remote ? 25 : bombs[i].fuse;
+        for (int i = 0; i < n; i++) fuse[i] = !bombs[i].remote ? bombs[i].fuse : bombs[i].owner == slot ? MINE : THEIRS;
         for (int round = 0; round < n; round++) // Kettenreaktionen: die fruehere Bombe zuendet die spaetere
             for (int i = 0; i < n; i++) spread(w, bombs, i, fuse, null);
         for (int i = 0; i < n; i++) spread(w, bombs, i, fuse, out);
@@ -73,7 +74,7 @@ final class Rival {
 
     /** Kommt man noch weg, wenn man auf diesem Feld eine Bombe legt? */
     private static boolean escapes(World w, World.Player p, int slot, int cell) {
-        int[] danger = danger(w, new World.Bomb(cell, World.FUSE, slot, p.range)), dist = new int[CELLS], from = new int[CELLS];
+        int[] danger = danger(w, slot, new World.Bomb(cell, World.FUSE, slot, p.range)), dist = new int[CELLS], from = new int[CELLS];
         explore(w, p, cell, danger, cell, dist, from);
         for (int c = 0; c < CELLS; c++) if (dist[c] > 0 && dist[c] < 7 && danger[c] == SAFE) return true;
         return false;
@@ -97,7 +98,7 @@ final class Rival {
     static int think(World w, int slot, Random random) {
         World.Player p = w.players[slot];
         int here = p.cell();
-        int[] danger = danger(w, null), dist = new int[CELLS], from = new int[CELLS];
+        int[] danger = danger(w, slot, null), dist = new int[CELLS], from = new int[CELLS];
         explore(w, p, here, danger, -1, dist, from);
 
         int goal = -1;

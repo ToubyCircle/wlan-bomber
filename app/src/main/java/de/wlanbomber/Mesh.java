@@ -179,6 +179,16 @@ final class Mesh {
         return out;
     }
 
+    /** Der beste Weg zu jedem direkten Nachbarn. */
+    List<Link> direct() {
+        List<Link> out = new ArrayList<>();
+        for (Node n : nodes.values()) {
+            Link l = link(n);
+            if (l != null) out.add(l);
+        }
+        return out;
+    }
+
     // ---- Senden ----
 
     /** Etwa einmal pro Sekunde: eigene Kennung ueber alle Wege verbreiten. */

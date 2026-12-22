@@ -122,6 +122,12 @@ final class Lobby {
         players = label(a, 17, TEXT);
         players.setLineSpacing(0, 1.25f);
         two.addView(players, margins(8));
+        // Gleich unter der Liste: Weiter unten laege der Knopf auf kleinen Bildschirmen ausserhalb
+        versions = label(a, 14, ACCENT);
+        two.addView(versions, margins(4));
+        load = button(a, 0xFF3FA34D, 0xFFFFFFFF);
+        load.setOnClickListener(v -> a.loadUpdate());
+        two.addView(load, margins(8));
         LinearLayout choice = new LinearLayout(a);
         for (int i = 0; i < games.length; i++) {
             int kind = i;
@@ -148,12 +154,6 @@ final class Lobby {
         two.addView(start, margins(8));
         hint = label(a, 14, DIM);
         two.addView(hint, margins(12));
-        versions = label(a, 14, ACCENT);
-        two.addView(versions, margins(12));
-        load = button(a, 0xFF2B3640, TEXT);
-        load.setTextSize(15);
-        load.setOnClickListener(v -> a.loadUpdate());
-        two.addView(load, margins(8));
         allow = button(a, 0xFF2B3640, TEXT);
         allow.setText("Berechtigungen erlauben");
         allow.setOnClickListener(v -> a.askPermissions());
@@ -276,6 +276,8 @@ final class Lobby {
             s.append("\n• ").append(n.name).append(" (").append(net.way(n)).append(n.game != 0 ? ", spielt" : n.joined() ? "" : ", pausiert").append(')');
             running |= n.game != 0;
         }
+        List<Updates.Peer> apart = net.updates.apart();
+        for (Updates.Peer p : apart) if (net.mesh.find(p.id) == null) s.append("\n• ").append(p.name).append(" (Version ").append(p.version).append(", Update nötig)");
         set(players, s.toString());
         // Wer das Spiel verlassen hat, ist wieder bereit, sobald es vorbei ist
         if (!session.isJoined() && !running) session.setJoined(true);
@@ -288,7 +290,7 @@ final class Lobby {
         String h = net.hint();
         set(hint, !session.notice.isEmpty() ? session.notice : h != null ? h : !permitted ? "Ohne Berechtigungen klappt es nur im selben WLAN."
                 : ready > World.SLOTS ? "Sechs können spielen, die anderen schauen zu."
-                : nodes.isEmpty() ? "Öffne die App auf den anderen Geräten. Sie finden sich von selbst, mit und ohne WLAN." : "");
+                : nodes.isEmpty() && apart.isEmpty() ? "Öffne die App auf den anderen Geräten. Sie finden sich von selbst, mit und ohne WLAN." : "");
         hint.setVisibility(hint.getText().length() == 0 ? View.GONE : View.VISIBLE);
         allow.setVisibility(permitted ? View.GONE : View.VISIBLE);
         showVersions(net.updates);
