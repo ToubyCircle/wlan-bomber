@@ -33,6 +33,7 @@ final class Lobby {
     private final Button[] games = new Button[Game.PARTY + 1];
     private final EditText name;
     private Net shown;
+    private boolean permitted;
 
     Lobby(MainActivity a) {
         activity = a;
@@ -163,14 +164,14 @@ final class Lobby {
         two.addView(choice, margins(8));
         LinearLayout many = new LinearLayout(a);
         many.setGravity(Gravity.CENTER_VERTICAL);
-        crowd = label(a, 15, TEXT);
+        crowd = label(a, 19, TEXT);
         crowd.setGravity(Gravity.CENTER);
         for (int step = -1; step <= 1; step += 2) {
             int by = step;
             Button b = button(a, 0xFF2B3640, TEXT);
             b.setText(step < 0 ? "−" : "+");
             b.setContentDescription(step < 0 ? "Weniger Spieler" : "Mehr Spieler");
-            b.setMinimumHeight(px(42));
+            b.setMinimumHeight(px(48));
             b.setMinWidth(0);
             b.setMinimumWidth(0);
             b.setPadding(0, 0, 0, 0);
@@ -178,17 +179,22 @@ final class Lobby {
                 finishTyping();
                 Net.setPlayers(a, Net.players(a) + by);
                 showCrowd();
+                if (shown != null) update(shown, permitted);
             });
-            if (step > 0) many.addView(crowd, new LinearLayout.LayoutParams(0, -2, 1));
-            many.addView(b, new LinearLayout.LayoutParams(px(56), px(42)));
+            if (step > 0) many.addView(crowd, new LinearLayout.LayoutParams(px(32), -2));
+            many.addView(b, new LinearLayout.LayoutParams(px(42), px(48)));
         }
-        two.addView(many, margins(8));
         start = button(a, ACCENT, 0xFF14181C);
         start.setOnClickListener(v -> {
             finishTyping();
             a.startPressed();
         });
-        two.addView(start, margins(8));
+        start.setTextSize(16);
+        start.setPadding(px(6), 0, px(6), 0);
+        LinearLayout.LayoutParams wideStart = new LinearLayout.LayoutParams(0, -2, 1);
+        wideStart.leftMargin = px(8);
+        many.addView(start, wideStart); // in einer Zeile, sonst laege der Start auf kleinen Bildschirmen unter dem Rand
+        two.addView(many, margins(8));
         hint = label(a, 14, DIM);
         two.addView(hint, margins(12));
         allow = button(a, 0xFF2B3640, TEXT);
@@ -198,10 +204,10 @@ final class Lobby {
         showGame();
     }
 
-    /** Eingestellte Spielerzahl; wer hier ist, spielt immer mit, der Rest sind Computer. */
+    /** Eingestellte Spielerzahl; wer hier ist, spielt immer mit, der Rest sind Computer (stehen ueber der Liste). */
     private void showCrowd() {
-        int want = Net.players(activity), here = shown == null ? 1 : Math.max(1, Math.min(Game.SLOTS, shown.session.ready())), bots = Math.max(0, want - here);
-        set(crowd, Math.max(want, here) + " Spieler" + (bots == 0 ? ", kein Computer" : ", davon " + bots + " Computer"));
+        set(crowd, String.valueOf(Net.players(activity)));
+        crowd.setContentDescription(Net.players(activity) + " Spieler");
     }
 
     /** Hebt das gewaehlte Spiel hervor und erklaert es. */
@@ -317,6 +323,7 @@ final class Lobby {
     }
 
     void update(Net net, boolean permitted) {
+        this.permitted = permitted;
         if (shown != net) {
             shown = net;
             if (!name.hasFocus()) name.setText(net.mesh.name);
@@ -327,7 +334,8 @@ final class Lobby {
         Session session = net.session;
         List<Mesh.Node> nodes = net.mesh.all();
         nodes.sort((a, b) -> a.name.equals(b.name) ? Integer.compare(a.id, b.id) : a.name.compareTo(b.name));
-        StringBuilder s = new StringBuilder("Hier sind:\n• ").append(net.mesh.name).append(" (du)");
+        int computers = Math.max(0, Net.players(activity) - Math.max(1, net.session.ready()));
+        StringBuilder s = new StringBuilder(computers == 0 ? "Hier sind:" : "Hier sind, dazu " + computers + " Computer:").append("\n• ").append(net.mesh.name).append(" (du)");
         boolean running = false;
         for (Mesh.Node n : nodes) {
             s.append("\n• ").append(n.name).append(" (").append(net.way(n)).append(n.game != 0 ? ", spielt" : n.joined() ? "" : ", pausiert").append(')');

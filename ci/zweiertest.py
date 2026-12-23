@@ -86,10 +86,11 @@ for phone, name in ((anna, 'Anna'), (ben, 'Ben')):
     phone.start()
 time.sleep(10); calm()
 anna.photo('uebersicht')
-check(anna.shows('4 Spieler, davon 3 Computer', 5), 'Spielerzahl voreingestellt')
+check(anna.shows('4 Spieler', 5) and ' Computer:' in anna.text(), 'Spielerzahl voreingestellt')
 for phone in (anna, ben):
     for _ in range(2): phone.tap('Weniger Spieler') # die Pruefungen unten rechnen mit zweien
-check(anna.shows('2 Spieler, davon 1 Computer', 5), 'Spielerzahl eingestellt')
+check(anna.shows('2 Spieler', 5) and ben.shows('2 Spieler', 5), 'Spielerzahl eingestellt')
+check(all(' starten' in d.text() for d in (anna, ben)), 'Startknopf ohne Scrollen sichtbar')
 anna.tap('Steuerung')
 check(anna.shows('Größe: 100', 8), 'Steuerung einstellbar')
 for label, (x1, y1, x2, y2) in anna.screen():
