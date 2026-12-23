@@ -35,7 +35,7 @@ final class FlightView extends View {
     private final float dp;
 
     private boolean pad = true;
-    private float size = 1, padX, padY, fireX, fireY, dropX, dropY, insetLeft, insetRight;
+    private float size = 1, padX, padY, fireX, fireY, dropX, dropY, rocketX, rocketY, insetLeft, insetRight;
     private int stick = -1, trigger = -1, keys;
     private boolean pointing, keyFire;
     private float originX, originY, fingerX, fingerY;
@@ -107,6 +107,17 @@ final class FlightView extends View {
         originY = py - dy / far * limit;
     }
 
+    /** Der dritte Knopf erscheint nur, wenn das Flugzeug eine Lenkrakete traegt. */
+    private boolean armed() {
+        Session.View v = session.view;
+        return v != null && v.slot >= 0 && v.world instanceof Flight && ((Flight) v.world).planes[v.slot].talent == World.SEEKER && ((Flight) v.world).planes[v.slot].base > 0;
+    }
+
+    private void rocket() {
+        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+        session.press(Flight.ROCKET);
+    }
+
     private void drop() {
         dropped = SystemClock.uptimeMillis();
         performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
@@ -127,7 +138,8 @@ final class FlightView extends View {
                     originX = pad ? padX : px;
                     originY = pad ? padY : py;
                     point(px, py);
-                } else if (Math.hypot(px - dropX, py - dropY) < 44 * dp) drop();
+                } else if (armed() && Math.hypot(px - rocketX, py - rocketY) < 36 * dp) rocket();
+                else if (Math.hypot(px - dropX, py - dropY) < 44 * dp) drop();
                 else if (trigger < 0) trigger = id;
                 break;
             case MotionEvent.ACTION_MOVE:
@@ -171,6 +183,8 @@ final class FlightView extends View {
         else if (shoots(code)) keyFire = true;
         else if (code == KeyEvent.KEYCODE_E || code == KeyEvent.KEYCODE_BUTTON_B) {
             if (e.getRepeatCount() == 0) drop();
+        } else if (code == KeyEvent.KEYCODE_R || code == KeyEvent.KEYCODE_BUTTON_Y) {
+            if (e.getRepeatCount() == 0) rocket();
         } else return super.onKeyDown(code, e);
         send();
         return true;
@@ -247,6 +261,8 @@ final class FlightView extends View {
         for (int s = 0; s < Game.SLOTS; s++) if (f.planes[s] != null) drawBase(c, v, f, s, now);
         if (v.slot >= 0 && f.planes[v.slot].bombs > 0 && f.planes[v.slot].flying() && f.phase == Game.PLAY) drawAim(c, f, v.slot);
         drawShots(c, f, now);
+        drawRockets(c, f, now);
+        if (f.phase == Game.PLAY && armed() && f.planes[v.slot].rocket == 0 && f.planes[v.slot].flying()) drawLock(c, f, v.slot, now);
         smoke += passed;
         boolean puff = smoke > 0.05f;
         if (puff) smoke = 0;
@@ -416,6 +432,42 @@ final class FlightView extends View {
             shell(c, sx, sy, tile * 0.75f, Figures.COLORS[b.owner]);
             c.restore();
         }
+    }
+
+    /** Fadenkreuz auf dem Flugzeug, das die Rakete verfolgen wuerde. */
+    private void drawLock(Canvas c, Flight f, int slot, long now) {
+        int s = f.prey(slot);
+        if (s < 0 || !seen(px(f, x[s]))) return;
+        float sx = px(f, x[s]), sy = py(y[s]), r = tile * (2.4f + 0.15f * (float) Math.sin(now / 120.0));
+        stroke(0xE0FF5A48, 2 * dp);
+        for (int i = 0; i < 4; i++) c.drawArc(sx - r, sy - r, sx + r, sy + r, i * 90 + 20, 50, false, paint);
+        paint.setStyle(Paint.Style.FILL);
+    }
+
+    private void drawRockets(Canvas c, Flight f, long now) {
+        float on = Math.min(1.2f, (now - arrived) / 33f);
+        for (Flight.Rocket r : f.rockets) {
+            float cos = (float) Math.cos(r.angle), sin = (float) Math.sin(r.angle), sx = px(f, r.x) + cos * 0.8f * on * tile, sy = py(r.y) + sin * 0.8f * on * tile;
+            if (Math.random() < 0.6) puff(f.wrap(r.x - cos * 1.3f), r.y - sin * 1.3f, 0x90E8EDF1, 0.7f);
+            if (!seen(sx)) continue;
+            c.save();
+            c.rotate((float) Math.toDegrees(r.angle), sx, sy);
+            missile(c, sx, sy, tile, Figures.COLORS[r.owner], now);
+            c.restore();
+        }
+    }
+
+    /** Lenkrakete, Spitze nach rechts. */
+    private void missile(Canvas c, float sx, float sy, float r, int color, long now) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0xFFFFA23A);
+        c.drawOval(sx - r * (1.7f + 0.3f * (float) Math.sin(now / 25.0)), sy - r * 0.2f, sx - r * 0.7f, sy + r * 0.2f, paint);
+        paint.setColor(color);
+        c.drawRect(sx - r * 0.95f, sy - r * 0.45f, sx - r * 0.55f, sy + r * 0.45f, paint);
+        paint.setColor(0xFFF4F1E6);
+        c.drawRoundRect(sx - r * 0.9f, sy - r * 0.2f, sx + r * 0.7f, sy + r * 0.2f, r * 0.15f, r * 0.15f, paint);
+        paint.setColor(0xFFE2503F);
+        c.drawOval(sx + r * 0.3f, sy - r * 0.21f, sx + r, sy + r * 0.21f, paint);
     }
 
     /** Bombe mit Leitwerk, Spitze nach rechts. */
@@ -706,6 +758,23 @@ final class FlightView extends View {
             paint.setStyle(Paint.Style.FILL);
             write(c, p.jam ? "Zu heiss" : "MG", fireX, fireY + 6 * dp, (p.jam ? 14 : 19) * dp, 0xFFFFFFFF, Paint.Align.CENTER);
         }
+        if (armed()) {
+            rocketX = fireX - 6 * dp;
+            rocketY = fireY - 88 * dp;
+            boolean ready = p.rocket == 0;
+            paint.setColor(ready ? 0xFFB3202A : 0xA02B3640);
+            c.drawCircle(rocketX, rocketY, 30 * dp, paint);
+            c.save();
+            c.rotate(-35, rocketX, rocketY);
+            if (ready) missile(c, rocketX, rocketY, 17 * dp, 0xFFFFD45A, now);
+            c.restore();
+            if (!ready) {
+                stroke(0xFFFFD45A, 4 * dp);
+                c.drawArc(rocketX - 28 * dp, rocketY - 28 * dp, rocketX + 28 * dp, rocketY + 28 * dp, -90, 360f * (Flight.RELOAD - Math.min(Flight.RELOAD, p.rocket)) / Flight.RELOAD, false, paint);
+                paint.setStyle(Paint.Style.FILL);
+                write(c, String.valueOf((p.rocket + Game.RATE - 1) / Game.RATE), rocketX, rocketY + 6 * dp, 17 * dp, 0xFFE8EDF1, Paint.Align.CENTER);
+            }
+        }
         paint.setColor(p.bombs > 0 ? 0xFFF2A33A : 0x802B3640);
         c.drawCircle(dropX, dropY, (now - dropped < 130 ? 33 : 36) * dp, paint);
         write(c, "Bombe", dropX, dropY - 4 * dp, 13 * dp, p.bombs > 0 ? 0xFF14181C : 0x90E8EDF1, Paint.Align.CENTER);
@@ -867,6 +936,8 @@ final class FlightView extends View {
             sounds.play(Sounds.HISS);
             tell("Zu heiss! Das MG muss abkühlen", 1800);
         }
+        if (p.rocket > q.rocket + 100) sounds.play(Sounds.BOOST);
+        for (Flight.Rocket r : f.rockets) if (r.target == v.slot && f.rockets.size() > o.rockets.size()) tell("Rakete im Anflug! Schiess sie ab", 2500);
         if (p.bombs < q.bombs && p.flying()) sounds.play(Sounds.LAY);
         if (p.base == 0 && q.base > 0) tell("Deine Basis ist zerstört! Als Geist kannst du noch Bomben werfen.", 5000);
         else if (p.base < q.base) tell("Deine Basis wurde getroffen!", 1800);

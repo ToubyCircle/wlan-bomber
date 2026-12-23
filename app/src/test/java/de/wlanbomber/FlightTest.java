@@ -256,6 +256,38 @@ public class FlightTest {
         assertTrue(decided > 60);
     }
 
+    @Test public void rocketChasesOnlyPlanesAndReloads() {
+        int hits = 0, circles = 0;
+        for (int n = 0; n < 40; n++) {
+            Flight f = flight(3);
+            Flight.Plane a = f.planes[0], b = f.planes[1];
+            f.planes[2].safe = 100;
+            step(f, to(0) | Flight.ROCKET);
+            assertTrue("nur mit dieser Faehigkeit", f.rockets.isEmpty());
+            a.talent = World.SEEKER;
+            a.rocket = 0;
+            a.x = 10;
+            b.x = 28 + n % 10;
+            a.y = 12;
+            b.y = 8 + n % 9;
+            step(f, to(0) | Flight.ROCKET);
+            assertEquals(1, f.rockets.size());
+            assertEquals(1, f.rockets.get(0).target);
+            f = (Flight) Game.decode(f.encode());
+            b = f.planes[1];
+            for (int i = 0; i < 160 && !f.rockets.isEmpty(); i++) step(f, to(-10) | Flight.ROCKET, n % 2 == 0 ? to(0) : Flight.steer(i * 0.16));
+            assertTrue(f.rockets.isEmpty());
+            assertTrue("laedt nach", f.planes[0].rocket > 200);
+            assertEquals("Basen bleiben heil", 3 * Flight.BASE, f.planes[0].base + b.base + f.planes[2].base);
+            if (!b.flying() || b.safe > 0) {
+                if (n % 2 == 0) hits++;
+                else circles++;
+            }
+        }
+        System.out.println("Lenkrakete trifft geradeaus " + hits + "/20, enge Kurven " + circles + "/20");
+        assertTrue(hits >= 16);
+    }
+
     @Test public void leavingEndsTheRound() {
         Flight f = flight(2);
         f.drop(1);

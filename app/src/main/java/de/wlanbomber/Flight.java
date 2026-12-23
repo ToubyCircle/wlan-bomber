@@ -11,17 +11,18 @@ import java.util.Random;
  */
 final class Flight extends Game {
     /** Eingabe: Tasten, dazu ab Bit 8 die Richtung in 256 Teilen eines Kreises (0 rechts, 64 unten). */
-    static final int STEER = 1, FIRE = 2, BOMB = 4;
+    static final int STEER = 1, FIRE = 2, BOMB = 4, ROCKET = 8;
     /** Startitems, sie wirken die ganze Runde. */
     static final int LOADED = 1, ARMOR = 2, COOLER = 3, ENGINE = 4, TWIN = 5;
     static final int[] GIFTS = {LOADED, ARMOR, COOLER, ENGINE, TWIN};
-    static final int H = 34, SPACE = 44, BASE = 6, HEALTH = 8, MAX_BOMBS = 3, REFILL = 12 * RATE, LATE = 150 * RATE, LIMIT = 240 * RATE;
+    static final int H = 34, SPACE = 44, BASE = 6, HEALTH = 8, MAX_BOMBS = 3, REFILL = 12 * RATE, LATE = 150 * RATE, LIMIT = 240 * RATE, RELOAD = 15 * RATE, FIRST = 4 * RATE;
     static final float FLOOR = 31.5f, HOT = 100, COOL = 30, REACH = 3, TALL = 3.4f;
     private static final float SPEED = 0.42f, TURN = 0.16f, SHOT = 1.4f, FALL = 0.03f;
     private static final int MAX_BULLETS = 70, RANGE = 24, MAX_BLASTS = 20;
 
     static final class Plane extends Seat {
         float x, y, angle, heat, home; // home: Lage der eigenen Basis
+        int rocket = FIRST; // Schritte, bis die Lenkrakete wieder bereit ist, nur mit dieser Faehigkeit
         int hp = HEALTH, base = BASE, bombs, cool, wait, down, safe, dry, downs;
         boolean jam; // ueberhitzt, muss erst abkuehlen
         boolean has(int gift) { return this.gift == gift || gift2 == gift; }
@@ -41,6 +42,12 @@ final class Flight extends Game {
         int owner;
     }
 
+    /** Verfolgt ein Flugzeug; Kugeln schiessen sie ab. */
+    static final class Rocket {
+        float x, y, angle;
+        int owner, target, life;
+    }
+
     /** Fuer Anzeige und Klang. */
     static final class Blast {
         static final int BOOM = 0, PLANE = 1, SPARK = 2, BASE = 3, HIT = 4;
@@ -51,6 +58,7 @@ final class Flight extends Game {
     final Plane[] planes = new Plane[SLOTS];
     final List<Bullet> bullets = new ArrayList<>();
     final List<Bomb> bombs = new ArrayList<>();
+    final List<Rocket> rockets = new ArrayList<>();
     final List<Blast> blasts = new ArrayList<>();
     int number, clock, winner = -1, ending, w = 3 * SPACE;
     /** Je Wolke: Schritte, bis sie nachgewachsen ist. */
@@ -86,6 +94,7 @@ final class Flight extends Game {
         number = random.nextInt(30000);
         bullets.clear();
         bombs.clear();
+        rockets.clear();
         blasts.clear();
         int humans = 0, bots = 0;
         for (Plane p : planes) if (p != null && !p.bot) humans++;
@@ -188,6 +197,8 @@ final class Flight extends Game {
             shootDown(p, -1);
             return;
         }
+        if (p.rocket > 0) p.rocket--;
+        if ((input & ROCKET) != 0 && p.talent == World.SEEKER && p.rocket == 0 && p.flying() && p.base > 0) chase(p, slot);
         if (p.wait > 0) p.wait--;
         if (p.cool > 0) p.cool--;
         boolean firing = (input & FIRE) != 0 && !p.jam && p.flying() && p.base > 0;
@@ -203,6 +214,57 @@ final class Flight extends Game {
             p.bombs--;
             p.wait = 20;
         }
+    }
+
+    /** Das naechste Flugzeug, lieber eines vor der Nase. */
+    int prey(int slot) {
+        Plane p = planes[slot];
+        int best = -1;
+        double least = 70;
+        for (int s = 0; s < SLOTS; s++) {
+            Plane q = planes[s];
+            if (q == null || s == slot || !q.flying() || q.base == 0 || q.safe > 0) continue;
+            float dx = delta(p.x, q.x), dy = q.y - p.y;
+            double cost = StrictMath.sqrt(dx * dx + dy * dy) * (dx * StrictMath.cos(p.angle) + dy * StrictMath.sin(p.angle) < 0 ? 1.8 : 1);
+            if (cost >= least) continue;
+            least = cost;
+            best = s;
+        }
+        return best;
+    }
+
+    private void chase(Plane p, int slot) {
+        int target = prey(slot);
+        if (target < 0) return; // ohne Ziel bleibt sie an Bord
+        Rocket r = new Rocket();
+        r.x = p.x;
+        r.y = p.y + 0.6f;
+        r.angle = p.angle;
+        r.owner = slot;
+        r.target = target;
+        r.life = 5 * RATE;
+        rockets.add(r);
+        p.rocket = RELOAD;
+    }
+
+    /** Liefert, ob sie am Ende ist. */
+    private boolean steer(Rocket r) {
+        Plane q = planes[r.target];
+        boolean valid = q != null && q.flying() && q.base > 0;
+        if (valid) r.angle = turn(r.angle + Math.max(-0.045f, Math.min(0.045f, turn((float) StrictMath.atan2(q.y - r.y, delta(r.x, q.x)) - r.angle))));
+        r.x = wrap(r.x + (float) StrictMath.cos(r.angle) * 0.8f);
+        r.y += (float) StrictMath.sin(r.angle) * 0.8f;
+        if (valid) {
+            float dx = delta(r.x, q.x), dy = q.y - r.y;
+            if (dx * dx + dy * dy < 1.3f * 1.3f) {
+                if (q.safe == 0) shootDown(q, r.owner);
+                else blast(r.x, r.y, Blast.PLANE);
+                return true;
+            }
+        }
+        if (--r.life > 0 && r.y < FLOOR && r.y > -20) return false;
+        blast(r.x, Math.min(r.y, FLOOR), Blast.PLANE);
+        return true;
     }
 
     private void shoot(Plane p, int slot) {
@@ -327,6 +389,13 @@ final class Flight extends Game {
             explode(m);
             return true;
         }
+        for (int i = rockets.size() - 1; i >= 0; i--) {
+            Rocket r = rockets.get(i);
+            if (r.owner == b.owner || !near(b, r.x, r.y, 0.9f)) continue;
+            rockets.remove(i);
+            blast(r.x, r.y, Blast.PLANE);
+            return true;
+        }
         return b.y >= FLOOR;
     }
 
@@ -350,6 +419,7 @@ final class Flight extends Game {
             bombs.remove(i);
             explode(b);
         }
+        rockets.removeIf(this::steer);
         for (int i = blasts.size() - 1; i >= 0; i--) if (++blasts.get(i).age > 15) blasts.remove(i); // neue haben danach alle Alter 1
         if (phase != PLAY) return;
         clock++;
@@ -414,12 +484,14 @@ final class Flight extends Game {
             b.putInt(p.id).putInt(p.ack).putShort((short) p.wins).put((byte) p.talent).put((byte) p.losses).put((byte) p.gift).put((byte) p.gift2)
                     .putFloat(p.x).putFloat(p.y).putFloat(p.angle).put((byte) p.heat).putShort(fine(p.home))
                     .put((byte) p.hp).put((byte) p.base).put((byte) p.bombs).put((byte) p.cool).put((byte) p.wait).put((byte) p.down).put((byte) p.safe)
-                    .put((byte) Math.min(9, p.dry)).put((byte) Math.min(99, p.downs));
+                    .put((byte) Math.min(9, p.dry)).put((byte) Math.min(99, p.downs)).putShort((short) p.rocket);
         }
         b.put((byte) bullets.size());
         for (Bullet p : bullets) b.putShort(fine(p.x)).putShort(fine(p.y)).put((byte) Math.round(p.angle * 128 / Math.PI)).put((byte) (p.owner | p.age << 3));
         b.put((byte) bombs.size());
         for (Bomb p : bombs) b.putShort(fine(p.x)).putShort(fine(p.y)).putShort((short) (p.vx * 10000)).putShort((short) (p.vy * 10000)).put((byte) p.owner);
+        b.put((byte) rockets.size());
+        for (Rocket p : rockets) b.putFloat(p.x).putFloat(p.y).putFloat(p.angle).put((byte) p.owner).put((byte) p.target).put((byte) (p.life / 2));
         b.put((byte) blasts.size());
         for (Blast p : blasts) b.putShort(fine(p.x)).putShort(fine(p.y)).put((byte) (p.kind | p.age << 3));
         for (short e : empty) b.putShort(e);
@@ -465,6 +537,7 @@ final class Flight extends Game {
             p.safe = b.get();
             p.dry = b.get();
             p.downs = b.get();
+            p.rocket = b.getShort();
             if (!sane(p.x, p.y) || !sane(p.home, 0) || !(Math.abs(p.angle) < 4) || p.base < 0 || p.bombs < 0 || p.bombs > MAX_BOMBS) return false;
         }
         for (int n = b.get(); n > 0; n--) {
@@ -487,6 +560,17 @@ final class Flight extends Game {
             p.owner = b.get();
             if (!sane(p.x, p.y) || p.owner < 0 || p.owner >= SLOTS) return false;
             bombs.add(p);
+        }
+        for (int n = b.get(); n > 0; n--) {
+            Rocket p = new Rocket();
+            p.x = b.getFloat();
+            p.y = b.getFloat();
+            p.angle = b.getFloat();
+            p.owner = b.get();
+            p.target = b.get();
+            p.life = b.get() * 2;
+            if (!sane(p.x, p.y) || !(Math.abs(p.angle) < 4) || p.owner < 0 || p.owner >= SLOTS || p.target < 0 || p.target >= SLOTS) return false;
+            rockets.add(p);
         }
         for (int n = b.get(); n > 0; n--) {
             Blast p = new Blast();
