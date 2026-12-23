@@ -325,8 +325,11 @@ if meet('', 90):
     first = None
     for _ in range(10): first = first or party(ben, 1)
     check(first and party(anna, 1) == first, f'Party: beide im selben Spiel ({first})')
-    end, second = time.time() + 420, None
+    end, second, told = time.time() + 420, None, time.time()
     while time.time() < end and not second:
+        if time.time() - told > 45: # sonst weiss man nachher nicht, worauf gewartet wurde
+            told = time.time()
+            print('PARTY Anna:', anna.text()[:200], '\nPARTY Ben:', ben.text()[:200], flush=True)
         if first == 'Runde': bomb(anna)
         if 'Als Nächstes' in ben.text(): ben.photo('party-ende')
         time.sleep(3)
