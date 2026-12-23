@@ -628,7 +628,7 @@ final class ArenaView extends View {
         }
         if (s != v.slot) {
             float top = sy - tile * (f.tall() + 0.75f);
-            write(c, name(v, a, s), sx, top - tile * 0.12f, Math.max(10 * dp, tile * 0.36f), 0xFFFFFFFF, Paint.Align.CENTER);
+            write(c, v.name(s), sx, top - tile * 0.12f, Math.max(10 * dp, tile * 0.36f), 0xFFFFFFFF, Paint.Align.CENTER);
             for (int i = 0; i < f.hearts; i++) heart(c, sx + (i - (f.hearts - 1) / 2f) * tile * 0.34f, top + tile * 0.12f, tile * 0.15f, 0xFFE23B4E);
         }
     }
@@ -753,8 +753,6 @@ final class ArenaView extends View {
     }
 
     // ---- Anzeigen ----
-
-    private static String name(Session.View v, Arena a, int s) { return a.fighters[s] != null && a.fighters[s].bot ? "Computer" : v.names[s] == null ? "Gerät" : v.names[s]; }
 
     private void write(Canvas c, String s, float tx, float ty, float textSize, int color, Paint.Align align) {
         text.setTextSize(textSize);
@@ -956,7 +954,7 @@ final class ArenaView extends View {
     }
 
     private static String result(Session.View v, Arena a) {
-        return a.winner < 0 || a.fighters[a.winner] == null ? "Unentschieden" : a.winner == v.slot ? "Du gewinnst!" : name(v, a, a.winner) + " gewinnt!";
+        return a.winner < 0 || a.fighters[a.winner] == null ? "Unentschieden" : a.winner == v.slot ? "Du gewinnst!" : v.name(a.winner) + " gewinnt!";
     }
 
     // ---- Klaenge, Truemmer und Beschreibung ----

@@ -199,6 +199,11 @@ final class Scenery {
                 c.drawRect((x - 1.5f) * size, -Track.HALF + 2 + y * size, (x - 0.5f) * size, -Track.HALF + 2 + (y + 1) * size, p);
             }
         c.restore();
+        for (int i : t.fence) { // rot-weisse Bande zwischen Nachbarstrassen
+            float x = i % Track.GRID * Track.CELL, y = i / Track.GRID * Track.CELL;
+            p.setColor(i % Track.GRID / 3 % 2 == 0 ? 0xFFE5533D : 0xFFF8F8F8);
+            c.drawRect(x, y, x + Track.CELL, y + Track.CELL, p);
+        }
         // Schubfelder: genau dort, wo der Untergrund sie hat
         for (int i = 0; i < t.ground.length; i++) {
             if (t.ground[i] != Track.PAD) continue;

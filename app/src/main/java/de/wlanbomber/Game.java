@@ -71,6 +71,17 @@ abstract class Game {
     /** Dieselbe Zahl fuer alle Spiele. */
     static int everywhere(int size) { return size * 0x1111; }
 
+    static final String[] NICKNAMES = {
+            "Blechbert", "Schraubine", "Robo-Rüdiger", "Toastbrot", "Kabelsalat", "Pixelpaul", "Bitbärbel", "Knatterkarl", "Turbo-Trudi", "Wackelkontakt",
+            "Rostlaube", "Gurkenhans", "Dosenöffner", "Oma Erna", "Schnitzelfritz", "Zahnradzenzi", "Piepmatz", "Hektik-Heidi", "Lötkolben-Lutz", "Quietschi",
+            "Käsefuss", "Sir Bugsalot", "Fehler 404", "Akku leer", "Prof. Zufall", "Graf Koks", "Knallfrosch", "Speckgürtel", "Nudelholger", "Miss Geschick", "Bruchpilot"};
+
+    /** So heisst der Computergegner auf diesem Platz: auf allen Geraeten gleich, in einer Partie immer und nie zwei gleich. */
+    final String nickname(int slot) {
+        int n = NICKNAMES.length; // eine Primzahl, daher gibt jede Schrittweite lauter verschiedene
+        return NICKNAMES[(Math.floorMod(game, n) + slot * (1 + (game >>> 8) % (n - 1))) % n];
+    }
+
     /** Uebernimmt aus den Zahlen aller Spiele die eigene. */
     final void count(int sizes) {
         this.sizes = sizes;

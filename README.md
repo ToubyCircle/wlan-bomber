@@ -11,7 +11,7 @@ Vier Spiele für bis zu 6 Spieler auf Android: ein Labyrinth mit Bomben, ein Kar
 
 ## Spielerzahl
 
-Im Menü stellst du für jedes Spiel einzeln 2 bis 6 Spieler ein (Vorgabe 4). Sie steht oben rechts auf der Taste des Spiels und gilt auch, wenn das Spiel im Partymodus drankommt. Alle Geräte spielen immer mit, auch wenn weniger eingestellt sind; was fehlt, übernehmen Computergegner. Die Zahlen gelten für alle Geräte gemeinsam. Geht jemand, springt ab der nächsten Runde ein Computer ein, kommt jemand dazu, macht einer Platz.
+Im Menü stellst du für jedes Spiel einzeln 2 bis 6 Spieler ein (Vorgabe 4). Sie steht oben rechts auf der Taste des Spiels und gilt auch, wenn das Spiel im Partymodus drankommt. Alle Geräte spielen immer mit, auch wenn weniger eingestellt sind; was fehlt, übernehmen Computergegner mit eigenen Namen wie „Blechbert“ oder „Turbo-Trudi“. Die Zahlen gelten für alle Geräte gemeinsam. Geht jemand, springt ab der nächsten Runde ein Computer ein, kommt jemand dazu, macht einer Platz.
 
 ## Party
 
@@ -56,7 +56,7 @@ Drei Runden mit bis zu sechs Karts auf fünf Strecken im Wechsel (Wiesenrunde, D
 - **Gummiband:** hängt dich an den Nächsten vor dir. Du wirst gezogen, er gebremst, am Ende schnellst du nach vorn.
 - **Vorrat:** Bis zu drei Items lassen sich sammeln. Tippen auf den Vorrat über dem Item-Knopf ändert die Reihenfolge.
 - **Schanzen** tragen über Flüsse, Schluchten und Lava. Wer in der Luft „Drift“ drückt, macht einen Trick und bekommt nach der Landung Schub. Neben der Schanze fällt man hinein und verliert etwa anderthalb Sekunden.
-- **Abkürzungen:** je Strecke ein schmaler Weg neben der Straße, auf der kleinen Karte hellbraun; auf drei Strecken mit Sprung.
+- **Abkürzungen:** je Strecke ein schmaler Weg neben der Straße, auf der kleinen Karte hellbraun; auf drei Strecken mit Sprung. Auch quer durchs Gelände zählt die Runde; wo man sonst fast die halbe Strecke überspringen könnte, steht eine rot-weiße Bande.
 - **Hindernisse** rollen quer über die Straße, in der Polarnacht gibt es Glatteis, auf der Wolkeninsel kann man über den Rand fallen.
 - **Zeitblase:** bleibt auf der Strecke liegen; darin fahren alle außer dir in Zeitlupe.
 - **Verdreher:** vertauscht die Lenkung aller, die vor dir liegen (als Erster: aller anderen).

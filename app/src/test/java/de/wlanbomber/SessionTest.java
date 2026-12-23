@@ -612,6 +612,26 @@ public class SessionTest {
 
     // ---- Spielerzahl ----
 
+    @Test public void computersHaveTheSameDifferentNamesEverywhere() {
+        build(2);
+        run(1);
+        phones.get(0).session.start(Game.ARENA, 0x6666);
+        run(2);
+        Set<String> seen = new HashSet<>();
+        for (int s = 0; s < Game.SLOTS; s++) {
+            String name = phones.get(0).session.view.name(s);
+            assertEquals(name, phones.get(1).session.view.name(s));
+            assertTrue(name, seen.add(name));
+            assertEquals(name, game(0).seats()[s] != null, name.matches("N[01]"));
+        }
+        for (int i = 0; i < 2000; i++) {
+            Game g = Game.create(i % Game.ALL);
+            g.game = random.nextInt();
+            Set<String> names = new HashSet<>();
+            for (int s = 0; s < Game.SLOTS; s++) assertTrue(names.add(g.nickname(s)));
+        }
+    }
+
     private int[] crowd(Game g) {
         int humans = 0, all = 0;
         for (int s = 0; s < Game.SLOTS; s++) {

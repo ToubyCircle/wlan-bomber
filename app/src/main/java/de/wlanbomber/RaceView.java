@@ -706,7 +706,7 @@ final class RaceView extends View {
         }
         if (k.twist > 0) write(c, "?", x + (float) Math.sin(now / 150.0) * 3 * u, y - 14 * u, 7 * u, 0xFFFFB454, Paint.Align.CENTER);
         if (k.slow > 0) figures.misery(c, x, y - 9 * u, 4.6f * u, World.UP, now);
-        if (slot != me && r.karts[slot] != null && u * 3 > 7 * dp) write(c, name(v, slot), x, y - 16.5f * u, Math.min(14 * dp, 3.4f * u), 0xFFFFFFFF, Paint.Align.CENTER);
+        if (slot != me && u * 3 > 7 * dp) write(c, v.name(slot), x, y - 16.5f * u, Math.min(14 * dp, 3.4f * u), 0xFFFFFFFF, Paint.Align.CENTER);
     }
 
     /** Erdhaufen, unter dem gerade jemand graebt; die Ohren schauen heraus. */
@@ -726,8 +726,6 @@ final class RaceView extends View {
             c.drawCircle(x + (float) Math.cos(a) * (5 + 5 * t) * u, y - (1 + 9 * t * (1 - t) * 2) * u, 0.7f * u, paint);
         }
     }
-
-    private static String name(Session.View v, int slot) { return v.names[slot] == null ? "Gerät" : v.names[slot]; }
 
     // ---- Anzeigen ----
 
@@ -971,7 +969,7 @@ final class RaceView extends View {
             paint.setColor(Figures.COLORS[s]);
             c.drawCircle(x - half + 56 * dp, y - 6 * dp, 7 * dp, paint);
             boolean human = r.karts[s] != null;
-            write(c, (s == v.slot ? "Du" : human ? name(v, s) : "Computer") + (human && k.wins > 0 ? "  ★" + k.wins : ""), x - half + 72 * dp, y, 17 * dp, 0xFFE8EDF1, Paint.Align.LEFT);
+            write(c, (s == v.slot ? "Du" : v.name(s)) + (human && k.wins > 0 ? "  ★" + k.wins : ""), x - half + 72 * dp, y, 17 * dp, 0xFFE8EDF1, Paint.Align.LEFT);
             write(c, k.time > 0 ? time(k.time) : "–", x + half - 20 * dp, y, 17 * dp, 0xFFE8EDF1, Paint.Align.RIGHT);
         }
         if (!r.party) write(c, "Gleich geht es auf die nächste Strecke", x, top + tall - 11 * dp, 13 * dp, 0xFF9AA7B2, Paint.Align.CENTER);

@@ -48,6 +48,8 @@ final class Track {
     final short[] nearest = new short[GRID * GRID];
     /** Je Fragezeichen-Kiste x und y. */
     final float[] boxes;
+    /** Zellen der Bande zwischen Nachbarstrassen. */
+    final int[] fence;
     /** Baeume und Aehnliches am Rand: x, y, Groesse. */
     final float[] decor;
 
@@ -118,7 +120,7 @@ final class Track {
         }
         survey();
         path();
-        fence();
+        fence = fence();
         boxes = new float[3 * 4 * 2];
         for (int row = 0, k = 0; row < 3; row++) {
             int at = count * (2 + 3 * row) / 9;
@@ -270,7 +272,7 @@ final class Track {
     }
 
     /** Trennt Nachbarstrassen, zwischen denen man sonst fast eine halbe Runde ueberspringen koennte. */
-    private void fence() {
+    private int[] fence() {
         List<Integer> cells = new ArrayList<>();
         for (int c = 0; c < ground.length - GRID; c++)
             for (int d = c + 1; d <= c + GRID; d += GRID - 1) {
@@ -281,6 +283,7 @@ final class Track {
                 cells.add(d);
             }
         for (int c : cells) ground[c] = WALL;
+        return array(cells);
     }
 
     /** Alle Zellen neben den Punkten from bis from + n bekommen einen neuen Untergrund. */

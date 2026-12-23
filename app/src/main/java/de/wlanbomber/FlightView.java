@@ -455,7 +455,7 @@ final class FlightView extends View {
             paint.setColor(i < p.base ? 0xFFFFFFFF : 0x50000000);
             c.drawRoundRect(sx + (i - 3) * 0.8f * u + 0.08f * u, g + 0.95f * u, sx + (i - (p.chip && i == p.base - 1 ? 2.45f : 2)) * 0.8f * u - 0.08f * u, g + 1.4f * u, 0.15f * u, 0.15f * u, paint);
         }
-        write(c, s == v.slot ? "Deine Basis" : name(v, f, s), sx, g + 2.25f * u, Math.max(9 * dp, 0.75f * u), s == v.slot ? 0xFFFFE08A : 0xFFFFFFFF, Paint.Align.CENTER);
+        write(c, s == v.slot ? "Deine Basis" : v.name(s), sx, g + 2.25f * u, Math.max(9 * dp, 0.75f * u), s == v.slot ? 0xFFFFE08A : 0xFFFFFFFF, Paint.Align.CENTER);
     }
 
     /** Wo die naechste Bombe aufschlagen wuerde. */
@@ -611,7 +611,7 @@ final class FlightView extends View {
             if (p.stall) shadowed(c, "Strömungsabriss!", sx, sy - u * 2.4f, 15 * dp, now / 150 % 2 == 0 ? 0xFFFF6A50 : 0xFFFFFFFF, Paint.Align.CENTER);
             return;
         }
-        write(c, name(v, f, s), sx, sy - u * 2.7f, Math.max(9 * dp, u * 0.8f), 0xFFFFFFFF, Paint.Align.CENTER);
+        write(c, v.name(s), sx, sy - u * 2.7f, Math.max(9 * dp, u * 0.8f), 0xFFFFFFFF, Paint.Align.CENTER);
         paint.setColor(0x80000000);
         c.drawRect(sx - u * 1.5f, sy - u * 2.4f, sx + u * 1.5f, sy - u * 2.05f, paint);
         paint.setColor(p.hp * 3 <= p.health() ? 0xFFFF6A50 : 0xFF7ED36B);
@@ -895,8 +895,6 @@ final class FlightView extends View {
 
     // ---- Anzeigen ----
 
-    private static String name(Session.View v, Flight f, int s) { return f.planes[s] != null && f.planes[s].bot ? "Computer" : v.names[s] == null ? "Gerät" : v.names[s]; }
-
     private void stroke(int color, float width) {
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeCap(Paint.Cap.ROUND);
@@ -1136,7 +1134,7 @@ final class FlightView extends View {
         tipUntil = SystemClock.uptimeMillis() + millis;
     }
 
-    private static String result(Session.View v, Flight f) { return f.winner < 0 || f.planes[f.winner] == null ? "Unentschieden" : f.winner == v.slot ? "Du gewinnst!" : name(v, f, f.winner) + " gewinnt!"; }
+    private static String result(Session.View v, Flight f) { return f.winner < 0 || f.planes[f.winner] == null ? "Unentschieden" : f.winner == v.slot ? "Du gewinnst!" : v.name(f.winner) + " gewinnt!"; }
 
     private void drawMessage(Canvas c, Session.View v, Flight f) {
         String big = null, small = null;

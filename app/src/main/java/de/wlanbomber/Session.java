@@ -32,6 +32,12 @@ final class Session {
         final boolean stalled; // vom fuehrenden Geraet kommt gerade nichts
         final String absent;   // auf wen gewartet wird, sonst null
         final boolean canGoOn; // sind genug da, um ohne ihn weiterzuspielen?
+        /** Name auf diesem Platz, ob Mitspieler oder Computergegner. */
+        String name(int s) {
+            if (world.seats()[s] == null) return world.nickname(s);
+            return names[s] == null ? "Gerät" : names[s];
+        }
+
         View(Game world, int slot, String[] names, boolean stalled) { this(world, slot, names, stalled, null, false); }
         View(Game world, int slot, String[] names, boolean stalled, String absent, boolean canGoOn) {
             this.absent = absent;
