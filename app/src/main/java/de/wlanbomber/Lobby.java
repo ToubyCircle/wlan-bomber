@@ -185,7 +185,7 @@ final class Lobby {
             games[i].setOnClickListener(v -> {
                 finishTyping();
                 Net.setKind(a, kind);
-                showGame();
+                select();
                 if (shown != null) update(shown, permitted);
             });
             if (i == Game.PARTY) { // kein eigenes Spiel, deshalb abgesetzt ueber den anderen
@@ -215,7 +215,7 @@ final class Lobby {
                 finishTyping();
                 int kind = Net.kind(a);
                 Net.setPlayers(a, kind, Net.players(a, kind) + by);
-                showGame();
+                select();
                 if (shown != null) update(shown, permitted);
             });
             if (step > 0) many.addView(crowd, new LinearLayout.LayoutParams(px(32), -2));
@@ -238,6 +238,12 @@ final class Lobby {
         allow.setText("Berechtigungen erlauben");
         allow.setOnClickListener(v -> a.askPermissions());
         low.addView(allow, margins(6));
+        showGame();
+    }
+
+    /** Die Auswahl gilt fuer alle Geraete. */
+    private void select() {
+        if (shown != null) shown.session.select(Net.kind(activity), Net.sizes(activity));
         showGame();
     }
 
@@ -313,11 +319,15 @@ final class Lobby {
         b.setMinHeight(0);
         b.setMinimumHeight(px(48));
         b.setStateListAnimator(null);
+        b.setBackground(back(color));
+        return b;
+    }
+
+    private RippleDrawable back(int color) {
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(color);
         shape.setCornerRadius(12 * dp);
-        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x44FFFFFF), shape, null));
-        return b;
+        return new RippleDrawable(ColorStateList.valueOf(0x44FFFFFF), shape, null);
     }
 
     Button menuButton() {
@@ -361,6 +371,7 @@ final class Lobby {
             shown = net;
             if (!name.hasFocus()) name.setText(net.mesh.name);
         }
+        if (Net.remember(activity, net.session.kind(), net.session.sizes())) showGame(); // jemand anders hat etwas geaendert
         int unread = net.chat.unread();
         set(chat, unread == 0 ? "Chat" : "Chat (" + unread + ")");
         chat.setTextColor(unread == 0 ? TEXT : ACCENT);
@@ -368,10 +379,10 @@ final class Lobby {
         List<Mesh.Node> nodes = net.mesh.all();
         nodes.sort((a, b) -> a.name.equals(b.name) ? Integer.compare(a.id, b.id) : a.name.compareTo(b.name));
         int computers = Net.kind(activity) == Game.PARTY ? 0 : Math.max(0, Net.players(activity, Net.kind(activity)) - Math.max(1, net.session.ready()));
-        StringBuilder s = new StringBuilder(computers == 0 ? "Hier sind:" : "Hier sind, dazu " + computers + " Computer:").append("\n• ").append(net.mesh.name).append(" (du)");
+        StringBuilder s = new StringBuilder(computers == 0 ? "Hier sind:" : "Hier sind, dazu " + computers + " Computer:").append("\n• ").append(net.mesh.name).append(session.isReady() ? " (du, bereit)" : " (du)");
         boolean running = false;
         for (Mesh.Node n : nodes) {
-            s.append("\n• ").append(n.name).append(" (").append(net.way(n)).append(n.game != 0 ? ", spielt" : n.joined() ? "" : ", pausiert").append(')');
+            s.append("\n• ").append(n.name).append(" (").append(net.way(n)).append(n.game != 0 ? ", spielt" : session.isReady(n) ? ", bereit" : n.joined() ? "" : ", pausiert").append(')');
             running |= n.game != 0;
         }
         List<Updates.Peer> apart = net.updates.apart();
@@ -381,14 +392,24 @@ final class Lobby {
         if (!session.isJoined() && !running) session.setJoined(true);
         int ready = session.ready();
         boolean in = session.isJoined(), can = !in || !running;
+        int left = session.countdown();
+        boolean set = in && !running && ready > 1 && session.isReady();
         set(start, !in ? "Wieder mitspielen" : running ? "Spiel läuft, verbinde …"
-                : (Net.kind(activity) == Game.RACE ? "Rennen " : Net.kind(activity) == Game.ARENA ? "Kampf " : Net.kind(activity) == Game.FLIGHT ? "Flug " : Net.kind(activity) == Game.PARTY ? "Party " : "Spiel ") + (ready >= 2 ? "starten" : "gegen Computer starten"));
+                : ready == 1 ? "Gegen Computer starten"
+                : set ? "✓ Bereit" + (left < 0 ? "" : ", Start in " + left + " s")
+                : left < 0 ? "Bereit" : "Bereit? Start in " + left + " s");
+        if (set != start.isSelected()) {
+            start.setSelected(set);
+            start.setBackground(back(set ? 0xFF3FA34D : ACCENT));
+            start.setTextColor(set ? 0xFFFFFFFF : 0xFF14181C);
+        }
         start.setEnabled(can);
         start.setAlpha(can ? 1 : 0.5f);
         String h = net.hint();
         set(hint, !session.notice.isEmpty() ? session.notice : h != null ? h : !permitted ? "Ohne Berechtigungen klappt es nur im selben WLAN."
                 : ready > World.SLOTS ? "Sechs können spielen, die anderen schauen zu."
-                : nodes.isEmpty() && apart.isEmpty() ? "Öffne die App auf den anderen Geräten. Sie finden sich von selbst, mit und ohne WLAN." : "");
+                : nodes.isEmpty() && apart.isEmpty() ? "Öffne die App auf den anderen Geräten. Sie finden sich von selbst, mit und ohne WLAN."
+                : "Alle wählen gemeinsam. Sind alle bereit, geht es los, spätestens nach 10 Sekunden.");
         hint.setVisibility(hint.getText().length() == 0 ? View.GONE : View.VISIBLE);
         allow.setVisibility(permitted ? View.GONE : View.VISIBLE);
         showCrowd();

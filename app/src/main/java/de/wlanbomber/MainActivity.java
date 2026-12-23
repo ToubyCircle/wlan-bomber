@@ -257,7 +257,7 @@ public final class MainActivity extends Activity {
     }
 
     void startPressed() {
-        if (net.session.isJoined()) net.session.start(Net.kind(this), Net.sizes(this));
+        if (net.session.isJoined()) net.session.setReady(!net.session.isReady());
         else net.session.setJoined(true);
     }
 

@@ -103,6 +103,7 @@ final class Net {
         Random random = new Random();
         mesh = new Mesh(random.nextInt(), savedName(c), SystemClock::elapsedRealtime);
         session = new Session(mesh, SystemClock::elapsedRealtime, random);
+        session.setup(kind(c), sizes(c));
         updates = new Updates(mesh, BuildInfo.code(c), BuildInfo.version(c), SystemClock::elapsedRealtime);
         chat = new Chat(mesh, SystemClock::elapsedRealtime);
         connectivity = context.getSystemService(ConnectivityManager.class);
@@ -128,6 +129,19 @@ final class Net {
         int all = 0;
         for (int k = 0; k < Game.ALL; k++) all |= players(c, k) << 4 * k;
         return all;
+    }
+
+    /** Merkt sich die gemeinsame Auswahl fuers naechste Mal; liefert, ob sie sich geaendert hat. */
+    static boolean remember(Context c, int kind, int sizes) {
+        boolean changed = kind != kind(c);
+        if (changed) setKind(c, kind);
+        for (int k = 0; k < Game.ALL; k++) {
+            int n = sizes >> 4 * k & 15;
+            if (n < 2 || n > Game.SLOTS || n == players(c, k)) continue;
+            setPlayers(c, k, n);
+            changed = true;
+        }
+        return changed;
     }
 
     static void setPlayers(Context c, int kind, int n) { settings(c).edit().putInt("spieler" + kind, Math.max(2, Math.min(Game.SLOTS, n))).apply(); }

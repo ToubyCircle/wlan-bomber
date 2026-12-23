@@ -7,11 +7,11 @@ Vier Spiele für bis zu 6 Spieler auf Android: ein Labyrinth mit Bomben, ein Kar
 1. `wlan-games.apk` aus **Releases** auf allen Geräten installieren und öffnen.
 2. Berechtigungen erlauben. Bluetooth, WLAN und Standort einschalten.
 3. Wer mag, trägt im Menü seinen Namen ein. Er bleibt gespeichert.
-4. Die Geräte finden sich von selbst. Im Menü „Bomben“, „Kart“, „Bogen“, „Flug“ oder „Party“ wählen und starten. Es gilt die Wahl dessen, der startet. „So geht’s“ erklärt jedes Spiel mit Bildern.
+4. Die Geräte finden sich von selbst. Im Menü „Bomben“, „Kart“, „Bogen“, „Flug“ oder „Party“ wählen und auf „Bereit“ tippen. Spiel und Spielerzahlen sind auf allen Geräten gleich: Ändert sie jemand, ändern sie sich überall, und alle bestätigen noch einmal. Sind alle bereit, geht es los, spätestens 10 Sekunden nach dem Ersten. Nochmals tippen nimmt „Bereit“ zurück. „So geht’s“ erklärt jedes Spiel mit Bildern.
 
 ## Spielerzahl
 
-Im Menü stellst du für jedes Spiel einzeln 2 bis 6 Spieler ein (Vorgabe 4). Sie steht oben rechts auf der Taste des Spiels und gilt auch, wenn das Spiel im Partymodus drankommt. Alle Geräte spielen immer mit, auch wenn weniger eingestellt sind; was fehlt, übernehmen Computergegner. Es gilt die Einstellung dessen, der startet. Geht jemand, springt ab der nächsten Runde ein Computer ein, kommt jemand dazu, macht einer Platz.
+Im Menü stellst du für jedes Spiel einzeln 2 bis 6 Spieler ein (Vorgabe 4). Sie steht oben rechts auf der Taste des Spiels und gilt auch, wenn das Spiel im Partymodus drankommt. Alle Geräte spielen immer mit, auch wenn weniger eingestellt sind; was fehlt, übernehmen Computergegner. Die Zahlen gelten für alle Geräte gemeinsam. Geht jemand, springt ab der nächsten Runde ein Computer ein, kommt jemand dazu, macht einer Platz.
 
 ## Party
 

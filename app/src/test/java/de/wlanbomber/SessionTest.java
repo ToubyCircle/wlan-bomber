@@ -27,6 +27,7 @@ public class SessionTest {
             this.nr = nr;
             mesh = new Mesh(id(), "N" + nr, () -> now);
             session = new Session(mesh, () -> now, new Random(nr));
+            session.patience = 0; // ausser wo es um das Warten geht, beginnt das Spiel sofort
         }
         int id() { return 100 + nr; }
         World world() { return session.view == null ? null : (World) session.view.world; }
@@ -528,6 +529,85 @@ public class SessionTest {
         host.planes[0].base = 0;
         run(3);
         for (int q = 0; q < 3; q++) assertEquals(2, flight(q).champion());
+    }
+
+    // ---- Gemeinsame Auswahl und Bereitschaft ----
+
+    private void patient() { for (Phone p : phones) p.session.patience = 10_000; }
+
+    @Test public void selectionIsTheSameEverywhere() {
+        loss = 0.2;
+        build(3);
+        phones.get(0).session.setup(Game.RACE, 0x4444);
+        run(3);
+        for (int i = 0; i < 12; i++) {
+            Phone p = phones.get(i % 3);
+            int kind = i % 5, sizes = 0x2222 + (i % 4) * 0x0110;
+            p.session.select(kind, sizes);
+            if (i % 4 == 3) phones.get((i + 1) % 3).session.select((kind + 1) % 5, 0x3333); // zwei gleichzeitig
+            run(4);
+            for (Phone q : phones) {
+                assertEquals(phones.get(0).session.kind(), q.session.kind());
+                assertEquals(phones.get(0).session.sizes(), q.session.sizes());
+            }
+            if (i % 4 != 3) assertEquals(kind + " " + sizes, phones.get(1).session.kind() + " " + phones.get(1).session.sizes());
+        }
+        int kind = phones.get(0).session.kind(), sizes = phones.get(0).session.sizes();
+        phones.add(new Phone(3)); // wer dazukommt, uebernimmt die Auswahl der anderen
+        phones.get(3).session.setup((kind + 2) % 5, 0x6666);
+        run(4);
+        for (Phone q : phones) assertEquals(kind + " " + sizes, q.session.kind() + " " + q.session.sizes());
+    }
+
+    @Test public void startsWhenAllAreReadyOrAfterTenSeconds() {
+        build(3);
+        patient();
+        run(1);
+        phones.get(1).session.select(Game.ARENA, 0x4444);
+        run(1);
+        phones.get(2).session.setReady(true);
+        run(1);
+        for (Phone p : phones) assertTrue("" + p.session.countdown(), p.session.countdown() >= 8 && p.session.countdown() <= 10);
+        phones.get(0).session.setReady(true);
+        run(1);
+        assertNull(phones.get(0).session.view);
+        phones.get(1).session.setReady(true);
+        run(1);
+        for (int q = 0; q < 3; q++) assertEquals(Game.ARENA, game(q).kind());
+        for (Phone p : phones) p.session.setJoined(false);
+        run(2);
+        for (Phone p : phones) p.session.setJoined(true);
+        run(2);
+        // Einer genuegt, dann aber erst nach zehn Sekunden und trotzdem mit allen
+        phones.get(2).session.setReady(true);
+        run(9);
+        for (Phone p : phones) assertNull(p.session.view);
+        run(2);
+        for (int q = 0; q < 3; q++) assertEquals("3 4", crowd(game(q))[0] + " " + crowd(game(q))[1]);
+        for (Phone p : phones) assertTrue(!p.session.isReady() && p.session.countdown() < 0);
+    }
+
+    @Test public void takingItBackOrChangingTheGameStopsTheCountdown() {
+        build(2);
+        patient();
+        run(1);
+        phones.get(0).session.setReady(true);
+        run(5);
+        phones.get(0).session.setReady(false);
+        run(12);
+        assertNull(phones.get(0).session.view);
+        phones.get(0).session.setReady(true);
+        run(5);
+        phones.get(1).session.select(Game.FLIGHT, 0x5555);
+        run(1);
+        assertTrue("neue Auswahl, neu bereit", !phones.get(0).session.isReady() && phones.get(0).session.countdown() < 0);
+        run(12);
+        assertNull(phones.get(1).session.view);
+        phones.get(0).session.setReady(true);
+        phones.get(1).session.setReady(true);
+        run(1);
+        assertEquals("5", "" + crowd(game(1))[1]);
+        assertEquals(Game.FLIGHT, game(1).kind());
     }
 
     // ---- Spielerzahl ----

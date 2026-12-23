@@ -37,7 +37,7 @@ def meet(way, seconds):
     while time.time() - start < seconds:
         calm()
         a, b = anna.text(), ben.text()
-        if f'{ben_name} ({way}' in a and f'Anna ({way}' in b and all(re.search('(Spiel|Rennen|Kampf|Flug|Party) starten', t) for t in (a, b)):
+        if f'{ben_name} ({way}' in a and f'Anna ({way}' in b and all('Bereit' in t for t in (a, b)):
             print('ZWEI verbunden ueber', way, 'nach', int(time.time() - start), 's', flush=True)
             return True
         time.sleep(3)
@@ -59,7 +59,9 @@ def bomb(phone):
 
 def play(name):
     """Ben startet, Anna bleibt auf ihrer eigenen Bombe stehen und verliert."""
-    ben.tap('Spiel starten')
+    ben.tap('Bereit')
+    ben.photo(name + '-bereit')
+    anna.tap('Bereit')
     ok = anna.shows('Runde 1', 20) and ben.shows('Runde 1', 20)
     check(ok, name + ': beide sind im selben Spiel')
     if not ok: return
@@ -91,13 +93,12 @@ for _ in range(2): anna.tap('Mehr Spieler')
 check(anna.shows('Bomben, 6 Spieler', 5) and anna.shows('Kart, 4 Spieler', 5), 'Spielerzahl je Spiel getrennt')
 anna.photo('kacheln')
 for _ in range(2): anna.tap('Weniger Spieler')
-for phone in (anna, ben): # die Pruefungen unten rechnen mit zweien
-    for kind in ('Bomben', 'Kart', 'Bogen', 'Flug'):
-        phone.tap(kind + ', 4 Spieler')
-        for _ in range(2): phone.tap('Weniger Spieler')
-    phone.tap('Bomben, 2 Spieler')
-check(anna.shows('2 Spieler', 5) and ben.shows('2 Spieler', 5), 'Spielerzahl eingestellt')
-check(all(' starten' in d.text() for d in (anna, ben)), 'Startknopf ohne Scrollen sichtbar')
+for kind in ('Bomben', 'Kart', 'Bogen', 'Flug'): # die Pruefungen unten rechnen mit zweien; Ben uebernimmt es von Anna
+    anna.tap(kind + ', 4 Spieler')
+    for _ in range(2): anna.tap('Weniger Spieler')
+anna.tap('Bomben, 2 Spieler')
+check(anna.shows('2 Spieler', 5), 'Spielerzahl eingestellt')
+check(all('Bereit' in t or ' starten' in t for t in (anna.text(), ben.text())), 'Startknopf ohne Scrollen sichtbar')
 anna.tap('Steuerung')
 check(anna.shows('Größe: 100', 8), 'Steuerung einstellbar')
 for label, (x1, y1, x2, y2) in anna.screen():
@@ -134,6 +135,7 @@ anna.tap('Schließen')
 check(anna.shows('Diagnose', 10), 'Erklaerseite geschlossen')
 ok = meet('WLAN', 150)
 check(ok, 'Im WLAN gefunden')
+check(all(ben.shows(kind + ', 2 Spieler', 8) for kind in ('Bomben', 'Kart', 'Bogen', 'Flug')), 'Einstellungen auf beiden Geraeten gleich')
 if ok: play('wlan')
 
 ben.tap('Menü'); ben.tap('Chat öffnen')
@@ -167,8 +169,8 @@ time.sleep(2)
 ben.photo('name')
 ben_name = 'Benjamin'
 check(anna.shows('Benjamin (WLAN', 15), 'Neuer Name kommt beim anderen an')
-ben.tap('Spiel starten')
-check(anna.shows('Runde 1', 20), 'Zweite Partie')
+ben.tap('Bereit') # Anna tippt nicht, nach zehn Sekunden geht es trotzdem los
+check(anna.shows('Runde 1', 35), 'Zweite Partie, ohne auf Anna zu warten')
 time.sleep(5)
 anna.shell('input', 'keyevent', 'KEYCODE_HOME')
 check(ben.shows('Pause, warte auf Anna', 20), 'Spiel pausiert, wenn jemand fehlt')
@@ -180,21 +182,21 @@ check(back and 'warte auf' not in ben.text() and 'du schaust zu' not in anna.tex
 anna.shell('am', 'force-stop', APP)
 check(ben.shows('warte auf Anna', 20), 'Pause auch nach Absturz')
 ben.tap('Menü'); ben.tap('ZUM MENÜ')
-check(ben.shows('gegen Computer starten', 60), 'Allein geht es zurueck zur Uebersicht')
-ben.tap('Spiel gegen Computer starten')
+check(ben.shows('Gegen Computer starten', 60), 'Allein geht es zurueck zur Uebersicht')
+ben.tap('Gegen Computer starten')
 check(ben.shows('2 übrig', 20), 'Allein gegen den Computer')
 time.sleep(3)
 ben.photo('computer')
 ben.tap('Menü'); ben.tap('ZUM MENÜ')
-check(ben.shows('gegen Computer starten', 20), 'Zurueck fuer die Spielerzahl')
+check(ben.shows('Gegen Computer starten', 20), 'Zurueck fuer die Spielerzahl')
 for _ in range(3): ben.tap('Mehr Spieler')
 ben.photo('spielerzahl')
-ben.tap('Spiel gegen Computer starten')
+ben.tap('Gegen Computer starten')
 check(ben.shows('5 übrig', 20), 'Computer fuellen auf fuenf auf')
 ben.photo('fuenf')
 ben.tap('Menü'); ben.tap('ZUM MENÜ')
 for _ in range(3): ben.tap('Weniger Spieler')
-ben.tap('Spiel gegen Computer starten')
+ben.tap('Gegen Computer starten')
 time.sleep(3)
 ben.tap('Menü'); ben.tap('ZUM MENÜ')
 for phone in (anna, ben):
@@ -212,7 +214,7 @@ anna.tap('Menü'); anna.tap('ZUM MENÜ')
 if meet('', 90):
     ben.tap('Kart, 2 Spieler')
     ben.photo('auswahl')
-    ben.tap('Rennen starten')
+    ben.tap('Bereit'); anna.tap('Bereit')
     check(anna.shows('Rennen 1', 20) and ben.shows('Rennen 1', 20), 'Kart: beide im Rennen')
     anna.shell('dumpsys', 'gfxinfo', APP, 'reset')
     check(anna.shows('Runde 1, Platz', 20), 'Kart: Rennen laeuft')
@@ -235,7 +237,7 @@ anna.tap('Menü'); anna.tap('ZUM MENÜ')
 if meet('', 90):
     ben.tap('Bogen, 2 Spieler')
     ben.photo('auswahl3')
-    ben.tap('Kampf starten')
+    ben.tap('Bereit'); anna.tap('Bereit')
     check(anna.shows('Kampf 1', 20) and ben.shows('Kampf 1', 20), 'Bogen: beide im Kampf')
     check(ben.shows('2 übrig', 20), 'Bogen: Kampf laeuft')
     w, h = size(ben)
@@ -266,7 +268,7 @@ anna.tap('Menü'); anna.tap('ZUM MENÜ')
 if meet('', 90):
     ben.tap('Flug, 2 Spieler')
     ben.photo('auswahl4')
-    ben.tap('Flug starten')
+    ben.tap('Bereit'); anna.tap('Bereit')
     check(anna.shows('Flug 1', 20) and ben.shows('Flug 1', 20), 'Flug: beide in der Luft')
     w, h = size(ben)
     for d in (anna, ben): d.shell('input', 'tap', str(w // 2), str(int(h * .66))) # Karte in der Mitte: Bomber
@@ -304,7 +306,7 @@ if meet('', 90):
     ben.tap('Party: alle')
     check('Weniger Spieler' not in ben.text() and 'Kart, 2 Spieler' in ben.text(), 'Party: Zahlen der einzelnen Spiele gelten')
     ben.photo('auswahl-party')
-    ben.tap('Party starten')
+    ben.tap('Bereit'); anna.tap('Bereit')
     first = None
     for _ in range(10): first = first or party(ben, 1)
     check(first and party(anna, 1) == first, f'Party: beide im selben Spiel ({first})')

@@ -20,7 +20,6 @@ import java.util.function.LongSupplier;
  * Faellt das fuehrende Geraet aus, uebernimmt ein anderer Mitspieler.
  */
 final class Session {
-    private static final int WISH_TIME = 10_000;
     /** Ohne Nachricht: nach FREEZE steht die eigene Figur, nach SILENT pausiert das Spiel, bis alle zurueck sind. */
     private static final int FREEZE = 500, SILENT = 1500, TAKEOVER = 3000, SEARCH = 2500,
             OVER = 180_000, HOLD = 2 * Game.RATE, MAX_PENDING = 40;
@@ -65,8 +64,13 @@ final class Session {
     private final Queue<Message> inbox = new ConcurrentLinkedQueue<>();
     private volatile boolean joined = true, goOn;
     private int pressed;
-    private volatile int direction, tapped, choice, wishedKind, wishedSizes;
-    private volatile long wished = Long.MIN_VALUE / 2;
+    private volatile int direction, tapped, choice;
+    /** So lange wird auf die gewartet, die noch nicht bereit sind. */
+    long patience = 10_000;
+    /** Gemeinsame Auswahl aller Geraete im Menue: Spiel, Spielerzahlen, laufende Nummer und wer sie zuletzt geaendert hat. */
+    private volatile int kind, sizes, revision, author;
+    private volatile boolean ready;
+    private volatile long readySince = -1;
 
     private final Map<Integer, Long> gaps = new HashMap<>();
     private final List<String> outages = new ArrayList<>();
@@ -115,15 +119,61 @@ final class Session {
 
     void dropBomb() { press(World.DROP); }
 
-    /** Startet dieses Spiel (oder Game.PARTY), sobald genug bereit sind. */
+    /** Zuletzt hier benutzte Auswahl; gilt nur, solange niemand in der Naehe eine neuere hat. */
+    synchronized void setup(int kind, int sizes) {
+        this.kind = kind;
+        this.sizes = sizes;
+    }
+
+    /** Neue Auswahl fuer alle: Spiel (oder Game.PARTY) und Spielerzahlen, je Spiel vier Bit. Wer schon bereit war, muss es noch einmal sagen. */
+    synchronized void select(int kind, int sizes) {
+        if (kind == this.kind && sizes == this.sizes) return;
+        int newest = revision;
+        for (Mesh.Node n : mesh.all()) newest = Math.max(newest, n.revision);
+        this.kind = kind;
+        this.sizes = sizes;
+        revision = newest + 1;
+        author = mesh.id;
+        ready = false;
+    }
+
+    int kind() { return kind; }
+    int sizes() { return sizes; }
+
+    /** Uebernimmt eine neuere Auswahl von den anderen. */
+    private synchronized void adopt() {
+        for (Mesh.Node n : mesh.all()) {
+            if (n.author == 0 || n.revision < revision || n.revision == revision && n.author <= author || n.kind() > Game.PARTY) continue;
+            if (n.kind() != kind || n.sizes() != sizes) ready = false;
+            kind = n.kind();
+            sizes = n.sizes();
+            revision = n.revision;
+            author = n.author;
+        }
+    }
+
+    /** Sind alle bereit, geht es los, spaetestens aber, wenn die Geduld mit dem Rest zu Ende ist. */
+    void setReady(boolean r) {
+        if (r) notice = "";
+        ready = r;
+    }
+
+    boolean isReady() { return ready; }
+
+    boolean isReady(Mesh.Node n) { return n.joined() && n.game == 0 && n.wishes() && n.revision == revision && n.author == author; }
+
+    /** Sekunden bis zum Start, -1 solange niemand bereit ist. */
+    int countdown() {
+        long since = readySince;
+        return since < 0 ? -1 : (int) Math.max(0, (patience - (clock.getAsLong() - since) + 999) / 1000);
+    }
+
+    /** Auswaehlen und bereit sein in einem. */
     void start(int kind) { start(kind, 0); }
 
-    /** sizes: so viele sollen es mit Computergegnern sein, je Spiel vier Bit. Es gelten die Zahlen dessen, der startet; mehr Geraete duerfen immer mit. */
     void start(int kind, int sizes) {
-        notice = "";
-        wishedSizes = sizes;
-        wishedKind = kind;
-        wished = clock.getAsLong();
+        select(kind, sizes);
+        setReady(true);
     }
 
     /** Antippen eines Startitems: waehlt es oder nimmt es zurueck. choice enthaelt bis zu zwei Nummern (World.GIFTS oder Pfeilart). */
@@ -140,7 +190,10 @@ final class Session {
     /** Nicht laenger auf Fehlende warten. */
     void goOn() { goOn = true; }
 
-    void setJoined(boolean j) { joined = j; }
+    void setJoined(boolean j) {
+        joined = j;
+        ready = false;
+    }
 
     boolean isJoined() { return joined; }
 
@@ -158,9 +211,11 @@ final class Session {
             else inputs(m.origin, m.payload);
         }
         if (!joined) world = null;
+        adopt();
         if (world == null) maybeStart(now);
         if (world != null) {
-            wished = Long.MIN_VALUE / 2;
+            ready = false;
+            readySince = -1;
             notice = "";
             int held = direction, input;
             synchronized (this) {
@@ -174,10 +229,13 @@ final class Session {
         publish();
         mesh.playing = world != null;
         mesh.calm = watch(now);
-        // Im Spiel bedeutet derselbe Wunsch: ohne die Fehlenden weiter
-        boolean wish = joined && (now - wished < WISH_TIME || world != null && goOn);
+        // Im Spiel bedeutet dasselbe Zeichen: ohne die Fehlenden weiter
+        boolean wish = joined && (world == null ? ready : goOn);
         if (world == null || world.phase != Game.END) choice = 0;
-        return mesh.setStatus((joined ? Mesh.JOINED : 0) | choice << Mesh.CHOICE | (wish ? Mesh.WISH : 0) | wishedKind << Mesh.KIND | wishedSizes << Mesh.SIZES, world == null ? 0 : world.game);
+        synchronized (this) {
+            return mesh.setStatus((joined ? Mesh.JOINED : 0) | choice << Mesh.CHOICE | (wish ? Mesh.WISH : 0) | kind << Mesh.KIND | sizes << Mesh.SIZES, world == null ? 0 : world.game,
+                    revision, author == 0 ? mesh.id : author);
+        }
     }
 
     /** Fuehrt Buch ueber Aussetzer; liefert, ob alle Mitspieler zu hoeren sind oder es erst seit kurzem nicht sind. */
@@ -227,18 +285,24 @@ final class Session {
     }
 
     private void maybeStart(long now) {
-        List<Integer> ready = candidates(0);
-        // Nur das Geraet mit der kleinsten Kennung legt los, sonst entstuenden zwei Spiele
-        if (!joined || ready.get(0) != mesh.id) return;
-        // Laeuft schon eines, kommt gleich dessen Stand an
-        for (Mesh.Node n : mesh.all()) if (n.joined() && n.game != 0) return;
-        // Es gilt das Spiel, das der Startende gewaehlt hat
-        int kind = now - wished < WISH_TIME ? wishedKind : -1, sizes = wishedSizes;
-        for (Mesh.Node n : mesh.all()) if (kind < 0 && n.joined() && n.wishes()) {
-            kind = n.kind();
-            sizes = n.sizes();
+        List<Integer> here = candidates(0);
+        int waiting = 0; // auf wen wir noch warten
+        boolean anyone = ready, running = false;
+        if (!ready) waiting++;
+        for (Mesh.Node n : mesh.all()) {
+            running |= n.joined() && n.game != 0; // dann kommt gleich dessen Stand an
+            if (!here.contains(n.id)) continue;
+            if (isReady(n)) anyone = true;
+            else waiting++;
         }
-        if (kind < 0) return;
+        if (!joined || running || !anyone) {
+            readySince = -1;
+            return;
+        }
+        if (readySince < 0) readySince = now;
+        if (waiting > 0 && now - readySince < patience) return;
+        // Nur das Geraet mit der kleinsten Kennung legt los, sonst entstuenden zwei Spiele
+        if (here.get(0) != mesh.id) return;
         world = Game.create(kind == Game.PARTY ? random.nextInt(Game.ALL) : kind);
         world.party = kind == Game.PARTY;
         world.count(sizes);
