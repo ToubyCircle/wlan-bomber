@@ -48,6 +48,8 @@ abstract class Game {
     int hold;
     /** So viele sollen mitspielen (2 bis 6); was an Mitspielern fehlt, uebernimmt der Computer. 0: jedes Spiel nach eigener Vorgabe. */
     int size;
+    /** Eingestellte Spielerzahl aller Spiele, je vier Bit, damit im Partymodus jedes seine eigene hat. */
+    int sizes;
     /** Nach jeder Runde ein anderes Spiel. */
     boolean party;
     /** Welches Spiel nach dieser Runde kommt; steht schon vorher fest, damit man sich das Passende aussuchen kann. */
@@ -65,6 +67,15 @@ abstract class Game {
     int needed() { return 1; }
 
     abstract int kind();
+
+    /** Dieselbe Zahl fuer alle Spiele. */
+    static int everywhere(int size) { return size * 0x1111; }
+
+    /** Uebernimmt aus den Zahlen aller Spiele die eigene. */
+    final void count(int sizes) {
+        this.sizes = sizes;
+        if (sizes != 0) size = Math.min(SLOTS, sizes >> 4 * kind() & 15);
+    }
 
     /** Wie viele Computergegner es bei so vielen Mitspielern braucht; usual gilt ohne Vorgabe fuer jemanden, der allein ist. */
     final int bots(int humans, int usual) { return size == 0 ? humans == 1 ? usual : 0 : Math.max(0, Math.min(SLOTS, size) - humans); }
@@ -103,6 +114,7 @@ abstract class Game {
         g.round = round;
         g.party = party;
         g.size = size;
+        g.count(sizes);
         g.heir = heir == UNSET ? champion() : heir;
         Seat[] seats = seats();
         for (int s = 0; s < SLOTS; s++) if (seats[s] != null) g.join(s).inherit(seats[s]);
@@ -174,7 +186,7 @@ abstract class Game {
     final byte[] encode() {
         ByteBuffer b = ByteBuffer.allocate(2048);
         b.put((byte) (kind() | (party ? 64 : 0) | next << 2)).putInt(game).putInt(epoch).putInt(tick).putShort((short) round).put((byte) phase).putShort((short) timer)
-                .put((byte) waiting).put((byte) hold).put((byte) size);
+                .put((byte) waiting).put((byte) hold).put((byte) size).putShort((short) sizes);
         write(b);
         byte[] out = new byte[b.position()];
         System.arraycopy(b.array(), 0, out, 0, out.length);
@@ -199,6 +211,7 @@ abstract class Game {
             g.waiting = b.get();
             g.hold = b.get();
             g.size = b.get();
+            g.sizes = b.getShort() & 0xFFFF;
             boolean fine = g.size >= 0 && g.size <= SLOTS && g.waiting < SLOTS && g.phase >= COUNTDOWN && g.phase <= END && g.round >= 0;
             return fine && g.read(b) ? g : null;
         } catch (BufferUnderflowException | IndexOutOfBoundsException e) {

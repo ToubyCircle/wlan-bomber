@@ -108,6 +108,7 @@ final class Tile extends Drawable {
         paint.setColor(kind == Game.PARTY ? on ? 0xFFFFFFFF : PINK : on ? ACCENT : 0xFF4A5661);
         c.drawRoundRect(box, 12 * dp, 12 * dp, paint);
         paint.setStyle(Paint.Style.FILL);
+        if (players == 0) return; // Party: Es gelten die Zahlen der einzelnen Spiele
         // Schildchen: Maennchen und Zahl
         float right = box.right - 5 * dp, top = box.top + 5 * dp, x = right - 24 * dp;
         paint.setColor(0xD014181C);

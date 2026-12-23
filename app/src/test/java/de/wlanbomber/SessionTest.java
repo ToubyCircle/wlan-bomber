@@ -550,7 +550,7 @@ public class SessionTest {
                 links.clear();
                 air.clear();
                 build(3);
-                phones.get(1).session.start(kind, size); // nicht das fuehrende Geraet
+                phones.get(1).session.start(kind, Game.everywhere(size)); // nicht das fuehrende Geraet
                 run(1.5);
                 for (int q = 0; q < 3; q++) {
                     int[] c = crowd(game(q));
@@ -561,7 +561,7 @@ public class SessionTest {
 
     @Test public void guestsReplaceComputersAndLeaversAreReplaced() {
         build(1);
-        phones.get(0).session.start(Game.PARTY, 4);
+        phones.get(0).session.start(Game.PARTY, Game.everywhere(4));
         run(1);
         untilNext();
         assertEquals("1 4", crowd(game(0))[0] + " " + crowd(game(0))[1]);
@@ -576,6 +576,21 @@ public class SessionTest {
         untilNext();
         assertEquals("1 4", crowd(game(0))[0] + " " + crowd(game(0))[1]);
         assertEquals(3, game(0).round);
+    }
+
+    @Test public void partyUsesTheNumberOfEachGame() {
+        build(2);
+        phones.get(1).session.start(Game.PARTY, 3 | 6 << 4 | 2 << 8 | 5 << 12); // Bomben 3, Kart 6, Bogen 2, Flug 5
+        run(1.5);
+        int[] want = {3, 6, 2, 5};
+        Set<Integer> seen = new HashSet<>();
+        for (int round = 0; round < 14; round++) {
+            untilNext();
+            for (int q = 0; q < 2; q++) assertEquals("Spiel " + game(q).kind(), want[game(q).kind()], crowd(game(q))[1]);
+            seen.add(game(0).kind());
+            win(0);
+        }
+        assertEquals(4, seen.size());
     }
 
     // ---- Chat ----

@@ -11,7 +11,7 @@ Vier Spiele für bis zu 6 Spieler auf Android: ein Labyrinth mit Bomben, ein Kar
 
 ## Spielerzahl
 
-Im Menü stellst du für jedes Spiel einzeln 2 bis 6 Spieler ein (Vorgabe 4), auch Party hat eine eigene Zahl. Sie steht oben rechts auf der Taste des Spiels. Alle Geräte spielen immer mit, auch wenn weniger eingestellt sind; was fehlt, übernehmen Computergegner. Es gilt die Einstellung dessen, der startet. Geht jemand, springt ab der nächsten Runde ein Computer ein, kommt jemand dazu, macht einer Platz.
+Im Menü stellst du für jedes Spiel einzeln 2 bis 6 Spieler ein (Vorgabe 4). Sie steht oben rechts auf der Taste des Spiels und gilt auch, wenn das Spiel im Partymodus drankommt. Alle Geräte spielen immer mit, auch wenn weniger eingestellt sind; was fehlt, übernehmen Computergegner. Es gilt die Einstellung dessen, der startet. Geht jemand, springt ab der nächsten Runde ein Computer ein, kommt jemand dazu, macht einer Platz.
 
 ## Party
 

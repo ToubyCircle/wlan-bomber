@@ -121,8 +121,15 @@ final class Net {
     static int kind(Context c) { return settings(c).getInt("spiel", Game.BOMBER) % (Game.PARTY + 1); }
     static void setKind(Context c, int kind) { settings(c).edit().putInt("spiel", kind).apply(); }
 
-    /** Mit wie vielen dieses Spiel laeuft, wenn dieses Geraet startet; fehlende uebernimmt der Computer. Party hat eine eigene Zahl. */
+    /** Mit wie vielen dieses Spiel laeuft, wenn dieses Geraet startet; fehlende uebernimmt der Computer. Im Partymodus behaelt jedes Spiel seine Zahl. */
     static int players(Context c, int kind) { return Math.max(2, Math.min(Game.SLOTS, settings(c).getInt("spieler" + kind, settings(c).getInt("spieler", 4)))); }
+    /** Die Zahlen aller Spiele, je vier Bit. */
+    static int sizes(Context c) {
+        int all = 0;
+        for (int k = 0; k < Game.ALL; k++) all |= players(c, k) << 4 * k;
+        return all;
+    }
+
     static void setPlayers(Context c, int kind, int n) { settings(c).edit().putInt("spieler" + kind, Math.max(2, Math.min(Game.SLOTS, n))).apply(); }
 
     /** Groesse der Steuerung in Prozent. */

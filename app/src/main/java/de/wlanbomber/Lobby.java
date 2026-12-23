@@ -32,6 +32,7 @@ final class Lobby {
     private final Button start, allow, load, chat;
     private final TextView versions, help;
     private final TextView crowd;
+    private final Button[] steps = new Button[2]; // weniger, mehr
     private final Button[] games = new Button[Game.PARTY + 1];
     private final Tile[] tiles = new Tile[Game.PARTY + 1];
     private final EditText name;
@@ -204,6 +205,7 @@ final class Lobby {
             int by = step;
             Button b = button(a, 0xFF2B3640, TEXT);
             b.setText(step < 0 ? "−" : "+");
+            steps[step < 0 ? 0 : 1] = b;
             b.setContentDescription(step < 0 ? "Weniger Spieler" : "Mehr Spieler");
             b.setMinimumHeight(px(48));
             b.setMinWidth(0);
@@ -239,8 +241,11 @@ final class Lobby {
         showGame();
     }
 
-    /** Spielerzahl des gewaehlten Spiels; wer hier ist, spielt immer mit, der Rest sind Computer (stehen ueber der Liste). */
+    /** Spielerzahl des gewaehlten Spiels, bei Party gilt die jedes einzelnen; wer hier ist, spielt immer mit, der Rest sind Computer (stehen ueber der Liste). */
     private void showCrowd() {
+        int seen = Net.kind(activity) == Game.PARTY ? View.GONE : View.VISIBLE;
+        crowd.setVisibility(seen);
+        for (Button b : steps) b.setVisibility(seen);
         int n = Net.players(activity, Net.kind(activity));
         set(crowd, String.valueOf(n));
         crowd.setContentDescription(n + " Spieler");
@@ -251,14 +256,14 @@ final class Lobby {
         int kind = Net.kind(activity);
         for (int i = 0; i < games.length; i++) {
             boolean on = i == kind;
-            int n = Net.players(activity, i);
+            int n = i == Game.PARTY ? 0 : Net.players(activity, i);
             tiles[i].show(on, n);
             games[i].setTextColor(on && i != Game.PARTY ? ACCENT : 0xFFFFFFFF);
-            games[i].setContentDescription(NAMES[i] + ", " + n + " Spieler");
+            games[i].setContentDescription(n == 0 ? NAMES[i] : NAMES[i] + ", " + n + " Spieler");
             games[i].setSelected(on);
         }
         help.setText(kind == Game.PARTY ? "Bomben, Kart-Rennen, Bogenkampf und Luftkampf im Wechsel: Der Zufall sucht das erste Spiel aus, und nach jeder Runde kommt ein anderes.\n"
-                + "Siege, Krone, Pechsträhne und Startitems wandern von Spiel zu Spiel mit."
+                + "Siege, Krone, Pechsträhne und Startitems wandern von Spiel zu Spiel mit. Jedes Spiel nutzt seine eigene Spielerzahl."
                 : kind == Game.FLIGHT ? "Das Flugzeug fliegt dorthin, wohin der Joystick zeigt, je weiter, desto schneller. Zu steil oder zu langsam kippt es ab. Das MG wird heiß und muss abkühlen.\n"
                 + "In Wolken stecken Bomben: Wirf sie auf die Basen der anderen. Wessen Basis als letzte steht, gewinnt."
                 : kind == Game.ARENA ? "Rechts ziehen spannt den Bogen, loslassen schießt. In der Luft geht ein zweiter Sprung. Bunte Köcher enthalten Spezialpfeile, Pfeile in der Wand sind Stufen.\n"
@@ -362,7 +367,7 @@ final class Lobby {
         Session session = net.session;
         List<Mesh.Node> nodes = net.mesh.all();
         nodes.sort((a, b) -> a.name.equals(b.name) ? Integer.compare(a.id, b.id) : a.name.compareTo(b.name));
-        int computers = Math.max(0, Net.players(activity, Net.kind(activity)) - Math.max(1, net.session.ready()));
+        int computers = Net.kind(activity) == Game.PARTY ? 0 : Math.max(0, Net.players(activity, Net.kind(activity)) - Math.max(1, net.session.ready()));
         StringBuilder s = new StringBuilder(computers == 0 ? "Hier sind:" : "Hier sind, dazu " + computers + " Computer:").append("\n• ").append(net.mesh.name).append(" (du)");
         boolean running = false;
         for (Mesh.Node n : nodes) {

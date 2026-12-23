@@ -92,7 +92,7 @@ check(anna.shows('Bomben, 6 Spieler', 5) and anna.shows('Kart, 4 Spieler', 5), '
 anna.photo('kacheln')
 for _ in range(2): anna.tap('Weniger Spieler')
 for phone in (anna, ben): # die Pruefungen unten rechnen mit zweien
-    for kind in ('Bomben', 'Kart', 'Bogen', 'Flug', 'Party'):
+    for kind in ('Bomben', 'Kart', 'Bogen', 'Flug'):
         phone.tap(kind + ', 4 Spieler')
         for _ in range(2): phone.tap('Weniger Spieler')
     phone.tap('Bomben, 2 Spieler')
@@ -301,7 +301,8 @@ def party(phone, number):
     return m and m[1]
 anna.tap('Menü'); anna.tap('ZUM MENÜ')
 if meet('', 90):
-    ben.tap('Party, 2 Spieler')
+    ben.tap('Party: alle')
+    check('Weniger Spieler' not in ben.text() and 'Kart, 2 Spieler' in ben.text(), 'Party: Zahlen der einzelnen Spiele gelten')
     ben.photo('auswahl-party')
     ben.tap('Party starten')
     first = None
