@@ -101,5 +101,5 @@ Reißt die Verbindung ab oder wechselt jemand kurz die App, pausiert das Spiel, 
 - `Sounds.java`, `Tunes.java`, `Hits.java`: Klänge, alle selbst berechnet
 - `Guide.java`, `GuideArt.java`: Erklärseiten
 - `Updates.java`, `Installer.java`: Versionsvergleich und Weitergabe der App. Dieses Format darf sich nie ändern.
-- Der Build startet nur von Hand (**Actions > APK bauen > Run workflow**). Er prüft den Code, baut die APK und lässt zwei Emulatoren gegeneinander spielen (`ci/`). Nur wenn alles besteht, erscheint sie unter **Releases**.
+- Jeder Push auf `main` prüft den Code, baut die APK und lässt zwei Emulatoren gegeneinander spielen (`ci/`). Nur wenn alles besteht, erscheint sie unter **Releases**.
 - Der Signaturschlüssel liegt nur im GitHub-Secret `SIGNATUR`, nicht im Repo. Ausgaben vor dem Schlüsselwechsel (Dezember 2026) müssen einmal deinstalliert werden.
