@@ -11,7 +11,7 @@ public class SoundTest {
     private final Random random = new Random(1);
 
     @Test public void tunesAreShortLoudAndClean() {
-        short[][] all = {Tunes.ouch(), Tunes.whee(), Tunes.ooh(), Tunes.boing(), Tunes.quack(), Tunes.squeak(), Tunes.slide(), Tunes.trombone(), Tunes.freeze(), Tunes.clang()};
+        short[][] all = {Tunes.ouch(), Tunes.whee(), Tunes.ooh(), Tunes.boing(), Tunes.quack(), Tunes.squeak(), Tunes.slide(), Tunes.trombone(), Tunes.freeze(), Tunes.clang(), Tunes.hiss()};
         for (int n = 0; n < all.length; n++) {
             int peak = 0;
             double sum = 0;

@@ -1,0 +1,503 @@
+package de.wlanbomber;
+
+import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+/**
+ * Luftkampf von der Seite. Jeder hat ein Flugzeug mit Maschinengewehr und eine Basis am Boden. Nur Bomben zerstoeren
+ * Basen, und die stecken in Wolken. Wessen Basis als letzte steht, gewinnt. Der Himmel geht links und rechts endlos weiter.
+ */
+final class Flight extends Game {
+    /** Eingabe: Tasten, dazu ab Bit 8 die Richtung in 256 Teilen eines Kreises (0 rechts, 64 unten). */
+    static final int STEER = 1, FIRE = 2, BOMB = 4;
+    /** Startitems, sie wirken die ganze Runde. */
+    static final int LOADED = 1, ARMOR = 2, COOLER = 3, ENGINE = 4, TWIN = 5;
+    static final int[] GIFTS = {LOADED, ARMOR, COOLER, ENGINE, TWIN};
+    static final int H = 34, SPACE = 44, BASE = 6, HEALTH = 8, MAX_BOMBS = 3, REFILL = 12 * RATE, LATE = 150 * RATE, LIMIT = 240 * RATE;
+    static final float FLOOR = 31.5f, HOT = 100, COOL = 30, REACH = 3, TALL = 3.4f;
+    private static final float SPEED = 0.42f, TURN = 0.16f, SHOT = 1.4f, FALL = 0.03f;
+    private static final int MAX_BULLETS = 70, RANGE = 24, MAX_BLASTS = 20;
+
+    static final class Plane extends Seat {
+        float x, y, angle, heat, home; // home: Lage der eigenen Basis
+        int hp = HEALTH, base = BASE, bombs, cool, wait, down, safe, dry, downs;
+        boolean jam; // ueberhitzt, muss erst abkuehlen
+        boolean has(int gift) { return this.gift == gift || gift2 == gift; }
+        int health() { return has(ARMOR) ? HEALTH * 3 / 2 : HEALTH; }
+        /** Ohne Basis spukt man weiter und darf noch Bomben werfen, aber nicht mehr gewinnen. */
+        boolean spirit() { return base == 0 && !left; }
+        boolean flying() { return down == 0 && !left; }
+    }
+
+    static final class Bullet {
+        float x, y, angle;
+        int owner, age;
+    }
+
+    static final class Bomb {
+        float x, y, vx, vy;
+        int owner;
+    }
+
+    /** Fuer Anzeige und Klang. */
+    static final class Blast {
+        static final int BOOM = 0, PLANE = 1, SPARK = 2, BASE = 3, HIT = 4;
+        float x, y;
+        int kind, age;
+    }
+
+    final Plane[] planes = new Plane[SLOTS];
+    final List<Bullet> bullets = new ArrayList<>();
+    final List<Bomb> bombs = new ArrayList<>();
+    final List<Blast> blasts = new ArrayList<>();
+    int number, clock, winner = -1, ending, w = 3 * SPACE;
+    /** Je Wolke: Schritte, bis sie nachgewachsen ist. */
+    short[] empty = new short[0];
+
+    @Override int kind() { return FLIGHT; }
+    @Override Seat[] seats() {
+        Seat[] out = new Seat[SLOTS];
+        for (int s = 0; s < SLOTS; s++) if (planes[s] != null && !planes[s].bot) out[s] = planes[s];
+        return out;
+    }
+    @Override Seat join(int slot) { return planes[slot] = new Plane(); }
+    @Override void vacate(int slot) { planes[slot] = null; }
+    @Override int champion() { return winner; }
+    @Override Seat figure(int slot) { return planes[slot]; }
+    @Override void drop(int slot) {
+        if (planes[slot].base > 0) blast(planes[slot].home, FLOOR - 1.5f, Blast.BASE);
+        planes[slot].base = 0;
+    }
+
+    private void size(int width) {
+        w = width;
+        empty = new short[w / 11];
+    }
+
+    @Override void newRound(Random random) {
+        int king = crowned();
+        round++;
+        phase = COUNTDOWN;
+        timer = 3 * RATE;
+        clock = ending = 0;
+        winner = -1;
+        number = random.nextInt(30000);
+        bullets.clear();
+        bombs.clear();
+        blasts.clear();
+        int humans = 0, bots = 0;
+        for (Plane p : planes) if (p != null && !p.bot) humans++;
+        // Allein geht es gegen zwei Computergegner
+        for (int s = 0; s < SLOTS; s++) if (planes[s] != null && planes[s].bot && (humans > 1 || ++bots > 2)) planes[s] = null;
+        for (int s = 0; s < SLOTS && humans == 1 && bots < 2; s++)
+            if (planes[s] == null) {
+                (planes[s] = new Plane()).bot = true;
+                bots++;
+            }
+        List<Integer> order = new ArrayList<>();
+        for (int s = 0; s < SLOTS; s++) if (planes[s] != null) order.add(random.nextInt(order.size() + 1), s);
+        size(Math.max(3, order.size()) * SPACE);
+        for (int i = 0; i < order.size(); i++) {
+            int s = order.get(i);
+            Plane p = new Plane();
+            p.inherit(planes[s]);
+            p.crown = s == king;
+            p.home = (i + 0.5f) * w / order.size(); // gleich weit voneinander entfernt
+            if (p.has(LOADED)) p.bombs = 1;
+            planes[s] = p;
+            launch(p);
+        }
+    }
+
+    private void launch(Plane p) {
+        p.x = p.home;
+        p.y = FLOOR - 9;
+        p.angle = -0.35f;
+        p.hp = p.health();
+        p.heat = p.cool = p.wait = p.down = 0;
+        p.jam = false;
+        p.safe = 2 * RATE;
+    }
+
+    int standing() {
+        int n = 0;
+        for (Plane p : planes) if (p != null && p.base > 0) n++;
+        return n;
+    }
+
+    // ---- Himmel ohne Rand ----
+
+    float wrap(float x) {
+        x %= w;
+        return x < 0 ? x + w : x;
+    }
+
+    /** Kuerzester Weg von a nach b, links negativ. */
+    float delta(float a, float b) {
+        float d = wrap(b - a);
+        return d > w / 2f ? d - w : d;
+    }
+
+    // ---- Wolken: Lage und Groesse folgen aus Nummer und Zeit, uebertragen wird nur, welche leer sind ----
+
+    private int hash(int i, int salt) { return ((number + 1) * 7919 + i * 104729 + salt * 1299709 >>> 3) % 1000; }
+    float cloudX(int i) { return wrap((i + 0.15f + hash(i, 1) * 0.0007f) * w / empty.length + clock * 0.012f); }
+    float cloudY(int i) { return 4.5f + hash(i, 2) * 0.0135f; }
+    float cloudR(int i) { return 3 + hash(i, 3) * 0.0014f; }
+    boolean inCloud(int i, float x, float y) {
+        float r = cloudR(i), dx = delta(cloudX(i), x) / r, dy = (y - cloudY(i)) / (r * 0.62f);
+        return dx * dx + dy * dy < 1;
+    }
+
+    // ---- Fliegen ----
+
+    static float turn(float a) {
+        while (a > Math.PI) a -= (float) (2 * Math.PI);
+        while (a < -Math.PI) a += (float) (2 * Math.PI);
+        return a;
+    }
+
+    /** Eingabe fuer diese Richtung. */
+    static int steer(double angle) { return STEER | Math.floorMod((int) Math.round(angle * 128 / Math.PI), 256) << 8; }
+
+    static float speed(Plane p) {
+        return (SPEED + 0.1f * (float) StrictMath.sin(p.angle)) * (p.has(ENGINE) ? 1.18f : 1) * (p.talent == World.RUNNER ? 1.22f : 1);
+    }
+
+    /** Ein Schritt in die gezeigte Richtung; ohne Zeigen geradeaus. Liefert, ob das Flugzeug am Boden zerschellt. */
+    private boolean fly(Plane p, int input) {
+        if (!p.flying()) return false;
+        if ((input & STEER) != 0) p.angle = turn(p.angle + Math.max(-TURN, Math.min(TURN, turn((float) ((input >> 8 & 0xFF) * Math.PI / 128) - p.angle))));
+        float v = speed(p), sin = (float) StrictMath.sin(p.angle), cos = (float) StrictMath.cos(p.angle);
+        p.x = wrap(p.x + cos * v);
+        p.y = Math.max(1.8f, p.y + sin * v);
+        if (p.y < FLOOR - 0.9f) return false;
+        p.y = FLOOR - 0.9f;
+        p.angle = cos >= 0 ? -0.2f : (float) -Math.PI + 0.2f; // flach aufgesetzt: federt wieder hoch
+        return sin > 0.5f && p.safe == 0 && p.base > 0;
+    }
+
+    @Override void predict(int slot, int input) { fly(planes[slot], input); }
+
+    @Override void apply(int slot, int input) {
+        if (phase != PLAY) return;
+        Plane p = planes[slot];
+        if (fly(p, input)) {
+            shootDown(p, -1);
+            return;
+        }
+        if (p.wait > 0) p.wait--;
+        if (p.cool > 0) p.cool--;
+        boolean firing = (input & FIRE) != 0 && !p.jam && p.flying() && p.base > 0;
+        if (firing) {
+            if (p.cool == 0) shoot(p, slot);
+        } else {
+            p.heat = Math.max(0, p.heat - (p.has(COOLER) ? 2 : 1.3f));
+            if (p.heat <= COOL) p.jam = false;
+        }
+        if ((input & BOMB) != 0 && p.bombs > 0 && p.wait == 0 && p.flying()) {
+            Bomb b = release(p, slot);
+            bombs.add(b);
+            p.bombs--;
+            p.wait = 20;
+        }
+    }
+
+    private void shoot(Plane p, int slot) {
+        p.cool = 3;
+        p.heat += p.has(COOLER) ? 2.7f : 4.2f;
+        if (p.heat >= HOT) {
+            p.heat = HOT;
+            p.jam = true;
+        }
+        float sin = (float) StrictMath.sin(p.angle), cos = (float) StrictMath.cos(p.angle);
+        for (int side = p.has(TWIN) ? -1 : 0; side <= (p.has(TWIN) ? 1 : 0); side += 2) {
+            if (bullets.size() >= MAX_BULLETS) return;
+            Bullet b = new Bullet();
+            b.owner = slot;
+            b.angle = p.angle + ((tick * 7 + slot * 3) % 5 - 2) * 0.012f; // streut ein wenig
+            b.x = wrap(p.x + cos * 2.1f - sin * side * 0.5f);
+            b.y = p.y + sin * 2.1f + cos * side * 0.5f;
+            bullets.add(b);
+        }
+    }
+
+    /** Die Bombe, wie sie sich jetzt loesen wuerde. */
+    static Bomb release(Plane p, int slot) {
+        Bomb b = new Bomb();
+        b.owner = slot;
+        b.x = p.x;
+        b.y = p.y + 0.8f;
+        b.vx = (float) StrictMath.cos(p.angle) * speed(p);
+        b.vy = (float) StrictMath.sin(p.angle) * speed(p);
+        return b;
+    }
+
+    /** Ein Schritt im Fall; liefert, ob sie aufschlaegt. */
+    boolean fall(Bomb b) {
+        b.vy += FALL;
+        b.x = wrap(b.x + b.vx);
+        b.y += b.vy;
+        if (b.y >= FLOOR) return true;
+        for (int s = 0; s < SLOTS; s++) if (s != b.owner && onBase(s, b.x, b.y)) return true;
+        return false;
+    }
+
+    private boolean onBase(int s, float x, float y) {
+        Plane p = planes[s];
+        return p != null && p.base > 0 && y > FLOOR - TALL && Math.abs(delta(p.home, x)) < REACH;
+    }
+
+    // ---- Treffer ----
+
+    private void blast(float x, float y, int kind) {
+        if (blasts.size() >= MAX_BLASTS) {
+            if (kind == Blast.SPARK || kind == Blast.HIT) return;
+            blasts.remove(0);
+        }
+        Blast b = new Blast();
+        b.x = x;
+        b.y = y;
+        b.kind = kind;
+        blasts.add(b);
+    }
+
+    private void hurt(Plane p, int damage, int by) {
+        if (!p.flying() || p.safe > 0 || p.base == 0) return;
+        p.hp -= damage;
+        if (p.hp <= 0) shootDown(p, by);
+    }
+
+    private void shootDown(Plane p, int by) {
+        blast(p.x, p.y, Blast.PLANE);
+        Plane q = by < 0 ? null : planes[by];
+        if (q != null && q != p && q.base > 0) { // der Schuetze erbt die Bomben und wird geflickt
+            q.bombs = Math.min(MAX_BOMBS, q.bombs + p.bombs);
+            q.hp = q.health();
+            q.downs++;
+        }
+        p.hp = p.bombs = 0;
+        p.down = 3 * RATE;
+    }
+
+    private void explode(Bomb b) {
+        blast(b.x, Math.min(b.y, FLOOR), Blast.BOOM);
+        for (int s = 0; s < SLOTS; s++) {
+            Plane p = planes[s];
+            if (p == null || s == b.owner) continue;
+            if (p.base > 0 && b.y > FLOOR - TALL - 1 && Math.abs(delta(p.home, b.x)) < REACH + 1.2f && --p.base == 0) {
+                blast(p.home, FLOOR - 1.5f, Blast.BASE);
+                p.down = 0; // ab jetzt Geist, auch wenn das Flugzeug gerade kaputt war
+                p.hp = p.health();
+                p.jam = false;
+                p.heat = 0;
+            }
+            float dx = delta(p.x, b.x), dy = p.y - b.y;
+            if (dx * dx + dy * dy < 3.5f * 3.5f) hurt(p, 5, b.owner);
+        }
+    }
+
+    /** Kommt die Kugel auf ihrem letzten Stueck diesem Punkt nahe? */
+    private boolean near(Bullet b, float x, float y, float r) {
+        float dx = delta(b.x, x), dy = y - b.y, cos = (float) StrictMath.cos(b.angle), sin = (float) StrictMath.sin(b.angle);
+        float along = Math.max(-SHOT, Math.min(0, dx * cos + dy * sin)), ox = dx - along * cos, oy = dy - along * sin;
+        return ox * ox + oy * oy < r * r;
+    }
+
+    private boolean strikes(Bullet b) {
+        for (int s = 0; s < SLOTS; s++) {
+            Plane p = planes[s];
+            if (p == null || s == b.owner) continue;
+            if (p.flying() && p.base > 0 && p.safe == 0 && near(b, p.x, p.y, 1.35f)) {
+                blast(b.x, b.y, Blast.HIT);
+                hurt(p, 1, b.owner);
+                return true;
+            }
+            if (onBase(s, b.x, b.y)) { // Kugeln prallen an Basen ab
+                blast(b.x, b.y, Blast.SPARK);
+                return true;
+            }
+        }
+        for (int i = bombs.size() - 1; i >= 0; i--) {
+            Bomb m = bombs.get(i);
+            if (m.owner == b.owner || !near(b, m.x, m.y, 0.9f)) continue;
+            bombs.remove(i);
+            explode(m);
+            return true;
+        }
+        return b.y >= FLOOR;
+    }
+
+    @Override void advance(Random random) {
+        tick++;
+        if (timer > 0) timer--;
+        if (phase == COUNTDOWN) {
+            if (timer == 0) phase = PLAY;
+            return;
+        }
+        if (phase == PLAY) for (int s = 0; s < SLOTS; s++) if (planes[s] != null && planes[s].bot) apply(s, Pilot.think(this, s, random));
+        for (int i = bullets.size() - 1; i >= 0; i--) {
+            Bullet b = bullets.get(i);
+            b.x = wrap(b.x + (float) StrictMath.cos(b.angle) * SHOT);
+            b.y += (float) StrictMath.sin(b.angle) * SHOT;
+            if (++b.age > RANGE || strikes(b)) bullets.remove(b);
+        }
+        for (int i = bombs.size() - 1; i >= 0; i--) {
+            Bomb b = bombs.get(i);
+            if (!fall(b)) continue;
+            bombs.remove(i);
+            explode(b);
+        }
+        for (int i = blasts.size() - 1; i >= 0; i--) if (++blasts.get(i).age > 15) blasts.remove(i); // neue haben danach alle Alter 1
+        if (phase != PLAY) return;
+        clock++;
+        for (Plane p : planes) {
+            if (p == null) continue;
+            if (p.safe > 0) p.safe--;
+            if (p.down > 0 && --p.down == 0) launch(p);
+        }
+        search(random);
+        if (standing() > 1 && clock < LIMIT) {
+            ending = 0;
+            return;
+        }
+        if (++ending <= RATE && clock < LIMIT) return; // fallen die letzten beiden fast zugleich, ist es unentschieden
+        phase = END;
+        timer = 7 * RATE;
+        int best = 0;
+        for (int s = 0; s < SLOTS; s++) { // nach Ablauf der Zeit zaehlt die heilste Basis, dann die Abschuesse
+            if (planes[s] == null || planes[s].base == 0) continue;
+            int score = planes[s].base * 100 + Math.min(99, planes[s].downs);
+            if (score == best) winner = -1;
+            if (score <= best) continue;
+            best = score;
+            winner = s;
+        }
+        if (winner >= 0) planes[winner].wins++;
+        settle(random);
+    }
+
+    /** Wer durch eine volle Wolke fliegt, findet vielleicht etwas; danach ist sie eine Weile leer. */
+    private void search(Random random) {
+        for (int i = 0; i < empty.length; i++) {
+            if (empty[i] > 0) {
+                empty[i]--;
+                continue;
+            }
+            for (Plane p : planes) {
+                if (p == null || !p.flying() || p.bombs >= MAX_BOMBS && p.hp >= p.health() || !inCloud(i, p.x, p.y)) continue;
+                empty[i] = REFILL;
+                int r = random.nextInt(100);
+                if (p.bombs < MAX_BOMBS && (r < 38 || p.dry >= 2 || clock > LATE)) { // spaetestens die dritte Wolke hat eine
+                    p.bombs++;
+                    p.dry = 0;
+                } else {
+                    p.dry++;
+                    if (r >= 80 && p.base > 0) p.hp = p.health(); // Werkzeug
+                }
+                break;
+            }
+        }
+    }
+
+    // ---- Uebertragung ----
+
+    private static short fine(float v) { return (short) Math.round(v * 100); }
+
+    @Override protected void write(ByteBuffer b) {
+        b.putShort((short) number).put((byte) (w / SPACE)).putShort((short) clock).put((byte) winner).put((byte) ending);
+        for (Plane p : planes) {
+            b.put((byte) (p == null ? 0 : 1 | (p.jam ? 2 : 0) | (p.left ? 4 : 0) | (p.bot ? 8 : 0) | (p.crown ? 16 : 0)));
+            if (p == null) continue;
+            b.putInt(p.id).putInt(p.ack).putShort((short) p.wins).put((byte) p.talent).put((byte) p.losses).put((byte) p.gift).put((byte) p.gift2)
+                    .putFloat(p.x).putFloat(p.y).putFloat(p.angle).put((byte) p.heat).putShort(fine(p.home))
+                    .put((byte) p.hp).put((byte) p.base).put((byte) p.bombs).put((byte) p.cool).put((byte) p.wait).put((byte) p.down).put((byte) p.safe)
+                    .put((byte) Math.min(9, p.dry)).put((byte) Math.min(99, p.downs));
+        }
+        b.put((byte) bullets.size());
+        for (Bullet p : bullets) b.putShort(fine(p.x)).putShort(fine(p.y)).put((byte) Math.round(p.angle * 128 / Math.PI)).put((byte) (p.owner | p.age << 3));
+        b.put((byte) bombs.size());
+        for (Bomb p : bombs) b.putShort(fine(p.x)).putShort(fine(p.y)).putShort((short) (p.vx * 10000)).putShort((short) (p.vy * 10000)).put((byte) p.owner);
+        b.put((byte) blasts.size());
+        for (Blast p : blasts) b.putShort(fine(p.x)).putShort(fine(p.y)).put((byte) (p.kind | p.age << 3));
+        for (short e : empty) b.putShort(e);
+    }
+
+    private boolean sane(float x, float y) { return x >= 0 && x <= w && y > -50 && y < H + 5; }
+
+    @Override protected boolean read(ByteBuffer b) {
+        number = b.getShort();
+        int parts = b.get();
+        if (number < 0 || parts < 3 || parts > SLOTS) return false;
+        size(parts * SPACE);
+        clock = b.getShort();
+        winner = b.get();
+        ending = b.get();
+        if (winner >= SLOTS) return false;
+        for (int s = 0; s < SLOTS; s++) {
+            int flags = b.get();
+            if ((flags & 1) == 0) continue;
+            Plane p = planes[s] = new Plane();
+            p.jam = (flags & 2) != 0;
+            p.left = (flags & 4) != 0;
+            p.bot = (flags & 8) != 0;
+            p.crown = (flags & 16) != 0;
+            p.id = b.getInt();
+            p.ack = b.getInt();
+            p.wins = b.getShort();
+            p.talent = b.get();
+            p.losses = b.get();
+            p.gift = b.get();
+            p.gift2 = b.get();
+            p.x = b.getFloat();
+            p.y = b.getFloat();
+            p.angle = b.getFloat();
+            p.heat = b.get();
+            p.home = b.getShort() / 100f;
+            p.hp = b.get();
+            p.base = b.get();
+            p.bombs = b.get();
+            p.cool = b.get();
+            p.wait = b.get();
+            p.down = b.get();
+            p.safe = b.get();
+            p.dry = b.get();
+            p.downs = b.get();
+            if (!sane(p.x, p.y) || !sane(p.home, 0) || !(Math.abs(p.angle) < 4) || p.base < 0 || p.bombs < 0 || p.bombs > MAX_BOMBS) return false;
+        }
+        for (int n = b.get(); n > 0; n--) {
+            Bullet p = new Bullet();
+            p.x = b.getShort() / 100f;
+            p.y = b.getShort() / 100f;
+            p.angle = (float) (b.get() * Math.PI / 128);
+            int more = b.get() & 0xFF;
+            p.owner = more & 7;
+            p.age = more >> 3;
+            if (!sane(p.x, p.y) || p.owner >= SLOTS) return false;
+            bullets.add(p);
+        }
+        for (int n = b.get(); n > 0; n--) {
+            Bomb p = new Bomb();
+            p.x = b.getShort() / 100f;
+            p.y = b.getShort() / 100f;
+            p.vx = b.getShort() / 10000f;
+            p.vy = b.getShort() / 10000f;
+            p.owner = b.get();
+            if (!sane(p.x, p.y) || p.owner < 0 || p.owner >= SLOTS) return false;
+            bombs.add(p);
+        }
+        for (int n = b.get(); n > 0; n--) {
+            Blast p = new Blast();
+            p.x = b.getShort() / 100f;
+            p.y = b.getShort() / 100f;
+            int more = b.get() & 0xFF;
+            p.kind = more & 7;
+            p.age = more >> 3;
+            blasts.add(p);
+        }
+        for (int i = 0; i < empty.length; i++) empty[i] = b.getShort();
+        return true;
+    }
+}

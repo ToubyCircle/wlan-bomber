@@ -3,19 +3,21 @@ package de.wlanbomber;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioTrack;
+import android.os.SystemClock;
 import android.util.Log;
 
 import java.util.Random;
 
 /** Kurze, selbst berechnete Klaenge. */
 final class Sounds {
-    static final int LAY = 0, BOOM = 1, PICKUP = 2, WIN = 4, BEEP = 5, CONFUSED = 6, BOOST = 7, SHOOT = 8;
+    static final int LAY = 0, BOOM = 1, PICKUP = 2, WIN = 4, BEEP = 5, CONFUSED = 6, BOOST = 7, SHOOT = 8, HISS = 19;
     /** Lustiges fuer Treffer; die ersten drei sind Stimmen. */
-    private static final int OUCH = 9, WHEE = 10, OOH = 11, BOING = 12, QUACK = 13, SQUEAK = 14, SLIDE = 15, TROMBONE = 16, FREEZE = 17, CLANG = 18;
+    private static final int OUCH = 9, WHEE = 10, OOH = 11, BOING = 12, QUACK = 13, SQUEAK = 14, SLIDE = 15, TROMBONE = 16, FREEZE = 17, CLANG = 18, GUN = 20;
     /** Stimmlage je Figur. */
     private static final float[] PITCH = {1, 1.32f, 0.8f, 1.15f, 0.68f, 1.5f};
     private static final int RATE = 22050;
-    private final AudioTrack[] tracks = new AudioTrack[19];
+    private final AudioTrack[] tracks = new AudioTrack[21];
+    private long shot;
     private final Random random = new Random();
     private boolean released;
 
@@ -39,6 +41,8 @@ final class Sounds {
             add(TROMBONE, Tunes.trombone());
             add(FREEZE, Tunes.freeze());
             add(CLANG, Tunes.clang());
+            add(HISS, Tunes.hiss());
+            add(GUN, Tunes.gun());
         }, "klaenge").start();
     }
 
@@ -71,6 +75,14 @@ final class Sounds {
                 default: play(CLANG, loud, 1);
             }
         }
+    }
+
+    /** Dauerfeuer: hoechstens ein Schlag alle 80 ms, sonst schneidet einer den anderen ab. */
+    void gun(float volume) {
+        long now = SystemClock.uptimeMillis();
+        if (now - shot < 80) return;
+        shot = now;
+        play(GUN, volume, 0.94f + random.nextFloat() * 0.12f);
     }
 
     /** Aufschrei in der Stimmlage der Figur, immer wieder anders. */

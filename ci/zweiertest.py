@@ -37,7 +37,7 @@ def meet(way, seconds):
     while time.time() - start < seconds:
         calm()
         a, b = anna.text(), ben.text()
-        if f'{ben_name} ({way}' in a and f'Anna ({way}' in b and all(re.search('(Spiel|Rennen|Kampf|Party) starten', t) for t in (a, b)):
+        if f'{ben_name} ({way}' in a and f'Anna ({way}' in b and all(re.search('(Spiel|Rennen|Kampf|Flug|Party) starten', t) for t in (a, b)):
             print('ZWEI verbunden ueber', way, 'nach', int(time.time() - start), 's', flush=True)
             return True
         time.sleep(3)
@@ -111,6 +111,10 @@ anna.photo('erklaerung-bogen')
 anna.shell('input', 'swipe', '600', '600', '600', '100', '300')
 time.sleep(2)
 anna.photo('erklaerung-bogen2')
+anna.tap('Luftkampf')
+check(anna.shows('So geht der Luftkampf', 10), 'Erklaerseite Flug')
+time.sleep(3)
+anna.photo('erklaerung-flug')
 anna.tap('Party')
 check(anna.shows('So geht die Party', 10), 'Erklaerseite Party')
 anna.photo('erklaerung-party')
@@ -216,8 +220,37 @@ if meet('', 90):
     check(ben.shows('WLAN-Games', 10), 'Bogen: zurueck ins Menue')
 else: check(False, 'Bogen: wieder gefunden')
 
+# Luftkampf: Ben startet, lenkt und schiesst
+anna.tap('Menü'); anna.tap('ZUM MENÜ')
+if meet('', 90):
+    ben.tap('Flug')
+    ben.photo('auswahl4')
+    ben.tap('Flug starten')
+    check(anna.shows('Flug 1', 20) and ben.shows('Flug 1', 20), 'Flug: beide in der Luft')
+    check(ben.shows('2 Basen stehen', 20), 'Flug: Runde laeuft')
+    ben.shell('dumpsys', 'gfxinfo', APP, 'reset')
+    w, h = size(ben)
+    hold = subprocess.Popen(['adb', '-s', ben.serial, 'shell', 'input', 'swipe', str(int(w * .15)), str(int(h * .7)), str(int(w * .2)), str(int(h * .6)), '4000'])
+    time.sleep(3)
+    ben.photo('flug-ben'); anna.photo('flug-anna')
+    hold.wait()
+    hot = False
+    for _ in range(3): # Dauerfeuer, bis das MG zu heiss ist
+        hold = subprocess.Popen(['adb', '-s', ben.serial, 'shell', 'input', 'swipe', str(int(w * .9)), str(int(h * .6)), str(int(w * .9)), str(int(h * .59)), '6000'])
+        time.sleep(1)
+        hot = hot or ben.shows('MG zu heiss', 5)
+        hold.wait()
+        if hot: break
+    check(hot, 'Flug: Dauerfeuer ueberhitzt das MG')
+    ben.photo('flug-mg')
+    for line in ben.shell('dumpsys', 'gfxinfo', APP).splitlines():
+        if re.search('Total frames|Janky frames:|50th|90th', line): print('BILDER Flug', line.strip())
+    ben.tap('Menü'); ben.tap('ZUM MENÜ')
+    check(ben.shows('WLAN-Games', 10), 'Flug: zurueck ins Menue')
+else: check(False, 'Flug: wieder gefunden')
+
 # Party: ein zufaelliges Spiel, danach ein anderes. Beim Rennen und im Kampf wird gewartet, bis die Zeit um ist
-KINDS = ('Runde', 'Rennen', 'Kampf')
+KINDS = ('Runde', 'Rennen', 'Kampf', 'Flug')
 def party(phone, number):
     m = re.search(r'Party, (?:Pause.*, )?(' + '|'.join(KINDS) + f') {number}\\b', phone.text())
     return m and m[1]

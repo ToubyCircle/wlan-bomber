@@ -1,13 +1,13 @@
 # WLAN-Games
 
-Drei Spiele für bis zu 6 Spieler auf Android: ein Labyrinth mit Bomben, ein Kart-Rennen und ein Bogenkampf. Im Partymodus wechseln sie sich zufällig ab. Kein Server im Internet, kein Konto.
+Vier Spiele für bis zu 6 Spieler auf Android: ein Labyrinth mit Bomben, ein Kart-Rennen, ein Bogenkampf und ein Luftkampf. Im Partymodus wechseln sie sich zufällig ab. Kein Server im Internet, kein Konto.
 
 ## Spielen
 
 1. `wlan-games.apk` aus **Releases** auf allen Geräten installieren und öffnen.
 2. Berechtigungen erlauben. Bluetooth, WLAN und Standort einschalten.
 3. Wer mag, trägt im Menü seinen Namen ein. Er bleibt gespeichert.
-4. Die Geräte finden sich von selbst. Im Menü „Bomben“, „Kart“, „Bogen“ oder „Party“ wählen und starten. Es gilt die Wahl dessen, der startet. „So geht’s“ erklärt jedes Spiel mit Bildern.
+4. Die Geräte finden sich von selbst. Im Menü „Bomben“, „Kart“, „Bogen“, „Flug“ oder „Party“ wählen und starten. Es gilt die Wahl dessen, der startet. „So geht’s“ erklärt jedes Spiel mit Bildern.
 
 ## Party
 
@@ -18,7 +18,7 @@ Das erste Spiel sucht der Zufall aus, nach jeder Runde kommt ein anderes. Am End
 Sie gelten über alle Spiele, im Partymodus und auch, wenn man über das Menü ein anderes Spiel startet:
 
 - **Der Sieger** trägt in der nächsten Runde die Krone und sucht sich ein Startitem aus.
-- **Wer dreimal in Folge verloren hat,** sieht bis zum nächsten Sieg ziemlich geknickt aus und bekommt Hilfe: zwei Startitems bei Bomben und Kart, im Bogenkampf einen Spezialpfeil (drei Stück) und vier Herzen, nach der nächsten Niederlage fünf.
+- **Wer dreimal in Folge verloren hat,** sieht bis zum nächsten Sieg ziemlich geknickt aus und bekommt Hilfe: zwei Startitems bei Bomben, Kart und Flug, im Bogenkampf einen Spezialpfeil (drei Stück) und vier Herzen, nach der nächsten Niederlage fünf.
 - Zur Wahl steht, was zum nächsten Spiel passt. Die Auswahl gilt für die nächste Runde; wer dazwischen ins Menü geht, verliert sie. Siege zählen, solange die Partie läuft.
 - Beim Kart gewinnt unter mehreren Mitspielern der beste, auch wenn ein Computer vorneweg fährt.
 
@@ -78,6 +78,19 @@ Kampf von der Seite auf einer Karte, die rechts nahtlos wieder links beginnt (96
 - Nach 2 Minuten steigt die Flut.
 - Pfeile am Bildrand zeigen in der Farbe des Mitspielers, wo er ist.
 
+## Luftkampf
+
+Flugzeuge von der Seite, der Himmel geht rechts nahtlos wieder links weiter. Jeder hat eine Basis am Boden. Wessen Basis als letzte steht, gewinnt. Wer allein ist, fliegt gegen zwei Computergegner.
+
+**Steuerung:** Das Flugzeug fliegt dorthin, wohin der Joystick zeigt, losgelassen geradeaus. Rechts „MG“ halten zum Schießen, „Bombe“ wirft ab. Tasten: Pfeile oder WASD, Leertaste oder A für das MG, E oder B für die Bombe.
+
+- **MG:** Wird heiß; nach rund 2,5 Sekunden Dauerfeuer ist es überhitzt und muss abkühlen. Acht Treffer holen ein Flugzeug herunter. Basen kann es nichts anhaben, fallende Bomben lassen sich abschießen.
+- **Bomben** stecken in Wolken (spätestens in jeder dritten), bis zu drei passen ins Flugzeug. Eine Basis hält sechs aus. Eigene Bomben schaden der eigenen Basis nicht. Durchsuchte Wolken sind durchsichtig und füllen sich nach 12 Sekunden wieder. Manchmal steckt Werkzeug darin, das das Flugzeug flickt.
+- **Abgeschossen:** Nach 3 Sekunden geht es an der eigenen Basis weiter. Der Schütze bekommt die Bomben und ein heiles Flugzeug. Steil in den Boden fliegen zählt auch; flach aufgesetzt federt das Flugzeug ab.
+- Wer keine Basis mehr hat, spukt weiter und kann noch Bomben werfen, aber nicht mehr gewinnen.
+- Ab 2:30 Minuten steckt in jeder Wolke eine Bombe, nach 4 Minuten gewinnt die heilste Basis.
+- Startitems: Bombe, Panzerung, Kühlung, starker Motor, Doppel-MG.
+
 ## Verbindung
 
 Reißt die Verbindung ab oder wechselt jemand kurz die App, pausiert das Spiel, bis alle wieder da sind. Ab drei Spielern geht es auf Wunsch mit „Ohne … weiter“ ohne den Fehlenden weiter.
@@ -98,6 +111,7 @@ Reißt die Verbindung ab oder wechselt jemand kurz die App, pausiert das Spiel, 
 - `Session.java`: Ein Gerät führt das Spiel und schickt jedes Mal den ganzen Stand, die anderen ihre Eingaben. Die eigene Figur läuft ohne Wartezeit und wird abgeglichen. Ist ein Mitspieler nicht zu hören, pausiert das Spiel, bis alle wieder da sind. Wer die App neu öffnet, bekommt seine Figur anhand des Namens zurück. Fällt das führende Gerät aus, übernimmt ein anderes, aber nur, wenn es die Mehrheit erreicht; so gibt es nie zwei Spiele und zwei Sieger.
 - `Mesh.java`, `Net.java`, `Direct.java`, `NearbyLinks.java`: Verbindung, UDP-Port 47475
 - `Arena.java`, `Ground.java`, `Archer.java`, `ArenaView.java`: Bogenkampf (Regeln, Gelände, Computergegner, Ansicht)
+- `Flight.java`, `Pilot.java`, `FlightView.java`: Luftkampf (Regeln, Computergegner, Ansicht)
 - `Sounds.java`, `Tunes.java`, `Hits.java`: Klänge, alle selbst berechnet
 - `Guide.java`, `GuideArt.java`: Erklärseiten
 - `Updates.java`, `Installer.java`: Versionsvergleich und Weitergabe der App. Dieses Format darf sich nie ändern.

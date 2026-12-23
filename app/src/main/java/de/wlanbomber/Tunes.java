@@ -159,6 +159,33 @@ final class Tunes {
         return finish(out, 0.55);
     }
 
+    /** Ein Schuss aus dem Maschinengewehr: kurzer, trockener Schlag. */
+    static short[] gun() {
+        double[] out = new double[RATE * 9 / 100];
+        Random random = new Random(3);
+        double low = 0, phase = 0;
+        for (int i = 0; i < out.length; i++) {
+            double t = i / (double) RATE;
+            low += (random.nextDouble() * 2 - 1 - low) * 0.5;
+            phase += 2 * Math.PI * (120 + 260 * Math.exp(-t * 90)) / RATE;
+            out[i] = (low * Math.exp(-t * 60) + 0.8 * Math.sin(phase) * Math.exp(-t * 45));
+        }
+        return finish(out, 0.6);
+    }
+
+    /** Heisses Metall zischt aus. */
+    static short[] hiss() {
+        double[] out = new double[RATE * 8 / 10];
+        Random random = new Random(4);
+        double low = 0;
+        for (int i = 0; i < out.length; i++) {
+            double t = i / (double) out.length, noise = random.nextDouble() * 2 - 1;
+            low += (noise - low) * 0.25;
+            out[i] = (noise - low) * Math.min(1, t * 25) * Math.pow(1 - t, 1.6);
+        }
+        return finish(out, 0.6);
+    }
+
     /** Kochtopf: Ein Schild faengt den Treffer ab. */
     static short[] clang() {
         double[] out = new double[RATE * 6 / 10], parts = {1, 1.51, 2.13, 2.87, 3.96};

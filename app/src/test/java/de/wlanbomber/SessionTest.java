@@ -486,6 +486,42 @@ public class SessionTest {
         assertEquals(1, phones.get(1).world().picks(1));
     }
 
+    private Flight flight(int nr) { return (Flight) phones.get(nr).session.view.world; }
+
+    @Test public void flyingIsSmoothAndBombsCountEverywhere() {
+        delay = 40;
+        jitter = 30;
+        loss = 0.08;
+        build(3);
+        phones.get(2).session.start(Game.FLIGHT);
+        run(6);
+        Session own = phones.get(2).session;
+        int jumps = 0;
+        for (int i = 0; i < 500; i++) {
+            own.hold(Flight.steer(i * 0.02) | (i % 60 < 30 ? Flight.FIRE : 0)); // Kreise
+            Flight.Plane p = flight(2).planes[2];
+            float x = p.x, y = p.y;
+            boolean up = p.flying();
+            run(0.0333);
+            p = flight(2).planes[2];
+            if (up && p.flying() && Math.hypot(flight(2).delta(x, p.x), p.y - y) > 1.4) jumps++;
+        }
+        assertTrue("Spruenge " + jumps, jumps < 5);
+        Flight.Plane here = flight(2).planes[2], there = flight(0).planes[2];
+        assertTrue(Math.hypot(flight(0).delta(here.x, there.x), here.y - there.y) < 6);
+        Flight host = (Flight) phones.get(0).session.world;
+        host.planes[2].bombs = 2;
+        run(0.5);
+        assertEquals(2, flight(2).planes[2].bombs);
+        own.press(Flight.BOMB);
+        run(0.5);
+        assertEquals("ein Druck, eine Bombe", 1, host.planes[2].bombs);
+        host.planes[1].base = 0;
+        host.planes[0].base = 0;
+        run(3);
+        for (int q = 0; q < 3; q++) assertEquals(2, flight(q).champion());
+    }
+
     // ---- Partymodus ----
 
     private Game game(int nr) { return phones.get(nr).session.view.world; }
@@ -496,6 +532,7 @@ public class SessionTest {
         for (int s = 0; s < Game.SLOTS; s++) {
             if (g instanceof World && ((World) g).players[s] != null) ((World) g).players[s].alive = s == slot;
             if (g instanceof Arena && ((Arena) g).fighters[s] != null) ((Arena) g).fighters[s].alive = s == slot;
+            if (g instanceof Flight && ((Flight) g).planes[s] != null) ((Flight) g).planes[s].base = s == slot ? 3 : 0;
         }
         if (g instanceof Race) {
             Race r = (Race) g;
@@ -527,7 +564,7 @@ public class SessionTest {
         Set<Integer> seen = new HashSet<>();
         Set<String> gifts = new HashSet<>();
         int[] wins = new int[3], losses = new int[3];
-        for (int round = 1; round <= 24; round++) {
+        for (int round = 1; round <= 30; round++) {
             Game g = game(0);
             int kind = g.kind(), winner = round % 9 < 5 ? 1 : 2;
             seen.add(kind);
@@ -569,8 +606,8 @@ public class SessionTest {
                 }
             }
         }
-        assertEquals("alle drei Spiele", 3, seen.size());
-        assertEquals("" + gifts, 5, gifts.size());
+        assertEquals("alle Spiele", Game.ALL, seen.size());
+        assertEquals("" + gifts, 7, gifts.size());
     }
 
     @Test public void partyGoesOnAloneAndWithGuestsAndWithoutTheLeader() {

@@ -22,21 +22,24 @@ final class GuideArt {
         }
     }
 
-    static final String[] TITLES = {"Bomben", "Kart-Rennen", "Bogenkampf", "Party"};
+    static final String[] TITLES = {"Bomben", "Kart-Rennen", "Bogenkampf", "Luftkampf", "Party"};
     static final String[] AIMS = {
             "Bis zu 6 Spieler sprengen sich durch ein Labyrinth. Wer als Letzter übrig ist, gewinnt die Runde.",
             "Drei Runden gegen fünf andere Karts, auf fünf verschiedenen Strecken. Freie Plätze fährt der Computer.",
             "Duell mit Pfeil und Bogen. Die Karte geht links und rechts endlos weiter. Wer als Letzter steht, gewinnt.",
-            "Alle drei Spiele in einer Partie. Das erste sucht der Zufall aus, und nach jeder Runde kommt ein anderes."};
+            "Jeder hat ein Flugzeug und eine Basis. Wirf Bomben auf die anderen Basen. Wessen Basis als letzte steht, gewinnt.",
+            "Alle vier Spiele in einer Partie. Das erste sucht der Zufall aus, und nach jeder Runde kommt ein anderes."};
     /** Zu den Nummern im Bild. */
     static final String[][] LEGENDS = {
             {"Laufen: Steuerkreuz oder Joystick", "Bombe legen, danach schnell um die Ecke", "Zünden: erscheint, wenn eine Bombe mit Fernzünder liegt", "Deine Verbesserungen: Bomben, Reichweite, Tempo, Schild"},
             {"Lenken, nach unten bremsen. Gas gibt das Kart selbst", "Drift: in der Kurve halten, loslassen gibt Schub", "Item einsetzen", "Streckenkarte. Hellbraun ist die Abkürzung", "Dein Vorrat: Antippen ändert die Reihenfolge"},
             {"Laufen, hoch springt, runter duckt", "Sprung. In der Luft noch einmal tippen: Doppelsprung", "Schlag mit dem Bogen: betäubt, bricht Mauern, wehrt Pfeile ab", "Zwischen normalen und Spezialpfeilen wechseln",
-                    "Bogen: irgendwo rechts ziehen, loslassen schießt. Die Punkte zeigen die Flugbahn", "Herzen und Pfeile"}};
+                    "Bogen: irgendwo rechts ziehen, loslassen schießt. Die Punkte zeigen die Flugbahn", "Herzen und Pfeile"},
+            {"Joystick: Das Flugzeug fliegt dorthin, wohin du zeigst. Losgelassen fliegt es geradeaus", "Maschinengewehr: halten zum Schießen. Der Ring zeigt die Hitze", "Bombe abwerfen, die Punktlinie zeigt, wo sie aufschlägt", "Zustand von Flugzeug und Basis",
+                    "Karte: Häuschen sind Basen, Punkte Flugzeuge. Du bist in der Mitte"}};
 
     static final int CRATE = 100, SPIRIT = 101, BOX = 102, RAMP = 103, HOLE = 104, CUT = 105, PAD = 106, ROLLER = 107, ICE = 108, DRIFT = 109,
-            QUIVER = 110, STEPS = 111, BARREL = 112, WEIGHT = 113, TORCH = 114, TARGET = 115, SPRING = 116, LIGHT = 117, FLOOD = 118, POINTER = 119, LOSER = 120, HEART = 121, CROWN = 122, DICE = 123;
+            QUIVER = 110, STEPS = 111, BARREL = 112, WEIGHT = 113, TORCH = 114, TARGET = 115, SPRING = 116, LIGHT = 117, FLOOD = 118, POINTER = 119, LOSER = 120, HEART = 121, CROWN = 122, DICE = 123, CLOUD = 124, MIST = 125, GUN = 126, HOME = 127, CRASH = 128;
 
     static final Entry[][] ENTRIES = {{
             new Entry(CRATE, "Kisten", "Sprengen macht den Weg frei. In manchen steckt etwas zum Aufsammeln."),
@@ -96,6 +99,21 @@ final class GuideArt {
             new Entry(CROWN, "Krone", "Trägt, wer zuletzt gewonnen hat, auch in einem anderen Spiel."),
             new Entry(LOSER, "Startpfeil", "Der Sieger sucht sich einen Spezialpfeil für den nächsten Kampf aus. Nach drei Niederlagen in Folge darfst du das auch und hast vier Herzen, nach der vierten sogar fünf.")
     }, {
+            new Entry(CLOUD, "Wolken", "In vielen steckt eine Bombe, manchmal Werkzeug, das dein Flugzeug flickt. Durchfliegen genügt. Spätestens die dritte Wolke hat eine Bombe."),
+            new Entry(MIST, "Leere Wolken", "Durchsuchte Wolken sind fast durchsichtig. Nach 12 Sekunden sind sie wieder voll."),
+            new Entry(HOME, "Basis", "Hält 6 Bomben aus. Das MG kann ihr nichts anhaben, und deine eigenen Bomben schaden deiner Basis nicht."),
+            new Entry(GUN, "Maschinengewehr", "Wird beim Schießen heiß. Ist es überhitzt, musst du warten, bis es abgekühlt ist. Kurze Salven sind besser."),
+            new Entry(CRASH, "Abgeschossen", "Nach 3 Sekunden startest du an deiner Basis neu. Wer trifft, bekommt deine Bomben und ein heiles Flugzeug. Auch steil in den Boden fliegen zählt."),
+            new Entry(Flight.LOADED, "Bombe", "Startitem: Du hast von Anfang an eine Bombe."),
+            new Entry(Flight.ARMOR, "Panzerung", "Startitem: Dein Flugzeug hält 12 statt 8 Treffer aus."),
+            new Entry(Flight.COOLER, "Kühlung", "Startitem: Das MG wird langsamer heiß und kühlt schneller ab."),
+            new Entry(Flight.ENGINE, "Starker Motor", "Startitem: Du fliegst schneller."),
+            new Entry(Flight.TWIN, "Doppel-MG", "Startitem: Zwei Kugeln auf einen Schuss."),
+            new Entry(SPIRIT, "Geist", "Ohne Basis spukst du weiter. Du kannst noch Bomben suchen und werfen, aber nicht mehr gewinnen."),
+            new Entry(CROWN, "Krone", "Trägt, wer zuletzt gewonnen hat, auch in einem anderen Spiel."),
+            new Entry(LOSER, "Startitem", "Der Sieger sucht sich eins für den nächsten Flug aus. Nach drei Niederlagen in Folge gibt es zwei, aber auch eine Regenwolke."),
+            new Entry(FLOOD, "Schluss", "Ab 2:30 Minuten steckt in jeder Wolke eine Bombe. Nach 4 Minuten gewinnt die Basis mit den wenigsten Schäden.")
+    }, {
             new Entry(DICE, "Zufall", "Nie zweimal hintereinander dasselbe Spiel. Am Ende jeder Runde steht unten, was als Nächstes kommt."),
             new Entry(CROWN, "Krone und Siege", "Der Sieger trägt die Krone im nächsten Spiel, und alle Siege zählen zusammen. Beim Kart gewinnt der beste Mitspieler, auch wenn der Computer vorneweg fährt."),
             new Entry(LOSER, "Pechsträhne", "Drei Niederlagen in Folge zählen über alle Spiele. Die Regenwolke bleibt bis zum nächsten Sieg."),
@@ -108,6 +126,7 @@ final class GuideArt {
     private final GameView game;
     private final RaceView race;
     private final ArenaView arena;
+    private final FlightView flight;
     private final Figures figures = new Figures();
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
@@ -119,6 +138,8 @@ final class GuideArt {
         game = new GameView(c, session, null);
         race = new RaceView(c, session, null);
         arena = new ArenaView(c, session, null);
+        flight = new FlightView(c, session, null);
+        flight.setControls(pad, size);
         game.setControls(pad, size);
         race.setControls(pad, size, Race.FULL);
         arena.setControls(pad, size);
@@ -133,13 +154,13 @@ final class GuideArt {
 
     /** Zeichnet die Szene in der Groesse w mal h mit Nummern. */
     void scene(Canvas c, int kind, int w, int h) {
-        session.view = new Session.View(kind == Game.BOMBER ? bombs() : kind == Game.RACE ? karts() : archers(), 0, NAMES, false);
-        android.view.View v = kind == Game.BOMBER ? game : kind == Game.RACE ? race : arena;
+        session.view = new Session.View(kind == Game.BOMBER ? bombs() : kind == Game.RACE ? karts() : kind == Game.FLIGHT ? planes() : archers(), 0, NAMES, false);
+        android.view.View v = kind == Game.BOMBER ? game : kind == Game.RACE ? race : kind == Game.FLIGHT ? flight : arena;
         v.layout(0, 0, w, h);
         if (kind == Game.ARENA) arena.reset();
         if (kind == Game.ARENA) arena.pose();
         v.draw(c);
-        float[] at = kind == Game.BOMBER ? game.spots() : kind == Game.RACE ? race.spots() : arena.spots();
+        float[] at = kind == Game.BOMBER ? game.spots() : kind == Game.RACE ? race.spots() : kind == Game.FLIGHT ? flight.spots() : arena.spots();
         for (int i = 0; i < at.length / 2; i++) number(c, i + 1, at[2 * i], at[2 * i + 1]);
     }
 
@@ -226,6 +247,38 @@ final class GuideArt {
         return a;
     }
 
+    static Flight planes() {
+        Flight f = new Flight();
+        Random random = new Random(7);
+        for (int s = 0; s < 4; s++) f.join(s).id = s + 1;
+        f.newRound(random);
+        while (f.phase == Game.COUNTDOWN) f.advance(random);
+        f.number = 4;
+        f.clock = 900;
+        Flight.Plane me = f.planes[0];
+        float[] places = {-16, 2, -3, 14}, heights = {13, 11, 20, 7}, turns = {-0.1f, 2.9f, -0.5f, 2.6f};
+        me.home = f.planes[1].home;
+        f.planes[1].home = f.wrap(me.home + 30);
+        for (int s = 0; s < 4; s++) {
+            Flight.Plane p = f.planes[s];
+            p.x = f.wrap(me.home + places[s] + 4);
+            p.y = heights[s];
+            p.angle = turns[s];
+            p.safe = 0;
+        }
+        me.bombs = 2;
+        me.heat = 55;
+        f.planes[1].hp = 4;
+        for (int i = 0; i < 4; i++) {
+            Flight.Bullet b = new Flight.Bullet();
+            b.angle = me.angle;
+            b.x = f.wrap(me.x + 4 + i * 3.2f);
+            b.y = me.y - 0.3f - i * 0.33f;
+            f.bullets.add(b);
+        }
+        return f;
+    }
+
     // ---- Zeichen ----
 
     void icon(Canvas c, int page, int kind, float x, float y, float r) {
@@ -233,6 +286,7 @@ final class GuideArt {
         if (kind < 100) {
             if (page == Game.BOMBER) game.drawPrize(c, kind, x, y, r);
             else if (page == Game.RACE) race.drawItem(c, kind, x, y, r);
+            else if (page == Game.FLIGHT) flight.icon(c, kind, x, y, r);
             else arena.icon(c, kind, x, y, r);
             return;
         }
@@ -250,6 +304,25 @@ final class GuideArt {
             case LOSER:
                 figures.figure(c, 0, x, y + r * 0.25f, r * 0.62f, World.RIGHT, 0, true);
                 figures.misery(c, x, y + r * 0.25f, r * 0.62f, World.RIGHT, 0);
+                break;
+            case CLOUD:
+            case MIST:
+            case GUN:
+                flight.sample(c, kind - CLOUD, x, y, r);
+                break;
+            case HOME:
+                box(c, x - r * 0.2f, y + r * 0.35f, r * 0.7f, r * 0.45f, 0xFF4FA8F0);
+                box(c, x - r * 0.2f, y + r * 0.5f, r * 0.42f, r * 0.3f, 0xFF27485F);
+                box(c, x + r * 0.7f, y + r * 0.1f, r * 0.2f, r * 0.7f, 0xFF7C8A97);
+                stroke(0xFFDCE4EA, r * 0.08f);
+                c.drawLine(x + r * 0.7f, y - r * 0.6f, x + r * 0.7f, y - r * 0.95f, paint);
+                shape(c, 0xFF4FA8F0, x + r * 0.7f, y - r * 0.95f, x + r * 1.1f, y - r * 0.8f, x + r * 0.7f, y - r * 0.6f);
+                break;
+            case CRASH:
+                for (int i = 0; i < 3; i++) {
+                    paint.setColor(i == 0 ? 0xFFE2503F : i == 1 ? 0xFFFFA23A : 0xFFFFF1B0);
+                    c.drawCircle(x, y, r * (0.9f - i * 0.28f), paint);
+                }
                 break;
             case DICE:
                 box(c, x, y, r * 0.8f, r * 0.8f, 0xFFF4F1E6);

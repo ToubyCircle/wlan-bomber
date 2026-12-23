@@ -18,6 +18,11 @@ final class Hits {
             if (p == null || q == null || p.left) return NONE;
             return p.fall > 0 && q.fall == 0 ? FALLEN : p.spin > q.spin + 5 ? SPUN : q.shield > 5 && p.shield == 0 ? BLOCKED : NONE;
         }
+        if (now instanceof Flight) {
+            Flight.Plane q = ((Flight) old).planes[slot], p = ((Flight) now).planes[slot];
+            if (p == null || q == null || p.left) return NONE;
+            return q.base > 0 && p.base == 0 ? OUT : p.base < q.base ? HURT : p.down > 0 && q.down == 0 ? FALLEN : p.base > 0 && p.hp < q.hp ? BLOCKED : NONE;
+        }
         Arena.Fighter q = ((Arena) old).fighters[slot], p = ((Arena) now).fighters[slot];
         if (p == null || q == null || p.left) return NONE;
         return q.alive && !p.alive ? OUT : !p.alive || !q.alive ? NONE : p.ice > q.ice + 10 ? FROZEN : p.stun > q.stun + 10 ? STUNNED
@@ -34,6 +39,9 @@ final class Hits {
         } else if (me >= 0 && now instanceof Arena) {
             Arena.Fighter a = ((Arena) now).fighters[me], b = ((Arena) now).fighters[slot];
             if (a != null && b != null) far = (float) Math.hypot(Ground.delta(a.x, b.x), a.y - b.y) / 40;
+        } else if (me >= 0 && now instanceof Flight) {
+            Flight f = (Flight) now;
+            if (f.planes[me] != null && f.planes[slot] != null) far = Math.abs(f.delta(f.planes[me].x, f.planes[slot].x)) / 60;
         }
         return Math.max(0, 0.75f * (1 - far));
     }

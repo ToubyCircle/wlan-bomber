@@ -27,6 +27,7 @@ public final class MainActivity extends Activity {
     private GameView game;
     private RaceView race;
     private ArenaView arena;
+    private FlightView flight;
     private Picker picker;
     private Button menu, goOn;
     private Sounds sounds;
@@ -38,7 +39,7 @@ public final class MainActivity extends Activity {
             handler.postDelayed(this, 100);
             Session.View v = net.session.view;
             boolean playing = v != null;
-            View wanted = v == null ? lobby.view : v.world.kind() == Game.RACE ? race : v.world.kind() == Game.ARENA ? arena : game;
+            View wanted = v == null ? lobby.view : v.world.kind() == Game.RACE ? race : v.world.kind() == Game.ARENA ? arena : v.world.kind() == Game.FLIGHT ? flight : game;
             if (wanted.getVisibility() != View.VISIBLE) {
                 // Ein noch aufliegender Finger wuerde sonst weiter die alte Ansicht bedienen, deren Eingaben im neuen Spiel etwas anderes heissen
                 MotionEvent cancel = MotionEvent.obtain(SystemClock.uptimeMillis(), SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, 0, 0, 0);
@@ -47,6 +48,8 @@ public final class MainActivity extends Activity {
                 game.reset();
                 race.reset();
                 arena.reset();
+                flight.reset();
+                flight.setControls(Net.pad(MainActivity.this), Net.size(MainActivity.this));
                 arena.setControls(Net.pad(MainActivity.this), Net.size(MainActivity.this));
                 game.setControls(Net.pad(MainActivity.this), Net.size(MainActivity.this));
                 race.setControls(Net.pad(MainActivity.this), Net.size(MainActivity.this), Net.steering(MainActivity.this));
@@ -54,6 +57,7 @@ public final class MainActivity extends Activity {
                 game.setVisibility(wanted == game ? View.VISIBLE : View.GONE);
                 race.setVisibility(wanted == race ? View.VISIBLE : View.GONE);
                 arena.setVisibility(wanted == arena ? View.VISIBLE : View.GONE);
+                flight.setVisibility(wanted == flight ? View.VISIBLE : View.GONE);
                 menu.setVisibility(playing ? View.VISIBLE : View.GONE);
                 lobby.view.setVisibility(playing ? View.GONE : View.VISIBLE);
                 if (playing) wanted.requestFocus();
@@ -102,6 +106,9 @@ public final class MainActivity extends Activity {
         arena = new ArenaView(this, net.session, sounds);
         arena.setVisibility(View.GONE);
         root.addView(arena);
+        flight = new FlightView(this, net.session, sounds);
+        flight.setVisibility(View.GONE);
+        root.addView(flight);
         float dp = getResources().getDisplayMetrics().density;
         picker = new Picker(this, net.session);
         picker.setVisibility(View.GONE);
@@ -145,6 +152,7 @@ public final class MainActivity extends Activity {
         root.removeView(game);
         root.removeView(race);
         root.removeView(arena);
+        root.removeView(flight);
         root.removeView(picker);
         root.removeView(menu);
         root.removeView(goOn);

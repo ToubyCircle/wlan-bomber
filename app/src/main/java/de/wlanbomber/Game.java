@@ -10,9 +10,9 @@ import java.util.Random;
  * und jedes Geraet kann es jederzeit uebernehmen.
  */
 abstract class Game {
-    static final int BOMBER = 0, RACE = 1, ARENA = 2, ALL = 3;
+    static final int BOMBER = 0, RACE = 1, ARENA = 2, FLIGHT = 3, ALL = 4;
     /** Kein eigenes Spiel, sondern der Wunsch nach staendigem Wechsel. */
-    static final int PARTY = 3;
+    static final int PARTY = 4;
     private static final int CHOOSING = 18 * 30; // Schritte, Zeit zum Aussuchen
     static final int RATE = 30, SLOTS = 6;
     static final int COUNTDOWN = 0, PLAY = 1, END = 2;
@@ -54,7 +54,7 @@ abstract class Game {
     /** Wer die naechste Runde mit Krone beginnt, falls nicht einfach der Sieger der vorigen, sonst UNSET. */
     int heir = UNSET;
 
-    static Game create(int kind) { return kind == RACE ? new Race() : kind == ARENA ? new Arena() : new World(); }
+    static Game create(int kind) { return kind == RACE ? new Race() : kind == ARENA ? new Arena() : kind == FLIGHT ? new Flight() : new World(); }
 
     /** So viele muessen uebrig sein, damit es nach der Runde weitergeht. Anfangen kann man immer allein. */
     int needed() { return 1; }
@@ -107,7 +107,7 @@ abstract class Game {
     }
 
     /** Was sich jemand fuer den Start in dieses Spiel aussuchen kann, hoechstens sieben. */
-    static int[] offer(int kind) { return kind == RACE ? Race.GIFTS : kind == ARENA ? Arena.GIFTS : World.GIFTS; }
+    static int[] offer(int kind) { return kind == RACE ? Race.GIFTS : kind == ARENA ? Arena.GIFTS : kind == FLIGHT ? Flight.GIFTS : World.GIFTS; }
 
     /** Nach dem Ende einer Runde: Niederlagen zaehlen und die Auswahl eroeffnen. */
     final void settle(Random random) {

@@ -116,7 +116,7 @@ final class Net {
     /** Festes Steuerkreuz (Vorgabe) oder freier Knueppel? */
     static boolean pad(Context c) { return settings(c).getBoolean("kreuz", true); }
     /** Zuletzt gewaehltes Spiel, siehe Game. */
-    static int kind(Context c) { return settings(c).getInt("spiel", Game.BOMBER) % 4; }
+    static int kind(Context c) { return settings(c).getInt("spiel", Game.BOMBER) % (Game.PARTY + 1); }
     static void setKind(Context c, int kind) { settings(c).edit().putInt("spiel", kind).apply(); }
 
     /** Groesse der Steuerung in Prozent. */

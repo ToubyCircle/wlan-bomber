@@ -45,7 +45,7 @@ final class Mesh {
         private volatile long seen;
         Node(int id) { this.id = id; }
         boolean joined() { return (status & JOINED) != 0; }
-        int kind() { return status >> KIND & 3; }
+        int kind() { return status >> KIND & 7; }
         int choice() { return status >> CHOICE & 63; }
         boolean wishes() { return (status & WISH) != 0; }
     }
