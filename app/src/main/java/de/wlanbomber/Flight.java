@@ -10,12 +10,16 @@ import java.util.Random;
  * Basen, und die stecken in Wolken. Wessen Basis als letzte steht, gewinnt. Der Himmel geht links und rechts endlos weiter.
  */
 final class Flight extends Game {
-    /** Eingabe: Tasten, dazu ab Bit 8 die Richtung in 256 Teilen eines Kreises (0 rechts, 64 unten). */
+    /** Eingabe: Tasten, dazu ab Bit 8 die Richtung in 256 Teilen eines Kreises (0 rechts, 64 unten), ab Bit 16 der Schub von 0 bis 15. */
     static final int STEER = 1, FIRE = 2, BOMB = 4, ROCKET = 8, CHOOSE = 4; // ab diesem Bit: gewaehltes Flugzeug + 1
     /** Flugzeuge: Jaeger, Bomber, Jagdbomber und der Ueberlegene, den nicht jeder nehmen darf. */
     static final int FIGHTER = 0, BOMBER_PLANE = 1, MIXED = 2, ACE = 3, TYPES = 4;
     private static final float[] TURNS = {0.21f, 0.1f, 0.15f, 0.17f}, SPEEDS = {1.08f, 0.92f, 1, 1.5f};
     private static final int[] CARRY = {1, 4, 2, 6}, START = {0, 2, 1, 3};
+    /** Langsamer traegt der Fluegel nicht mehr. */
+    private static final float[] STALLS = {0.21f, 0.2f, 0.2f, 0.27f};
+    static final int FULL = 15;
+    private static final float DRAG = 0.04f, WEIGHT = 0.01f;
     static final int CHOICE = 10 * RATE, PAUSE = 4 * RATE;
     /** Als Startitem wirken sie die ganze Runde, vom Fallschirm gefischt nur eine Weile. */
     static final int LOADED = 1, ARMOR = 2, COOLER = 3, ENGINE = 4, TWIN = 5, TOOL = 6, LASTS = 12 * RATE, LIES = 14 * RATE;
@@ -31,6 +35,9 @@ final class Flight extends Game {
         float x, y, angle, heat, home; // home: Lage der eigenen Basis
         int rocket = FIRST; // Schritte, bis die Lenkrakete wieder bereit ist, nur mit dieser Faehigkeit
         int hp = HEALTH, base = BASE, bombs, cool, wait, down, safe, dry, downs;
+        float v; // Tempo
+        int gas = FULL;
+        boolean stall; // Stroemung abgerissen: Das Flugzeug kippt nach unten, bis es wieder schnell genug ist
         int type = MIXED;
         boolean picked; // hat vor dem Start gewaehlt
         boolean chip; // die Basis hat einen halben Treffer abbekommen
@@ -62,7 +69,7 @@ final class Flight extends Game {
     static final class Rocket {
         float x, y, angle;
         int owner, target, life; // target -1: ohne Ziel
-        /** Lenkrakete statt der einfachen des Ueberlegenen, die nur ein wenig nachlenkt, dafuer auch Basen trifft. */
+        /** Nur auf Flugzeuge; die Lenkraketen des Ueberlegenen sind schneller und treffen auch Basen. */
         boolean guided;
     }
 
@@ -128,9 +135,9 @@ final class Flight extends Game {
         blasts.clear();
         int humans = 0, bots = 0;
         for (Plane p : planes) if (p != null && !p.bot) humans++;
-        // Allein geht es gegen zwei Computergegner
-        for (int s = 0; s < SLOTS; s++) if (planes[s] != null && planes[s].bot && (humans > 1 || ++bots > 2)) planes[s] = null;
-        for (int s = 0; s < SLOTS && humans == 1 && bots < 2; s++)
+        int want = bots(humans, 2);
+        for (int s = 0; s < SLOTS; s++) if (planes[s] != null && planes[s].bot && ++bots > want) planes[s] = null;
+        for (int s = 0; s < SLOTS && bots < want; s++)
             if (planes[s] == null) {
                 (planes[s] = new Plane()).bot = true;
                 bots++;
@@ -160,7 +167,9 @@ final class Flight extends Game {
         p.angle = -0.35f;
         p.hp = p.health();
         p.heat = p.cool = p.wait = p.down = p.extraTime = 0;
-        p.jam = false;
+        p.jam = p.stall = false;
+        p.gas = FULL;
+        p.v = top(p);
         p.bombs = Math.min(p.room(), START[p.type] + (p.has(LOADED) ? 1 : 0));
         p.safe = 2 * RATE;
     }
@@ -203,23 +212,47 @@ final class Flight extends Game {
         return a;
     }
 
-    /** Eingabe fuer diese Richtung. */
-    static int steer(double angle) { return STEER | Math.floorMod((int) Math.round(angle * 128 / Math.PI), 256) << 8; }
+    /** Eingabe fuer diese Richtung mit vollem Schub. */
+    static int steer(double angle) { return steer(angle, FULL); }
 
-    static float speed(Plane p) {
-        return (SPEED + 0.1f * (float) StrictMath.sin(p.angle)) * SPEEDS[p.type] * (p.has(ENGINE) ? 1.18f : 1) * (p.talent == World.RUNNER ? 1.22f : 1);
+    static int steer(double angle, int gas) { return STEER | Math.max(0, Math.min(FULL, gas)) << 16 | Math.floorMod((int) Math.round(angle * 128 / Math.PI), 256) << 8; }
+
+    /** Darunter reisst die Stroemung ab. */
+    static float slow(Plane p) { return STALLS[p.type]; }
+
+    /** Tempo, das der Motor im Geradeausflug schafft. */
+    static float top(Plane p) {
+        return SPEED * SPEEDS[p.type] * (p.has(ENGINE) ? 1.18f : 1) * (p.talent == World.RUNNER ? 1.22f : 1);
     }
 
     /** Ein Schritt in die gezeigte Richtung; ohne Zeigen geradeaus. Liefert, ob das Flugzeug am Boden zerschellt. */
     private boolean fly(Plane p, int input) {
         if (!p.flying()) return false;
-        if ((input & STEER) != 0) p.angle = turn(p.angle + Math.max(-TURNS[p.type], Math.min(TURNS[p.type], turn((float) ((input >> 8 & 0xFF) * Math.PI / 128) - p.angle))));
-        float v = speed(p), sin = (float) StrictMath.sin(p.angle), cos = (float) StrictMath.cos(p.angle);
+        float sink = 0;
+        if (p.base == 0) p.v = SPEED; // Geister schweben
+        else {
+            // Losgelassen fliegt es weiter, aber nie so langsam, dass es von allein abkippt
+            p.gas = (input & STEER) != 0 ? input >> 16 & FULL : Math.max(p.gas, FULL * 2 / 3);
+            float want = top(p) * (0.35f + 0.65f * p.gas / FULL);
+            p.v += (want - p.v) * DRAG + (float) StrictMath.sin(p.angle) * WEIGHT; // bergauf bremst, bergab treibt an
+            p.v = Math.max(0.05f, Math.min(1.7f * top(p), p.v));
+            if (p.safe > 0) p.v = Math.max(p.v, STALLS[p.type] * 1.3f);
+            else if (p.v < STALLS[p.type]) p.stall = true;
+            if (p.stall) {
+                sink = 0.1f;
+                p.angle = turn(p.angle + Math.max(-0.1f, Math.min(0.1f, turn((float) Math.PI / 2 - p.angle))));
+                if (p.v > STALLS[p.type] * 1.4f && StrictMath.sin(p.angle) > 0.8) p.stall = false; // Nase unten und wieder schnell
+            }
+        }
+        if ((input & STEER) != 0 && !p.stall) p.angle = turn(p.angle + Math.max(-TURNS[p.type], Math.min(TURNS[p.type], turn((float) ((input >> 8 & 0xFF) * Math.PI / 128) - p.angle))));
+        float v = p.v, sin = (float) StrictMath.sin(p.angle), cos = (float) StrictMath.cos(p.angle);
         p.x = wrap(p.x + cos * v);
-        p.y = Math.max(1.8f, p.y + sin * v);
+        p.y = Math.max(1.8f, p.y + sin * v + sink);
         if (p.y < FLOOR - 0.9f) return false;
         p.y = FLOOR - 0.9f;
         p.angle = cos >= 0 ? -0.2f : (float) -Math.PI + 0.2f; // flach aufgesetzt: federt wieder hoch
+        p.stall = false;
+        p.v = Math.max(p.v, STALLS[p.type] * 1.4f);
         return sin > 0.5f && p.safe == 0 && p.base > 0;
     }
 
@@ -254,7 +287,7 @@ final class Flight extends Game {
             if (p.type == ACE) rockets.add(rocket(p, slot, ahead(slot), false));
             else bombs.add(release(p, slot));
             p.bombs--;
-            p.wait = 20;
+            p.wait = p.type == ACE ? 4 : 20; // Raketen in schneller Folge
         }
     }
 
@@ -290,32 +323,44 @@ final class Flight extends Game {
         r.owner = slot;
         r.target = target;
         r.guided = guided;
-        r.life = guided ? 5 * RATE : 2 * RATE;
+        r.life = guided ? 5 * RATE : 3 * RATE;
         return r;
     }
 
-    /** Flugzeug ungefaehr in Flugrichtung, dem eine einfache Rakete etwas nachlenkt, sonst -1. */
+    /** Ziel des Ueberlegenen in Flugrichtung: ein Flugzeug, sonst eine Basis (ab SLOTS), sonst -1. Auf wen schon eine fliegt, kommt spaeter dran. */
     int ahead(int slot) {
         Plane p = planes[slot];
         int best = -1;
-        float least = 45;
+        float least = 1e9f;
         for (int s = 0; s < SLOTS; s++) {
             Plane q = planes[s];
             if (q == null || s == slot || !q.flying() || q.base == 0 || q.safe > 0) continue;
             float dx = delta(p.x, q.x), dy = q.y - p.y, d = (float) StrictMath.sqrt(dx * dx + dy * dy);
-            if (d >= least || Math.abs(turn((float) StrictMath.atan2(dy, dx) - p.angle)) > 0.45f) continue;
+            if (d > 65 || Math.abs(turn((float) StrictMath.atan2(dy, dx) - p.angle)) > 0.7f) continue;
+            for (Rocket r : rockets) if (r.owner == slot && r.target == s) d += 100;
+            if (d >= least) continue;
             least = d;
             best = s;
+        }
+        if (best >= 0) return best;
+        for (int s = 0; s < SLOTS; s++) {
+            if (planes[s] == null || s == slot || planes[s].base == 0) continue;
+            float dx = delta(p.x, planes[s].home), dy = FLOOR - 1.5f - p.y, d = (float) StrictMath.sqrt(dx * dx + dy * dy);
+            if (d > 50 || d >= least || Math.abs(turn((float) StrictMath.atan2(dy, dx) - p.angle)) > 0.6f) continue;
+            least = d;
+            best = SLOTS + s;
         }
         return best;
     }
 
     /** Liefert, ob sie am Ende ist. */
     private boolean steer(Rocket r) {
-        Plane q = r.target < 0 ? null : planes[r.target];
-        float bend = r.guided ? 0.045f : 0.03f, v = r.guided ? 0.8f : 1.15f;
-        boolean valid = q != null && q.flying() && q.base > 0;
-        if (valid) r.angle = turn(r.angle + Math.max(-bend, Math.min(bend, turn((float) StrictMath.atan2(q.y - r.y, delta(r.x, q.x)) - r.angle))));
+        boolean ground = r.target >= SLOTS;
+        Plane q = r.target < 0 ? null : planes[r.target % SLOTS];
+        float bend = r.guided ? 0.045f : 0.075f, v = r.guided ? 0.8f : 1.15f;
+        boolean valid = q != null && q.base > 0 && (ground || q.flying());
+        if (valid && ground) r.angle = turn(r.angle + Math.max(-bend, Math.min(bend, turn((float) StrictMath.atan2(FLOOR - 1.5f - r.y, delta(r.x, q.home)) - r.angle))));
+        else if (valid) r.angle = turn(r.angle + Math.max(-bend, Math.min(bend, turn((float) StrictMath.atan2(q.y - r.y, delta(r.x, q.x)) - r.angle))));
         r.x = wrap(r.x + (float) StrictMath.cos(r.angle) * v);
         r.y += (float) StrictMath.sin(r.angle) * v;
         if (!r.guided) for (int s = 0; s < SLOTS; s++) {
@@ -369,8 +414,8 @@ final class Flight extends Game {
         b.owner = slot;
         b.x = p.x;
         b.y = p.y + 0.8f;
-        b.vx = (float) StrictMath.cos(p.angle) * speed(p);
-        b.vy = (float) StrictMath.sin(p.angle) * speed(p);
+        b.vx = (float) StrictMath.cos(p.angle) * p.v;
+        b.vy = (float) StrictMath.sin(p.angle) * p.v;
         return b;
     }
 
@@ -457,6 +502,9 @@ final class Flight extends Game {
         return p.flying() && p.base > 0 && (kind == LOADED ? p.bombs < p.room() : kind != TOOL || p.hp < p.health());
     }
 
+    /** Raketen gibt es immer paarweise. */
+    private static int find(Plane p) { return p.type == ACE ? 2 : 1; }
+
     /** Liefert, ob es weg ist: eingesammelt oder zu lange gelegen. */
     private boolean drift(Drop d) {
         if (!d.landed()) {
@@ -468,7 +516,7 @@ final class Flight extends Game {
             if (p == null || !wants(p, d.kind)) continue;
             float dx = delta(d.x, p.x), dy = p.y - d.y;
             if (dx * dx + dy * dy > 2.4f * 2.4f) continue;
-            if (d.kind == LOADED) p.bombs++;
+            if (d.kind == LOADED) p.bombs = Math.min(p.room(), p.bombs + find(p));
             else if (d.kind == TOOL) p.hp = p.health();
             else {
                 p.extra = d.kind;
@@ -625,7 +673,7 @@ final class Flight extends Game {
                 empty[i] = REFILL;
                 int r = random.nextInt(100);
                 if (p.bombs < p.room() && (r < 38 || p.dry >= 2 || clock > LATE)) { // spaetestens die dritte Wolke hat eine
-                    p.bombs++;
+                    p.bombs = Math.min(p.room(), p.bombs + find(p));
                     p.dry = 0;
                 } else {
                     p.dry++;
@@ -648,7 +696,7 @@ final class Flight extends Game {
             b.putInt(p.id).putInt(p.ack).putShort((short) p.wins).put((byte) p.talent).put((byte) p.losses).put((byte) p.gift).put((byte) p.gift2)
                     .putFloat(p.x).putFloat(p.y).putFloat(p.angle).put((byte) p.heat).putShort(fine(p.home))
                     .put((byte) p.hp).put((byte) p.base).put((byte) p.bombs).put((byte) p.cool).put((byte) p.wait).put((byte) p.down).put((byte) p.safe)
-                    .put((byte) Math.min(9, p.dry)).put((byte) Math.min(99, p.downs)).putShort((short) p.rocket).put((byte) (p.lights | p.type << 4)).put((byte) p.extra).putShort((short) p.extraTime);
+                    .put((byte) Math.min(9, p.dry)).put((byte) Math.min(99, p.downs)).putShort((short) p.rocket).putFloat(p.v).put((byte) (p.gas | (p.stall ? 16 : 0))).put((byte) (p.lights | p.type << 4)).put((byte) p.extra).putShort((short) p.extraTime);
         }
         b.put((byte) bullets.size());
         for (Bullet p : bullets) b.putShort(fine(p.x)).putShort(fine(p.y)).put((byte) Math.round(p.angle * 128 / Math.PI)).put((byte) (p.owner | p.age << 3));
@@ -708,12 +756,16 @@ final class Flight extends Game {
             p.dry = b.get();
             p.downs = b.get();
             p.rocket = b.getShort();
+            p.v = b.getFloat();
+            int thrust = b.get();
+            p.gas = thrust & 15;
+            p.stall = (thrust & 16) != 0;
             int more = b.get();
             p.lights = more & 15;
             p.type = more >> 4 & 3;
             p.extra = b.get();
             p.extraTime = b.getShort();
-            if (!sane(p.x, p.y) || !sane(p.home, 0) || !(Math.abs(p.angle) < 4) || p.base < 0 || p.bombs < 0 || p.bombs > p.room()) return false;
+            if (!sane(p.x, p.y) || !sane(p.home, 0) || !(Math.abs(p.angle) < 4) || !(p.v >= 0 && p.v < 3) || p.base < 0 || p.bombs < 0 || p.bombs > p.room()) return false;
         }
         for (int n = b.get(); n > 0; n--) {
             Bullet p = new Bullet();
@@ -746,7 +798,7 @@ final class Flight extends Game {
             int more = b.get();
             p.life = (more & 127) * 2;
             p.guided = (more & 128) != 0;
-            if (!sane(p.x, p.y) || !(Math.abs(p.angle) < 4) || p.owner < 0 || p.owner >= SLOTS || p.target < -1 || p.target >= SLOTS) return false;
+            if (!sane(p.x, p.y) || !(Math.abs(p.angle) < 4) || p.owner < 0 || p.owner >= SLOTS || p.target < -1 || p.target >= 2 * SLOTS) return false;
             rockets.add(p);
         }
         for (int n = b.get(); n > 0; n--) {

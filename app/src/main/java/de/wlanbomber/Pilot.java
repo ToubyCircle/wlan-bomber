@@ -50,7 +50,7 @@ final class Pilot {
             ty = plane ? prey.y - p.y : Math.abs(tx) > 30 ? 12 - p.y : Flight.FLOOR - 2 - p.y;
             if (!plane && Math.abs(tx) < 9) tx = Math.cos(p.angle) >= 0 ? 10 : -10;
             double error = Flight.turn((float) Math.atan2(ty, tx) - p.angle);
-            if (Math.abs(error) < 0.16 && Math.abs(tx) < 30 && random.nextInt(16) == 0) bits |= Flight.BOMB;
+            if (Math.abs(error) < 0.16 && Math.abs(tx) < 30 && random.nextInt(18) == 0) bits |= Flight.BOMB;
         } else if (p.bombs > 0 && home != null && !hunting) {
             Flight.Bomb b = Flight.release(p, slot);
             int fall = 0;
@@ -62,8 +62,8 @@ final class Pilot {
             ty = (Flight.FLOOR - 12 - p.y) * Math.max(1, Math.abs(tx) / 12);
         } else if (hunting) {
             float ahead = close / 1.4f * 0.7f; // haelt nur ungefaehr vor
-            tx = f.delta(p.x, prey.x) + (float) Math.cos(prey.angle) * Flight.speed(prey) * ahead;
-            ty = prey.y - p.y + (float) Math.sin(prey.angle) * Flight.speed(prey) * ahead;
+            tx = f.delta(p.x, prey.x) + (float) Math.cos(prey.angle) * prey.v * ahead;
+            ty = prey.y - p.y + (float) Math.sin(prey.angle) * prey.v * ahead;
         } else {
             float best = 1e9f;
             for (int i = 0; i < f.empty.length; i++) {
@@ -86,6 +86,7 @@ final class Pilot {
         }
         double want = Math.atan2(ty, tx) + Math.sin(f.clock * 0.06 + slot * 2) * 0.16; // keine ruhige Hand
         if (p.y > Flight.FLOOR - 6 - (p.type == Flight.BOMBER_PLANE ? 2 : p.type == Flight.ACE ? 1.5 : 0) && Math.sin(want) > -0.2) want = Math.cos(p.angle) >= 0 ? -0.5 : -Math.PI + 0.5; // hochziehen
+        if (p.v < Flight.slow(p) * 1.35f && Math.sin(want) < 0) want = Math.cos(p.angle) >= 0 ? 0.1 : Math.PI - 0.1; // erst wieder Fahrt holen
         if (prey != null && close < 26 && p.heat < 80) {
             double error = Flight.turn((float) Math.atan2(prey.y - p.y, f.delta(p.x, prey.x)) - p.angle);
             if (Math.abs(error) < 0.22 && (f.clock / 14 + slot) % 3 != 0) bits |= Flight.FIRE;

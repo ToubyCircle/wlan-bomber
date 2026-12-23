@@ -667,4 +667,23 @@ public class ArenaTest {
             }
         }
     }
+
+    @Test public void fiveComputersAreFastEnough() {
+        Arena a = new Arena();
+        a.size = 6;
+        a.join(0).id = 1;
+        a.newRound(random);
+        long worst = 0, from = System.nanoTime();
+        int ticks = 0;
+        for (int n = 0; n < 5; n++) {
+            while (a.phase != Game.END) {
+                long t = System.nanoTime();
+                a.advance(random);
+                if (++ticks > 300) worst = Math.max(worst, System.nanoTime() - t);
+            }
+            a.newRound(random);
+            assertEquals(6, a.alive());
+        }
+        System.out.println("Fuenf Computer im Bogenkampf: im Schnitt " + (System.nanoTime() - from) / ticks / 1000 + " us je Schritt, laengster " + worst / 1000 + " us");
+    }
 }

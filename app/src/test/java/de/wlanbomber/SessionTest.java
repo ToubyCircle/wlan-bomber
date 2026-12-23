@@ -516,6 +516,9 @@ public class SessionTest {
         assertTrue(Math.hypot(flight(0).delta(here.x, there.x), here.y - there.y) < 6);
         Flight host = (Flight) phones.get(0).session.world;
         host.planes[2].bombs = 2;
+        host.planes[2].y = 12;
+        host.planes[2].down = 0;
+        host.planes[2].safe = 90;
         run(0.5);
         assertEquals(2, flight(2).planes[2].bombs);
         own.press(Flight.BOMB);
@@ -525,6 +528,54 @@ public class SessionTest {
         host.planes[0].base = 0;
         run(3);
         for (int q = 0; q < 3; q++) assertEquals(2, flight(q).champion());
+    }
+
+    // ---- Spielerzahl ----
+
+    private int[] crowd(Game g) {
+        int humans = 0, all = 0;
+        for (int s = 0; s < Game.SLOTS; s++) {
+            Game.Seat p = g instanceof Race ? ((Race) g).racer(s) : g.figure(s);
+            if (p == null) continue;
+            all++;
+            if (g.seats()[s] != null) humans++;
+        }
+        return new int[] {humans, all};
+    }
+
+    @Test public void computersFillUpToTheNumberOfTheStarter() {
+        for (int kind = 0; kind < Game.ALL; kind++)
+            for (int size = 2; size <= 6; size++) {
+                phones.clear();
+                links.clear();
+                air.clear();
+                build(3);
+                phones.get(1).session.start(kind, size); // nicht das fuehrende Geraet
+                run(1.5);
+                for (int q = 0; q < 3; q++) {
+                    int[] c = crowd(game(q));
+                    assertEquals("Spiel " + kind + " mit " + size, "3 " + Math.max(3, size), c[0] + " " + c[1]);
+                }
+            }
+    }
+
+    @Test public void guestsReplaceComputersAndLeaversAreReplaced() {
+        build(1);
+        phones.get(0).session.start(Game.PARTY, 4);
+        run(1);
+        untilNext();
+        assertEquals("1 4", crowd(game(0))[0] + " " + crowd(game(0))[1]);
+        phones.add(new Phone(1));
+        run(3);
+        win(0);
+        untilNext();
+        assertEquals("2 4", crowd(game(1))[0] + " " + crowd(game(1))[1]);
+        phones.get(1).session.setJoined(false);
+        run(2);
+        win(0);
+        untilNext();
+        assertEquals("1 4", crowd(game(0))[0] + " " + crowd(game(0))[1]);
+        assertEquals(3, game(0).round);
     }
 
     // ---- Chat ----

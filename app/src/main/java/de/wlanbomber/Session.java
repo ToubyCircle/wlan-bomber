@@ -65,7 +65,7 @@ final class Session {
     private final Queue<Message> inbox = new ConcurrentLinkedQueue<>();
     private volatile boolean joined = true, goOn;
     private int pressed;
-    private volatile int direction, tapped, choice, wishedKind;
+    private volatile int direction, tapped, choice, wishedKind, wishedSize;
     private volatile long wished = Long.MIN_VALUE / 2;
 
     private final Map<Integer, Long> gaps = new HashMap<>();
@@ -116,8 +116,12 @@ final class Session {
     void dropBomb() { press(World.DROP); }
 
     /** Startet dieses Spiel (oder Game.PARTY), sobald genug bereit sind. */
-    void start(int kind) {
+    void start(int kind) { start(kind, 0); }
+
+    /** size: so viele sollen es mit Computergegnern sein. Es gilt die Zahl dessen, der startet; mehr Geraete duerfen immer mit. */
+    void start(int kind, int size) {
         notice = "";
+        wishedSize = size;
         wishedKind = kind;
         wished = clock.getAsLong();
     }
@@ -173,7 +177,7 @@ final class Session {
         // Im Spiel bedeutet derselbe Wunsch: ohne die Fehlenden weiter
         boolean wish = joined && (now - wished < WISH_TIME || world != null && goOn);
         if (world == null || world.phase != Game.END) choice = 0;
-        return mesh.setStatus((joined ? Mesh.JOINED : 0) | choice << Mesh.CHOICE | (wish ? Mesh.WISH : 0) | wishedKind << Mesh.KIND, world == null ? 0 : world.game);
+        return mesh.setStatus((joined ? Mesh.JOINED : 0) | choice << Mesh.CHOICE | (wish ? Mesh.WISH : 0) | wishedKind << Mesh.KIND | wishedSize << Mesh.SIZE, world == null ? 0 : world.game);
     }
 
     /** Fuehrt Buch ueber Aussetzer; liefert, ob alle Mitspieler zu hoeren sind oder es erst seit kurzem nicht sind. */
@@ -229,11 +233,15 @@ final class Session {
         // Laeuft schon eines, kommt gleich dessen Stand an
         for (Mesh.Node n : mesh.all()) if (n.joined() && n.game != 0) return;
         // Es gilt das Spiel, das der Startende gewaehlt hat
-        int kind = now - wished < WISH_TIME ? wishedKind : -1;
-        for (Mesh.Node n : mesh.all()) if (kind < 0 && n.joined() && n.wishes()) kind = n.kind();
+        int kind = now - wished < WISH_TIME ? wishedKind : -1, size = wishedSize;
+        for (Mesh.Node n : mesh.all()) if (kind < 0 && n.joined() && n.wishes()) {
+            kind = n.kind();
+            size = n.size();
+        }
         if (kind < 0) return;
         world = Game.create(kind == Game.PARTY ? random.nextInt(Game.ALL) : kind);
         world.party = kind == Game.PARTY;
+        world.size = size;
         do world.game = random.nextInt(); while (world.game == 0);
         takeOver();
         nextRound();

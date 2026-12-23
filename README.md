@@ -9,6 +9,10 @@ Vier Spiele für bis zu 6 Spieler auf Android: ein Labyrinth mit Bomben, ein Kar
 3. Wer mag, trägt im Menü seinen Namen ein. Er bleibt gespeichert.
 4. Die Geräte finden sich von selbst. Im Menü „Bomben“, „Kart“, „Bogen“, „Flug“ oder „Party“ wählen und starten. Es gilt die Wahl dessen, der startet. „So geht’s“ erklärt jedes Spiel mit Bildern.
 
+## Spielerzahl
+
+Im Menü stellst du 2 bis 6 Spieler ein (Vorgabe 4). Alle Geräte spielen immer mit, auch wenn weniger eingestellt sind; was fehlt, übernehmen Computergegner. Es gilt die Einstellung dessen, der startet. Geht jemand, springt ab der nächsten Runde ein Computer ein, kommt jemand dazu, macht einer Platz.
+
 ## Party
 
 Das erste Spiel sucht der Zufall aus, nach jeder Runde kommt ein anderes. Am Ende jeder Runde steht unten, welches.
@@ -24,7 +28,7 @@ Sie gelten über alle Spiele, im Partymodus und auch, wenn man über das Menü e
 
 ## Bomben
 
-Für bis zu sechs Spieler. Wer allein ist, spielt gegen einen Computergegner; kommt jemand dazu, macht der Computer Platz.
+Für bis zu sechs Spieler.
 
 **Steuerung:** links laufen, rechts tippen für eine Bombe. Im Menü wählst du zwischen festem Steuerkreuz und einem Joystick, der unter dem Daumen entsteht, und stellst die Größe ein (60 bis 150 %), dazu, wie direkt das Kart lenkt. Man darf vor der Abzweigung lenken: Die Figur läuft bis dahin weiter und biegt dann ab. Tastatur und Gamepad gehen auch (Pfeile oder WASD, Leertaste oder A, Zünden mit E oder B). Mit „Menü“ oben links geht es zurück zur Übersicht.
 
@@ -42,7 +46,7 @@ Wer als Letzter übrig ist, gewinnt die Runde. Ausgeschiedene spuken bis zum Run
 
 ## Kart-Rennen
 
-Drei Runden mit sechs Karts auf fünf Strecken im Wechsel (Wiesenrunde, Dünenschleife, Polarnacht, Vulkanpass, Wolkeninsel). Freie Plätze fährt der Computer, es geht auch allein.
+Drei Runden mit bis zu sechs Karts auf fünf Strecken im Wechsel (Wiesenrunde, Dünenschleife, Polarnacht, Vulkanpass, Wolkeninsel). Freie Plätze fährt der Computer, es geht auch allein.
 
 **Steuerung:** links lenken, nach unten bremsen; Gas gibt das Kart von selbst. „Drift“ halten macht Kurven enger, blaue Funken geben danach kurzen, orange langen Schub. Tasten: Pfeile oder WASD, Leertaste oder A für das Item, E oder B zum Driften.
 
@@ -65,7 +69,7 @@ Treffer sind in allen Spielen zu hören: Jede Figur hat ihre eigene Stimme, dazu
 
 ## Bogenkampf
 
-Kampf von der Seite auf einer Karte, die rechts nahtlos wieder links beginnt (96 Felder, rund drei bis vier Bildschirme; einmal herumlaufen dauert knapp 15 Sekunden). Sechs von acht Bauteilen werden jede Runde neu zusammengewürfelt. Wer allein ist, kämpft gegen zwei Computergegner.
+Kampf von der Seite auf einer Karte, die rechts nahtlos wieder links beginnt (96 Felder, rund drei bis vier Bildschirme; einmal herumlaufen dauert knapp 15 Sekunden). Sechs von acht Bauteilen werden jede Runde neu zusammengewürfelt.
 
 **Steuerung:** links laufen, springen (hoch), in der Luft ein zweites Mal springen und ducken (runter). Rechts irgendwo ziehen spannt den Bogen wie eine Schleuder, die erwartete Flugbahn ist zu sehen, loslassen schießt. „Schlag“ betäubt für 2,5 Sekunden, bricht Mauern und wirft heranfliegende Pfeile zurück. Ducken und springen lässt durch Holzstege fallen.
 
@@ -80,15 +84,16 @@ Kampf von der Seite auf einer Karte, die rechts nahtlos wieder links beginnt (96
 
 ## Luftkampf
 
-Flugzeuge von der Seite, der Himmel geht rechts nahtlos wieder links weiter. Jeder hat eine Basis am Boden. Wessen Basis als letzte steht, gewinnt. Wer allein ist, fliegt gegen zwei Computergegner.
+Flugzeuge von der Seite, der Himmel geht rechts nahtlos wieder links weiter. Jeder hat eine Basis am Boden. Wessen Basis als letzte steht, gewinnt.
 
-**Steuerung:** Das Flugzeug fliegt dorthin, wohin der Joystick zeigt, losgelassen geradeaus. Rechts „MG“ halten zum Schießen, „Bombe“ wirft ab. Tasten: Pfeile oder WASD, Leertaste oder A für das MG, E oder B für die Bombe.
+**Steuerung:** Das Flugzeug fliegt dorthin, wohin der Joystick zeigt, je weiter gezogen, desto schneller; losgelassen geradeaus. Rechts „MG“ halten zum Schießen, „Bombe“ wirft ab. Tasten: Pfeile oder WASD, Leertaste oder A für das MG, E oder B für die Bombe.
 
 - **Flugzeugwahl** vor dem Start und nach jedem Abschuss:
   - Jäger: sehr wendig, höchstens 1 Bombe, startet ohne
   - Bomber: träge, bis zu 4 Bomben, startet mit 2
   - Jagdbomber: dazwischen, bis zu 2 Bomben, startet mit 1
-  - Luftüberlegenheitsjäger, nur nach drei Niederlagen in Folge: viel schneller, bis zu 6 Raketen statt Bomben, startet mit 3. Raketen zerstören jedes Flugzeug sofort, schaden Basen aber nur halb.
+  - Luftüberlegenheitsjäger, nur nach drei Niederlagen in Folge: viel schneller, bis zu 6 Lenkraketen statt Bomben, startet mit 3 und findet immer zwei auf einmal. Sie lassen sich rasch nacheinander abfeuern, zerstören jedes Flugzeug sofort, schaden Basen aber nur halb.
+- **Strömungsabriss:** Wer zu steil steigt oder zu langsam fliegt, kippt ab und gewinnt die Kontrolle erst im Sturz zurück. Der Tempobalken oben links zeigt die Grenze. Am längsten steigt der Jäger, am kürzesten der Bomber; der Luftüberlegenheitsjäger steigt mit vollem Schub sogar senkrecht.
 - **MG:** Wird heiß; nach rund 2,5 Sekunden Dauerfeuer ist es überhitzt und muss abkühlen. Acht Treffer holen ein Flugzeug herunter. Basen kann es nichts anhaben, fallende Bomben lassen sich abschießen.
 - **Bomben** stecken in Wolken (spätestens in jeder dritten). Eine Basis hält sechs aus. Eigene Bomben schaden der eigenen Basis nicht. Durchsuchte Wolken sind durchsichtig und füllen sich nach 12 Sekunden wieder. Manchmal steckt Werkzeug darin, das das Flugzeug flickt.
 - **Abgeschossen:** Nach 4 Sekunden geht es an der eigenen Basis weiter. Der Schütze bekommt ein heiles Flugzeug, und seine Basis wird um einen Punkt repariert. Steil in den Boden fliegen zählt auch; flach aufgesetzt federt das Flugzeug ab.

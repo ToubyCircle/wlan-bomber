@@ -100,10 +100,18 @@ final class Race extends Game {
         bubbles.clear();
         java.util.Arrays.fill(gone, (byte) 0);
         Track t = track();
+        int humans = 0;
+        for (Kart k : karts) if (k != null) humans++;
+        int want = size == 0 ? SLOTS - humans : bots(humans, 0), row = 0;
         List<Integer> grid = new ArrayList<>();
-        for (int i = 0; i < SLOTS; i++) grid.add(random.nextInt(i + 1), i);
+        for (int i = 0; i < humans + want; i++) grid.add(random.nextInt(i + 1), i);
         for (int s = 0; s < SLOTS; s++) {
             Kart old = karts[s], k = new Kart();
+            if (old == null && --want < 0) {
+                bots[s] = null;
+                continue;
+            }
+            int start = grid.get(row++);
             k.crown = s == king;
             if (old != null) {
                 k.inherit(old);
@@ -117,9 +125,9 @@ final class Race extends Game {
                 k.pace = 0.93f + random.nextFloat() * 0.06f;
             }
             k.lane = random.nextInt(41) - 20;
-            int at = t.count - 4 - 3 * grid.get(s);
-            k.x = t.beside(at, grid.get(s) % 2 == 0 ? -18 : 18, true);
-            k.y = t.beside(at, grid.get(s) % 2 == 0 ? -18 : 18, false);
+            int at = t.count - 4 - 3 * start;
+            k.x = t.beside(at, start % 2 == 0 ? -18 : 18, true);
+            k.y = t.beside(at, start % 2 == 0 ? -18 : 18, false);
             k.angle = k.course = t.dir[at];
             k.mark = Track.SECTORS - 1;
         }

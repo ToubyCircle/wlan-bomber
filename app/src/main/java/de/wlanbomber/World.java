@@ -68,7 +68,7 @@ final class World extends Game {
     }
     @Override void vacate(int slot) { players[slot] = null; }
     /** Wer allein angefangen hat, spielt gegen den Computer; sonst ist Schluss, wenn alle anderen gehen. */
-    @Override int needed() { return round == 0 || alone || party ? 1 : 2; }
+    @Override int needed() { return round == 0 || alone || party || size > 0 ? 1 : 2; }
     @Override Seat join(int slot) { return players[slot] = new Player(); }
     @Override void drop(int slot) { die(players[slot]); }
     @Override void predict(int slot, int input) { walk(players[slot], input); }
@@ -94,7 +94,7 @@ final class World extends Game {
     @Override void newRound(Random random) {
         round++;
         int king = crowned();
-        castBot();
+        castBots();
         phase = COUNTDOWN;
         timer = 3 * RATE;
         closed = ending = 0;
@@ -130,20 +130,18 @@ final class World extends Game {
         if (p.talent == RUNNER) p.speed = MAX_SPEED;
     }
 
-    /** Allein gegen den Computer; kommt jemand dazu, macht er Platz. */
-    private void castBot() {
-        int humans = 0, bot = -1, human = 0;
-        for (int s = 0; s < SLOTS; s++) {
-            if (players[s] == null) continue;
-            if (players[s].bot) bot = s;
-            else {
-                humans++;
-                human = s;
+    /** Fuellt freie Plaetze mit Computergegnern; kommt jemand dazu, machen sie Platz. */
+    private void castBots() {
+        int humans = 0;
+        for (Player p : players) if (p != null && !p.bot) humans++;
+        int want = bots(humans, 1);
+        alone = want > 0;
+        for (int s = 0; s < SLOTS; s++) if (players[s] != null && players[s].bot && --want < 0) players[s] = null;
+        for (int s = 0; s < SLOTS && want > 0; s++)
+            if (players[s] == null) {
+                (players[s] = new Player()).bot = true;
+                want--;
             }
-        }
-        alone = humans == 1;
-        if (!alone && bot >= 0) players[bot] = null;
-        if (alone && bot < 0) (players[human == 1 ? 0 : 1] = new Player()).bot = true;
     }
 
     int alive() {

@@ -29,6 +29,7 @@ final class Lobby {
     private final TextView hint, players;
     private final Button start, allow, load, chat;
     private final TextView versions, help;
+    private final TextView crowd;
     private final Button[] games = new Button[Game.PARTY + 1];
     private final EditText name;
     private Net shown;
@@ -160,6 +161,28 @@ final class Lobby {
             choice.addView(games[i], half);
         }
         two.addView(choice, margins(8));
+        LinearLayout many = new LinearLayout(a);
+        many.setGravity(Gravity.CENTER_VERTICAL);
+        crowd = label(a, 15, TEXT);
+        crowd.setGravity(Gravity.CENTER);
+        for (int step = -1; step <= 1; step += 2) {
+            int by = step;
+            Button b = button(a, 0xFF2B3640, TEXT);
+            b.setText(step < 0 ? "−" : "+");
+            b.setContentDescription(step < 0 ? "Weniger Spieler" : "Mehr Spieler");
+            b.setMinimumHeight(px(42));
+            b.setMinWidth(0);
+            b.setMinimumWidth(0);
+            b.setPadding(0, 0, 0, 0);
+            b.setOnClickListener(v -> {
+                finishTyping();
+                Net.setPlayers(a, Net.players(a) + by);
+                showCrowd();
+            });
+            if (step > 0) many.addView(crowd, new LinearLayout.LayoutParams(0, -2, 1));
+            many.addView(b, new LinearLayout.LayoutParams(px(56), px(42)));
+        }
+        two.addView(many, margins(8));
         start = button(a, ACCENT, 0xFF14181C);
         start.setOnClickListener(v -> {
             finishTyping();
@@ -173,6 +196,12 @@ final class Lobby {
         allow.setOnClickListener(v -> a.askPermissions());
         two.addView(allow, margins(8));
         showGame();
+    }
+
+    /** Eingestellte Spielerzahl; wer hier ist, spielt immer mit, der Rest sind Computer. */
+    private void showCrowd() {
+        int want = Net.players(activity), here = shown == null ? 1 : Math.max(1, Math.min(Game.SLOTS, shown.session.ready())), bots = Math.max(0, want - here);
+        set(crowd, Math.max(want, here) + " Spieler" + (bots == 0 ? ", kein Computer" : ", davon " + bots + " Computer"));
     }
 
     /** Hebt das gewaehlte Spiel hervor und erklaert es. */
@@ -196,11 +225,11 @@ final class Lobby {
         }
         help.setText(kind == Game.PARTY ? "Bomben, Kart-Rennen, Bogenkampf und Luftkampf im Wechsel: Der Zufall sucht das erste Spiel aus, und nach jeder Runde kommt ein anderes.\n"
                 + "Siege, Krone, Pechsträhne und Startitems wandern von Spiel zu Spiel mit."
-                : kind == Game.FLIGHT ? "Das Flugzeug fliegt dorthin, wohin der Joystick zeigt. Das MG wird heiß und muss abkühlen.\n"
-                + "In Wolken stecken Bomben: Wirf sie auf die Basen der anderen. Wessen Basis als letzte steht, gewinnt. Allein spielst du gegen zwei Computer."
+                : kind == Game.FLIGHT ? "Das Flugzeug fliegt dorthin, wohin der Joystick zeigt, je weiter, desto schneller. Zu steil oder zu langsam kippt es ab. Das MG wird heiß und muss abkühlen.\n"
+                + "In Wolken stecken Bomben: Wirf sie auf die Basen der anderen. Wessen Basis als letzte steht, gewinnt."
                 : kind == Game.ARENA ? "Rechts ziehen spannt den Bogen, loslassen schießt. In der Luft geht ein zweiter Sprung. Bunte Köcher enthalten Spezialpfeile, Pfeile in der Wand sind Stufen.\n"
                 + "Fässer, Seile, Fackeln und Mauern lassen sich benutzen. Wer stirbt, kehrt als Geist mit 3 Lichtern zurück."
-                : kind == Game.RACE ? "Drei Runden, sechs Karts. Freie Plätze fährt der Computer, es geht also auch allein.\n"
+                : kind == Game.RACE ? "Drei Runden, bis zu sechs Karts. Freie Plätze fährt der Computer, es geht also auch allein.\n"
                 + "Links lenken und bremsen, Gas gibt das Kart selbst. Schanzen tragen über Gräben, neben der Straße gibt es Abkürzungen."
                 : "Spreng dir einen Weg frei und bleib als Letzter übrig. Links laufen, rechts Bombe legen.\n"
                 + "In Kisten stecken Verbesserungen. Wer ausscheidet, spukt als Geist weiter. Allein spielst du gegen den Computer.");
@@ -321,6 +350,7 @@ final class Lobby {
                 : nodes.isEmpty() && apart.isEmpty() ? "Öffne die App auf den anderen Geräten. Sie finden sich von selbst, mit und ohne WLAN." : "");
         hint.setVisibility(hint.getText().length() == 0 ? View.GONE : View.VISIBLE);
         allow.setVisibility(permitted ? View.GONE : View.VISIBLE);
+        showCrowd();
         showVersions(net.updates);
     }
 }

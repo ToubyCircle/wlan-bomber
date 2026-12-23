@@ -34,6 +34,7 @@ public class FlightTest {
         Flight.Plane p = f.planes[0];
         for (int degrees = 0; degrees < 360; degrees += 45) {
             p.y = 15;
+            p.v = 0.42f;
             for (int i = 0; i < 20; i++) step(f, to(degrees));
             p.y = 15;
             float x = p.x;
@@ -222,7 +223,7 @@ public class FlightTest {
         f.apply(1, Flight.FIRE);
         assertEquals(2, f.bullets.size());
         f.planes[1].angle = f.planes[0].angle = 0;
-        assertTrue(Flight.speed(f.planes[1]) > Flight.speed(f.planes[0]) * 1.1f);
+        assertTrue(Flight.top(f.planes[1]) > Flight.top(f.planes[0]) * 1.1f);
     }
 
     @Test public void packetsStaySmallAndSurviveTheTrip() {
@@ -444,7 +445,7 @@ public class FlightTest {
         f.apply(0, choose(Flight.FIGHTER));
         assertEquals(Flight.BOMBER_PLANE, f.planes[0].type);
         for (Flight.Plane p : f.planes) if (p != null) p.angle = 0;
-        assertTrue(Flight.speed(f.planes[3]) > Flight.speed(f.planes[1]) * 1.3f && Flight.speed(f.planes[1]) > Flight.speed(f.planes[0]));
+        assertTrue(Flight.top(f.planes[3]) > Flight.top(f.planes[1]) * 1.3f && Flight.top(f.planes[1]) > Flight.top(f.planes[0]));
         Flight.Plane p = f.planes[0];
         p.safe = 0;
         p.angle = 1.5f;
@@ -493,6 +494,88 @@ public class FlightTest {
             assertEquals("Treffer " + n, Flight.BASE - n / 2 + " " + (n % 2 == 1), b.base + " " + b.chip);
         }
         assertEquals("0 5", f.rockets.size() + " " + a.base);
+    }
+
+    /** Schritte bis zum Stroemungsabriss bei dieser Richtung und diesem Schub, hoechstens 150. */
+    private int untilStall(int type, double degrees, int gas) {
+        Flight f = flight(2);
+        Flight.Plane p = f.planes[0];
+        p.type = type;
+        p.angle = 0;
+        p.v = Flight.top(p);
+        for (int i = 0; i < 150; i++) {
+            p.y = 15;
+            step(f, Flight.steer(Math.toRadians(degrees), gas));
+            if (p.stall) return i;
+        }
+        return 150;
+    }
+
+    @Test public void tooSteepOrTooSlowStalls() {
+        StringBuilder all = new StringBuilder();
+        for (int type = 0; type < Flight.TYPES; type++) {
+            int up = untilStall(type, -90, Flight.FULL), slope = untilStall(type, -30, Flight.FULL), crawl = untilStall(type, 0, 0), slow = untilStall(type, 0, 7);
+            all.append(type).append(": steil ").append(up).append(", 30 Grad ").append(slope).append(", kein Schub ").append(crawl).append(", halber ").append(slow).append("  ");
+            assertEquals("flach steigen geht: " + all, 150, slope);
+            assertEquals("langsam geht: " + all, 150, slow);
+            assertTrue("zu langsam: " + all, crawl > 15 && crawl < 90);
+            assertTrue("steil: " + all, type == Flight.ACE ? up == 150 : up > 20 && up < 130);
+        }
+        System.out.println("Stroemungsabriss nach Schritten: " + all);
+        // Langsam ist wirklich langsamer, und nach dem Abkippen faengt sich das Flugzeug von selbst
+        Flight f = flight(2);
+        Flight.Plane p = f.planes[0];
+        p.angle = 0;
+        for (int i = 0; i < 100; i++) step(f, Flight.steer(0, 7));
+        assertTrue("" + p.v, p.v < Flight.top(p) * 0.72f && !p.stall);
+        p.y = 8;
+        p.angle = -1.5f;
+        p.v = Flight.slow(p);
+        step(f, to(-90));
+        assertTrue(p.stall);
+        f = (Flight) Game.decode(f.encode());
+        p = f.planes[0];
+        float from = p.y;
+        int ticks = 0;
+        while (p.stall) {
+            step(f, to(-90));
+            assertTrue("faengt sich", ++ticks < 90);
+        }
+        System.out.println("Gefangen nach " + ticks + " Schritten und " + (p.y - from) + " Einheiten");
+        assertTrue(p.flying() && p.angle > 0.5f && p.y - from < 16);
+        for (int i = 0; i < 100; i++) step(f, 0);
+        assertFalse("losgelassen kippt es nicht ab", p.stall && p.flying());
+    }
+
+    @Test public void aceFindsTwoAndFiresFast() {
+        Flight f = flight(3);
+        Flight.Plane a = f.planes[0];
+        a.type = Flight.ACE;
+        a.bombs = 1;
+        a.dry = 2;
+        f.empty[0] = 0;
+        a.x = f.cloudX(0);
+        a.y = f.cloudY(0);
+        f.advance(random);
+        assertEquals("zwei je Wolke", 3, a.bombs);
+        a.bombs = 6;
+        a.wait = 0;
+        a.x = 20;
+        f.planes[1].x = 45;
+        f.planes[2].x = 50;
+        for (Flight.Plane p : f.planes) if (p != null) {
+            p.y = 12;
+            p.angle = 0;
+        }
+        java.util.Set<Integer> targets = new java.util.HashSet<>();
+        for (int i = 0; i < 24; i++) {
+            step(f, to(0) | Flight.BOMB, to(0), to(0));
+            for (Flight.Rocket r : f.rockets) targets.add(r.target);
+        }
+        assertTrue("alle sechs in einer Sekunde: " + a.bombs, a.bombs == 0);
+        assertTrue("verteilt sich " + targets, targets.contains(1) && targets.contains(2));
+        for (int i = 0; i < 60; i++) f.advance(random);
+        assertTrue(!f.planes[1].flying() && !f.planes[2].flying());
     }
 
     @Test public void leavingEndsTheRound() {

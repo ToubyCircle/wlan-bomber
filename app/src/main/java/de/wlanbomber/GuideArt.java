@@ -25,7 +25,7 @@ final class GuideArt {
     static final String[] TITLES = {"Bomben", "Kart-Rennen", "Bogenkampf", "Luftkampf", "Party"};
     static final String[] AIMS = {
             "Bis zu 6 Spieler sprengen sich durch ein Labyrinth. Wer als Letzter übrig ist, gewinnt die Runde.",
-            "Drei Runden gegen fünf andere Karts, auf fünf verschiedenen Strecken. Freie Plätze fährt der Computer.",
+            "Drei Runden auf fünf verschiedenen Strecken. Wie viele Karts mitfahren, stellst du im Menü ein, freie Plätze fährt der Computer.",
             "Duell mit Pfeil und Bogen. Die Karte geht links und rechts endlos weiter. Wer als Letzter steht, gewinnt.",
             "Jeder hat ein Flugzeug und eine Basis. Wirf Bomben auf die anderen Basen. Wessen Basis als letzte steht, gewinnt.",
             "Alle vier Spiele in einer Partie. Das erste sucht der Zufall aus, und nach jeder Runde kommt ein anderes."};
@@ -35,11 +35,11 @@ final class GuideArt {
             {"Lenken, nach unten bremsen. Gas gibt das Kart selbst", "Drift: in der Kurve halten, loslassen gibt Schub", "Item einsetzen", "Streckenkarte. Hellbraun ist die Abkürzung", "Dein Vorrat: Antippen ändert die Reihenfolge"},
             {"Laufen, hoch springt, runter duckt", "Sprung. In der Luft noch einmal tippen: Doppelsprung", "Schlag mit dem Bogen: betäubt, bricht Mauern, wehrt Pfeile ab", "Zwischen normalen und Spezialpfeilen wechseln",
                     "Bogen: irgendwo rechts ziehen, loslassen schießt. Die Punkte zeigen die Flugbahn", "Herzen und Pfeile"},
-            {"Joystick: Das Flugzeug fliegt dorthin, wohin du zeigst. Losgelassen fliegt es geradeaus", "Maschinengewehr: halten zum Schießen. Der Ring zeigt die Hitze", "Bombe abwerfen, die Punktlinie zeigt, wo sie aufschlägt", "Zustand von Flugzeug und Basis",
+            {"Joystick: Das Flugzeug fliegt dorthin, wohin du zeigst, je weiter gezogen, desto schneller. Losgelassen fliegt es geradeaus", "Maschinengewehr: halten zum Schießen. Der Ring zeigt die Hitze", "Bombe abwerfen, die Punktlinie zeigt, wo sie aufschlägt", "Zustand von Flugzeug und Basis, darunter das Tempo mit der Grenze zum Strömungsabriss",
                     "Karte: Häuschen sind Basen, Punkte Flugzeuge. Du bist in der Mitte"}};
 
     static final int CRATE = 100, SPIRIT = 101, BOX = 102, RAMP = 103, HOLE = 104, CUT = 105, PAD = 106, ROLLER = 107, ICE = 108, DRIFT = 109,
-            QUIVER = 110, STEPS = 111, BARREL = 112, WEIGHT = 113, TORCH = 114, TARGET = 115, SPRING = 116, LIGHT = 117, FLOOD = 118, POINTER = 119, LOSER = 120, HEART = 121, CROWN = 122, DICE = 123, CLOUD = 124, MIST = 125, GUN = 126, HOME = 127, CRASH = 128, CHUTE = 129, TYPE = 130;
+            QUIVER = 110, STEPS = 111, BARREL = 112, WEIGHT = 113, TORCH = 114, TARGET = 115, SPRING = 116, LIGHT = 117, FLOOD = 118, POINTER = 119, LOSER = 120, HEART = 121, CROWN = 122, DICE = 123, CLOUD = 124, MIST = 125, GUN = 126, HOME = 127, CRASH = 128, CHUTE = 129, TYPE = 130, STALLED = 134;
 
     static final Entry[][] ENTRIES = {{
             new Entry(CRATE, "Kisten", "Sprengen macht den Weg frei. In manchen steckt etwas zum Aufsammeln."),
@@ -102,7 +102,8 @@ final class GuideArt {
             new Entry(TYPE, "Jäger", "Sehr wendig. Trägt höchstens 1 Bombe und startet ohne."),
             new Entry(TYPE + 1, "Bomber", "Träge, trägt aber bis zu 4 Bomben und startet mit 2."),
             new Entry(TYPE + 2, "Jagdbomber", "Das Mittelding: bis zu 2 Bomben, startet mit 1."),
-            new Entry(TYPE + 3, "Luftüberlegenheitsjäger", "Nur nach drei Niederlagen in Folge. Viel schneller, mit bis zu 6 Raketen statt Bomben. Sie zerstören jedes Flugzeug sofort, schaden einer Basis aber nur halb."),
+            new Entry(TYPE + 3, "Luftüberlegenheitsjäger", "Nur nach drei Niederlagen in Folge. Viel schneller, mit bis zu 6 Lenkraketen statt Bomben, die er rasch nacheinander abfeuert. Sie zerstören jedes Flugzeug sofort, schaden einer Basis aber nur halb. Wolken und Fallschirme bringen ihm immer zwei."),
+            new Entry(STALLED, "Strömungsabriss", "Wer zu steil steigt oder zu langsam fliegt, kippt ab und stürzt, bis das Flugzeug wieder schnell genug ist. Der Bomber kippt am schnellsten ab. In Bodennähe ist das gefährlich."),
             new Entry(CLOUD, "Wolken", "In vielen steckt eine Bombe, manchmal Werkzeug, das dein Flugzeug flickt. Durchfliegen genügt. Spätestens die dritte Wolke hat eine Bombe."),
             new Entry(MIST, "Leere Wolken", "Durchsuchte Wolken sind fast durchsichtig. Nach 12 Sekunden sind sie wieder voll."),
             new Entry(HOME, "Basis", "Hält 6 Bomben aus. Das MG kann ihr nichts anhaben, und deine eigenen Bomben schaden deiner Basis nicht."),
@@ -319,6 +320,12 @@ final class GuideArt {
             case TYPE + 2:
             case TYPE + 3:
                 flight.sample(c, 10 + kind - TYPE, x, y, r);
+                break;
+            case STALLED:
+                c.save();
+                c.rotate(65, x, y);
+                flight.sample(c, 12, x, y, r);
+                c.restore();
                 break;
             case CLOUD:
             case MIST:

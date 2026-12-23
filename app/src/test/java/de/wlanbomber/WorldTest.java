@@ -495,4 +495,25 @@ public class WorldTest {
             }
         }
     }
+
+    /** Jeder gegen jeden: Mehrere Computer kommen auch untereinander zurecht. */
+    @Test public void manyComputersPlayRounds() {
+        int longest = 0, first = 0;
+        for (int n = 0; n < 20; n++) {
+            World w = new World();
+            w.size = 6;
+            w.join(0).id = 1;
+            w.newRound(random);
+            assertEquals(6, w.alive());
+            int ticks = 0;
+            while (w.phase != Game.END) {
+                w.apply(0, 0);
+                w.advance(random);
+                if (first == 0 && w.alive() < 6) first = ticks;
+                assertTrue(++ticks < 9000);
+            }
+            longest = Math.max(longest, ticks);
+        }
+        System.out.println("Sechs im Labyrinth: laengste Runde " + longest / 30 + " s");
+    }
 }

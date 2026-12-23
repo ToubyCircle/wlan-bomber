@@ -86,6 +86,10 @@ for phone, name in ((anna, 'Anna'), (ben, 'Ben')):
     phone.start()
 time.sleep(10); calm()
 anna.photo('uebersicht')
+check(anna.shows('4 Spieler, davon 3 Computer', 5), 'Spielerzahl voreingestellt')
+for phone in (anna, ben):
+    for _ in range(2): phone.tap('Weniger Spieler') # die Pruefungen unten rechnen mit zweien
+check(anna.shows('2 Spieler, davon 1 Computer', 5), 'Spielerzahl eingestellt')
 anna.tap('Steuerung')
 check(anna.shows('Größe: 100', 8), 'Steuerung einstellbar')
 for label, (x1, y1, x2, y2) in anna.screen():
@@ -133,6 +137,7 @@ anna.photo('chat-spiel')
 check('warte auf' not in anna.text() and 'Runde' in anna.text(), 'Chat: Spiel laeuft weiter')
 ben.tap('Menü'); ben.tap('ZUM MENÜ')
 check(ben.shows('WLAN-Games', 10), 'Zurueck ins Menue')
+anna.tap('Menü'); anna.tap('ZUM MENÜ') # sie spielte gegen den Computer weiter
 ben.tap('Chat')
 ben.tap('Nachricht an alle')
 time.sleep(2)
@@ -173,6 +178,17 @@ check(ben.shows('2 übrig', 20), 'Allein gegen den Computer')
 time.sleep(3)
 ben.photo('computer')
 ben.tap('Menü'); ben.tap('ZUM MENÜ')
+check(ben.shows('gegen Computer starten', 20), 'Zurueck fuer die Spielerzahl')
+for _ in range(3): ben.tap('Mehr Spieler')
+ben.photo('spielerzahl')
+ben.tap('Spiel gegen Computer starten')
+check(ben.shows('5 übrig', 20), 'Computer fuellen auf fuenf auf')
+ben.photo('fuenf')
+ben.tap('Menü'); ben.tap('ZUM MENÜ')
+for _ in range(3): ben.tap('Weniger Spieler')
+ben.tap('Spiel gegen Computer starten')
+time.sleep(3)
+ben.tap('Menü'); ben.tap('ZUM MENÜ')
 for phone in (anna, ben):
     for line in phone.shell('cmd', 'wifi', 'list-networks').splitlines():
         if re.match(r'\d+ ', line): phone.shell('cmd', 'wifi', 'forget-network', line.split()[0])
@@ -184,6 +200,7 @@ for phone in (anna, ben): phone.diagnosis()
 if ok: play('ohne')
 # Kart-Rennen: Ben waehlt und startet, Anna faehrt mit und nach seinem Ausstieg allein weiter
 ben.tap('Menü'); ben.tap('ZUM MENÜ')
+anna.tap('Menü'); anna.tap('ZUM MENÜ')
 if meet('', 90):
     ben.tap('Kart')
     ben.photo('auswahl')

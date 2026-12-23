@@ -25,7 +25,7 @@ final class FlightView extends View {
             {0xFF0C1230, 0xFF3C4882, 0xFF323D70, 0xFF252F58, 0xFF4B8867, 0xFF3A3040, 0xB9C4EA}};
     private static final int BITS = 220;
     private static final float KNOB = 40;
-    private static final String[] PLANES = {"Jäger", "Bomber", "Jagdbomber", "Überlegenheitsjäger"}, TRAITS = {"wendig, 1 Bombe", "träge, 4 Bomben", "Mittelding, 2 Bomben", "sehr schnell, 6 Raketen"};
+    private static final String[] PLANES = {"Jäger", "Bomber", "Jagdbomber", "Überlegenheitsjäger"}, TRAITS = {"wendig, 1 Bombe", "träge, 4 Bomben", "Mittelding, 2 Bomben", "sehr schnell, 6 Lenkraketen"};
 
     private final Session session;
     private final Sounds sounds;
@@ -41,6 +41,7 @@ final class FlightView extends View {
     private boolean pointing, keyFire;
     private float originX, originY, fingerX, fingerY;
     private double heading;
+    private int gas = Flight.FULL;
     private long dropped;
 
     private Session.View before;
@@ -93,7 +94,7 @@ final class FlightView extends View {
     private void send() {
         int bits = trigger >= 0 || keyFire ? Flight.FIRE : 0;
         int dx = (keys & 1) - (keys >> 1 & 1), dy = (keys >> 2 & 1) - (keys >> 3 & 1);
-        if (pointing) bits |= Flight.steer(heading);
+        if (pointing) bits |= Flight.steer(heading, gas);
         else if (dx != 0 || dy != 0) bits |= Flight.steer(Math.atan2(dy, dx));
         session.hold(bits);
     }
@@ -105,6 +106,7 @@ final class FlightView extends View {
         if (far > 9 * dp * size) {
             pointing = true;
             heading = Math.atan2(dy, dx);
+            gas = Math.round((far / (dp * size) - 9) / (KNOB - 13) * Flight.FULL); // je weiter gezogen, desto schneller
         }
         if (pad || far <= limit) return;
         originX = px - dx / far * limit; // wandert mit, dadurch wirken Richtungswechsel sofort
@@ -529,8 +531,11 @@ final class FlightView extends View {
 
     /** Fadenkreuz auf dem Flugzeug, das die Rakete verfolgen wuerde. */
     private void drawLock(Canvas c, Flight f, int s, long now) {
-        if (s < 0 || !seen(px(f, x[s]))) return;
-        float sx = px(f, x[s]), sy = py(y[s]), r = tile * (2.4f + 0.15f * (float) Math.sin(now / 120.0));
+        if (s < 0) return;
+        boolean base = s >= Game.SLOTS;
+        float sx = px(f, base ? f.planes[s - Game.SLOTS].home : x[s]), sy = base ? py(Flight.FLOOR - 1.6f) : py(y[s]);
+        if (!seen(sx)) return;
+        float r = tile * ((base ? 3.6f : 2.4f) + 0.15f * (float) Math.sin(now / 120.0));
         stroke(0xE0FF5A48, 2 * dp);
         for (int i = 0; i < 4; i++) c.drawArc(sx - r, sy - r, sx + r, sy + r, i * 90 + 20, 50, false, paint);
         paint.setStyle(Paint.Style.FILL);
@@ -591,6 +596,7 @@ final class FlightView extends View {
             for (int i = 0; i < p.lights; i++) glow(c, sx + (i - (p.lights - 1) / 2f) * u * 1.1f, sy + u * 1.9f, u * 0.3f);
             return;
         }
+        if (p.stall) sx += (float) Math.sin(now / 18.0) * u * 0.12f; // schuettelt sich
         boolean blink = p.safe > 0 && now / 80 % 2 == 0;
         if (puff && p.hp * 2 <= p.health()) puff(x[s], y[s], p.hp * 4 <= p.health() ? 0xA0303238 : 0x70808790, 0.6f);
         if (!blink) {
@@ -601,7 +607,10 @@ final class FlightView extends View {
             plane(c, s, sx, sy, u, p, now);
             c.restore();
         }
-        if (s == v.slot) return;
+        if (s == v.slot) {
+            if (p.stall) shadowed(c, "Strömungsabriss!", sx, sy - u * 2.4f, 15 * dp, now / 150 % 2 == 0 ? 0xFFFF6A50 : 0xFFFFFFFF, Paint.Align.CENTER);
+            return;
+        }
         write(c, name(v, f, s), sx, sy - u * 2.7f, Math.max(9 * dp, u * 0.8f), 0xFFFFFFFF, Paint.Align.CENTER);
         paint.setColor(0x80000000);
         c.drawRect(sx - u * 1.5f, sy - u * 2.4f, sx + u * 1.5f, sy - u * 2.05f, paint);
@@ -969,6 +978,12 @@ final class FlightView extends View {
             bar(c, lx + 54 * dp, 10 * dp, 74 * dp, p.hp / (float) p.health(), p.hp * 3 <= p.health() ? 0xFFFF6A50 : 0xFF7ED36B);
             shadowed(c, "Basis", lx, 36 * dp, 11 * dp, 0xFFE8EDF1, Paint.Align.LEFT);
             bar(c, lx + 54 * dp, 27 * dp, 74 * dp, (p.base - (p.chip ? 0.5f : 0)) / Flight.BASE, p.base <= 2 ? 0xFFFF6A50 : Figures.COLORS[v.slot]);
+            float slow = Flight.slow(p) / (Flight.top(p) * 1.3f); // Strich: darunter reisst die Stroemung ab
+            boolean danger = p.v < Flight.slow(p) * 1.2f || p.stall;
+            shadowed(c, "Tempo", lx, 53 * dp, 11 * dp, 0xFFE8EDF1, Paint.Align.LEFT);
+            bar(c, lx + 54 * dp, 44 * dp, 74 * dp, p.v / (Flight.top(p) * 1.3f), danger ? 0xFFFF6A50 : 0xFF9FD8F5);
+            paint.setColor(0xFFFFFFFF);
+            c.drawRect(lx + (54 + 74 * slow) * dp, 42.5f * dp, lx + (55.5f + 74 * slow) * dp, 54.5f * dp, paint);
             if (p.extraTime > 0) { // gefundenes Item mit Restzeit
                 float ex = lx + 150 * dp;
                 icon(c, p.extra, ex, 24 * dp, 13 * dp);
@@ -1198,6 +1213,11 @@ final class FlightView extends View {
         if (p == null || old.slot != v.slot || o.planes[v.slot] == null) return;
         Flight.Plane q = o.planes[v.slot];
         if (p.hp < q.hp || p.base < q.base) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        if (p.stall && !q.stall) {
+            sounds.play(Sounds.CONFUSED);
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            tell(Math.sin(q.angle) < -0.6 ? "Zu steil! Steig flacher" : "Zu langsam! Zieh den Joystick weiter hinaus", 2200);
+        }
         if (p.jam && !q.jam) {
             sounds.play(Sounds.HISS);
             tell("Zu heiss! Das MG muss abkühlen", 1800);
@@ -1222,7 +1242,7 @@ final class FlightView extends View {
             for (int i = 0; i < f.empty.length; i++) searched |= f.empty[i] > o.empty[i] && f.inCloud(i, p.x, p.y);
             if (p.bombs > q.bombs) {
                 sounds.play(Sounds.PICKUP);
-                tell(p.type == Flight.ACE ? "Rakete gefunden!" : searched ? "Bombe gefunden! Wirf sie auf eine fremde Basis" : "Bombe aufgefischt!", 2200);
+                tell(p.type == Flight.ACE ? "Raketen gefunden!" : searched ? "Bombe gefunden! Wirf sie auf eine fremde Basis" : "Bombe aufgefischt!", 2200);
             } else if (p.extraTime > q.extraTime) {
                 sounds.play(Sounds.PICKUP);
                 tell(Picker.title(Game.FLIGHT, p.extra) + " für 12 Sekunden!", 2200);

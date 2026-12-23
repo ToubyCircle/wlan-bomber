@@ -135,12 +135,12 @@ final class Arena extends Game {
         for (int i = 0; i < ground.quivers.length && quivers.size() < MAX_QUIVERS; i += 2) quivers.add(new float[] {ground.quivers[i], ground.quivers[i + 1], i % 4 == 0 ? 1 + random.nextInt(KINDS - 1) : PLAIN});
         int humans = 0;
         for (Fighter f : fighters) if (f != null && !f.bot) humans++;
-        // Allein: zwei Computergegner, damit man auch als Geist zurueckkommen kann
-        int bots = 0;
+        // Allein sonst zwei Computergegner, damit man auch als Geist zurueckkommen kann
+        int bots = 0, want = bots(humans, 2);
         for (int s = 0; s < SLOTS; s++) {
-            if (fighters[s] != null && fighters[s].bot && (humans > 1 || ++bots > 2)) fighters[s] = null;
+            if (fighters[s] != null && fighters[s].bot && ++bots > want) fighters[s] = null;
         }
-        for (int s = 0; s < SLOTS && humans == 1 && bots < 2; s++)
+        for (int s = 0; s < SLOTS && bots < want; s++)
             if (fighters[s] == null) {
                 (fighters[s] = new Fighter()).bot = true;
                 bots++;

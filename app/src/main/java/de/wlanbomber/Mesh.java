@@ -29,7 +29,7 @@ final class Mesh {
 
     static final int JOINED = 1, WISH = 2; // Zustand: spielt mit / moechte starten
     static final int CHOICE = 2; // ab diesem Bit: gewaehlte Startitems, siehe Session.choose
-    static final int KIND = 8; // ab diesem Bit: gewuenschtes Spiel
+    static final int KIND = 8, SIZE = 11; // ab diesen Bits: gewuenschtes Spiel und gewuenschte Spielerzahl
     private static final int MAX_NODES = 32;
     private static final long NODE_TIMEOUT = 9000, LINK_TIMEOUT = 5000, QUIET = 250;
 
@@ -46,6 +46,7 @@ final class Mesh {
         Node(int id) { this.id = id; }
         boolean joined() { return (status & JOINED) != 0; }
         int kind() { return status >> KIND & 7; }
+        int size() { return Math.min(Game.SLOTS, status >> SIZE & 7); }
         int choice() { return status >> CHOICE & 63; }
         boolean wishes() { return (status & WISH) != 0; }
     }
