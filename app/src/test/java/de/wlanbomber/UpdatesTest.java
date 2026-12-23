@@ -74,7 +74,10 @@ public class UpdatesTest {
         assertEquals("5.10", fresh.older().version);
         assertFalse(old.stranger());
         now += 10_000;
+        assertEquals("kurze Aussetzer lassen die Liste nicht flackern", 1, fresh.older() == null ? 0 : 1);
+        now += 10_000;
         assertNull("nicht mehr da", old.newest());
+        assertNull(fresh.older());
     }
 
     /** Verschluckt der Router Rundrufe, kommt nur alle 10 s etwas durch. Die Antwort muss trotzdem laufend ankommen. */

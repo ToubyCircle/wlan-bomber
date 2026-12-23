@@ -26,6 +26,8 @@ final class Updates {
     private static final byte HELLO = 21, REQUEST = 22, DATA = 23;
     static final int CHUNK = 1000, FAST = 24, SLOW = 12, LIMIT = 40_000_000;
     private static final long ALIVE = 5000, PATIENCE = 60_000;
+    /** So lange bleibt ein Geraet in der Liste: Ueber Bluetooth kommt beim Neuverbinden schon einmal zehn Sekunden nichts an. */
+    private static final long LISTED = 15_000;
 
     static final class Peer {
         final int id;
@@ -86,7 +88,7 @@ final class Updates {
 
     // ---- Stand fuer die Anzeige ----
 
-    private boolean near(Peer p) { return clock.getAsLong() - p.seen < ALIVE; }
+    private boolean near(Peer p) { return clock.getAsLong() - p.seen < LISTED; }
 
     /** Das Geraet mit der neuesten Version, falls sie neuer ist als die eigene, sonst null. */
     Peer newest() {
