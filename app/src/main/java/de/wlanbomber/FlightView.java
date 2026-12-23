@@ -55,6 +55,9 @@ final class FlightView extends View {
     private final float[][] bits = new float[BITS][6];
     private final int[] bitColor = new int[BITS];
     private int nextBit;
+    // Hinweise am Rand: Hoehe und Nummer, ab SLOTS Basen
+    private final float[] markY = new float[2 * Game.SLOTS];
+    private final int[] mark = new int[2 * Game.SLOTS];
 
     FlightView(Context c, Session session, Sounds sounds) {
         super(c);
@@ -207,7 +210,7 @@ final class FlightView extends View {
     }
 
     /** Fuer die Erklaerseite. */
-    float[] spots() { return new float[] {padX, padY, fireX + 16 * dp, fireY - 34 * dp, dropX - 24 * dp, dropY - 20 * dp, insetLeft + 80 * dp, 30 * dp, getWidth() / 2f + 116 * dp, 50 * dp}; }
+    float[] spots() { return new float[] {padX, padY, fireX + 16 * dp, fireY - 34 * dp, dropX - 24 * dp, dropY - 20 * dp, insetLeft + 80 * dp, 30 * dp, getWidth() / 2f + 116 * dp, 56 * dp}; }
 
     // ---- Bild ----
 
@@ -269,6 +272,7 @@ final class FlightView extends View {
         for (int s = 0; s < Game.SLOTS; s++) if (f.planes[s] != null && f.planes[s].flying()) drawPlane(c, v, f, s, puff, now);
         drawClouds(c, f, theme);
         drawEffects(c, f, passed, now);
+        if (me >= 0) drawPointers(c, f, me);
         drawPanel(c, v, f, me, now);
         drawMessage(c, v, f);
         postInvalidateOnAnimation();
@@ -647,6 +651,67 @@ final class FlightView extends View {
         }
     }
 
+    /** Am linken und rechten Rand: Pfeile zeigen Flugzeuge, Haeuschen mit Spitze Basen ausserhalb des Bildes. Je naeher, desto groesser. */
+    private void drawPointers(Canvas c, Flight f, int me) {
+        int w = getWidth(), h = getHeight();
+        for (int side = -1; side <= 1; side += 2) {
+            int n = 0;
+            for (int i = 0; i < 2 * Game.SLOTS; i++) { // erst Flugzeuge, dann Basen
+                int s = i % Game.SLOTS;
+                boolean base = i >= Game.SLOTS;
+                Flight.Plane p = f.planes[s];
+                if (p == null || p.left || p.base == 0 || !base && (s == me || !p.flying())) continue;
+                float sx = px(f, base ? p.home : x[s]), margin = (base ? 3 : 1.5f) * tile;
+                if (side < 0 ? sx > -margin : sx < w + margin) continue;
+                float want = base ? h * 0.5f : py(y[s]);
+                int at = n++;
+                while (at > 0 && markY[at - 1] > want) { // nach Hoehe geordnet
+                    markY[at] = markY[at - 1];
+                    mark[at] = mark[--at];
+                }
+                markY[at] = want;
+                mark[at] = i;
+            }
+            float top = 72 * dp, low = h - 124 * dp, gap = Math.min(27 * dp, n < 2 ? 0 : (low - top) / (n - 1));
+            for (int i = 0; i < n; i++) markY[i] = Math.max(markY[i], i == 0 ? top : markY[i - 1] + gap); // auseinanderschieben
+            for (int i = n - 1; i >= 0; i--) markY[i] = Math.min(markY[i], i == n - 1 ? low : markY[i + 1] - gap);
+            for (int i = 0; i < n; i++) {
+                int s = mark[i] % Game.SLOTS;
+                boolean base = mark[i] >= Game.SLOTS;
+                float far = Math.abs(f.delta(camX, base ? f.planes[s].home : x[s])), r = (13 - Math.min(5, far / 14)) * dp;
+                pointer(c, side < 0 ? insetLeft + 20 * dp : w - insetRight - 20 * dp, markY[i], side, r, base, Figures.COLORS[s]);
+            }
+        }
+    }
+
+    private void pointer(Canvas c, float ex, float ey, int side, float r, boolean base, int color) {
+        for (int i = 0; i < 2; i++) { // dunkler Rand, damit er auf jedem Himmel zu sehen ist
+            float k = i == 0 ? r + 2 * dp : r;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(i == 0 ? 0xC014181C : color);
+            path.rewind();
+            if (base) {
+                float hx = ex - side * r * 0.35f;
+                path.moveTo(hx - k * 0.75f, ey + k * 0.8f);
+                path.lineTo(hx - k * 0.75f, ey - k * 0.15f);
+                path.lineTo(hx, ey - k * 0.95f);
+                path.lineTo(hx + k * 0.75f, ey - k * 0.15f);
+                path.lineTo(hx + k * 0.75f, ey + k * 0.8f);
+                path.close();
+                path.moveTo(ex + side * r * 0.6f, ey - k * 0.4f);
+                path.lineTo(ex + side * (r * 0.6f + k * 0.6f), ey + r * 0.15f);
+                path.lineTo(ex + side * r * 0.6f, ey + k * 0.4f + r * 0.3f);
+            } else {
+                path.moveTo(ex + side * k, ey);
+                path.lineTo(ex - side * k * 0.75f, ey - k * 0.8f);
+                path.lineTo(ex - side * k * 0.3f, ey);
+                path.lineTo(ex - side * k * 0.75f, ey + k * 0.8f);
+            }
+            path.close();
+            c.drawPath(path, paint);
+        }
+    }
+
     // ---- Anzeigen ----
 
     private static String name(Session.View v, Flight f, int s) { return f.planes[s] != null && f.planes[s].bot ? "Computer" : v.names[s] == null ? "Gerät" : v.names[s]; }
@@ -684,7 +749,7 @@ final class FlightView extends View {
         int seconds = Math.max(0, (Flight.LIMIT - f.clock + Game.RATE - 1) / Game.RATE);
         if (f.phase == Game.PLAY) shadowed(c, seconds / 60 + ":" + (seconds % 60 < 10 ? "0" : "") + seconds % 60, w / 2f, 28 * dp, 19 * dp, seconds <= 20 ? 0xFFFF9A7C : 0xFFFFFFFF, Paint.Align.CENTER);
         // Rundkarte: die eigene Lage in der Mitte, Haeuschen sind Basen, Punkte Flugzeuge
-        float half = 92 * dp, my = 46 * dp;
+        float half = 92 * dp, my = 54 * dp;
         paint.setColor(0x9014181C);
         c.drawRoundRect(w / 2f - half - 8 * dp, my - 9 * dp, w / 2f + half + 8 * dp, my + 9 * dp, 9 * dp, 9 * dp, paint);
         float middle = me >= 0 ? x[me] : camX;
@@ -877,7 +942,7 @@ final class FlightView extends View {
         else if (p.down > 0) small = "Abgeschossen! Neues Flugzeug in " + (p.down + Game.RATE - 1) / Game.RATE;
         else if (SystemClock.uptimeMillis() < tipUntil) small = tip;
         if (small == null) return;
-        float mx = getWidth() / 2f, my = big == null ? 82 * dp : getHeight() * 0.4f, bigSize = 34 * dp;
+        float mx = getWidth() / 2f, my = big == null ? 90 * dp : getHeight() * 0.4f, bigSize = 34 * dp;
         text.setTextSize(14 * dp);
         float half = text.measureText(small) / 2;
         if (big != null) {

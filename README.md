@@ -88,6 +88,7 @@ Flugzeuge von der Seite, der Himmel geht rechts nahtlos wieder links weiter. Jed
 - **Bomben** stecken in Wolken (spätestens in jeder dritten), bis zu drei passen ins Flugzeug. Eine Basis hält sechs aus. Eigene Bomben schaden der eigenen Basis nicht. Durchsuchte Wolken sind durchsichtig und füllen sich nach 12 Sekunden wieder. Manchmal steckt Werkzeug darin, das das Flugzeug flickt.
 - **Abgeschossen:** Nach 3 Sekunden geht es an der eigenen Basis weiter. Der Schütze bekommt die Bomben und ein heiles Flugzeug. Steil in den Boden fliegen zählt auch; flach aufgesetzt federt das Flugzeug ab.
 - Wer keine Basis mehr hat, spukt weiter und kann noch Bomben werfen, aber nicht mehr gewinnen.
+- Pfeile am Bildrand zeigen zu Flugzeugen, Häuschen zu Basen außerhalb des Bildes, je näher, desto größer.
 - Ab 2:30 Minuten steckt in jeder Wolke eine Bombe, nach 4 Minuten gewinnt die heilste Basis.
 - Startitems: Bombe, Panzerung, Kühlung, starker Motor, Doppel-MG.
 

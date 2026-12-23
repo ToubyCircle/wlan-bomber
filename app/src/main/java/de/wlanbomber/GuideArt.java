@@ -111,6 +111,7 @@ final class GuideArt {
             new Entry(Flight.TWIN, "Doppel-MG", "Startitem: Zwei Kugeln auf einen Schuss."),
             new Entry(SPIRIT, "Geist", "Ohne Basis spukst du weiter. Du kannst noch Bomben suchen und werfen, aber nicht mehr gewinnen."),
             new Entry(CROWN, "Krone", "Trägt, wer zuletzt gewonnen hat, auch in einem anderen Spiel."),
+            new Entry(POINTER, "Pfeile am Rand", "Zeigen in der Farbe der Spieler, wo Flugzeuge außerhalb des Bildes sind. Häuschen am Rand zeigen zu den Basen."),
             new Entry(LOSER, "Startitem", "Der Sieger sucht sich eins für den nächsten Flug aus. Nach drei Niederlagen in Folge gibt es zwei, aber auch eine Regenwolke."),
             new Entry(FLOOD, "Schluss", "Ab 2:30 Minuten steckt in jeder Wolke eine Bombe. Nach 4 Minuten gewinnt die Basis mit den wenigsten Schäden.")
     }, {
