@@ -98,6 +98,10 @@ Flugzeuge von der Seite, der Himmel geht rechts nahtlos wieder links weiter. Jed
 - Ab 2:30 Minuten steckt in jeder Wolke eine Bombe, und es kommen keine Lichter mehr, nach 4 Minuten gewinnt die heilste Basis.
 - Startitems: Bombe, Panzerung, Kühlung, starker Motor, Doppel-MG.
 
+## Chat
+
+Im Menü über „Chat“, im Spiel über „Menü“ und dann „Chat öffnen“. Nachrichten gehen an alle in der Nähe, auch über Relais. Bei den anderen stehen sie fünf Sekunden links oben; die Einblendung nimmt keine Berührungen an, das Spiel läuft ungestört weiter. Für unterwegs gibt es fertige Sätze zum Antippen. Der Verlauf (60 Nachrichten) bleibt nur, solange die App läuft.
+
 ## Verbindung
 
 Reißt die Verbindung ab oder wechselt jemand kurz die App, pausiert das Spiel, bis alle wieder da sind. Ab drei Spielern geht es auf Wunsch mit „Ohne … weiter“ ohne den Fehlenden weiter.
@@ -120,6 +124,7 @@ Reißt die Verbindung ab oder wechselt jemand kurz die App, pausiert das Spiel, 
 - `Arena.java`, `Ground.java`, `Archer.java`, `ArenaView.java`: Bogenkampf (Regeln, Gelände, Computergegner, Ansicht)
 - `Flight.java`, `Pilot.java`, `FlightView.java`: Luftkampf (Regeln, Computergegner, Ansicht)
 - `Sounds.java`, `Tunes.java`, `Hits.java`: Klänge, alle selbst berechnet
+- `Chat.java`, `ChatDialog.java`: Nachrichten, jede geht fünfmal hinaus, weil Funk Pakete verliert
 - `Guide.java`, `GuideArt.java`: Erklärseiten
 - `Updates.java`, `Installer.java`: Versionsvergleich und Weitergabe der App. Dieses Format darf sich nie ändern.
 - Jeder Push auf `main` prüft den Code, baut die APK und lässt zwei Emulatoren gegeneinander spielen (`ci/`). Nur wenn alles besteht, erscheint sie unter **Releases**.

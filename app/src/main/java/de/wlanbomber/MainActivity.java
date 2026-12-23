@@ -2,7 +2,9 @@ package de.wlanbomber;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.Intent;
+import android.graphics.drawable.GradientDrawable;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
@@ -11,13 +13,18 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.Settings;
+import android.text.SpannableStringBuilder;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.TextView;
 import android.widget.Toast;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /** Verbindet sich, solange die App offen ist, und wechselt zwischen Uebersicht und Spiel. */
 public final class MainActivity extends Activity {
@@ -30,6 +37,9 @@ public final class MainActivity extends Activity {
     private FlightView flight;
     private Picker picker;
     private Button menu, goOn;
+    private TextView news;
+    private Dialog chatting;
+    private List<Chat.Line> talked = new ArrayList<>(); // Verlauf ueber kurze Pausen hinweg
     private Sounds sounds;
     private Net net;
     private boolean asked, permitted;
@@ -67,6 +77,7 @@ public final class MainActivity extends Activity {
             if (offer) goOn.setText("Ohne " + v.absent + " weiter");
             goOn.setVisibility(offer ? View.VISIBLE : View.GONE);
             if (!playing) lobby.update(net, permitted);
+            showNews();
         }
     };
 
@@ -127,10 +138,29 @@ public final class MainActivity extends Activity {
         FrameLayout.LayoutParams q = new FrameLayout.LayoutParams(-2, Math.round(48 * dp), Gravity.CENTER);
         q.topMargin = Math.round(80 * dp);
         root.addView(goOn, q);
+        news = new TextView(this);
+        news.setTextSize(14);
+        news.setTextColor(0xFFE8EDF1);
+        news.setMaxWidth(Math.round(270 * dp));
+        news.setMaxLines(5);
+        news.setPadding(Math.round(10 * dp), Math.round(5 * dp), Math.round(10 * dp), Math.round(6 * dp));
+        GradientDrawable back = new GradientDrawable();
+        back.setColor(0xB014181C);
+        back.setCornerRadius(10 * dp);
+        news.setBackground(back);
+        news.setVisibility(View.GONE);
+        news.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        FrameLayout.LayoutParams n = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
+        n.topMargin = Math.round(54 * dp);
+        n.leftMargin = Math.round(8 * dp);
+        root.addView(news, n);
+        net.chat.restore(talked);
         root.setOnApplyWindowInsetsListener((v, insets) -> { // neben die Kameraaussparung
             int cutout = Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null ? insets.getDisplayCutout().getSafeInsetLeft() : 0;
             p.leftMargin = cutout + Math.round(8 * dp);
             menu.setLayoutParams(p);
+            n.leftMargin = p.leftMargin;
+            news.setLayoutParams(n);
             return v.onApplyWindowInsets(insets);
         });
         root.requestApplyInsets();
@@ -141,6 +171,32 @@ public final class MainActivity extends Activity {
             asked = true;
             requestPermissions(Permissions.missing(this), 1);
         }
+    }
+
+    /** Neue Nachrichten stehen kurz links oben; die Einblendung nimmt keine Beruehrung an, darunter geht das Spiel weiter. */
+    private void showNews() {
+        List<Chat.Line> fresh = chatting != null && chatting.isShowing() ? new ArrayList<>() : net.chat.fresh(5000);
+        if (fresh.isEmpty()) {
+            news.setVisibility(View.GONE);
+            news.setTag(null);
+            return;
+        }
+        Chat.Line newest = fresh.get(fresh.size() - 1);
+        String key = fresh.size() + "/" + newest.time + newest.text;
+        if (key.equals(news.getTag())) return;
+        news.setTag(key);
+        SpannableStringBuilder b = new SpannableStringBuilder();
+        for (Chat.Line l : fresh) {
+            if (b.length() > 0) b.append("\n");
+            ChatDialog.append(b, l);
+        }
+        news.setText(b);
+        news.setVisibility(View.VISIBLE);
+    }
+
+    void openChat() {
+        if (chatting != null && chatting.isShowing()) return;
+        chatting = ChatDialog.show(this, net.chat);
     }
 
     /** Im Hintergrund wird nicht gespielt. */
@@ -156,6 +212,9 @@ public final class MainActivity extends Activity {
         root.removeView(picker);
         root.removeView(menu);
         root.removeView(goOn);
+        root.removeView(news);
+        talked = net.chat.lines();
+        if (chatting != null) chatting.dismiss();
         sounds.release();
         super.onStop();
     }
@@ -175,12 +234,26 @@ public final class MainActivity extends Activity {
     }
 
     private void askToLeave() {
-        new AlertDialog.Builder(this).setMessage("Zurück zum Menü? Die anderen spielen ohne dich weiter.")
+        float dp = getResources().getDisplayMetrics().density;
+        Button chat = lobby.menuButton();
+        int unread = net.chat.unread();
+        chat.setText(unread == 0 ? "Chat öffnen" : "Chat öffnen (" + unread + ")");
+        FrameLayout holder = new FrameLayout(this);
+        FrameLayout.LayoutParams wide = new FrameLayout.LayoutParams(-1, Math.round(46 * dp));
+        wide.leftMargin = wide.rightMargin = Math.round(22 * dp);
+        wide.topMargin = Math.round(12 * dp);
+        holder.addView(chat, wide);
+        AlertDialog ask = new AlertDialog.Builder(this).setMessage("Zurück zum Menü? Die anderen spielen ohne dich weiter.").setView(holder)
                 .setPositiveButton("Zum Menü", (d, i) -> net.session.setJoined(false))
                 .setNeutralButton("Erklärung", (d, i) -> {
                     if (net.session.view != null) Guide.show(this, net.session.view.world.kind());
                 })
-                .setNegativeButton("Weiterspielen", null).show();
+                .setNegativeButton("Weiterspielen", null).create();
+        chat.setOnClickListener(v -> {
+            ask.dismiss();
+            openChat();
+        });
+        ask.show();
     }
 
     void startPressed() {
@@ -206,7 +279,7 @@ public final class MainActivity extends Activity {
     void showDiagnosis() {
         AlertDialog d = new AlertDialog.Builder(this).setTitle("Diagnose").setMessage(net.diagnosis()).setPositiveButton("Schließen", null).create();
         d.show();
-        android.widget.TextView t = d.findViewById(android.R.id.message);
+        TextView t = d.findViewById(android.R.id.message);
         if (t != null) t.setTextIsSelectable(true);
     }
 

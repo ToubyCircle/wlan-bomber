@@ -35,7 +35,7 @@ final class Mesh {
 
     static final class Node {
         final int id;
-        private final Window beacons = new Window(), states = new Window(), inputs = new Window();
+        private final Window beacons = new Window(), states = new Window(), inputs = new Window(), chats = new Window();
         volatile String name = "Gerät";
         volatile int status, game;
         private volatile int relays;
@@ -71,6 +71,8 @@ final class Mesh {
     static final int MAX_NAME = 16;
     volatile String name;
     volatile Listener listener;
+    /** Erhaelt Nachrichten, getrennt vom Spiel. */
+    volatile Listener talk;
     /** Erhaelt alles, was kein Paket dieser Spielversion ist. */
     interface Others { void received(byte[] data, int offset, int length, Link from); }
     volatile Others others;
@@ -84,7 +86,7 @@ final class Mesh {
     private final Map<Integer, Node> nodes = new ConcurrentHashMap<>();
     /** Abgemeldete Geraete: verspaetete Pakete duerfen sie nicht wieder auftauchen lassen. Kennungen gelten nur einmal. */
     private final Set<Integer> departed = ConcurrentHashMap.newKeySet();
-    private int beaconSeq, stateSeq, inputSeq;
+    private int beaconSeq, stateSeq, inputSeq, chatSeq;
 
     Mesh(int id, String name, LongSupplier clock) {
         this.id = id;
@@ -208,7 +210,7 @@ final class Mesh {
 
     /** Spielstand oder Eingaben an alle Geraete. */
     synchronized void broadcast(int type, byte[] payload) {
-        Packet p = own(type, type == Packet.STATE ? stateSeq++ : inputSeq++, payload);
+        Packet p = own(type, type == Packet.STATE ? stateSeq++ : type == Packet.CHAT ? chatSeq++ : inputSeq++, payload);
         for (Node n : nodes.values()) reply(p, n);
     }
 
@@ -268,12 +270,15 @@ final class Mesh {
         if (p.origin == id || departed.contains(p.origin)) return;
         Node origin = node(p.origin);
         if (origin == null) return;
-        Window w = p.type == Packet.STATE ? origin.states : p.type == Packet.INPUT ? origin.inputs : origin.beacons;
+        Window w = p.type == Packet.STATE ? origin.states : p.type == Packet.INPUT ? origin.inputs : p.type == Packet.CHAT ? origin.chats : origin.beacons;
         if (!w.accept(p.seq)) return;
         origin.seen = now;
         origin.relays = Packet.MAX_TTL - p.ttl;
         if (p.type == Packet.BEACON) readBeacon(origin, p.payload);
-        else if (p.type != Packet.BYE && listener != null) listener.received(p.type, p.origin, p.payload);
+        else if (p.type == Packet.CHAT) {
+            Listener t = talk;
+            if (t != null) t.received(p.type, p.origin, p.payload);
+        } else if (p.type != Packet.BYE && listener != null) listener.received(p.type, p.origin, p.payload);
         if (p.ttl > 1) forward(p, via);
         if (p.type == Packet.BYE) {
             nodes.remove(p.origin);

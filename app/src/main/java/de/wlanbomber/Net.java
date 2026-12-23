@@ -63,6 +63,7 @@ final class Net {
     final Mesh mesh;
     final Session session;
     final Updates updates;
+    final Chat chat;
     private final Context context;
     private final Map<InetAddress, UdpLink> udpLinks = new ConcurrentHashMap<>();
     private final ConnectivityManager connectivity;
@@ -103,6 +104,7 @@ final class Net {
         mesh = new Mesh(random.nextInt(), savedName(c), SystemClock::elapsedRealtime);
         session = new Session(mesh, SystemClock::elapsedRealtime, random);
         updates = new Updates(mesh, BuildInfo.code(c), BuildInfo.version(c), SystemClock::elapsedRealtime);
+        chat = new Chat(mesh, SystemClock::elapsedRealtime);
         connectivity = context.getSystemService(ConnectivityManager.class);
         WifiManager wm = context.getSystemService(WifiManager.class);
         multicastLock = wm.createMulticastLock("wlanbomber");
@@ -220,6 +222,7 @@ final class Net {
         while (running) {
             if (session.step()) announceSoon();
             updates.step();
+            chat.step();
             next += 1_000_000_000L / World.RATE;
             long wait = next - System.nanoTime();
             if (wait < -200_000_000L) next = System.nanoTime(); // nach einer Pause nicht im Zeitraffer aufholen

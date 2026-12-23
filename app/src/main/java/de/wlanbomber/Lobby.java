@@ -27,7 +27,7 @@ final class Lobby {
     private final MainActivity activity;
     private final float dp;
     private final TextView hint, players;
-    private final Button start, allow, load;
+    private final Button start, allow, load, chat;
     private final TextView versions, help;
     private final Button[] games = new Button[Game.PARTY + 1];
     private final EditText name;
@@ -85,6 +85,16 @@ final class Lobby {
         pair.addView(guide, new LinearLayout.LayoutParams(0, -2, 1));
         LinearLayout.LayoutParams other = new LinearLayout.LayoutParams(0, -2, 1);
         other.leftMargin = px(8);
+        chat = button(a, 0xFF2B3640, TEXT);
+        chat.setTextSize(15);
+        chat.setText("Chat");
+        chat.setOnClickListener(v -> {
+            finishTyping();
+            a.openChat();
+        });
+        LinearLayout.LayoutParams third = new LinearLayout.LayoutParams(0, -2, 1);
+        third.leftMargin = px(8);
+        pair.addView(chat, third);
         pair.addView(diagnosis, other);
         one.addView(pair, below);
 
@@ -282,6 +292,9 @@ final class Lobby {
             shown = net;
             if (!name.hasFocus()) name.setText(net.mesh.name);
         }
+        int unread = net.chat.unread();
+        set(chat, unread == 0 ? "Chat" : "Chat (" + unread + ")");
+        chat.setTextColor(unread == 0 ? TEXT : ACCENT);
         Session session = net.session;
         List<Mesh.Node> nodes = net.mesh.all();
         nodes.sort((a, b) -> a.name.equals(b.name) ? Integer.compare(a.id, b.id) : a.name.compareTo(b.name));

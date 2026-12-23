@@ -527,6 +527,49 @@ public class SessionTest {
         for (int q = 0; q < 3; q++) assertEquals(2, flight(q).champion());
     }
 
+    // ---- Chat ----
+
+    @Test public void chatArrivesOnceEvenOverRelaysAndDuringTheGame() {
+        loss = 0.35;
+        build(3);
+        cut.add("0-2"); // nur ueber das mittlere Geraet
+        run(8);
+        List<Chat> chats = new ArrayList<>();
+        for (Phone p : phones) chats.add(new Chat(p.mesh, () -> now));
+        phones.get(0).session.start(Game.BOMBER);
+        run(4);
+        int game = phones.get(2).world().game;
+        for (int i = 0; i < 20; i++) {
+            chats.get(0).send("  Hallo\n" + i + " ");
+            for (int k = 0; k < 40; k++) {
+                for (Chat c : chats) c.step();
+                run(0.1);
+            }
+        }
+        for (int q = 1; q < 3; q++) {
+            List<Chat.Line> lines = chats.get(q).lines();
+            assertTrue("Geraet " + q + " hat " + lines.size(), lines.size() >= 18 && lines.size() <= 20);
+            Set<String> different = new HashSet<>();
+            for (Chat.Line l : lines) {
+                different.add(l.text);
+                assertEquals("N0", l.name);
+                assertTrue(!l.own && l.text.matches("Hallo \\d+"));
+            }
+            assertEquals("keine doppelt", lines.size(), different.size());
+            assertEquals(lines.size(), chats.get(q).unread());
+        }
+        assertEquals("Spiel laeuft weiter", game, phones.get(2).world().game);
+        assertNull(phones.get(1).session.view.absent);
+        assertEquals(20, chats.get(0).lines().size());
+        assertEquals("eigene werden nicht eingeblendet", 0, chats.get(0).fresh(100_000).size());
+        assertEquals(3, chats.get(1).fresh(1_000_000).size());
+        chats.get(1).read();
+        assertEquals(0, chats.get(1).unread());
+        chats.get(0).send("   ");
+        assertEquals(20, chats.get(0).lines().size());
+        assertEquals(Chat.MAX, Chat.clean(new String(new char[500]).replace('\0', 'x'), Chat.MAX).length());
+    }
+
     // ---- Partymodus ----
 
     private Game game(int nr) { return phones.get(nr).session.view.world; }
