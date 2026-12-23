@@ -17,6 +17,16 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
+      - name: Signaturschluessel aus dem Secret bereitlegen
+        env: { SIGNATUR: '${{ secrets.SIGNATUR }}' }
+        run: |
+          if [ -z "$SIGNATUR" ]; then echo "::error::Das Secret SIGNATUR fehlt (Settings > Secrets and variables > Actions)"; exit 1; fi
+          pass="${SIGNATUR%%:*}"
+          echo "::add-mask::$pass"
+          printf '%s' "${SIGNATUR#*:}" | base64 -d > "$RUNNER_TEMP/app.p12"
+          keytool -list -keystore "$RUNNER_TEMP/app.p12" -storepass "$pass" -alias app > /dev/null || { echo "::error::Das Secret SIGNATUR ist unvollstaendig"; exit 1; }
+          echo "SIGN_STORE=$RUNNER_TEMP/app.p12" >> "$GITHUB_ENV"
+          echo "SIGN_PASS=$pass" >> "$GITHUB_ENV"
       - run: gradle --no-daemon testReleaseUnitTest lintRelease assembleRelease
       - run: cat */build/reports/lint-results-release.txt
         if: always()
@@ -52,29 +62,11 @@ jobs:
         if: always()
         with: { name: bilder, path: 'bild-*.png', if-no-files-found: ignore }
 
-  # Die alte Version muss die neue finden und von ihr das Update holen koennen
-  altneu:
-    needs: bauen
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix: { alt: [v5.12] } # aelteste Version, die sich selbst aktualisieren kann
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: apk }
-      - env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh release download ${{ matrix.alt }} -p '*.apk' -O ${{ matrix.alt }}.apk
-      - run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android/sdk/ndk
-      - uses: reactivecircus/android-emulator-runner@v2
-        with: { api-level: 34, target: google_apis, arch: x86_64, script: 'python3 -u ci/altneu.py wlan-games.apk ${{ matrix.alt }}' }
+  # ci/altneu.py (alte Ausgabe holt sich das Update von der neuen) ruht: Ausgaben vor dem Schluesselwechsel
+  # nehmen kein Update der neuen an. Wieder einbauen, sobald es zwei Ausgaben mit neuem Schluessel gibt.
 
   veroeffentlichen:
-    needs: [emulator, altneu]
+    needs: emulator
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
