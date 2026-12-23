@@ -29,7 +29,7 @@ final class Lobby {
     private final TextView hint, players;
     private final Button start, allow, load;
     private final TextView versions, help;
-    private final Button[] games = new Button[3];
+    private final Button[] games = new Button[4];
     private final EditText name;
     private Net shown;
 
@@ -135,14 +135,14 @@ final class Lobby {
             games[i].setTextSize(14);
             games[i].setSingleLine(true);
             games[i].setPadding(px(4), 0, px(4), 0);
-            games[i].setText(i == Game.BOMBER ? "Bomben" : i == Game.RACE ? "Kart-Rennen" : "Bogenkampf");
+            games[i].setText(i == Game.BOMBER ? "Bomben" : i == Game.RACE ? "Kart" : i == Game.ARENA ? "Bogen" : "Party");
             games[i].setOnClickListener(v -> {
                 finishTyping();
                 Net.setKind(a, kind);
                 showGame();
             });
             LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, -2, 1);
-            if (i > 0) half.leftMargin = px(8);
+            if (i > 0) half.leftMargin = px(6);
             choice.addView(games[i], half);
         }
         two.addView(choice, margins(12));
@@ -174,7 +174,9 @@ final class Lobby {
             games[i].setTextColor(on ? ACCENT : TEXT);
             games[i].setSelected(on);
         }
-        help.setText(kind == Game.ARENA ? "Rechts ziehen spannt den Bogen, loslassen schießt. In der Luft geht ein zweiter Sprung. Bunte Köcher enthalten Spezialpfeile, Pfeile in der Wand sind Stufen.\n"
+        help.setText(kind == Game.PARTY ? "Bomben, Kart-Rennen und Bogenkampf im Wechsel: Der Zufall sucht das erste Spiel aus, und nach jeder Runde kommt ein anderes.\n"
+                + "Siege, Krone, Pechsträhne und Startitems wandern von Spiel zu Spiel mit."
+                : kind == Game.ARENA ? "Rechts ziehen spannt den Bogen, loslassen schießt. In der Luft geht ein zweiter Sprung. Bunte Köcher enthalten Spezialpfeile, Pfeile in der Wand sind Stufen.\n"
                 + "Fässer, Seile, Fackeln und Mauern lassen sich benutzen. Wer stirbt, kehrt als Geist mit 3 Lichtern zurück."
                 : kind == Game.RACE ? "Drei Runden, sechs Karts. Freie Plätze fährt der Computer, es geht also auch allein.\n"
                 + "Links lenken und bremsen, Gas gibt das Kart selbst. Schanzen tragen über Gräben, neben der Straße gibt es Abkürzungen."
@@ -284,7 +286,7 @@ final class Lobby {
         int ready = session.ready();
         boolean in = session.isJoined(), can = !in || !running;
         set(start, !in ? "Wieder mitspielen" : running ? "Spiel läuft, verbinde …"
-                : (Net.kind(activity) == Game.RACE ? "Rennen " : Net.kind(activity) == Game.ARENA ? "Kampf " : "Spiel ") + (ready >= 2 ? "starten" : "gegen Computer starten"));
+                : (Net.kind(activity) == Game.RACE ? "Rennen " : Net.kind(activity) == Game.ARENA ? "Kampf " : Net.kind(activity) == Game.PARTY ? "Party " : "Spiel ") + (ready >= 2 ? "starten" : "gegen Computer starten"));
         start.setEnabled(can);
         start.setAlpha(can ? 1 : 0.5f);
         String h = net.hint();

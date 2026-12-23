@@ -38,8 +38,7 @@ final class GameView extends View {
     private int stick = -1, direction, previous, keys;
     private long turned;
     private float detonateX, detonateY;
-    private boolean canDetonate, choosing;
-    private static final int GIFT = 52; // Abstand der Startitems
+    private boolean canDetonate;
     private String tip = "";
     private long tipUntil;
     private float originX, originY, fingerX, fingerY;
@@ -70,14 +69,6 @@ final class GameView extends View {
             case MotionEvent.ACTION_DOWN:
             case MotionEvent.ACTION_POINTER_DOWN:
                 requestUnbufferedDispatch(e); // Bewegungen ohne Verzoegerung melden
-                if (choosing) { // Startitem fuer die naechste Runde
-                    int g = Math.round((e.getX(i) - getWidth() / 2f) / (GIFT * dp) + (World.GIFTS.length - 1) / 2f);
-                    if (Math.abs(e.getY(i) - giftY()) < 30 * dp && g >= 0 && g < World.GIFTS.length) {
-                        session.choose(g + 1);
-                        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                        break;
-                    }
-                }
                 if (e.getX(i) >= getWidth() / 2f) {
                     if (canDetonate && Math.hypot(e.getX(i) - detonateX, e.getY(i) - detonateY) < 44 * dp) detonate();
                     else drop();
@@ -203,7 +194,7 @@ final class GameView extends View {
     @Override protected void onDraw(Canvas c) {
         super.onDraw(c);
         Session.View v = session.view;
-        if (v == null) return; // die Uebersicht erscheint gleich
+        if (v == null || !(v.world instanceof World)) return; // die Uebersicht erscheint gleich
         World w = (World) v.world;
         long now = SystemClock.uptimeMillis();
         float passed = Math.min(0.1f, (now - lastFrame) / 1000f);
@@ -553,23 +544,7 @@ final class GameView extends View {
 
     private static String left(World w) { return " (" + (w.timer + World.RATE - 1) / World.RATE + " s)"; }
 
-    private float giftY() { return getHeight() * 0.64f; }
-
-    private static String title(int kind) {
-        switch (kind) {
-            case World.BOMBS: return "einer Bombe mehr";
-            case World.RANGE: return "mehr Reichweite";
-            case World.SPEED: return "mehr Tempo";
-            case World.SHIELD: return "Schild";
-            case World.REMOTE: return "3 Fernzündern";
-            default: return "Bomben-Kick";
-        }
-    }
-
-    private static String gifts(World.Player p) { return title(p.gift) + (p.gift2 == 0 ? "" : " und " + title(p.gift2)); }
-
     private void drawMessage(Canvas c, Session.View v) {
-        choosing = false;
         World w = (World) v.world;
         String big = null, small = null;
         if (v.absent != null) {
@@ -581,19 +556,11 @@ final class GameView extends View {
         }
         else if (w.phase == World.COUNTDOWN) {
             big = String.valueOf((w.timer + World.RATE - 1) / World.RATE);
-            small = "Runde " + w.round;
-            if (v.slot >= 0 && w.players[v.slot].gift != 0) small += ": Du startest mit " + gifts(w.players[v.slot]);
+            small = Picker.heading(w, "Runde");
+            if (v.slot >= 0 && w.players[v.slot].gift != 0) small += ". Du startest mit: " + Picker.titles(Game.BOMBER, w.players[v.slot]);
         } else if (w.phase == World.END) {
             big = result(v);
             small = "Gleich geht es weiter";
-            int picks = w.picks(v.slot);
-            choosing = picks > 0;
-            if (choosing) {
-                World.Player me = w.players[v.slot];
-                small = me.gift != 0 && (picks == 1 || me.gift2 != 0) ? "Du startest mit " + gifts(me)
-                        : picks == 1 ? "Such dir etwas für die nächste Runde aus" + left(w)
-                        : me.gift == 0 ? me.losses + "-mal in Folge verloren: Such dir zwei Items aus" + left(w) : "Noch ein Item" + left(w);
-            } else if (w.picking()) small = "Die anderen suchen sich Startitems aus";
         } else if (v.slot < 0) small = "Du schaust zu. In der nächsten Runde bist du dabei, wenn ein Platz frei ist.";
         else if (w.players[v.slot].left) small = "In der nächsten Runde bist du wieder dabei.";
         else if (SystemClock.uptimeMillis() < tipUntil) small = tip;
@@ -607,19 +574,10 @@ final class GameView extends View {
             text.setTextSize(bigSize);
             half = Math.max(half, text.measureText(big) / 2);
         }
-        if (choosing) half = Math.max(half, World.GIFTS.length * GIFT * dp / 2);
         half += 20 * dp;
-        float y = big == null ? top + tile * World.H - 14 * dp : choosing ? giftY() - 38 * dp : getHeight() / 2f + 26 * dp;
+        float y = big == null ? top + tile * World.H - 14 * dp : getHeight() / 2f + 26 * dp;
         paint.setColor(0xD914181C);
-        c.drawRoundRect(x - half, y - (big == null ? 20 : 72) * dp, x + half, choosing ? giftY() + 32 * dp : y + 10 * dp, 12 * dp, 12 * dp, paint);
-        for (int i = 0; i < World.GIFTS.length && choosing; i++) {
-            float gx = x + (i - (World.GIFTS.length - 1) / 2f) * GIFT * dp, gy = giftY();
-            if (World.GIFTS[i] == w.players[v.slot].gift || World.GIFTS[i] == w.players[v.slot].gift2) {
-                paint.setColor(0xFFF2A33A);
-                c.drawRoundRect(gx - 25 * dp, gy - 25 * dp, gx + 25 * dp, gy + 25 * dp, 11 * dp, 11 * dp, paint);
-            }
-            drawPrize(c, World.GIFTS[i], gx, gy, 21 * dp);
-        }
+        c.drawRoundRect(x - half, y - (big == null ? 20 : 72) * dp, x + half, y + 10 * dp, 12 * dp, 12 * dp, paint);
         if (big != null) write(c, big, x, y - 28 * dp, bigSize, w.winner >= 0 ? Figures.COLORS[w.winner] : 0xFFFFFFFF, Paint.Align.CENTER);
         write(c, small, x, y, smallSize, 0xFFE8EDF1, Paint.Align.CENTER);
     }
@@ -641,7 +599,7 @@ final class GameView extends View {
         World w = (World) v.world;
         Session.View old = before;
         before = v;
-        String d = "Runde " + w.round + ", " + (v.absent != null ? "Pause, warte auf " + v.absent + ", " : "") + (w.phase == World.COUNTDOWN ? "gleich geht es los" : w.phase == World.END ? result(v) + (w.picks(v.slot) == 0 ? "" : w.players[v.slot].gift == 0 ? " Startitem aussuchen" : " Startitem gewählt")
+        String d = (w.party ? "Party, " : "") + "Runde " + w.round + ", " + (v.absent != null ? "Pause, warte auf " + v.absent + ", " : "") + (w.phase == World.COUNTDOWN ? "gleich geht es los" : w.phase == World.END ? result(v)
                 : w.alive() + " übrig") + (v.slot < 0 ? ", du schaust zu" : w.players[v.slot].alive ? ", du lebst" : ", du spukst");
         if (!d.equals(described)) setContentDescription(described = d);
         if (old == null || ((World) old.world).game != w.game || ((World) old.world).round != w.round) return;

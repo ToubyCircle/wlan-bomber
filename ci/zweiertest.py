@@ -37,7 +37,7 @@ def meet(way, seconds):
     while time.time() - start < seconds:
         calm()
         a, b = anna.text(), ben.text()
-        if f'{ben_name} ({way}' in a and f'Anna ({way}' in b and all(re.search('(Spiel|Rennen|Kampf) starten', t) for t in (a, b)):
+        if f'{ben_name} ({way}' in a and f'Anna ({way}' in b and all(re.search('(Spiel|Rennen|Kampf|Party) starten', t) for t in (a, b)):
             print('ZWEI verbunden ueber', way, 'nach', int(time.time() - start), 's', flush=True)
             return True
         time.sleep(3)
@@ -72,9 +72,9 @@ def play(name):
     anna.photo(name + '-bombe'); ben.photo(name + '-bombe-ben')
     check(ben.shows('du lebst', 5) and (ben.shows('Du gewinnst!', 8) or ben.shows('Runde 2', 8)), name + ': Bombe wirkt auf beiden Geraeten')
     if name == 'ohne':
-        w, h = size(ben)
-        for _ in range(3): ben.shell('input', 'tap', str(int(w * .5 + h * .05)), str(int(h * .64)))
-        check(ben.shows('Startitem gewählt', 4) or ben.shows('Runde 2', 6), name + ': Startitem')
+        for label, (x1, y1, x2, y2) in ben.screen():
+            if 'Such dir ein Startitem' in label: ben.shell('input', 'tap', str((x1 + x2) // 2 + (y2 - y1) // 4), str(y1 + (y2 - y1) * 61 // 100))
+        check(ben.shows('Du startest mit', 6), name + ': Startitem')
         ben.photo('startitem')
     check(anna.shows('Runde 2', 40), name + ': naechste Runde')
 
@@ -111,6 +111,9 @@ anna.photo('erklaerung-bogen')
 anna.shell('input', 'swipe', '600', '600', '600', '100', '300')
 time.sleep(2)
 anna.photo('erklaerung-bogen2')
+anna.tap('Party')
+check(anna.shows('So geht die Party', 10), 'Erklaerseite Party')
+anna.photo('erklaerung-party')
 anna.tap('Schließen')
 check(anna.shows('Diagnose', 10), 'Erklaerseite geschlossen')
 ok = meet('WLAN', 150)
@@ -162,7 +165,7 @@ if ok: play('ohne')
 # Kart-Rennen: Ben waehlt und startet, Anna faehrt mit und nach seinem Ausstieg allein weiter
 ben.tap('Menü'); ben.tap('ZUM MENÜ')
 if meet('', 90):
-    ben.tap('Kart-Rennen')
+    ben.tap('Kart')
     ben.photo('auswahl')
     ben.tap('Rennen starten')
     check(anna.shows('Rennen 1', 20) and ben.shows('Rennen 1', 20), 'Kart: beide im Rennen')
@@ -185,7 +188,7 @@ else: check(False, 'Kart: wieder gefunden')
 # Bogenkampf: Anna verlaesst das Rennen, Ben startet den Kampf und schiesst
 anna.tap('Menü'); anna.tap('ZUM MENÜ')
 if meet('', 90):
-    ben.tap('Bogenkampf')
+    ben.tap('Bogen')
     ben.photo('auswahl3')
     ben.tap('Kampf starten')
     check(anna.shows('Kampf 1', 20) and ben.shows('Kampf 1', 20), 'Bogen: beide im Kampf')
@@ -212,6 +215,32 @@ if meet('', 90):
     ben.tap('Menü'); ben.tap('ZUM MENÜ')
     check(ben.shows('WLAN-Games', 10), 'Bogen: zurueck ins Menue')
 else: check(False, 'Bogen: wieder gefunden')
+
+# Party: ein zufaelliges Spiel, danach ein anderes. Beim Rennen und im Kampf wird gewartet, bis die Zeit um ist
+KINDS = ('Runde', 'Rennen', 'Kampf')
+def party(phone, number):
+    m = re.search(r'Party, (?:Pause.*, )?(' + '|'.join(KINDS) + f') {number}\\b', phone.text())
+    return m and m[1]
+anna.tap('Menü'); anna.tap('ZUM MENÜ')
+if meet('', 90):
+    ben.tap('Party')
+    ben.photo('auswahl-party')
+    ben.tap('Party starten')
+    first = None
+    for _ in range(10): first = first or party(ben, 1)
+    check(first and party(anna, 1) == first, f'Party: beide im selben Spiel ({first})')
+    end, second = time.time() + 420, None
+    while time.time() < end and not second:
+        if first == 'Runde': bomb(anna)
+        if 'Als Nächstes' in ben.text(): ben.photo('party-ende')
+        time.sleep(3)
+        second = party(ben, 2)
+    check(second and second != first and party(anna, 2) == second, f'Party: danach ein anderes Spiel ({second})')
+    time.sleep(5)
+    ben.photo('party-zweites'); anna.photo('party-anna')
+    ben.tap('Menü'); ben.tap('ZUM MENÜ')
+    check(ben.shows('WLAN-Games', 10), 'Party: zurueck ins Menue')
+else: check(False, 'Party: wieder gefunden')
 
 # Ben bekommt eine neuere Version, Anna holt sie sich ohne WLAN von ihm
 def code(phone): return int(re.search(r'versionCode=(\d+)', phone.shell('dumpsys', 'package', APP))[1])

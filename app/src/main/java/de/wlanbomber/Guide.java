@@ -71,8 +71,17 @@ final class Guide {
         }
         page.removeAllViews();
         scroll.scrollTo(0, 0);
-        page.addView(label("So geht " + (kind == Game.RACE ? "das " : kind == Game.ARENA ? "der " : "das Spiel ") + (kind == Game.BOMBER ? "„Bomben“" : GuideArt.TITLES[kind]), 22, ACCENT));
+        page.addView(label("So geht " + (kind == Game.PARTY ? "die " : kind == Game.RACE ? "das " : kind == Game.ARENA ? "der " : "das Spiel ") + (kind == Game.BOMBER ? "„Bomben“" : GuideArt.TITLES[kind]), 22, ACCENT));
         page.addView(label(GuideArt.AIMS[kind], 15, TEXT), below(4));
+        if (kind != Game.PARTY) picture(kind, fresh);
+        page.addView(label(kind == Game.PARTY ? "Was mitwandert" : "Was es alles gibt", 18, ACCENT), below(18));
+        LinearLayout[] sides = columns(4);
+        GuideArt.Entry[] entries = GuideArt.ENTRIES[kind];
+        for (int i = 0; i < entries.length; i++) sides[i % 2].addView(row(kind, entries[i]), below(8));
+    }
+
+    /** Szene mit Nummern und was sie bedeuten. */
+    private void picture(int kind, GuideArt fresh) {
         ImageView picture = new ImageView(activity);
         picture.setAdjustViewBounds(true);
         picture.setContentDescription("Spielszene mit nummerierten Bedienelementen");
@@ -99,10 +108,6 @@ final class Guide {
             TextView t = label(i + 1 + "  " + legend[i], 15, TEXT);
             sides[i < (legend.length + 1) / 2 ? 0 : 1].addView(t, below(5));
         }
-        page.addView(label("Was es alles gibt", 18, ACCENT), below(18));
-        sides = columns(4);
-        GuideArt.Entry[] entries = GuideArt.ENTRIES[kind];
-        for (int i = 0; i < entries.length; i++) sides[i % 2].addView(row(kind, entries[i]), below(8));
     }
 
     /** Zwei Spalten nebeneinander, im Querformat gut lesbar. */

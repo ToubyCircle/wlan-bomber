@@ -1,13 +1,26 @@
 # WLAN-Games
 
-Drei Spiele für bis zu 6 Spieler auf Android: ein Labyrinth mit Bomben, ein Kart-Rennen und ein Bogenkampf. Kein Server im Internet, kein Konto.
+Drei Spiele für bis zu 6 Spieler auf Android: ein Labyrinth mit Bomben, ein Kart-Rennen und ein Bogenkampf. Im Partymodus wechseln sie sich zufällig ab. Kein Server im Internet, kein Konto.
 
 ## Spielen
 
 1. `wlan-games.apk` aus **Releases** auf allen Geräten installieren und öffnen.
 2. Berechtigungen erlauben. Bluetooth, WLAN und Standort einschalten.
 3. Wer mag, trägt im Menü seinen Namen ein. Er bleibt gespeichert.
-4. Die Geräte finden sich von selbst. Im Menü „Bomben“, „Kart-Rennen“ oder „Bogenkampf“ wählen und starten. Es gilt die Wahl dessen, der startet. „So geht’s“ erklärt jedes Spiel mit Bildern.
+4. Die Geräte finden sich von selbst. Im Menü „Bomben“, „Kart“, „Bogen“ oder „Party“ wählen und starten. Es gilt die Wahl dessen, der startet. „So geht’s“ erklärt jedes Spiel mit Bildern.
+
+## Party
+
+Das erste Spiel sucht der Zufall aus, nach jeder Runde kommt ein anderes. Am Ende jeder Runde steht unten, welches.
+
+## Krone, Pechsträhne und Startitems
+
+Sie gelten über alle Spiele, im Partymodus und auch, wenn man über das Menü ein anderes Spiel startet:
+
+- **Der Sieger** trägt in der nächsten Runde die Krone und sucht sich ein Startitem aus.
+- **Wer dreimal in Folge verloren hat,** sieht bis zum nächsten Sieg ziemlich geknickt aus und bekommt Hilfe: zwei Startitems bei Bomben und Kart, im Bogenkampf einen Spezialpfeil (drei Stück) und vier Herzen, nach der nächsten Niederlage fünf.
+- Zur Wahl steht, was zum nächsten Spiel passt. Die Auswahl gilt für die nächste Runde; wer dazwischen ins Menü geht, verliert sie. Siege zählen, solange die Partie läuft.
+- Beim Kart gewinnt unter mehreren Mitspielern der beste, auch wenn ein Computer vorneweg fährt.
 
 ## Bomben
 
@@ -25,7 +38,7 @@ Für bis zu sechs Spieler. Wer allein ist, spielt gegen einen Computergegner; ko
 - **Kick:** Bomben wegrollen, indem man dagegenläuft
 - **Verwirrung:** vertauscht 5 Sekunden lang die Steuerung aller anderen
 
-Wer als Letzter übrig ist, gewinnt die Runde. Ausgeschiedene spuken bis zum Rundenende als Geist weiter: Sie laufen durch Wände und kicken Bomben, können aber nichts legen oder gewinnen. Solange jemand spukt, erscheint etwa alle 10 Sekunden ein Herz: Holt es ein Geist, lebt er wieder; nimmt es ein Lebender, ist es weg. Es liegt nur dort, wo die Lebenden ohne Sprengen hinkommen. Nach 2 Minuten wachsen die Wände von außen zu. Der Sieger sucht sich ein Startitem für die nächste Runde aus (Bombe, Reichweite, Tempo, Schild, Fernzünder oder Kick). Wer dreimal in Folge verloren hat, darf sich zwei aussuchen, sieht dafür aber bis zum nächsten Sieg ziemlich geknickt aus. Dann geht es von selbst weiter, die Siege werden gezählt. Wer später dazukommt, schaut zu und spielt ab der nächsten Runde mit.
+Wer als Letzter übrig ist, gewinnt die Runde. Ausgeschiedene spuken bis zum Rundenende als Geist weiter: Sie laufen durch Wände und kicken Bomben, können aber nichts legen oder gewinnen. Solange jemand spukt, erscheint etwa alle 10 Sekunden ein Herz: Holt es ein Geist, lebt er wieder; nimmt es ein Lebender, ist es weg. Es liegt nur dort, wo die Lebenden ohne Sprengen hinkommen. Nach 2 Minuten wachsen die Wände von außen zu. Als Startitem gibt es Bombe, Reichweite, Tempo, Schild, Fernzünder oder Kick. Dann geht es von selbst weiter, die Siege werden gezählt. Wer später dazukommt, schaut zu und spielt ab der nächsten Runde mit.
 
 ## Kart-Rennen
 
@@ -46,7 +59,9 @@ Drei Runden mit sechs Karts auf fünf Strecken im Wechsel (Wiesenrunde, Dünensc
 - **Maulwurf:** 3 Sekunden unter der Erde, unverwundbar und auch im Gras schnell. Beim Auftauchen wirft er um, wer darüber steht.
 - **Platztausch:** tauscht Platz und Tempo mit dem Nächsten vor dir.
 
-In allen drei Spielen trägt der Sieger in der nächsten Runde eine Krone. Treffer sind zu hören: Jede Figur hat ihre eigene Stimme, dazu kommen Sprungfeder, Quaken, Kolbenpfeife und Posaune. Weiter entfernte Mitspieler klingen leiser.
+Als Startitem gibt es Turbo, Suchkugel, Schild, Ölfleck, Gummiband oder Maulwurf.
+
+Treffer sind in allen Spielen zu hören: Jede Figur hat ihre eigene Stimme, dazu kommen Sprungfeder, Quaken, Kolbenpfeife und Posaune. Weiter entfernte Mitspieler klingen leiser.
 
 ## Bogenkampf
 
@@ -58,7 +73,6 @@ Kampf von der Seite auf einer Karte, die rechts nahtlos wieder links beginnt (96
 - Pfeile, die in einer Wand stecken, sind Stufen. Geduckt zieht man sie wieder heraus, vom Boden sammelt man sie im Vorbeilaufen auf.
 - Fässer explodieren und reißen Löcher, Gewichte fallen, wenn man ihr Seil durchschießt, Zielscheiben spenden Pfeile, Sprungpilze schleudern hoch.
 - Bunte Köcher enthalten Spezialpfeile: Sprengpfeil, Eispfeil (friert ein), Schrumpfpfeil, Dreifachpfeil, Tauschpfeil (bringt dich an den Einschlag oder tauscht dich mit dem Getroffenen), Suchpfeil und Prallpfeil. Man kann mehrere Sorten sammeln; der runde Knopf über „Sprung“ schaltet durch.
-- Wer dreimal in Folge verloren hat, sieht geknickt aus, darf sich dafür aber einen Spezialpfeil aussuchen und startet mit drei Stück davon und vier Herzen, nach der nächsten Niederlage mit fünf.
 - Ein Pfeil durch eine Fackel brennt und steckt Holzstege an.
 - Ausgeschiedene fliegen als Geist durch Wände, stoßen andere mit einer Böe weg und kehren zurück, wenn sie drei Lichter eingesammelt haben. Lebende können die Lichter auslöschen.
 - Nach 2 Minuten steigt die Flut.
@@ -77,7 +91,8 @@ Reißt die Verbindung ab oder wechselt jemand kurz die App, pausiert das Spiel, 
 
 ## Technik
 
-- `Game.java`: gemeinsame Grundlage beider Spiele, 30 Schritte pro Sekunde
+- `Game.java`: gemeinsame Grundlage aller Spiele, 30 Schritte pro Sekunde; Krone, Pechsträhne, Startitems und der Wechsel zwischen den Spielen
+- `Picker.java`: Auswahlleiste nach jeder Runde
 - `World.java`, `GameView.java`: Bomben, `Rival.java`: der Computergegner
 - `Race.java`, `Track.java`, `RaceView.java`, `Scenery.java`: Kart-Rennen; der Boden wird Zeile für Zeile perspektivisch aus einer gemalten Karte berechnet
 - `Session.java`: Ein Gerät führt das Spiel und schickt jedes Mal den ganzen Stand, die anderen ihre Eingaben. Die eigene Figur läuft ohne Wartezeit und wird abgeglichen. Ist ein Mitspieler nicht zu hören, pausiert das Spiel, bis alle wieder da sind. Wer die App neu öffnet, bekommt seine Figur anhand des Namens zurück. Fällt das führende Gerät aus, übernimmt ein anderes, aber nur, wenn es die Mehrheit erreicht; so gibt es nie zwei Spiele und zwei Sieger.

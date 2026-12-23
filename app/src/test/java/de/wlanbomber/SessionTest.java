@@ -486,6 +486,143 @@ public class SessionTest {
         assertEquals(1, phones.get(1).world().picks(1));
     }
 
+    // ---- Partymodus ----
+
+    private Game game(int nr) { return phones.get(nr).session.view.world; }
+
+    /** Beendet die Runde so, dass dieser Platz gewinnt. */
+    private void win(int slot) {
+        Game g = phones.get(0).session.world;
+        for (int s = 0; s < Game.SLOTS; s++) {
+            if (g instanceof World && ((World) g).players[s] != null) ((World) g).players[s].alive = s == slot;
+            if (g instanceof Arena && ((Arena) g).fighters[s] != null) ((Arena) g).fighters[s].alive = s == slot;
+        }
+        if (g instanceof Race) {
+            Race r = (Race) g;
+            r.racer(5).lap = r.karts[slot].lap = Race.LAPS + 1; // ein Computer ist mit im Ziel
+            r.clock = 2000;
+            r.timer = 0;
+        }
+        for (int i = 0; game(0).phase != Game.END; i++) {
+            run(0.1);
+            assertTrue(i < 100);
+        }
+        run(0.3);
+    }
+
+    private void untilNext() {
+        for (int i = 0; game(0).phase != Game.PLAY; i++) {
+            run(0.1);
+            assertTrue(i < 300);
+        }
+        run(0.3);
+    }
+
+    @Test public void partyChangesTheGameAndCarriesEverythingAlong() {
+        loss = 0.05;
+        build(3);
+        phones.get(1).session.start(Game.PARTY);
+        run(1);
+        untilNext();
+        Set<Integer> seen = new HashSet<>();
+        Set<String> gifts = new HashSet<>();
+        int[] wins = new int[3], losses = new int[3];
+        for (int round = 1; round <= 24; round++) {
+            Game g = game(0);
+            int kind = g.kind(), winner = round % 9 < 5 ? 1 : 2;
+            seen.add(kind);
+            assertTrue(g.party && g.round == round && g.next != kind);
+            for (Phone p : phones) assertEquals(kind, game(p.nr).kind());
+            win(winner);
+            int king = game(1).champion();
+            assertEquals(winner, king);
+            for (int s = 0; s < 3; s++) {
+                losses[s] = s == king ? 0 : losses[s] + 1;
+                if (s == king) wins[s]++;
+                Game.Seat p = game(2).seats()[s];
+                assertEquals("Niederlagen", losses[s], p.losses);
+                assertEquals("Siege", wins[s], p.wins);
+                assertEquals(s == king ? 1 : losses[s] < 3 ? 0 : game(2).next == Game.ARENA ? 1 : 2, game(s).picks(s));
+            }
+            int next = game(1).next;
+            int[] offer = Game.offer(next);
+            for (int s = 0; s < 3; s++) {
+                phones.get(s).session.choose(2);
+                run(0.2);
+                if (game(s).picks(s) == 2) phones.get(s).session.choose(3);
+            }
+            untilNext();
+            for (int q = 0; q < 3; q++) {
+                assertEquals(next, game(q).kind());
+                for (int s = 0; s < 3; s++) {
+                    Game.Seat p = game(q).seats()[s];
+                    assertEquals("Krone", s == king, p.crown);
+                    assertEquals(losses[s] >= 3, p.gloomy());
+                    boolean one = s == king || losses[s] >= 3, two = losses[s] >= 3 && next != Game.ARENA;
+                    assertEquals(one ? offer[1] : 0, p.gift);
+                    assertEquals(two ? offer[2] : 0, p.gift2);
+                    if (one) gifts.add(next + (two ? "zwei" : "eins"));
+                    if (next == Game.RACE && one) assertEquals(offer[1], ((Race) game(q)).karts[s].item);
+                    if (next == Game.RACE && two) assertEquals(offer[2], ((Race) game(q)).karts[s].item2);
+                    if (next == Game.ARENA) assertEquals(one ? offer[1] : 0, ((Arena) game(q)).fighters[s].special);
+                    if (next == Game.ARENA) assertEquals(losses[s] < 3 ? 3 : losses[s] == 3 ? 4 : 5, ((Arena) game(q)).fighters[s].hearts);
+                }
+            }
+        }
+        assertEquals("alle drei Spiele", 3, seen.size());
+        assertEquals("" + gifts, 5, gifts.size());
+    }
+
+    @Test public void partyGoesOnAloneAndWithGuestsAndWithoutTheLeader() {
+        build(1);
+        phones.get(0).session.start(Game.PARTY);
+        run(1);
+        for (int round = 1; round < 6; round++) {
+            untilNext();
+            assertEquals(round, game(0).round);
+            win(0);
+        }
+        phones.add(new Phone(1));
+        phones.add(new Phone(2));
+        run(3);
+        untilNext();
+        for (int i = 0; phones.get(2).session.view.slot < 0; i++) {
+            win(0);
+            untilNext();
+            assertTrue(i < 3);
+        }
+        int round = game(1).round, kind = game(1).kind(), next = game(1).next;
+        phones.get(0).on = false; // das fuehrende Geraet stuerzt ab
+        run(6);
+        phones.get(1).session.goOn();
+        run(6);
+        assertEquals(round, game(1).round);
+        assertEquals(kind + " " + next, game(1).kind() + " " + game(1).next);
+        assertTrue(game(2).party && game(2).tick > 0);
+    }
+
+    @Test public void crownAndLossesSurviveTheMenu() {
+        play(2);
+        for (int i = 0; i < 3; i++) {
+            lose(1);
+            if (i < 2) untilPlay();
+        }
+        for (Phone p : phones) p.session.setJoined(false);
+        run(3);
+        for (Phone p : phones) {
+            assertNull(p.session.view);
+            p.session.setJoined(true);
+        }
+        run(2);
+        phones.get(1).session.start(Game.ARENA);
+        run(5);
+        for (int q = 0; q < 2; q++) {
+            assertTrue(arena(q).fighters[0].crown && !arena(q).fighters[1].crown);
+            assertTrue(arena(q).fighters[1].gloomy() && arena(q).fighters[1].hearts == 4);
+            assertEquals(0, arena(q).fighters[0].wins);
+        }
+    }
+
     private Race race(int nr) { return (Race) phones.get(nr).session.view.world; }
 
     @Test public void raceAloneAgainstComputerAndLateGuest() {

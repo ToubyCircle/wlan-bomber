@@ -649,7 +649,8 @@ final class RaceView extends View {
         // Fahrer, danach die Karosserie davor
         int look = back > 0.75f ? World.UP : back < -0.5f ? World.DOWN : side > 0 ? World.RIGHT : World.LEFT;
         float fx = x - side * 1.6f * u, fy = y - 8.6f * u;
-        figures.figure(c, slot, fx, fy, 4.3f * u, look, 0, false);
+        figures.figure(c, slot, fx, fy, 4.3f * u, look, 0, k.gloomy());
+        if (k.gloomy()) figures.misery(c, fx, fy, 4.3f * u, look, now);
         if (k.talent != 0) figures.outfit(c, k.talent, fx, fy, 4.3f * u, look, now);
         if (k.crown) figures.crown(c, fx, fy, 4.3f * u);
         paint.setColor(dark);
@@ -921,7 +922,7 @@ final class RaceView extends View {
         else if (r.hold > 0) box(c, String.valueOf((r.hold + Game.RATE - 1) / Game.RATE), "Alle wieder da, gleich geht es weiter", x, y);
         else if (r.phase == Game.COUNTDOWN) {
             int n = (r.timer + Game.RATE - 1) / Game.RATE;
-            box(c, n > 3 ? r.track().name : String.valueOf(n), "Rennen " + r.round + ", " + Race.LAPS + " Runden", x, y);
+            box(c, n > 3 ? r.track().name : String.valueOf(n), Picker.heading(r, "Rennen") + ", " + Race.LAPS + " Runden" + (v.slot >= 0 && r.karts[v.slot].gift + r.karts[v.slot].gift2 > 0 ? ". Du startest mit: " + Picker.titles(Game.RACE, r.karts[v.slot]) : ""), x, y);
         } else if (r.phase == Game.PLAY && r.clock < 30) shadowed(c, "Los!", x, y, 54 * dp, 0xFFFFD24A, Paint.Align.CENTER);
         else if (r.phase == Game.END) results(c, v, r);
         else if (v.slot < 0) box(c, null, "Du schaust zu. Im nächsten Rennen bist du dabei, wenn ein Platz frei ist.", x, 60 * dp);
@@ -950,10 +951,13 @@ final class RaceView extends View {
     }
 
     private void results(Canvas c, Session.View v, Race r) {
-        float x = getWidth() / 2f, half = 170 * dp, tall = (70 + 32 * Race.SLOTS) * dp, top = (getHeight() - tall) / 2;
+        float x = getWidth() / 2f, half = 170 * dp, tall = (70 + 32 * Race.SLOTS) * dp, free = getHeight() - (Picker.needed(v) ? r.picks(v.slot) > 0 ? Picker.HEIGHT : 48 : 0) * dp, top = (free - tall) / 2;
+        float small = Math.min(1, (free - 12 * dp) / tall); // ueber der Auswahl Platz finden
+        c.save();
+        c.scale(small, small, x, free / 2);
         paint.setColor(0xE014181C);
         c.drawRoundRect(x - half, top, x + half, top + tall, 14 * dp, 14 * dp, paint);
-        String title = v.slot >= 0 ? r.karts[v.slot].finish == 1 ? "Du gewinnst!" : r.karts[v.slot].finish + ". Platz" : r.track().name;
+        String title = v.slot >= 0 ? r.karts[v.slot].finish == 1 ? "Du gewinnst!" : v.slot == r.champion() ? "Du gewinnst als " + r.karts[v.slot].finish + ".!" : r.karts[v.slot].finish + ". Platz" : r.track().name;
         write(c, title, x, top + 38 * dp, 26 * dp, 0xFFFFD24A, Paint.Align.CENTER);
         for (int s = 0; s < Race.SLOTS; s++) {
             Race.Kart k = r.racer(s);
@@ -970,7 +974,8 @@ final class RaceView extends View {
             write(c, (s == v.slot ? "Du" : human ? name(v, s) : "Computer") + (human && k.wins > 0 ? "  ★" + k.wins : ""), x - half + 72 * dp, y, 17 * dp, 0xFFE8EDF1, Paint.Align.LEFT);
             write(c, k.time > 0 ? time(k.time) : "–", x + half - 20 * dp, y, 17 * dp, 0xFFE8EDF1, Paint.Align.RIGHT);
         }
-        write(c, "Gleich geht es auf die nächste Strecke", x, top + tall - 11 * dp, 13 * dp, 0xFF9AA7B2, Paint.Align.CENTER);
+        if (!r.party) write(c, "Gleich geht es auf die nächste Strecke", x, top + tall - 11 * dp, 13 * dp, 0xFF9AA7B2, Paint.Align.CENTER);
+        c.restore();
     }
 
     // ---- Klaenge und Beschreibung ----
@@ -979,7 +984,7 @@ final class RaceView extends View {
         Session.View old = before;
         before = v;
         Race.Kart k = v.slot < 0 ? null : r.karts[v.slot];
-        String d = "Rennen " + r.round + ", " + (v.absent != null ? "Pause, warte auf " + v.absent + ", " : "")
+        String d = (r.party ? "Party, " : "") + "Rennen " + r.round + ", " + (v.absent != null ? "Pause, warte auf " + v.absent + ", " : "")
                 + (r.phase == Game.COUNTDOWN ? "gleich geht es los" : r.phase == Game.END ? "beendet" + (k == null ? "" : ", Platz " + k.finish)
                 : k == null ? "du schaust zu" : "Runde " + Math.max(1, k.lap) + ", Platz " + k.place);
         if (!d.equals(described)) setContentDescription(described = d);

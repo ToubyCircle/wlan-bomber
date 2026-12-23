@@ -11,6 +11,8 @@ final class Race extends Game {
     /** Eingabe: Lenkung in den unteren vier Bit (1 bis 7 rechts, 9 bis 15 links), dazu Tasten. Gas gibt das Kart von selbst. */
     static final int BRAKE = 16, USE = 32, DRIFT = 64, NEXT = 128, ROCKETS = 256, FULL = 7;
     static final int TURBO = 1, OIL = 2, BALL = 3, SHIELD = 4, STORM = 5, BAND = 6, BUBBLE = 7, TWIST = 8, MOLE = 9, SWAP = 10, ITEMS = 10;
+    /** Startitems zur Wahl. */
+    static final int[] GIFTS = {TURBO, BALL, SHIELD, OIL, BAND, MOLE};
     static final int ROLL = 45, SPIN = 32, SLOWED = 90, SHIELDED = 240, RETURN = 120, STRETCH = 75, TWISTED = 100, DIG = 90, BUBBLE_TIME = 14 * RATE, BUBBLE_SIZE = 40, FALL = 40, LIMIT = 240 * RATE, WAIT = 25 * RATE;
     static final int DRIFT_SMALL = 24, DRIFT_BIG = 50;
     static final float TOP = 3.5f;
@@ -70,9 +72,25 @@ final class Race extends Game {
         return karts[slot] = new Kart();
     }
     @Override void vacate(int slot) { karts[slot] = null; }
+    /** Der Erste. Faehrt der Computer vorneweg, gewinnt unter mehreren Mitspielern der beste. */
+    @Override int champion() {
+        int humans = 0, best = -1, first = -1;
+        for (int s = 0; s < SLOTS; s++) {
+            Kart k = racer(s);
+            if (k == null || k.finish == 0) continue;
+            if (k.finish == 1) first = s;
+            if (k != karts[s] || k.left) continue;
+            humans++;
+            if (best < 0 || k.finish < karts[best].finish) best = s;
+        }
+        return phase != END ? -1 : humans > 1 ? best : first;
+    }
+    /** Die Computerfahrer fuellen nur auf und sammeln nichts. */
+    @Override Seat figure(int slot) { return karts[slot]; }
     @Override void drop(int slot) {} // das Kart faehrt von selbst weiter
 
     @Override void newRound(Random random) {
+        int king = crowned();
         round++;
         phase = COUNTDOWN;
         timer = 4 * RATE;
@@ -85,13 +103,12 @@ final class Race extends Game {
         List<Integer> grid = new ArrayList<>();
         for (int i = 0; i < SLOTS; i++) grid.add(random.nextInt(i + 1), i);
         for (int s = 0; s < SLOTS; s++) {
-            Kart old = karts[s], k = new Kart(), last = racer(s);
-            k.crown = last != null && last.finish == 1;
+            Kart old = karts[s], k = new Kart();
+            k.crown = s == king;
             if (old != null) {
-                k.id = old.id;
-                k.ack = old.ack;
-                k.wins = old.wins;
-                k.talent = old.talent;
+                k.inherit(old);
+                k.item = k.gift != 0 ? k.gift : k.gift2;
+                k.item2 = k.gift != 0 ? k.gift2 : 0;
                 k.rockets = FIRST;
                 karts[s] = k;
                 bots[s] = null;
@@ -561,7 +578,9 @@ final class Race extends Game {
         rank();
         for (int place = 1; place <= SLOTS; place++) // wer nicht ankam, wird nach Strecke eingereiht
             for (int s = 0; s < SLOTS; s++) if (racer(s) != null && racer(s).place == place && racer(s).finish == 0) racer(s).finish = ++finished;
-        for (Kart k : karts) if (k != null && k.finish == 1) k.wins++;
+        int king = champion();
+        if (king >= 0 && karts[king] != null) karts[king].wins++;
+        settle(random);
     }
 
     /** Computergegner halten sich etwas an die Mitspieler, damit es spannend bleibt. */
@@ -654,7 +673,7 @@ final class Race extends Game {
             Kart k = racer(s);
             b.put((byte) (k == null ? 0 : (karts[s] != null ? 1 | (k.left ? 4 : 0) : 2) | (k.crown ? 8 : 0)));
             if (k == null) continue;
-            if (k == karts[s]) b.putInt(k.id).putInt(k.ack).putShort((short) k.wins).put((byte) k.talent);
+            if (k == karts[s]) b.putInt(k.id).putInt(k.ack).putShort((short) k.wins).put((byte) k.talent).put((byte) k.losses).put((byte) k.gift).put((byte) k.gift2);
             else b.putFloat(k.pace);
             b.putFloat(k.x).putFloat(k.y).putFloat(k.angle).putFloat(k.course).putFloat(k.speed).putFloat(k.turn)
                     .put((byte) k.lap).put((byte) k.mark).put((byte) k.item).put((byte) k.roll).put((byte) k.boost).put((byte) k.spin)
@@ -694,6 +713,9 @@ final class Race extends Game {
                 k.ack = b.getInt();
                 k.wins = b.getShort();
                 k.talent = b.get();
+                k.losses = b.get();
+                k.gift = b.get();
+                k.gift2 = b.get();
             } else {
                 bots[s] = k;
                 k.pace = b.getFloat();

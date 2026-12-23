@@ -91,7 +91,9 @@ public class RaceTest {
         int sum = 0;
         for (int s = 0; s < Game.SLOTS; s++) sum += r.racer(s).finish;
         assertEquals(21, sum);
-        assertEquals(0, r.karts[0].wins + r.karts[1].wins);
+        assertEquals("unter mehreren Mitspielern gewinnt der beste, auch hinter dem Computer", 1, r.karts[0].wins + r.karts[1].wins);
+        assertEquals(1, r.karts[r.champion()].wins);
+        assertEquals(1, r.karts[1 - r.champion()].losses);
     }
 
     @Test public void itemsHitAndShieldProtects() {
@@ -214,6 +216,7 @@ public class RaceTest {
         Race r = race(2, 1);
         r.karts[1].finish = 1;
         r.karts[0].finish = 2;
+        r.phase = Game.END;
         r.newRound(random);
         r = (Race) Game.decode(r.encode());
         for (int s = 0; s < Game.SLOTS; s++) assertEquals(s == 1, r.racer(s).crown);

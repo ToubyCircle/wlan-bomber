@@ -22,11 +22,12 @@ final class GuideArt {
         }
     }
 
-    static final String[] TITLES = {"Bomben", "Kart-Rennen", "Bogenkampf"};
+    static final String[] TITLES = {"Bomben", "Kart-Rennen", "Bogenkampf", "Party"};
     static final String[] AIMS = {
             "Bis zu 6 Spieler sprengen sich durch ein Labyrinth. Wer als Letzter übrig ist, gewinnt die Runde.",
             "Drei Runden gegen fünf andere Karts, auf fünf verschiedenen Strecken. Freie Plätze fährt der Computer.",
-            "Duell mit Pfeil und Bogen. Die Karte geht links und rechts endlos weiter. Wer als Letzter steht, gewinnt."};
+            "Duell mit Pfeil und Bogen. Die Karte geht links und rechts endlos weiter. Wer als Letzter steht, gewinnt.",
+            "Alle drei Spiele in einer Partie. Das erste sucht der Zufall aus, und nach jeder Runde kommt ein anderes."};
     /** Zu den Nummern im Bild. */
     static final String[][] LEGENDS = {
             {"Laufen: Steuerkreuz oder Joystick", "Bombe legen, danach schnell um die Ecke", "Zünden: erscheint, wenn eine Bombe mit Fernzünder liegt", "Deine Verbesserungen: Bomben, Reichweite, Tempo, Schild"},
@@ -35,7 +36,7 @@ final class GuideArt {
                     "Bogen: irgendwo rechts ziehen, loslassen schießt. Die Punkte zeigen die Flugbahn", "Herzen und Pfeile"}};
 
     static final int CRATE = 100, SPIRIT = 101, BOX = 102, RAMP = 103, HOLE = 104, CUT = 105, PAD = 106, ROLLER = 107, ICE = 108, DRIFT = 109,
-            QUIVER = 110, STEPS = 111, BARREL = 112, WEIGHT = 113, TORCH = 114, TARGET = 115, SPRING = 116, LIGHT = 117, FLOOD = 118, POINTER = 119, LOSER = 120, HEART = 121, CROWN = 122;
+            QUIVER = 110, STEPS = 111, BARREL = 112, WEIGHT = 113, TORCH = 114, TARGET = 115, SPRING = 116, LIGHT = 117, FLOOD = 118, POINTER = 119, LOSER = 120, HEART = 121, CROWN = 122, DICE = 123;
 
     static final Entry[][] ENTRIES = {{
             new Entry(CRATE, "Kisten", "Sprengen macht den Weg frei. In manchen steckt etwas zum Aufsammeln."),
@@ -50,7 +51,7 @@ final class GuideArt {
             new Entry(World.CONFUSE, "Verwirrung", "Bei den anderen ist kurz links und rechts vertauscht."),
             new Entry(SPIRIT, "Geist", "Wer ausscheidet, spukt weiter: durch Wände laufen und Bomben kicken."),
             new Entry(World.REVIVE, "Herz", "Holt es ein Geist, lebt er wieder. Lebende können es wegschnappen."),
-            new Entry(CROWN, "Krone", "Trägt, wer die letzte Runde gewonnen hat."),
+            new Entry(CROWN, "Krone", "Trägt, wer zuletzt gewonnen hat, auch in einem anderen Spiel."),
             new Entry(LOSER, "Startitem", "Der Sieger sucht sich eins für die nächste Runde aus. Nach drei Niederlagen in Folge gibt es zwei, aber auch eine Regenwolke.")
     }, {
             new Entry(BOX, "Fragezeichen", "Durchfahren gibt ein zufälliges Item. Bis zu drei kannst du sammeln. Wer hinten liegt, bekommt stärkere."),
@@ -61,7 +62,8 @@ final class GuideArt {
             new Entry(DRIFT, "Drift", "Blaue Funken: kleiner Schub. Orange Funken: großer Schub."),
             new Entry(ROLLER, "Hindernis", "Rollt quer über die Straße. Berühren dreht dich."),
             new Entry(ICE, "Glatteis", "Hier rutscht das Kart. Früh und sanft lenken."),
-            new Entry(CROWN, "Krone", "Trägt, wer das letzte Rennen gewonnen hat."),
+            new Entry(CROWN, "Krone", "Trägt, wer zuletzt gewonnen hat, auch in einem anderen Spiel. Fährt der Computer vorneweg, zählt der beste Mitspieler."),
+            new Entry(LOSER, "Startitem", "Der Sieger sucht sich eins für das nächste Rennen aus. Nach drei Niederlagen in Folge gibt es zwei, aber auch eine Regenwolke."),
             new Entry(Race.TURBO, "Turbo", "Kräftiger Schub nach vorn."),
             new Entry(Race.OIL, "Ölfleck", "Fällt hinter dich. Wer hineinfährt, dreht sich."),
             new Entry(Race.BALL, "Suchkugel", "Jagt den Nächsten vor dir."),
@@ -91,8 +93,13 @@ final class GuideArt {
             new Entry(POINTER, "Pfeile am Rand", "Zeigen in der Farbe der Gegner, wo sie gerade sind."),
             new Entry(LIGHT, "Geist und Lichter", "Ausgeschiedene fliegen weiter und kehren mit 3 Lichtern zurück. Lebende können Lichter auslöschen."),
             new Entry(FLOOD, "Flut", "Nach 2 Minuten steigt das Wasser. Nach oben!"),
-            new Entry(CROWN, "Krone", "Trägt, wer den letzten Kampf gewonnen hat."),
-            new Entry(LOSER, "Trostpfeil", "Nach drei Niederlagen in Folge suchst du dir einen Spezialpfeil für den Start aus und hast vier Herzen, nach der vierten sogar fünf.")
+            new Entry(CROWN, "Krone", "Trägt, wer zuletzt gewonnen hat, auch in einem anderen Spiel."),
+            new Entry(LOSER, "Startpfeil", "Der Sieger sucht sich einen Spezialpfeil für den nächsten Kampf aus. Nach drei Niederlagen in Folge darfst du das auch und hast vier Herzen, nach der vierten sogar fünf.")
+    }, {
+            new Entry(DICE, "Zufall", "Nie zweimal hintereinander dasselbe Spiel. Am Ende jeder Runde steht unten, was als Nächstes kommt."),
+            new Entry(CROWN, "Krone und Siege", "Der Sieger trägt die Krone im nächsten Spiel, und alle Siege zählen zusammen. Beim Kart gewinnt der beste Mitspieler, auch wenn der Computer vorneweg fährt."),
+            new Entry(LOSER, "Pechsträhne", "Drei Niederlagen in Folge zählen über alle Spiele. Die Regenwolke bleibt bis zum nächsten Sieg."),
+            new Entry(BOX, "Startitems", "Der Sieger sucht sich eins aus, passend zum nächsten Spiel. Pechvögel bekommen zwei, im Bogenkampf einen Spezialpfeil und dafür mehr Herzen.")
     }};
 
     private static final String[] NAMES = {"Du", "Ben", "Mia", "Leo", "Oma", "Tim"};
@@ -243,6 +250,12 @@ final class GuideArt {
             case LOSER:
                 figures.figure(c, 0, x, y + r * 0.25f, r * 0.62f, World.RIGHT, 0, true);
                 figures.misery(c, x, y + r * 0.25f, r * 0.62f, World.RIGHT, 0);
+                break;
+            case DICE:
+                box(c, x, y, r * 0.8f, r * 0.8f, 0xFFF4F1E6);
+                paint.setColor(0xFFE2503F);
+                for (int i = -1; i <= 1; i++) c.drawCircle(x + i * r * 0.45f, y + i * r * 0.45f, r * 0.15f, paint);
+                for (int i = -1; i <= 1; i += 2) c.drawCircle(x + i * r * 0.45f, y - i * r * 0.45f, r * 0.15f, paint);
                 break;
             case CROWN:
                 figures.crown(c, x, y + r * 1.25f, r * 1.2f);

@@ -10,7 +10,10 @@ import java.util.Random;
  * und jedes Geraet kann es jederzeit uebernehmen.
  */
 abstract class Game {
-    static final int BOMBER = 0, RACE = 1, ARENA = 2;
+    static final int BOMBER = 0, RACE = 1, ARENA = 2, ALL = 3;
+    /** Kein eigenes Spiel, sondern der Wunsch nach staendigem Wechsel. */
+    static final int PARTY = 3;
+    private static final int CHOOSING = 18 * 30; // Schritte, Zeit zum Aussuchen
     static final int RATE = 30, SLOTS = 6;
     static final int COUNTDOWN = 0, PLAY = 1, END = 2;
 
@@ -19,6 +22,23 @@ abstract class Game {
         int id, ack, wins, talent;
         boolean left; // hat das Spiel verlassen
         boolean crown; // hat die letzte Runde gewonnen
+        boolean bot;
+        int losses; // Niederlagen in Folge, ueber alle Spiele
+        int gift, gift2; // ausgesuchte Startitems, 0 = keines; was sie bedeuten, bestimmt das Spiel, siehe offer
+        /** Ab drei Niederlagen in Folge: geknicktes Aussehen, dafuer mehr Hilfe zum Start. */
+        final boolean gloomy() { return losses >= 3; }
+
+        /** Was jemand in die naechste Runde mitnimmt, auch in ein anderes Spiel. */
+        final void inherit(Seat old) {
+            id = old.id;
+            ack = old.ack;
+            wins = old.wins;
+            talent = old.talent;
+            bot = old.bot;
+            losses = old.losses;
+            gift = old.gift;
+            gift2 = old.gift2;
+        }
     }
 
     int game, epoch, tick, round, phase, timer;
@@ -26,6 +46,13 @@ abstract class Game {
     int waiting = -1;
     /** Schritte, bis es nach einer Pause weitergeht. */
     int hold;
+    /** Nach jeder Runde ein anderes Spiel. */
+    boolean party;
+    /** Welches Spiel nach dieser Runde kommt; steht schon vorher fest, damit man sich das Passende aussuchen kann. */
+    int next = kind();
+    private static final int UNSET = -2;
+    /** Wer die naechste Runde mit Krone beginnt, falls nicht einfach der Sieger der vorigen, sonst UNSET. */
+    int heir = UNSET;
 
     static Game create(int kind) { return kind == RACE ? new Race() : kind == ARENA ? new Arena() : new World(); }
 
@@ -51,12 +78,82 @@ abstract class Game {
     /** Liefert false bei unsinnigen Daten. */
     protected abstract boolean read(ByteBuffer b);
 
-    /** Wie viel darf sich dieser Mitspieler nach der Runde aussuchen? */
-    int picks(int slot) { return 0; }
-    /** Auswahl nach der Runde, falls das Spiel eine anbietet. */
-    void pick(int slot, int choice) {}
-    /** Kann es nach der Runde schon weitergehen? */
-    boolean hurry() { return false; }
+    /** Wer am Ende der Runde gewonnen hat, sonst -1. */
+    abstract int champion();
+    /** Wer Siege und Niederlagen sammelt: Mitspieler und Computergegner, die einen Mitspieler ersetzen. */
+    abstract Seat figure(int slot);
+
+    // ---- Zwischen den Runden: Krone, Pechvoegel und Startitems gelten ueber alle Spiele ----
+
+    /** Setzt die Mitspieler mit allem, was sie mitnehmen, in ein anderes Spiel; danach fehlt nur noch newRound. */
+    final Game change(int kind) {
+        Game g = create(kind);
+        g.game = game;
+        g.epoch = epoch;
+        g.tick = tick;
+        g.round = round;
+        g.party = party;
+        g.heir = heir == UNSET ? champion() : heir;
+        Seat[] seats = seats();
+        for (int s = 0; s < SLOTS; s++) if (seats[s] != null) g.join(s).inherit(seats[s]);
+        return g;
+    }
+
+    /** Wer in der neuen Runde die Krone traegt. */
+    final int crowned() {
+        int king = heir == UNSET ? champion() : heir;
+        heir = UNSET;
+        return king;
+    }
+
+    /** Was sich jemand fuer den Start in dieses Spiel aussuchen kann, hoechstens sieben. */
+    static int[] offer(int kind) { return kind == RACE ? Race.GIFTS : kind == ARENA ? Arena.GIFTS : World.GIFTS; }
+
+    /** Nach dem Ende einer Runde: Niederlagen zaehlen und die Auswahl eroeffnen. */
+    final void settle(Random random) {
+        int king = champion();
+        for (int s = 0; s < SLOTS; s++) {
+            Seat p = figure(s);
+            if (p == null) continue;
+            p.gift = p.gift2 = 0;
+            if (king >= 0) p.losses = s == king ? 0 : Math.min(99, p.losses + 1); // unentschieden zaehlt nicht
+            if (!p.bot) continue;
+            int many = offer(next).length, first = 1 + random.nextInt(many); // der Computer waehlt sofort
+            pick(s, first | (picks(s) > 1 ? first % many + 1 << 3 : 0));
+        }
+        if (picking()) timer = CHOOSING;
+    }
+
+    /** Wie viel darf sich dieser Mitspieler nach der Runde aussuchen? Der Sieger eines, Pechvoegel zwei; im Bogenkampf haben sie dafuer mehr Herzen. */
+    final int picks(int slot) {
+        Seat p = slot < 0 || phase != END ? null : figure(slot);
+        return p == null || p.left ? 0 : slot == champion() ? 1 : !p.gloomy() ? 0 : next == ARENA ? 1 : 2;
+    }
+
+    /** Uebernimmt die Auswahl: zwei Nummern aus offer(next) ab 1, je drei Bit. */
+    final void pick(int slot, int choice) {
+        int[] offer = offer(next);
+        int allowed = picks(slot), first = choice & 7, second = choice >> 3 & 7;
+        if (allowed == 0 || first > offer.length || second > offer.length || first == second && first != 0) return;
+        Seat p = figure(slot);
+        p.gift = first == 0 ? 0 : offer[first - 1];
+        p.gift2 = second == 0 || allowed < 2 ? 0 : offer[second - 1];
+    }
+
+    /** Fehlt bei jemandem noch eine Auswahl? */
+    final boolean picking() {
+        for (int s = 0; s < SLOTS; s++) {
+            int n = picks(s);
+            if (n > 0 && (figure(s).gift == 0 || n > 1 && figure(s).gift2 == 0)) return true;
+        }
+        return false;
+    }
+
+    /** Alle haben gewaehlt, es kann schon weitergehen; ohne Auswahl laeuft die uebliche Zeit ab. */
+    final boolean hurry() {
+        for (int s = 0; s < SLOTS; s++) if (picks(s) > 0) return !picking();
+        return false;
+    }
 
     int slotOf(int id) {
         Seat[] seats = seats();
@@ -66,7 +163,7 @@ abstract class Game {
 
     final byte[] encode() {
         ByteBuffer b = ByteBuffer.allocate(2048);
-        b.put((byte) kind()).putInt(game).putInt(epoch).putInt(tick).putShort((short) round).put((byte) phase).putShort((short) timer)
+        b.put((byte) (kind() | (party ? 64 : 0) | next << 2)).putInt(game).putInt(epoch).putInt(tick).putShort((short) round).put((byte) phase).putShort((short) timer)
                 .put((byte) waiting).put((byte) hold);
         write(b);
         byte[] out = new byte[b.position()];
@@ -78,9 +175,11 @@ abstract class Game {
     static Game decode(byte[] data) {
         try {
             ByteBuffer b = ByteBuffer.wrap(data);
-            int kind = b.get();
-            if (kind < BOMBER || kind > ARENA) return null;
+            int head = b.get(), kind = head & 3, next = head >> 2 & 3;
+            if (kind >= ALL || next >= ALL) return null;
             Game g = create(kind);
+            g.party = (head & 64) != 0;
+            g.next = next;
             g.game = b.getInt();
             g.epoch = b.getInt();
             g.tick = b.getInt();

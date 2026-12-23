@@ -72,6 +72,8 @@ final class Session {
     private final List<String> outages = new ArrayList<>();
     private final List<Long> outageTimes = new ArrayList<>();
     Game world; // nur fuer die Tests nicht privat
+    /** Stand nach der letzten Runde, auch wenn seither das Menue zu sehen war: Krone und Pechvoegel gelten im naechsten Spiel weiter. */
+    private Game last;
     private int host;
     private long heard, waitingSince, leaderlessSince;
     private boolean stalled;
@@ -113,7 +115,7 @@ final class Session {
 
     void dropBomb() { press(World.DROP); }
 
-    /** Startet dieses Spiel, sobald genug bereit sind. */
+    /** Startet dieses Spiel (oder Game.PARTY), sobald genug bereit sind. */
     void start(int kind) {
         notice = "";
         wishedKind = kind;
@@ -230,7 +232,8 @@ final class Session {
         int kind = now - wished < WISH_TIME ? wishedKind : -1;
         for (Mesh.Node n : mesh.all()) if (kind < 0 && n.joined() && n.wishes()) kind = n.kind();
         if (kind < 0) return;
-        world = Game.create(kind);
+        world = Game.create(kind == Game.PARTY ? random.nextInt(Game.ALL) : kind);
+        world.party = kind == Game.PARTY;
         do world.game = random.nextInt(); while (world.game == 0);
         takeOver();
         nextRound();
@@ -257,14 +260,19 @@ final class Session {
     /** Wer weg ist, verliert den Platz; wer dazugekommen ist, bekommt einen. */
     private void nextRound() {
         List<Integer> ready = candidates(world.game);
+        int king = world.champion();
         for (int s = 0; s < Game.SLOTS; s++)
             if (world.seats()[s] != null && !ready.remove((Integer) world.seats()[s].id)) {
                 // Wer nur gerade nicht zu hoeren ist, behaelt den Platz; auf ihn wird gewartet
-                if (world.seats()[s].left || gone(world.seats()[s].id)) world.vacate(s);
+                if (world.seats()[s].left || gone(world.seats()[s].id)) {
+                    world.vacate(s);
+                    if (s == king) king = -1;
+                }
             }
         for (int s = 0; s < Game.SLOTS && !ready.isEmpty(); s++)
             if (world.seats()[s] == null) {
                 world.join(s).id = ready.remove(0);
+                if (s == king) king = -1; // sass ein Computergegner
                 queues[s].clear();
                 queued[s] = 0;
                 names[s] = null;
@@ -273,6 +281,16 @@ final class Session {
         for (Game.Seat p : world.seats()) if (p != null) count++;
         if (count < world.needed()) world = null; // allein: zurueck zur Uebersicht
         else {
+            for (int s = 0; s < Game.SLOTS && world.round == 0 && last != null; s++) {
+                Game.Seat p = world.seats()[s];
+                int then = p == null ? -1 : last.slotOf(p.id);
+                if (then < 0) continue;
+                p.losses = last.seats()[then].losses;
+                if (then == last.champion()) king = s;
+            }
+            world.heir = king;
+            if (world.party && world.round > 0) world = world.change(world.next);
+            world.next = world.party ? (world.kind() + 1 + random.nextInt(Game.ALL - 1)) % Game.ALL : world.kind();
             for (Game.Seat p : world.seats()) {
                 Mesh.Node n = p == null ? null : mesh.find(p.id);
                 if (p != null) p.talent = p.id == mesh.id ? talent(mesh.name) : n == null ? p.talent : talent(n.name);
@@ -514,6 +532,7 @@ final class Session {
             return;
         }
         Game w = Game.decode(world.encode());
+        if (w.phase == Game.END) last = w;
         int slot = w.slotOf(mesh.id);
         // Eigene Figur um die noch unbestaetigten Eingaben vorausrechnen
         if (slot >= 0 && host != mesh.id && w.phase == Game.PLAY && !w.seats()[slot].left)

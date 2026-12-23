@@ -23,7 +23,7 @@ final class ArenaView extends View {
             {0xFF5AA9E6, 0xFFD8F0FA, 0xFFA9CBE0, 0xFF7FB295, 0xFF6BB04A},
             {0xFF7A4E9C, 0xFFFFB37A, 0xFFB9748A, 0xFF80507A, 0xFF8AA544},
             {0xFF0E1533, 0xFF3E4A85, 0xFF343F73, 0xFF26305A, 0xFF4F8F6B}};
-    private static final int BITS = 160, CHOICE = 54; // Truemmer, Abstand der Auswahl
+    private static final int BITS = 160; // Truemmer
     /** Je Pfeilart Name und Farbe. */
     private static final String[] NAMES = {"Pfeile", "Sprengpfeile", "Eispfeile", "Schrumpfpfeile", "Dreifachpfeile", "Tauschpfeile", "Suchpfeile", "Prallpfeile"};
     private static final String[] USES = {"", "explodieren beim Einschlag", "frieren Gegner ein", "machen Gegner winzig", "drei auf einen Schuss",
@@ -45,7 +45,6 @@ final class ArenaView extends View {
     private float originX, originY, fingerX, fingerY, pullX, pullY, drawX, drawY;
     private int angle, power;
     private long hitAt;
-    private boolean choosing;
 
     private Session.View before;
     private long arrived, lastFrame;
@@ -93,8 +92,6 @@ final class ArenaView extends View {
         if (bow >= 0 && power > 0) bits |= Arena.AIM | angle << 8 | power << 16;
         session.hold(bits);
     }
-
-    private float choiceY() { return getHeight() * 0.36f + 44 * dp; }
 
     /** Der Knopf zum Wechseln erscheint nur mit Spezialpfeilen. */
     private boolean canSwap() {
@@ -149,14 +146,6 @@ final class ArenaView extends View {
             case MotionEvent.ACTION_DOWN:
             case MotionEvent.ACTION_POINTER_DOWN:
                 requestUnbufferedDispatch(e);
-                if (choosing) {
-                    int k = Math.round((px - getWidth() / 2f) / (CHOICE * dp) + Arena.KINDS / 2f);
-                    if (Math.abs(py - choiceY()) < 30 * dp && k > 0 && k < Arena.KINDS) {
-                        session.choose(k);
-                        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                    }
-                    break;
-                }
                 if (px < getWidth() * 0.42f) {
                     if (stick >= 0) break;
                     stick = id;
@@ -932,7 +921,6 @@ final class ArenaView extends View {
 
     private void drawMessage(Canvas c, Session.View v, Arena a) {
         String big = null, small = null;
-        choosing = false;
         if (v.absent != null) {
             big = "Pause";
             small = "Warte auf " + v.absent + " …" + (v.canGoOn ? "" : " Beenden über „Menü“.");
@@ -941,17 +929,12 @@ final class ArenaView extends View {
             small = "Alle wieder da, gleich geht es weiter";
         } else if (a.phase == Game.COUNTDOWN) {
             big = String.valueOf((a.timer + Game.RATE - 1) / Game.RATE);
-            small = "Kampf " + a.round;
+            small = Picker.heading(a, "Kampf");
             if (v.slot >= 0 && a.fighters[v.slot].most() > Arena.HEARTS) small += ", " + a.fighters[v.slot].most() + " Herzen";
             if (v.slot >= 0 && a.fighters[v.slot].extra > 0) small += ": Du startest mit " + Arena.GIFT + " " + NAMES[a.fighters[v.slot].special] + "n";
         } else if (a.phase == Game.END) {
             big = result(v, a);
             small = "Gleich geht es weiter";
-            choosing = a.picks(v.slot) > 0;
-            if (choosing) {
-                Arena.Fighter me = a.fighters[v.slot];
-                small = me.gift != 0 ? NAMES[me.gift] + ": " + USES[me.gift] : me.losses + "-mal in Folge verloren: Such dir einen Spezialpfeil aus (" + (a.timer + Game.RATE - 1) / Game.RATE + ")";
-            } else if (a.picking()) small = "Jemand sucht sich noch einen Spezialpfeil aus";
         } else if (v.slot < 0) small = "Du schaust zu. In der nächsten Runde bist du dabei, wenn ein Platz frei ist.";
         else if (a.fighters[v.slot].left) small = "In der nächsten Runde bist du wieder dabei.";
         else if (SystemClock.uptimeMillis() < tipUntil) small = tip;
@@ -965,20 +948,11 @@ final class ArenaView extends View {
             text.setTextSize(bigSize);
             half = Math.max(half, text.measureText(big) / 2);
         }
-        if (choosing) half = Math.max(half, (Arena.KINDS - 1) * CHOICE * dp / 2);
         half += 20 * dp;
         paint.setColor(0xD914181C);
-        c.drawRoundRect(mx - half, my - (big == null ? 20 : 66) * dp, mx + half, choosing ? choiceY() + 32 * dp : my + 10 * dp, 12 * dp, 12 * dp, paint);
+        c.drawRoundRect(mx - half, my - (big == null ? 20 : 66) * dp, mx + half, my + 10 * dp, 12 * dp, 12 * dp, paint);
         if (big != null) write(c, big, mx, my - 24 * dp, bigSize, a.phase == Game.END && a.winner >= 0 ? Figures.COLORS[a.winner] : 0xFFFFFFFF, Paint.Align.CENTER);
         write(c, small, mx, my, 14 * dp, 0xFFE8EDF1, Paint.Align.CENTER);
-        for (int k = 1; k < Arena.KINDS && choosing; k++) {
-            float kx = mx + (k - Arena.KINDS / 2f) * CHOICE * dp;
-            if (a.fighters[v.slot].gift == k) {
-                paint.setColor(0xFFFFFFFF);
-                c.drawCircle(kx, choiceY(), 25 * dp, paint);
-            }
-            icon(c, k, kx, choiceY(), 21 * dp);
-        }
     }
 
     private static String result(Session.View v, Arena a) {
@@ -991,8 +965,8 @@ final class ArenaView extends View {
         Session.View old = before;
         before = v;
         Arena.Fighter f = v.slot < 0 ? null : a.fighters[v.slot];
-        String d = "Kampf " + a.round + ", " + (v.absent != null ? "Pause, warte auf " + v.absent + ", " : "") + (a.phase == Game.COUNTDOWN ? "gleich geht es los"
-                : a.phase == Game.END ? result(v, a) : a.alive() + " übrig") + (f == null ? ", du schaust zu" : f.alive ? ", du lebst, " + Arena.ammo(f) + " Pfeile" : ", du spukst") + (a.picks(v.slot) > 0 ? ", Spezialpfeil aussuchen" : "");
+        String d = (a.party ? "Party, " : "") + "Kampf " + a.round + ", " + (v.absent != null ? "Pause, warte auf " + v.absent + ", " : "") + (a.phase == Game.COUNTDOWN ? "gleich geht es los"
+                : a.phase == Game.END ? result(v, a) : a.alive() + " übrig") + (f == null ? ", du schaust zu" : f.alive ? ", du lebst, " + Arena.ammo(f) + " Pfeile" : ", du spukst");
         if (!d.equals(described)) setContentDescription(described = d);
         if (old == null || !(old.world instanceof Arena) || old.world.game != a.game || old.world.round != a.round) {
             fresh = true;

@@ -16,6 +16,8 @@ final class Arena extends Game {
     static final int HEARTS = 3, START_ARROWS = 5, MAX_ARROWS = 9, STUN = 75, SWING = 9, RELOAD = 11, CALM = 40, GUST = 75;
     /** Pfeilarten: Sprengpfeil, Eis, Schrumpfen, drei auf einmal, Ortswechsel, zielsuchend, abprallend. */
     static final int PLAIN = 0, BLAST = 1, ICE = 2, SHRINK = 3, TRIPLE = 4, WARP = 5, SEEK = 6, BOUNCE = 7, KINDS = 8;
+    /** Spezialpfeile zur Wahl. */
+    static final int[] GIFTS = {BLAST, ICE, SHRINK, TRIPLE, WARP, SEEK, BOUNCE};
     static final int FROZEN = 75, SMALL = 240, MAX_EXTRA = 6, GIFT = 3;
     static final int FLOOD_AT = 120 * RATE, LIGHTS = 3;
     static final float TALL = 1.7f, LOW = 0.95f, HALF = 0.34f;
@@ -26,13 +28,11 @@ final class Arena extends Game {
         float x, y, vx, vy;
         int face = 1, hearts = HEARTS, arrows = START_ARROWS;
         int stun, safe, cool, swing, air, angle, power, lights;
-        int losses, gift; // Niederlagen in Folge, ausgesuchte Pfeilart
-        boolean gloomy() { return losses >= 3; }
         /** Hoechstzahl der Herzen: Pechvoegel haben eins mehr, beim zweiten Mal hintereinander zwei. */
         int most() { return HEARTS + Math.max(0, Math.min(2, losses - 2)); }
         int ice, small, special, extra; // eingefroren, geschrumpft, gewaehlte Art und Zahl der Spezialpfeile
         final int[] stock = new int[KINDS]; // was von den anderen Arten noch da ist
-        boolean alive = true, aim, crouch, jumped, bot;
+        boolean alive = true, aim, crouch, jumped;
         boolean twice, loaded; // Doppelsprung verbraucht; Spezialpfeil aufgelegt
         boolean spirit() { return !alive && !left; }
         float tall() { return (crouch || stun > 0 ? LOW : TALL) * (small > 0 ? 0.55f : 1); }
@@ -104,6 +104,8 @@ final class Arena extends Game {
     @Override Seat join(int slot) { return fighters[slot] = new Fighter(); }
     @Override void vacate(int slot) { fighters[slot] = null; }
     @Override void drop(int slot) { fighters[slot].alive = false; }
+    @Override int champion() { return winner; }
+    @Override Seat figure(int slot) { return fighters[slot]; }
 
     private void prepare(int number) {
         this.number = number;
@@ -118,7 +120,7 @@ final class Arena extends Game {
         phase = COUNTDOWN;
         timer = 3 * RATE;
         clock = ending = 0;
-        int king = winner;
+        int king = crowned();
         winner = -1;
         prepare(random.nextInt(30000));
         java.util.Arrays.fill(broken, (byte) 0);
@@ -147,16 +149,11 @@ final class Arena extends Game {
             Fighter old = fighters[s];
             if (old == null) continue;
             Fighter f = fighters[s] = new Fighter();
-            f.id = old.id;
-            f.ack = old.ack;
-            f.wins = old.wins;
+            f.inherit(old);
             f.crown = s == king;
-            f.talent = old.talent;
-            f.bot = old.bot;
-            f.losses = old.losses;
             f.hearts = f.most();
-            if (old.gift != PLAIN) {
-                f.special = old.gift;
+            if (f.gift != PLAIN) {
+                f.special = f.gift;
                 f.extra = GIFT;
                 f.loaded = true;
             }
@@ -165,27 +162,6 @@ final class Arena extends Game {
             while (f.y < H - 3 && !solid(f.x, f.y + 0.1f)) f.y++; // schon am Boden, Fuesse auf der Feldkante
             f.y = (float) Math.floor(f.y + 0.1f);
         }
-    }
-
-    /** Wer dreimal in Folge verloren hat, sucht sich eine Pfeilart fuer den naechsten Kampf aus. */
-    @Override int picks(int slot) {
-        Fighter f = slot < 0 ? null : fighters[slot];
-        return phase != END || f == null || f.left || slot == winner || !f.gloomy() ? 0 : 1;
-    }
-
-    @Override void pick(int slot, int choice) {
-        if (picks(slot) > 0 && choice >= 0 && choice < KINDS) fighters[slot].gift = choice;
-    }
-
-    boolean picking() {
-        for (int s = 0; s < SLOTS; s++) if (picks(s) > 0 && fighters[s].gift == PLAIN) return true;
-        return false;
-    }
-
-    /** Alle haben gewaehlt; ohne Auswahl laeuft die uebliche Zeit ab. */
-    @Override boolean hurry() {
-        for (int s = 0; s < SLOTS; s++) if (picks(s) > 0) return !picking();
-        return false;
     }
 
     int alive() {
@@ -786,13 +762,7 @@ final class Arena extends Game {
                     winner = s;
                     fighters[s].wins++;
                 }
-            for (int s = 0; s < SLOTS; s++) {
-                Fighter f = fighters[s];
-                if (f == null) continue;
-                if (winner >= 0) f.losses = s == winner ? 0 : Math.min(99, f.losses + 1); // unentschieden zaehlt nicht
-                if (f.bot) pick(s, 1 + random.nextInt(KINDS - 1));
-            }
-            if (picking()) timer = 18 * RATE; // Zeit zum Aussuchen
+            settle(random);
         }
     }
 
@@ -907,7 +877,7 @@ final class Arena extends Game {
                     .put((byte) f.face).put((byte) f.hearts).put((byte) f.arrows).put((byte) f.stun).put((byte) f.safe).put((byte) f.cool)
                     .put((byte) f.swing).put((byte) f.air).put((byte) f.angle).put((byte) f.power).put((byte) f.lights)
                     .put((byte) f.ice).put((byte) f.small).put((byte) (f.special | (f.loaded ? 8 : 0))).put((byte) f.extra)
-                    .put((byte) f.losses).put((byte) (f.gift | (f.crown ? 8 : 0)));
+                    .put((byte) f.losses).put((byte) (f.gift | (f.crown ? 64 : 0))).put((byte) f.gift2);
             int packed = 0;
             for (int k = 1; k < KINDS; k++) packed |= f.stock[k] << 3 * k;
             b.putInt(packed);
@@ -983,9 +953,11 @@ final class Arena extends Game {
             f.loaded = (kind & 8) != 0;
             f.extra = b.get();
             f.losses = b.get();
-            int gift = b.get(), packed = b.getInt();
-            f.gift = gift & 7;
-            f.crown = (gift & 8) != 0;
+            int gift = b.get();
+            f.gift = gift & 63;
+            f.crown = (gift & 64) != 0;
+            f.gift2 = b.get();
+            int packed = b.getInt();
             for (int k = 1; k < KINDS; k++) f.stock[k] = packed >> 3 * k & 7;
             if (!sane(f.x, f.y) || !(Math.abs(f.vx) < 2) || !(Math.abs(f.vy) < 2)) return false;
         }

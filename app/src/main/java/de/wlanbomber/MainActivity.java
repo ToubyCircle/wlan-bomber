@@ -9,8 +9,10 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
@@ -25,6 +27,7 @@ public final class MainActivity extends Activity {
     private GameView game;
     private RaceView race;
     private ArenaView arena;
+    private Picker picker;
     private Button menu, goOn;
     private Sounds sounds;
     private Net net;
@@ -37,6 +40,10 @@ public final class MainActivity extends Activity {
             boolean playing = v != null;
             View wanted = v == null ? lobby.view : v.world.kind() == Game.RACE ? race : v.world.kind() == Game.ARENA ? arena : game;
             if (wanted.getVisibility() != View.VISIBLE) {
+                // Ein noch aufliegender Finger wuerde sonst weiter die alte Ansicht bedienen, deren Eingaben im neuen Spiel etwas anderes heissen
+                MotionEvent cancel = MotionEvent.obtain(SystemClock.uptimeMillis(), SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, 0, 0, 0);
+                root.dispatchTouchEvent(cancel);
+                cancel.recycle();
                 game.reset();
                 race.reset();
                 arena.reset();
@@ -51,6 +58,7 @@ public final class MainActivity extends Activity {
                 lobby.view.setVisibility(playing ? View.GONE : View.VISIBLE);
                 if (playing) wanted.requestFocus();
             }
+            picker.update(v);
             boolean offer = v != null && v.canGoOn;
             if (offer) goOn.setText("Ohne " + v.absent + " weiter");
             goOn.setVisibility(offer ? View.VISIBLE : View.GONE);
@@ -95,6 +103,9 @@ public final class MainActivity extends Activity {
         arena.setVisibility(View.GONE);
         root.addView(arena);
         float dp = getResources().getDisplayMetrics().density;
+        picker = new Picker(this, net.session);
+        picker.setVisibility(View.GONE);
+        root.addView(picker, new FrameLayout.LayoutParams(-1, Math.round(Picker.HEIGHT * dp), Gravity.BOTTOM));
         menu = lobby.menuButton();
         menu.setVisibility(View.GONE);
         menu.setOnClickListener(v -> askToLeave());
@@ -134,6 +145,7 @@ public final class MainActivity extends Activity {
         root.removeView(game);
         root.removeView(race);
         root.removeView(arena);
+        root.removeView(picker);
         root.removeView(menu);
         root.removeView(goOn);
         sounds.release();

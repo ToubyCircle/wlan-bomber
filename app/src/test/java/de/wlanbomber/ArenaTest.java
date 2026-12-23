@@ -428,13 +428,14 @@ public class ArenaTest {
             }
             g.alive = false;
             while (a.phase != Game.END) step(a, 1, 0, 0);
-            assertEquals(0, a.picks(0));
+            assertEquals("auch der Sieger darf waehlen", 1, a.picks(0));
             assertEquals(round == 3 ? 1 : 0, a.picks(1));
-            assertEquals(round == 3, a.timer > 10 * Game.RATE);
+            assertTrue(a.timer > 10 * Game.RATE);
             a.pick(0, Arena.BLAST);
+            assertEquals(round < 3, a.hurry());
             a.pick(1, Arena.ICE);
-            assertEquals(0, a.fighters[0].gift);
-            assertEquals(round == 3, a.hurry());
+            assertEquals(round == 3 ? Arena.ICE : 0, a.fighters[1].gift);
+            assertTrue(a.hurry());
             a = (Arena) Game.decode(a.encode());
             a.newRound(random);
             while (a.phase == Game.COUNTDOWN) a.advance(random);

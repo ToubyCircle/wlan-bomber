@@ -31,13 +31,9 @@ final class World extends Game {
     static final int PHASE_TIME = 2 * RATE;
 
     static final class Player extends Seat {
-        int losses; // Niederlagen in Folge
-        int gift, gift2; // ausgesuchte Startitems fuer die naechste Runde, 0 = keines
-        /** Ab drei Niederlagen in Folge: geknicktes Aussehen, dafuer zwei Startitems. */
-        boolean gloomy() { return losses >= 3; }
         int x, y, dir = DOWN, bombs = 1, range = 2, speed, invulnerable;
         int remotes, ghost, confused; // Bomben mit Fernzuender; Schritte, die die Wirkung noch anhaelt
-        boolean alive = true, shield, kick, bot;
+        boolean alive = true, shield, kick;
         /** Ausgeschiedene spuken weiter: durch Waende laufen und Bomben kicken, sonst nichts. */
         boolean spirit() { return !alive && !left; }
         boolean passes() { return ghost > 0 || !alive; }
@@ -58,7 +54,7 @@ final class World extends Game {
 
     int closed, winner = DRAW, ending;
     boolean alone;
-    /** Zur Wahl stehen: */
+    /** Startitems zur Wahl. */
     static final int[] GIFTS = {BOMBS, RANGE, SPEED, SHIELD, REMOTE, KICK};
     final Player[] players = new Player[SLOTS];
     byte[] cells = new byte[W * H], fire = new byte[W * H];
@@ -72,11 +68,12 @@ final class World extends Game {
     }
     @Override void vacate(int slot) { players[slot] = null; }
     /** Wer allein angefangen hat, spielt gegen den Computer; sonst ist Schluss, wenn alle anderen gehen. */
-    @Override int needed() { return round == 0 || alone ? 1 : 2; }
+    @Override int needed() { return round == 0 || alone || party ? 1 : 2; }
     @Override Seat join(int slot) { return players[slot] = new Player(); }
     @Override void drop(int slot) { die(players[slot]); }
     @Override void predict(int slot, int input) { walk(players[slot], input); }
-    @Override boolean hurry() { return !picking(); }
+    @Override int champion() { return winner; }
+    @Override Seat figure(int slot) { return players[slot]; }
 
     static int at(int cx, int cy) { return cy * W + cx; }
 
@@ -96,7 +93,7 @@ final class World extends Game {
     /** Neues Labyrinth; die Mitspieler stehen schon in players. */
     @Override void newRound(Random random) {
         round++;
-        int king = winner;
+        int king = crowned();
         castBot();
         phase = COUNTDOWN;
         timer = 3 * RATE;
@@ -117,16 +114,11 @@ final class World extends Game {
             Player old = players[s];
             if (old == null) continue;
             Player p = players[s] = new Player();
-            p.id = old.id;
-            p.wins = old.wins;
+            p.inherit(old);
             p.crown = s == king;
-            p.talent = old.talent;
             equip(p);
-            p.bot = old.bot;
-            p.losses = old.losses;
-            give(p, p.gift = old.gift);
-            give(p, p.gift2 = old.gift2);
-            p.ack = old.ack;
+            give(p, p.gift);
+            give(p, p.gift2);
             p.x = START[s][0] * UNIT + UNIT / 2;
             p.y = START[s][1] * UNIT + UNIT / 2;
         }
@@ -136,29 +128,6 @@ final class World extends Game {
         if (p.talent == TINKERER) p.remotes = REMOTES;
         if (p.talent == PHASER) p.ghost = PHASE_TIME;
         if (p.talent == RUNNER) p.speed = MAX_SPEED;
-    }
-
-    /** Wie viele Startitems darf sich dieser Mitspieler nach der Runde aussuchen? */
-    @Override int picks(int slot) {
-        Player p = slot < 0 ? null : players[slot];
-        return phase != END || p == null || p.left ? 0 : slot == winner ? 1 : p.gloomy() ? 2 : 0;
-    }
-
-    /** Uebernimmt die Auswahl: zwei Nummern aus GIFTS ab 1, je drei Bit. */
-    @Override void pick(int slot, int choice) {
-        int allowed = picks(slot), first = choice & 7, second = choice >> 3 & 7;
-        if (allowed == 0 || first > GIFTS.length || second > GIFTS.length || first == second && first != 0) return;
-        players[slot].gift = first == 0 ? 0 : GIFTS[first - 1];
-        players[slot].gift2 = second == 0 || allowed < 2 ? 0 : GIFTS[second - 1];
-    }
-
-    /** Fehlt bei jemandem noch eine Auswahl? */
-    boolean picking() {
-        for (int s = 0; s < SLOTS; s++) {
-            int n = picks(s);
-            if (n > 0 && (players[s].gift == 0 || n > 1 && players[s].gift2 == 0)) return true;
-        }
-        return false;
     }
 
     /** Allein gegen den Computer; kommt jemand dazu, macht er Platz. */
@@ -485,18 +454,7 @@ final class World extends Game {
                     winner = s;
                     players[s].wins++;
                 }
-            for (int s = 0; s < SLOTS; s++) {
-                Player p = players[s];
-                if (p == null) continue;
-                p.gift = p.gift2 = 0;
-                if (winner >= 0) p.losses = s == winner ? 0 : Math.min(99, p.losses + 1); // unentschieden zaehlt nicht
-            }
-            for (int s = 0; s < SLOTS; s++) // der Computer waehlt sofort
-                if (players[s] != null && players[s].bot) {
-                    int first = 1 + random.nextInt(GIFTS.length);
-                    pick(s, first | first % GIFTS.length + 1 << 3);
-                }
-            if (picking()) timer = 18 * RATE; // Zeit zum Aussuchen
+            settle(random);
         }
     }
 
