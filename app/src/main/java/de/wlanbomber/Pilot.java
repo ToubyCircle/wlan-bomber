@@ -6,6 +6,19 @@ import java.util.Random;
 final class Pilot {
     private Pilot() {}
 
+    /** Als Geist: zum naechsten Licht. */
+    private static int haunt(Flight f, Flight.Plane p, int slot) {
+        float best = 1e9f, tx = 10, ty = 14 - p.y;
+        for (float[] l : f.lights) {
+            float dx = f.delta(p.x, l[0]), dy = l[1] - p.y, d = (float) Math.hypot(dx, dy);
+            if (d >= best) continue;
+            best = d;
+            tx = dx;
+            ty = dy;
+        }
+        return Flight.steer(Math.atan2(ty, tx) + Math.sin(f.clock * 0.06 + slot * 2) * 0.3);
+    }
+
     static int think(Flight f, int slot, Random random) {
         Flight.Plane p = f.planes[slot];
         if (!p.flying()) return 0;
@@ -29,6 +42,7 @@ final class Pilot {
             }
         }
         // Etwa ein Drittel der Zeit jagt er, sonst denkt er an die Bomben
+        if (p.base == 0) return haunt(f, p, slot);
         boolean hunting = prey != null && p.base > 0 && !p.jam && close < 24 && (f.clock / 90 + slot * 2) % 3 == 0;
         if (p.bombs > 0 && home != null && !hunting) {
             Flight.Bomb b = Flight.release(p, slot);

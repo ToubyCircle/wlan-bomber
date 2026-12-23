@@ -56,8 +56,8 @@ final class FlightView extends View {
     private final int[] bitColor = new int[BITS];
     private int nextBit;
     // Hinweise am Rand: Hoehe und Nummer, ab SLOTS Basen
-    private final float[] markY = new float[2 * Game.SLOTS];
-    private final int[] mark = new int[2 * Game.SLOTS];
+    private final float[] markY = new float[2 * Game.SLOTS + 4];
+    private final int[] mark = new int[2 * Game.SLOTS + 4];
 
     FlightView(Context c, Session session, Sounds sounds) {
         super(c);
@@ -272,6 +272,10 @@ final class FlightView extends View {
         for (int s = 0; s < Game.SLOTS; s++) if (f.planes[s] != null && f.planes[s].flying()) drawPlane(c, v, f, s, puff, now);
         drawClouds(c, f, theme);
         drawDrops(c, f, now);
+        for (int i = 0; i < f.lights.size(); i++) {
+            float[] l = f.lights.get(i);
+            if (seen(px(f, l[0]))) glow(c, px(f, l[0]), py(l[1]), tile * (0.75f + 0.12f * (float) Math.sin(now / 180.0 + i)));
+        }
         drawEffects(c, f, passed, now);
         if (me >= 0) drawPointers(c, f, me);
         drawPanel(c, v, f, me, now);
@@ -418,6 +422,15 @@ final class FlightView extends View {
         }
     }
 
+    /** Licht, das Geister zurueckbringt. */
+    private void glow(Canvas c, float sx, float sy, float r) {
+        paint.setStyle(Paint.Style.FILL);
+        for (int i = 3; i > 0; i--) {
+            paint.setColor(i == 1 ? 0xFFFFFFFF : i == 2 ? 0xB09FF3FF : 0x409FF3FF);
+            c.drawCircle(sx, sy, r * (0.4f + 0.6f * i), paint);
+        }
+    }
+
     /** Items am Fallschirm, am Boden ohne; kurz vor dem Verschwinden blinken sie. */
     private void drawDrops(Canvas c, Flight f, long now) {
         for (Flight.Drop d : f.drops) {
@@ -522,7 +535,7 @@ final class FlightView extends View {
             float bob = (float) Math.sin(now / 260.0 + s) * u * 0.12f;
             figures.spirit(c, s, sx, sy + bob, u * 1.15f, Math.cos(a[s]) >= 0 ? World.RIGHT : World.LEFT, s == v.slot ? 215 : 130);
             if (p.crown) figures.crown(c, sx, sy + bob, u);
-            for (int i = 0; i < p.bombs; i++) shell(c, sx + (i - (p.bombs - 1) / 2f) * u * 1.1f, sy + u * 1.8f, u * 0.45f, Figures.COLORS[s]);
+            for (int i = 0; i < p.lights; i++) glow(c, sx + (i - (p.lights - 1) / 2f) * u * 1.1f, sy + u * 1.9f, u * 0.3f);
             return;
         }
         boolean blink = p.safe > 0 && now / 80 % 2 == 0;
@@ -678,6 +691,12 @@ final class FlightView extends View {
         int w = getWidth(), h = getHeight();
         for (int side = -1; side <= 1; side += 2) {
             int n = 0;
+            boolean spirit = f.planes[me].base == 0; // Geister sehen, wo Lichter sind
+            for (int i = 0; i < Math.min(4, f.lights.size()) && spirit; i++) {
+                float sx = px(f, f.lights.get(i)[0]);
+                if (side < 0 ? sx > 0 : sx < w) continue;
+                n = place(n, 2 * Game.SLOTS + i, py(f.lights.get(i)[1]));
+            }
             for (int i = 0; i < 2 * Game.SLOTS; i++) { // erst Flugzeuge, dann Basen
                 int s = i % Game.SLOTS;
                 boolean base = i >= Game.SLOTS;
@@ -685,25 +704,35 @@ final class FlightView extends View {
                 if (p == null || p.left || p.base == 0 || !base && (s == me || !p.flying())) continue;
                 float sx = px(f, base ? p.home : x[s]), margin = (base ? 3 : 1.5f) * tile;
                 if (side < 0 ? sx > -margin : sx < w + margin) continue;
-                float want = base ? h * 0.5f : py(y[s]);
-                int at = n++;
-                while (at > 0 && markY[at - 1] > want) { // nach Hoehe geordnet
-                    markY[at] = markY[at - 1];
-                    mark[at] = mark[--at];
-                }
-                markY[at] = want;
-                mark[at] = i;
+                n = place(n, i, base ? h * 0.5f : py(y[s]));
             }
             float top = 72 * dp, low = h - 124 * dp, gap = Math.min(27 * dp, n < 2 ? 0 : (low - top) / (n - 1));
             for (int i = 0; i < n; i++) markY[i] = Math.max(markY[i], i == 0 ? top : markY[i - 1] + gap); // auseinanderschieben
             for (int i = n - 1; i >= 0; i--) markY[i] = Math.min(markY[i], i == n - 1 ? low : markY[i + 1] - gap);
             for (int i = 0; i < n; i++) {
+                if (mark[i] >= 2 * Game.SLOTS) {
+                    pointer(c, side < 0 ? insetLeft + 20 * dp : w - insetRight - 20 * dp, markY[i], side, 12 * dp, false, 0xFF9FF3FF);
+                    continue;
+                }
                 int s = mark[i] % Game.SLOTS;
                 boolean base = mark[i] >= Game.SLOTS;
                 float far = Math.abs(f.delta(camX, base ? f.planes[s].home : x[s])), r = (13 - Math.min(5, far / 14)) * dp;
                 pointer(c, side < 0 ? insetLeft + 20 * dp : w - insetRight - 20 * dp, markY[i], side, r, base, Figures.COLORS[s]);
             }
         }
+    }
+
+    /** Reiht einen Hinweis nach Hoehe geordnet ein; liefert die neue Anzahl. */
+    private int place(int n, int what, float want) {
+        int at = n;
+        while (at > 0 && markY[at - 1] > want) {
+            markY[at] = markY[at - 1];
+            mark[at] = mark[at - 1];
+            at--;
+        }
+        markY[at] = want;
+        mark[at] = what;
+        return n + 1;
     }
 
     private void pointer(Canvas c, float ex, float ey, int side, float r, boolean base, int color) {
@@ -795,6 +824,7 @@ final class FlightView extends View {
             paint.setColor(Figures.COLORS[s]);
             c.drawCircle(qx, qy, 2.7f * dp, paint);
         }
+        for (float[] l : f.lights) glow(c, w / 2f + f.delta(middle, l[0]) / f.w * 2 * half, my - 6 * dp + l[1] / Flight.FLOOR * 10 * dp, 1.7f * dp);
         float rx = w - insetRight - 14 * dp;
         for (int s = Game.SLOTS - 1; s >= 0; s--) { // alle auf einen Blick: Farbe, Basis, Siege
             Flight.Plane p = f.planes[s];
@@ -823,7 +853,14 @@ final class FlightView extends View {
                 icon(c, p.extra, ex, 24 * dp, 13 * dp);
                 bar(c, ex - 13 * dp, 40 * dp, 26 * dp, p.extraTime / (float) Flight.LASTS, 0xFFFFD45A);
             }
-        } else shadowed(c, "Geist", lx, 30 * dp, 16 * dp, 0xFFE8EDF1, Paint.Align.LEFT);
+        } else {
+            shadowed(c, "Geist", lx, 30 * dp, 16 * dp, 0xFFE8EDF1, Paint.Align.LEFT);
+            for (int i = 0; i < Flight.LIGHTS; i++) {
+                paint.setColor(0x66000000);
+                c.drawCircle(lx + (64 + i * 24) * dp, 25 * dp, 8 * dp, paint);
+                if (i < p.lights) glow(c, lx + (64 + i * 24) * dp, 25 * dp, 5 * dp);
+            }
+        }
         // Bedienung
         float radius = controls.radius(true, size) * 0.8f;
         padX = insetLeft + Math.max(82 * dp, radius + 16 * dp);
@@ -867,6 +904,7 @@ final class FlightView extends View {
                 write(c, String.valueOf((p.rocket + Game.RATE - 1) / Game.RATE), rocketX, rocketY + 6 * dp, 17 * dp, 0xFFE8EDF1, Paint.Align.CENTER);
             }
         }
+        if (p.base == 0) return; // Geister sind unbewaffnet
         paint.setColor(p.bombs > 0 ? 0xFFF2A33A : 0x802B3640);
         c.drawCircle(dropX, dropY, (now - dropped < 130 ? 33 : 36) * dp, paint);
         write(c, "Bombe", dropX, dropY - 4 * dp, 13 * dp, p.bombs > 0 ? 0xFF14181C : 0x90E8EDF1, Paint.Align.CENTER);
@@ -1041,8 +1079,13 @@ final class FlightView extends View {
         if (p.rocket > q.rocket + 100) sounds.play(Sounds.BOOST);
         for (Flight.Rocket r : f.rockets) if (r.target == v.slot && f.rockets.size() > o.rockets.size()) tell("Rakete im Anflug! Schiess sie ab", 2500);
         if (p.bombs < q.bombs && p.flying()) sounds.play(Sounds.LAY);
-        if (p.base == 0 && q.base > 0) tell("Deine Basis ist zerstört! Als Geist kannst du noch Bomben werfen.", 5000);
-        else if (p.base < q.base) tell("Deine Basis wurde getroffen!", 1800);
+        if (p.base == 0 && q.base > 0) tell("Deine Basis ist zerstört! Sammle als Geist 3 Lichter, dann kehrst du zurück.", 5000);
+        else if (p.base > 0 && q.base == 0) {
+            sounds.play(Sounds.WIN);
+            tell("Du bist wieder da! Deine Basis hält noch 2 Bomben aus", 3500);
+        } else if (p.base == 0) {
+            if (p.lights > q.lights) sounds.play(Sounds.PICKUP);
+        } else if (p.base < q.base) tell("Deine Basis wurde getroffen!", 1800);
         else if (p.flying() && q.flying()) {
             if (p.downs > q.downs) {
                 sounds.play(Sounds.PICKUP);

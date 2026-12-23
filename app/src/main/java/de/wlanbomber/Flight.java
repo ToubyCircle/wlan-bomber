@@ -14,6 +14,8 @@ final class Flight extends Game {
     static final int STEER = 1, FIRE = 2, BOMB = 4, ROCKET = 8;
     /** Als Startitem wirken sie die ganze Runde, vom Fallschirm gefischt nur eine Weile. */
     static final int LOADED = 1, ARMOR = 2, COOLER = 3, ENGINE = 4, TWIN = 5, TOOL = 6, LASTS = 12 * RATE, LIES = 14 * RATE;
+    /** So viele Lichter bringen einen Geist zurueck, und so viel haelt seine neue Basis aus. */
+    static final int LIGHTS = 3, AGAIN = 2, LIGHT_EVERY = 7 * RATE;
     static final int[] GIFTS = {LOADED, ARMOR, COOLER, ENGINE, TWIN};
     static final int H = 34, SPACE = 44, BASE = 6, HEALTH = 8, MAX_BOMBS = 3, REFILL = 12 * RATE, LATE = 150 * RATE, LIMIT = 240 * RATE, RELOAD = 15 * RATE, FIRST = 4 * RATE;
     static final float FLOOR = 31.5f, HOT = 100, COOL = 30, REACH = 3, TALL = 3.4f;
@@ -24,11 +26,12 @@ final class Flight extends Game {
         float x, y, angle, heat, home; // home: Lage der eigenen Basis
         int rocket = FIRST; // Schritte, bis die Lenkrakete wieder bereit ist, nur mit dieser Faehigkeit
         int hp = HEALTH, base = BASE, bombs, cool, wait, down, safe, dry, downs;
+        int lights; // als Geist eingesammelt
         int extra, extraTime; // gefundenes Item und wie lange es noch wirkt
         boolean jam; // ueberhitzt, muss erst abkuehlen
         boolean has(int gift) { return this.gift == gift || gift2 == gift || extraTime > 0 && extra == gift; }
         int health() { return has(ARMOR) ? HEALTH * 3 / 2 : HEALTH; }
-        /** Ohne Basis spukt man weiter und darf noch Bomben werfen, aber nicht mehr gewinnen. */
+        /** Ohne Basis spukt man unbewaffnet weiter und sucht Lichter, um zurueckzukehren. */
         boolean spirit() { return base == 0 && !left; }
         boolean flying() { return down == 0 && !left; }
     }
@@ -68,6 +71,7 @@ final class Flight extends Game {
     final List<Bomb> bombs = new ArrayList<>();
     final List<Rocket> rockets = new ArrayList<>();
     final List<Drop> drops = new ArrayList<>();
+    final List<float[]> lights = new ArrayList<>(); // x, y
     final List<Blast> blasts = new ArrayList<>();
     int number, clock, winner = -1, ending, w = 3 * SPACE;
     /** Je Wolke: Schritte, bis sie nachgewachsen ist. */
@@ -105,6 +109,7 @@ final class Flight extends Game {
         bombs.clear();
         rockets.clear();
         drops.clear();
+        lights.clear();
         blasts.clear();
         int humans = 0, bots = 0;
         for (Plane p : planes) if (p != null && !p.bot) humans++;
@@ -218,7 +223,7 @@ final class Flight extends Game {
             p.heat = Math.max(0, p.heat - (p.has(COOLER) ? 2 : 1.3f));
             if (p.heat <= COOL) p.jam = false;
         }
-        if ((input & BOMB) != 0 && p.bombs > 0 && p.wait == 0 && p.flying()) {
+        if ((input & BOMB) != 0 && p.bombs > 0 && p.wait == 0 && p.flying() && p.base > 0) {
             Bomb b = release(p, slot);
             bombs.add(b);
             p.bombs--;
@@ -369,7 +374,7 @@ final class Flight extends Game {
 
     /** Kann dieses Flugzeug das gerade brauchen? */
     boolean wants(Plane p, int kind) {
-        return p.flying() && (kind == LOADED ? p.bombs < MAX_BOMBS : p.base > 0 && (kind != TOOL || p.hp < p.health()));
+        return p.flying() && p.base > 0 && (kind == LOADED ? p.bombs < MAX_BOMBS : kind != TOOL || p.hp < p.health());
     }
 
     /** Liefert, ob es weg ist: eingesammelt oder zu lange gelegen. */
@@ -403,6 +408,7 @@ final class Flight extends Game {
             if (p == null || s == b.owner) continue;
             if (p.base > 0 && b.y > FLOOR - TALL - 1 && Math.abs(delta(p.home, b.x)) < REACH + 1.2f && --p.base == 0) {
                 blast(p.home, FLOOR - 1.5f, Blast.BASE);
+                p.bombs = p.lights = p.extraTime = 0;
                 p.down = 0; // ab jetzt Geist, auch wenn das Flugzeug gerade kaputt war
                 p.hp = p.health();
                 p.jam = false;
@@ -482,6 +488,7 @@ final class Flight extends Game {
             if (p.down > 0 && --p.down == 0) launch(p);
         }
         drops.removeIf(this::drift);
+        haunt(random);
         search(random);
         if (standing() > 1 && clock < LIMIT) {
             ending = 0;
@@ -503,6 +510,32 @@ final class Flight extends Game {
         settle(random);
     }
 
+    /** Solange jemand spukt, leuchten Lichter auf. Geister sammeln sie, Lebende loeschen sie; gegen Ende kommen keine mehr. */
+    private void haunt(Random random) {
+        boolean anyone = false;
+        for (Plane p : planes) anyone |= p != null && p.spirit();
+        if (!anyone) {
+            lights.clear();
+            return;
+        }
+        if (clock % LIGHT_EVERY == 0 && lights.size() < 4 && clock < LATE) lights.add(new float[] {random.nextFloat() * (w - 1), 5 + random.nextFloat() * 19});
+        for (int i = lights.size() - 1; i >= 0; i--) {
+            float[] l = lights.get(i);
+            for (Plane p : planes) {
+                if (p == null || !p.flying()) continue;
+                float dx = delta(l[0], p.x), dy = p.y - l[1];
+                if (dx * dx + dy * dy > 2.2f * 2.2f) continue;
+                lights.remove(i);
+                if (p.base == 0 && ++p.lights >= LIGHTS) {
+                    p.base = AGAIN;
+                    p.lights = 0;
+                    launch(p);
+                }
+                break;
+            }
+        }
+    }
+
     /** Wer durch eine volle Wolke fliegt, findet vielleicht etwas; danach ist sie eine Weile leer. */
     private void search(Random random) {
         for (int i = 0; i < empty.length; i++) {
@@ -511,7 +544,7 @@ final class Flight extends Game {
                 continue;
             }
             for (Plane p : planes) {
-                if (p == null || !p.flying() || p.bombs >= MAX_BOMBS && p.hp >= p.health() || !inCloud(i, p.x, p.y)) continue;
+                if (p == null || !p.flying() || p.base == 0 || p.bombs >= MAX_BOMBS && p.hp >= p.health() || !inCloud(i, p.x, p.y)) continue;
                 empty[i] = REFILL;
                 int r = random.nextInt(100);
                 if (p.bombs < MAX_BOMBS && (r < 38 || p.dry >= 2 || clock > LATE)) { // spaetestens die dritte Wolke hat eine
@@ -519,7 +552,7 @@ final class Flight extends Game {
                     p.dry = 0;
                 } else {
                     p.dry++;
-                    if (r >= 80 && p.base > 0) p.hp = p.health(); // Werkzeug
+                    if (r >= 80) p.hp = p.health(); // Werkzeug
                 }
                 break;
             }
@@ -538,7 +571,7 @@ final class Flight extends Game {
             b.putInt(p.id).putInt(p.ack).putShort((short) p.wins).put((byte) p.talent).put((byte) p.losses).put((byte) p.gift).put((byte) p.gift2)
                     .putFloat(p.x).putFloat(p.y).putFloat(p.angle).put((byte) p.heat).putShort(fine(p.home))
                     .put((byte) p.hp).put((byte) p.base).put((byte) p.bombs).put((byte) p.cool).put((byte) p.wait).put((byte) p.down).put((byte) p.safe)
-                    .put((byte) Math.min(9, p.dry)).put((byte) Math.min(99, p.downs)).putShort((short) p.rocket).put((byte) p.extra).putShort((short) p.extraTime);
+                    .put((byte) Math.min(9, p.dry)).put((byte) Math.min(99, p.downs)).putShort((short) p.rocket).put((byte) p.lights).put((byte) p.extra).putShort((short) p.extraTime);
         }
         b.put((byte) bullets.size());
         for (Bullet p : bullets) b.putShort(fine(p.x)).putShort(fine(p.y)).put((byte) Math.round(p.angle * 128 / Math.PI)).put((byte) (p.owner | p.age << 3));
@@ -548,6 +581,8 @@ final class Flight extends Game {
         for (Rocket p : rockets) b.putFloat(p.x).putFloat(p.y).putFloat(p.angle).put((byte) p.owner).put((byte) p.target).put((byte) (p.life / 2));
         b.put((byte) drops.size());
         for (Drop p : drops) b.putShort(fine(p.x)).putShort(fine(p.y)).putShort((short) (p.vx * 10000)).put((byte) p.kind).putShort((short) p.life);
+        b.put((byte) lights.size());
+        for (float[] l : lights) b.putShort(fine(l[0])).putShort(fine(l[1]));
         b.put((byte) blasts.size());
         for (Blast p : blasts) b.putShort(fine(p.x)).putShort(fine(p.y)).put((byte) (p.kind | p.age << 3));
         for (short e : empty) b.putShort(e);
@@ -594,6 +629,7 @@ final class Flight extends Game {
             p.dry = b.get();
             p.downs = b.get();
             p.rocket = b.getShort();
+            p.lights = b.get();
             p.extra = b.get();
             p.extraTime = b.getShort();
             if (!sane(p.x, p.y) || !sane(p.home, 0) || !(Math.abs(p.angle) < 4) || p.base < 0 || p.bombs < 0 || p.bombs > MAX_BOMBS) return false;
@@ -639,6 +675,11 @@ final class Flight extends Game {
             p.life = b.getShort();
             if (!sane(p.x, p.y) || p.kind < LOADED || p.kind > TOOL) return false;
             drops.add(p);
+        }
+        for (int n = b.get(); n > 0; n--) {
+            float[] l = {b.getShort() / 100f, b.getShort() / 100f};
+            if (!sane(l[0], l[1])) return false;
+            lights.add(l);
         }
         for (int n = b.get(); n > 0; n--) {
             Blast p = new Blast();

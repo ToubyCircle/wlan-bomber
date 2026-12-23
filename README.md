@@ -88,9 +88,9 @@ Flugzeuge von der Seite, der Himmel geht rechts nahtlos wieder links weiter. Jed
 - **Bomben** stecken in Wolken (spätestens in jeder dritten), bis zu drei passen ins Flugzeug. Eine Basis hält sechs aus. Eigene Bomben schaden der eigenen Basis nicht. Durchsuchte Wolken sind durchsichtig und füllen sich nach 12 Sekunden wieder. Manchmal steckt Werkzeug darin, das das Flugzeug flickt.
 - **Abgeschossen:** Nach 3 Sekunden geht es an der eigenen Basis weiter. Der Schütze bekommt ein heiles Flugzeug, und seine Basis wird um einen Punkt repariert. Steil in den Boden fliegen zählt auch; flach aufgesetzt federt das Flugzeug ab.
 - **Fallschirme:** Zerstörte Flugzeuge verlieren ihre Bomben und ein zufälliges Item (Bombe, Panzerung, Kühlung, starker Motor, Doppel-MG oder Werkzeug). Jeder kann sie im Flug oder am Boden einsammeln, nach 14 Sekunden sind sie weg. Verstärkungen wirken 12 Sekunden.
-- Wer keine Basis mehr hat, spukt weiter und kann noch Bomben werfen, aber nicht mehr gewinnen.
+- Wer keine Basis mehr hat, spukt unbewaffnet weiter. Etwa alle 7 Sekunden erscheint ein Licht; wer als Geist drei einsammelt, kehrt mit einer Basis zurück, die zwei Bomben aushält. Lebende können Lichter auslöschen.
 - Pfeile am Bildrand zeigen zu Flugzeugen, Häuschen zu Basen außerhalb des Bildes, je näher, desto größer.
-- Ab 2:30 Minuten steckt in jeder Wolke eine Bombe, nach 4 Minuten gewinnt die heilste Basis.
+- Ab 2:30 Minuten steckt in jeder Wolke eine Bombe, und es kommen keine Lichter mehr, nach 4 Minuten gewinnt die heilste Basis.
 - Startitems: Bombe, Panzerung, Kühlung, starker Motor, Doppel-MG.
 
 ## Verbindung

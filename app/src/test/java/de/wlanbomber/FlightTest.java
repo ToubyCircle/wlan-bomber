@@ -165,8 +165,9 @@ public class FlightTest {
             step(f, 0, to(0) | Flight.FIRE);
         }
         assertTrue("Geister schiessen nicht", f.bullets.isEmpty());
-        assertTrue("werfen aber Bomben", bomb(f, 1, 2));
-        for (int i = 0; i < Flight.BASE - 1; i++) assertTrue(bomb(f, 0, 2));
+        assertFalse("und werfen keine Bomben", bomb(f, 1, 2));
+        f.lights.clear();
+        for (int i = 0; i < Flight.BASE; i++) assertTrue(bomb(f, 0, 2));
         for (int i = 0; i < 60; i++) f.advance(random);
         assertEquals(Game.END, f.phase);
         assertEquals(0, f.winner);
@@ -355,6 +356,58 @@ public class FlightTest {
             f.advance(random);
         }
         assertTrue(f.drops.isEmpty());
+    }
+
+    @Test public void threeLightsBringASpiritBack() {
+        Flight f = flight(3);
+        f.planes[1].bombs = 2;
+        f.planes[1].base = 1;
+        assertTrue(bomb(f, 0, 1));
+        Flight.Plane p = f.planes[1];
+        assertTrue(p.spirit() && p.bombs == 0);
+        java.util.Arrays.fill(f.empty, (short) 0);
+        for (int n = 0; n < 3; n++) {
+            assertTrue(p.spirit());
+            f.lights.clear();
+            f.lights.add(new float[] {60, 10});
+            p.x = f.cloudX(0);
+            p.y = f.cloudY(0);
+            f.planes[0].y = f.planes[2].y = 30;
+            f.advance(random);
+            assertEquals("Geister finden nichts in Wolken", 0, p.bombs + f.empty[0]);
+            f = (Flight) Game.decode(f.encode());
+            p = f.planes[1];
+            assertEquals(n, p.lights);
+            p.x = 60;
+            p.y = 10;
+            f.advance(random);
+        }
+        assertEquals("2 0", p.base + " " + p.lights);
+        assertTrue(p.flying() && p.safe > 0 && Math.abs(f.delta(p.x, p.home)) < 1);
+        // Lebende loeschen Lichter
+        f.planes[2].base = 0;
+        f.lights.clear();
+        f.lights.add(new float[] {90, 10});
+        f.planes[0].x = 90;
+        f.planes[0].y = 10;
+        f.advance(random);
+        assertEquals("6 0", f.planes[0].base + " " + f.planes[2].lights);
+        for (float[] l : f.lights) assertTrue(Math.abs(l[0] - 90) > 0.01f);
+        // Es erscheinen von selbst welche, gegen Ende nicht mehr
+        int seen = 0;
+        for (int i = 0; i < 700 && f.phase == Game.PLAY; i++) {
+            for (Flight.Plane q : f.planes) if (q != null) {
+                q.x = 0;
+                q.y = 30;
+            }
+            f.advance(random);
+            seen = Math.max(seen, f.lights.size());
+        }
+        assertTrue("Lichter " + seen, seen >= 3);
+        f.lights.clear();
+        f.clock = Flight.LATE;
+        for (int i = 0; i < 400; i++) f.advance(random);
+        assertTrue(f.lights.isEmpty());
     }
 
     @Test public void leavingEndsTheRound() {

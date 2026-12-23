@@ -111,11 +111,11 @@ final class GuideArt {
             new Entry(Flight.COOLER, "Kühlung", "Das MG wird langsamer heiß und kühlt schneller ab."),
             new Entry(Flight.ENGINE, "Starker Motor", "Du fliegst schneller."),
             new Entry(Flight.TWIN, "Doppel-MG", "Zwei Kugeln auf einen Schuss. Alle vier Verstärkungen wirken vom Fallschirm 12 Sekunden, als Startitem die ganze Runde."),
-            new Entry(SPIRIT, "Geist", "Ohne Basis spukst du weiter. Du kannst noch Bomben suchen und werfen, aber nicht mehr gewinnen."),
+            new Entry(LIGHT, "Geist und Lichter", "Ohne Basis spukst du unbewaffnet weiter. Mit 3 Lichtern kehrst du zurück, deine Basis hält dann aber nur 2 Bomben aus. Lebende können Lichter auslöschen."),
             new Entry(CROWN, "Krone", "Trägt, wer zuletzt gewonnen hat, auch in einem anderen Spiel."),
             new Entry(POINTER, "Pfeile am Rand", "Zeigen in der Farbe der Spieler, wo Flugzeuge außerhalb des Bildes sind. Häuschen am Rand zeigen zu den Basen."),
             new Entry(LOSER, "Startitem", "Der Sieger sucht sich eins für den nächsten Flug aus. Nach drei Niederlagen in Folge gibt es zwei, aber auch eine Regenwolke."),
-            new Entry(FLOOD, "Schluss", "Ab 2:30 Minuten steckt in jeder Wolke eine Bombe. Nach 4 Minuten gewinnt die Basis mit den wenigsten Schäden.")
+            new Entry(FLOOD, "Schluss", "Ab 2:30 Minuten steckt in jeder Wolke eine Bombe, und es kommen keine Lichter mehr. Nach 4 Minuten gewinnt die Basis mit den wenigsten Schäden.")
     }, {
             new Entry(DICE, "Zufall", "Nie zweimal hintereinander dasselbe Spiel. Am Ende jeder Runde steht unten, was als Nächstes kommt."),
             new Entry(CROWN, "Krone und Siege", "Der Sieger trägt die Krone im nächsten Spiel, und alle Siege zählen zusammen. Beim Kart gewinnt der beste Mitspieler, auch wenn der Computer vorneweg fährt."),
