@@ -801,10 +801,10 @@ final class ArenaView extends View {
         if (me.alive) {
             for (int i = 0; i < Math.max(me.most(), me.hearts); i++) heart(c, lx + i * 24 * dp, 28 * dp, 9 * dp, i < me.hearts ? 0xFFE23B4E : 0x66000000);
             float ax = lx + (12 + 24 * me.most()) * dp;
-            stroke(0xFFE8D2A6, 2.5f * dp);
+            stroke(Arena.plain(me) == 0 ? 0xFFE8D2A6 : TINTS[Arena.plain(me)], 2.5f * dp);
             c.drawLine(ax, 34 * dp, ax + 18 * dp, 20 * dp, paint);
             paint.setStyle(Paint.Style.FILL);
-            shadowed(c, (Arena.plain(me) != 0 ? "∞" : "× " + me.arrows), ax + 25 * dp, 34 * dp, 18 * dp, me.arrows == 0 ? 0xFFFF9A7C : 0xFFFFFFFF, Paint.Align.LEFT);
+            shadowed(c, "× " + me.arrows, ax + 25 * dp, 34 * dp, 18 * dp, me.arrows == 0 ? 0xFFFF9A7C : 0xFFFFFFFF, Paint.Align.LEFT);
             float kx = ax + 78 * dp;
             for (int k = 1; k < Arena.KINDS; k++) { // alle Spezialpfeile, der aufgelegte mit hellem Rand
                 if (Arena.count(me, k) == 0) continue;

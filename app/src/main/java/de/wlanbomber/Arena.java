@@ -18,6 +18,7 @@ final class Arena extends Game {
     static final int PLAIN = 0, BLAST = 1, ICE = 2, SHRINK = 3, TRIPLE = 4, WARP = 5, SEEK = 6, BOUNCE = 7, KINDS = 8;
     /** Spezialpfeile zur Wahl. */
     static final int[] GIFTS = {BLAST, ICE, SHRINK, TRIPLE, WARP, SEEK, BOUNCE};
+    private static final int SPLINTER = 99;
     static final int FROZEN = 75, SMALL = 240, MAX_EXTRA = 6, GIFT = 3;
     static final int FLOOD_AT = 120 * RATE, LIGHTS = 3;
     static final float TALL = 1.7f, LOW = 0.95f, HALF = 0.34f;
@@ -373,7 +374,7 @@ final class Arena extends Game {
     /** Alle Pfeile zusammen. */
     static int ammo(Fighter f) { return f.arrows + specials(f); }
 
-    /** Womit er ohne Spezialpfeil schiesst; manche haben davon unendlich viele. */
+    /** Womit er ohne Spezialpfeil schiesst; bei manchen sind schon die normalen Pfeile besondere. */
     static int plain(Fighter f) { return f.talent == World.ARCHER ? TRIPLE : f.talent == World.SEEKER ? SEEK : PLAIN; }
 
     /** Hier verlaesst ein Pfeil den Bogen. */
@@ -436,10 +437,11 @@ final class Arena extends Game {
             for (int side = kind == TRIPLE ? -1 : 0; side <= (kind == TRIPLE ? 1 : 0); side++) {
                 Arrow a = nock(f, f.angle + side * 7, f.power);
                 a.owner = slot;
+                if (side != 0 && !(f.loaded && f.extra > 0)) a.bounces = SPLINTER;
                 arrows.add(a);
             }
             if (f.loaded && f.extra > 0) f.extra--;
-            else if (plain(f) == PLAIN) f.arrows--;
+            else f.arrows--;
             f.cool = RELOAD;
         }
         if ((input & HIT) != 0 && f.swing == 0 && f.cool == 0) strike(slot);
@@ -724,6 +726,8 @@ final class Arena extends Game {
                 ignite(cx, cy);
                 continue;
             }
+            // Ein normaler Pfeil, der sich verdreifacht, laesst nur einen zum Aufheben zurueck, sonst ginge der Vorrat nie aus
+            if (a.kind == TRIPLE && a.bounces == SPLINTER) continue;
             Stuck p = new Stuck();
             p.x = Math.round(a.x * 256) / 256f; // so genau wird uebertragen
             p.y = Math.round(a.y * 256) / 256f;
@@ -802,7 +806,7 @@ final class Arena extends Game {
             for (int i = quivers.size() - 1; i >= 0; i--)
                 if (near(f.x, f.y - 0.6f, quivers.get(i)[0], quivers.get(i)[1], 1.1f)) {
                     int kind = (int) quivers.get(i)[2];
-                    if (kind == PLAIN ? f.arrows >= MAX_ARROWS || plain(f) != PLAIN : count(f, kind) >= MAX_EXTRA) continue;
+                    if (kind == PLAIN ? f.arrows >= MAX_ARROWS : count(f, kind) >= MAX_EXTRA) continue;
                     quivers.remove(i);
                     if (kind == PLAIN) f.arrows = Math.min(MAX_ARROWS, f.arrows + 3);
                     else if (kind == f.special || specials(f) == 0) {
@@ -811,12 +815,12 @@ final class Arena extends Game {
                         f.loaded = true;
                     } else f.stock[kind] = Math.min(MAX_EXTRA, f.stock[kind] + 2); // die gewaehlte Art bleibt aufgelegt
                 }
-            for (int i = stuck.size() - 1; i >= 0 && f.arrows < MAX_ARROWS && (plain(f) == PLAIN || f.crouch); i--) {
+            for (int i = stuck.size() - 1; i >= 0 && f.arrows < MAX_ARROWS; i--) {
                 Stuck p = stuck.get(i);
                 // Stufen nimmt man nur gebueckt mit, sonst zoege man sich die Treppe selbst weg
                 if (p.step && !f.crouch || !near(f.x, f.y - 0.4f, p.step ? tail(p) : p.x, p.y, 0.95f)) continue;
                 stuck.remove(i);
-                if (plain(f) == PLAIN) f.arrows++;
+                f.arrows++;
             }
         }
     }

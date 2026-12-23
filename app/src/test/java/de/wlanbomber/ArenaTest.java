@@ -516,7 +516,9 @@ public class ArenaTest {
         Arena.Fighter f = a.fighters[0];
         for (int talent : new int[] {World.ARCHER, World.SEEKER}) {
             f.talent = talent;
-            for (int n = 0; n < 12; n++) {
+            step(a, 12, 0, 0); // vorigen Schuss abwarten
+            f.arrows = Arena.START_ARROWS;
+            for (int n = 0; n < Arena.START_ARROWS; n++) {
                 a.arrows.clear();
                 step(a, 1, Arena.SHOOT | shot(192, 30), 0);
                 assertEquals(talent == World.ARCHER ? 3 : 1, a.arrows.size());
@@ -524,7 +526,22 @@ public class ArenaTest {
                 a.arrows.clear();
                 step(a, 12, 0, 0);
             }
-            assertEquals("unendlich", Arena.START_ARROWS, f.arrows);
+            assertEquals("nicht mehr unendlich", 0, f.arrows);
+            step(a, 1, Arena.SHOOT | shot(192, 30), 0);
+            assertTrue(a.arrows.isEmpty());
+            a.quivers.clear();
+            a.quivers.add(new float[] {f.x, f.y - 0.6f, Arena.PLAIN});
+            step(a, 1, 0, 0);
+            assertEquals("Koecher fuellt auf", 3, f.arrows);
+            a.stuck.clear();
+            a.quivers.clear();
+            step(a, 1, Arena.SHOOT | shot(talent == World.ARCHER ? 40 : 60, 30), 0);
+            for (int i = 0; i < 200 && !a.arrows.isEmpty(); i++) {
+                a.fighters[1].safe = 100;
+                f.arrows = 2;
+                step(a, 1, 0, 0);
+            }
+            assertTrue("hoechstens einer zum Aufheben: " + a.stuck.size(), a.stuck.size() + f.arrows - 2 <= 1);
         }
         float[] far = new float[2];
         for (int i = 0; i < 2; i++) {
