@@ -613,23 +613,23 @@ public class SessionTest {
     // ---- Spielerzahl ----
 
     /** Zwei, die gar nichts tun: Jedes Spiel der Party muss trotzdem von selbst enden und wechseln. */
-    @Test public void partyGoesOnWithoutAnyInput() {
-        for (int teams = 0; teams < 2; teams++) {
-            loss = 0.1;
-            phones.clear();
-            build(2);
-            run(1);
-            phones.get(0).session.start(Game.PARTY, Game.everywhere(2) | (teams == 0 ? 0 : Game.TEAMS));
-            run(2);
-            for (int n = 1; n < 12; n++) {
-                int kind = game(0).kind(), seconds = 0;
-                while (game(0).round == n && seconds++ < 400) run(1);
-                System.out.println("Party ohne Eingaben: Spiel " + kind + " dauerte " + seconds + " s");
-                assertTrue("Spiel " + kind, seconds < 330);
-                assertTrue(game(0).kind() != kind);
-            }
+    private void idleParty(int sizes) {
+        loss = 0.1;
+        build(2);
+        run(1);
+        phones.get(0).session.start(Game.PARTY, sizes);
+        run(2);
+        for (int n = 1; n < 12; n++) {
+            int kind = game(0).kind(), seconds = 0;
+            assertEquals(n, game(0).round);
+            while (game(0).round == n && seconds++ < 400) run(1);
+            assertTrue("Spiel " + kind + " dauerte " + seconds + " s", seconds < 330);
+            assertTrue(game(0).kind() != kind);
         }
     }
+
+    @Test public void partyGoesOnWithoutAnyInput() { idleParty(Game.everywhere(2)); }
+    @Test public void partyWithTeamsGoesOnWithoutAnyInput() { idleParty(Game.everywhere(4) | Game.TEAMS); }
 
     @Test public void computersHaveTheSameDifferentNamesEverywhere() {
         build(2);
