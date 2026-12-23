@@ -603,7 +603,6 @@ public class FlightTest {
                 int[] n = sides(f);
                 assertEquals(n[0], n[1]);
                 assertEquals((Math.max(humans, size) + 1) / 2, n[0]);
-                assertTrue(Math.abs(n[2] - n[3]) <= 1);
                 assertEquals(2, f.standing());
                 for (int a = 0; a < Game.SLOTS; a++)
                     for (int b = 0; b < Game.SLOTS; b++)
@@ -667,35 +666,31 @@ public class FlightTest {
             assertEquals(won ? 0 : 1, f.planes[s].losses);
             assertEquals(won ? 1 : 0, f.picks(s));
         }
-        int side = c.side;
         f.vacate(who[0]);
         f.newRound(random);
         for (int s = 0; s < 4; s++) if (!f.planes[s].bot) {
-            assertEquals("bleibt im Team", f.planes[s].wins == 1, f.planes[s].side == side);
             assertEquals("alle Sieger mit Krone", f.planes[s].wins == 1, f.planes[s].crown);
         }
         assertEquals(sides(f)[0], sides(f)[1]);
     }
 
-    @Test public void teamsCanBeSwitchedBeforeTheStart() {
-        Flight f = team(2, 4); // zwei Mitspieler beginnen als Gegner
-        assertTrue(f.foes(0, 1));
-        f.apply(0, Flight.SWITCH);
-        assertTrue("sofort, denn der Computer tauscht", f.mates(0, 1));
-        assertEquals(f.planes[0].home, f.planes[1].home, 0);
-        assertEquals(2, sides(f)[0]);
-        f.winner = -1;
-        f.newRound(random);
-        assertTrue("auch in der naechsten Runde", f.mates(0, 1));
-        f = team(2, 2); // ohne Computer braucht es beide
-        int side = f.planes[0].side;
-        f.apply(0, Flight.SWITCH);
-        assertEquals(side, f.planes[0].side);
-        assertTrue(f.planes[0].swap);
-        f.apply(1, Flight.SWITCH);
-        assertEquals(1 - side, f.planes[0].side);
-        assertEquals(side, f.planes[1].side);
-        assertFalse(f.planes[0].swap || f.planes[1].swap);
+    @Test public void teamsAreShuffledEveryRound() {
+        Flight f = team(3, 6);
+        int together = 0, blue = 0, all = 0, changed = 0;
+        for (int n = 0; n < 1000; n++) {
+            boolean before = f.mates(0, 1);
+            f.newRound(random);
+            assertEquals(3, sides(f)[0]);
+            assertEquals(3, sides(f)[1]);
+            if (f.mates(0, 1)) together++;
+            if (f.mates(0, 1) && f.mates(1, 2)) all++;
+            if (f.planes[0].side == 0) blue++;
+            if (f.mates(0, 1) != before) changed++;
+        }
+        assertEquals("zwei von sechs: 2/5", 400, together, 70);
+        assertEquals("alle drei: 1/10", 100, all, 45);
+        assertEquals(500, blue, 70);
+        assertEquals("haengt nicht von der vorigen Runde ab", 480, changed, 70);
     }
 
     @Test public void teamRoundsEndAndAreFair() {

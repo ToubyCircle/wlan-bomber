@@ -121,9 +121,6 @@ final class FlightView extends View {
     private static int color(Flight.Plane p, int s) { return p == null || p.side < 0 ? Figures.COLORS[s] : PAINT[p.side]; }
     private static int shade(Flight.Plane p, int s) { return p.side < 0 ? Figures.SHADES[s] : DARK[p.side]; }
 
-    private static boolean switching(Session.View v) { return v.world.phase == Game.COUNTDOWN && v.world.teams(); }
-    private float switchY() { return Math.min(cardY() + 72 * dp, getHeight() - 26 * dp); }
-
     /** Wer im Team dieses Platzes ist, der eigene Name zuerst. */
     private static String team(Session.View v, Flight f, int slot) {
         StringBuilder names = new StringBuilder("Du");
@@ -161,12 +158,6 @@ final class FlightView extends View {
             fit(c, PLANES[i], cx, cy + 25 * dp, 14 * dp, 2 * half - 8 * dp, 0xFFFFFFFF);
             fit(c, TRAITS[i], cx, cy + 39 * dp, 11 * dp, 2 * half - 8 * dp, 0xFFB9C4CE);
         }
-        if (f.phase != Game.COUNTDOWN || p.side < 0) return;
-        float wide = 130 * dp, sy = switchY();
-        paint.setStyle(Paint.Style.FILL);
-        paint.setColor(p.swap ? 0xFF56606A : PAINT[1 - p.side]);
-        c.drawRoundRect(getWidth() / 2f - wide, sy - 19 * dp, getWidth() / 2f + wide, sy + 19 * dp, 12 * dp, 12 * dp, paint);
-        fit(c, p.swap ? "Warte auf jemanden aus Team " + TEAM[1 - p.side] + " …" : "Zu Team " + TEAM[1 - p.side] + " wechseln", getWidth() / 2f, sy + 5 * dp, 15 * dp, 2 * wide - 16 * dp, 0xFFFFFFFF);
     }
 
     private void fit(Canvas c, String s, float tx, float ty, float textSize, float most, int color) {
@@ -208,11 +199,6 @@ final class FlightView extends View {
                 if (choosing(session.view)) {
                     int many = cards(((Flight) session.view.world).planes[session.view.slot]), card = -1;
                     for (int k = 0; k < many; k++) if (Math.abs(px - cardX(k, many)) < cardWidth(many) / 2 + 4 * dp && Math.abs(py - cardY()) < 50 * dp) card = k;
-                    if (switching(session.view) && Math.abs(px - getWidth() / 2f) < 134 * dp && Math.abs(py - switchY()) < 23 * dp) {
-                        session.press(Flight.SWITCH);
-                        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                        break;
-                    }
                     if (card >= 0) {
                         session.press(card + 1 << Flight.CHOOSE);
                         performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);

@@ -12,7 +12,7 @@ import java.util.Random;
  */
 final class Flight extends Game {
     /** Eingabe: Tasten, dazu ab Bit 8 die Richtung in 256 Teilen eines Kreises (0 rechts, 64 unten), ab Bit 16 der Schub von 0 bis 15. */
-    static final int STEER = 1, FIRE = 2, BOMB = 4, ROCKET = 8, SWITCH = 128, CHOOSE = 4; // ab diesem Bit: gewaehltes Flugzeug + 1
+    static final int STEER = 1, FIRE = 2, BOMB = 4, ROCKET = 8, CHOOSE = 4; // ab diesem Bit: gewaehltes Flugzeug + 1
     /** Flugzeuge: Jaeger, Bomber, Jagdbomber und der Ueberlegene, den nicht jeder nehmen darf. */
     static final int FIGHTER = 0, BOMBER_PLANE = 1, MIXED = 2, ACE = 3, TYPES = 4;
     private static final float[] TURNS = {0.21f, 0.1f, 0.15f, 0.17f}, SPEEDS = {1.08f, 0.92f, 1, 1.5f};
@@ -41,7 +41,6 @@ final class Flight extends Game {
         boolean stall; // Stroemung abgerissen: Das Flugzeug kippt nach unten, bis es wieder schnell genug ist
         int type = MIXED;
         int side = -1; // Team 0 oder 1, -1: jeder gegen jeden
-        boolean swap; // moechte vor dem Start das Team wechseln und wartet auf einen Tauschpartner
         boolean picked; // hat vor dem Start gewaehlt
         boolean chip; // die Basis hat einen halben Treffer abbekommen
         int lights; // als Geist eingesammelt
@@ -169,7 +168,8 @@ final class Flight extends Game {
         blasts.clear();
         int humans = 0, bots = 0;
         for (Plane p : planes) if (p != null && !p.bot) humans++;
-        int each = teams() ? sides(humans, random) : 0, want = teams() ? 2 * each - humans : bots(humans, 2);
+        int each = teams() ? (humans + bots(humans, 3) + 1) / 2 : 0, // beide Teams gleich gross, der Computer gleicht aus
+                 want = teams() ? 2 * each - humans : bots(humans, 2);
         full = teams() ? 3 + 3 * each : BASE;
         for (int s = 0; s < SLOTS; s++) if (planes[s] != null && planes[s].bot && ++bots > want) planes[s] = null;
         for (int s = 0; s < SLOTS && bots < want; s++)
@@ -179,18 +179,13 @@ final class Flight extends Game {
             }
         List<Integer> order = new ArrayList<>();
         for (int s = 0; s < SLOTS; s++) if (planes[s] != null) order.add(random.nextInt(order.size() + 1), s);
-        if (teams()) {
-            int[] free = {each, each};
-            for (Plane p : planes) if (p != null && !p.bot) free[p.side]--;
-            for (Plane p : planes) if (p != null && p.bot) p.side = free[0]-- > 0 ? 0 : 1;
-        }
         size((teams() ? Math.max(3, 2 + each) : Math.max(3, order.size())) * SPACE);
         for (int i = 0; i < order.size(); i++) {
             int s = order.get(i);
             Plane p = new Plane();
             p.inherit(planes[s]);
             p.crown = (king >> s & 1) != 0;
-            p.side = teams() ? planes[s].side : -1;
+            p.side = teams() ? i % 2 : -1; // order ist gemischt, also jede Runde neue Teams
             p.base = full;
             p.home = p.side < 0 ? (i + 0.5f) * w / order.size() : (p.side + 0.5f) * w / 2; // gleich weit voneinander entfernt
             p.type = p.may(planes[s].type) ? planes[s].type : MIXED;
@@ -201,37 +196,6 @@ final class Flight extends Game {
             planes[s] = p;
         }
         for (Plane p : planes) if (p != null) launch(p);
-    }
-
-    /** Verteilt die Mitspieler; wer schon ein Team hat, behaelt es. Liefert die Groesse beider Teams, der Computer gleicht aus. */
-    private int sides(int humans, Random random) {
-        int[] many = new int[2];
-        for (Plane p : planes) if (p != null && !p.bot && p.side >= 0) many[p.side]++;
-        for (Plane p : planes) {
-            if (p == null || p.bot || p.side >= 0) continue;
-            p.side = many[0] == many[1] ? random.nextInt(2) : many[0] < many[1] ? 0 : 1;
-            many[p.side]++;
-        }
-        return Math.max((humans + bots(humans, 3) + 1) / 2, Math.max(many[0], many[1]));
-    }
-
-    /** Teamwechsel vor dem Start: sofort mit einem Computer, sonst sobald auch drueben jemand wechseln will. */
-    private void cross(int slot) {
-        Plane p = planes[slot];
-        p.swap = !p.swap;
-        if (!p.swap) return;
-        for (int pass = 0; pass < 2; pass++)
-            for (Plane q : planes) {
-                if (q == null || q.side == p.side || !(pass == 0 ? q.swap : q.bot)) continue;
-                float home = p.home;
-                p.home = q.home;
-                q.home = home;
-                q.side = p.side;
-                p.side = 1 - p.side;
-                p.swap = q.swap = false;
-                for (Plane o : planes) if (o != null) launch(o);
-                return;
-            }
     }
 
     private void launch(Plane p) {
@@ -346,7 +310,6 @@ final class Flight extends Game {
             p.picked = true;
             if (phase == COUNTDOWN) launch(p); // steht schon so da
         }
-        if (phase == COUNTDOWN && (input & SWITCH) != 0 && p.side >= 0) cross(slot);
         if (phase != PLAY) return;
         if (fly(p, input)) {
             shootDown(p, -1);
@@ -783,7 +746,7 @@ final class Flight extends Game {
     @Override protected void write(ByteBuffer b) {
         b.putShort((short) number).put((byte) (w / SPACE)).putShort((short) clock).put((byte) winner).put((byte) ending).put((byte) full);
         for (Plane p : planes) {
-            b.put((byte) (p == null ? 0 : 1 | (p.jam ? 2 : 0) | (p.left ? 4 : 0) | (p.bot ? 8 : 0) | (p.crown ? 16 : 0) | (p.picked ? 32 : 0) | (p.chip ? 64 : 0) | (p.swap ? 128 : 0)));
+            b.put((byte) (p == null ? 0 : 1 | (p.jam ? 2 : 0) | (p.left ? 4 : 0) | (p.bot ? 8 : 0) | (p.crown ? 16 : 0) | (p.picked ? 32 : 0) | (p.chip ? 64 : 0)));
             if (p == null) continue;
             b.putInt(p.id).putInt(p.ack).putShort((short) p.wins).put((byte) p.talent).put((byte) p.losses).put((byte) p.gift).put((byte) p.gift2)
                     .putFloat(p.x).putFloat(p.y).putFloat(p.angle).put((byte) p.heat).putShort(fine(p.home))
@@ -827,7 +790,6 @@ final class Flight extends Game {
             p.crown = (flags & 16) != 0;
             p.picked = (flags & 32) != 0;
             p.chip = (flags & 64) != 0;
-            p.swap = (flags & 128) != 0;
             p.id = b.getInt();
             p.ack = b.getInt();
             p.wins = b.getShort();
