@@ -92,6 +92,7 @@ public class FlightTest {
         Flight.Plane a = f.planes[0], b = f.planes[1];
         a.bombs = 0;
         b.bombs = 2;
+        a.base = 3;
         for (int i = 0; i < 200 && b.flying(); i++) {
             a.x = 20;
             b.x = 30;
@@ -103,6 +104,18 @@ public class FlightTest {
         assertEquals("zwei Bomben und ein Item", 3, f.drops.size());
         f.drops.clear();
         assertEquals(1, a.downs);
+        assertEquals("flickt die eigene Basis", 4, a.base);
+        a.base = Flight.BASE;
+        while (!b.flying() || b.safe > 0) f.advance(random);
+        for (int i = 0; i < 200 && b.flying(); i++) {
+            a.x = 20;
+            b.x = 30;
+            a.y = b.y = 10;
+            a.heat = 0;
+            step(f, to(0) | Flight.FIRE, to(0));
+        }
+        assertEquals("2 6", a.downs + " " + a.base);
+        f.drops.clear();
         a.bombs = 0;
         int sparks = 0;
         for (int i = 0; i < 400; i++) {

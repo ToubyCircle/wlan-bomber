@@ -1044,6 +1044,11 @@ final class FlightView extends View {
         if (p.base == 0 && q.base > 0) tell("Deine Basis ist zerstört! Als Geist kannst du noch Bomben werfen.", 5000);
         else if (p.base < q.base) tell("Deine Basis wurde getroffen!", 1800);
         else if (p.flying() && q.flying()) {
+            if (p.downs > q.downs) {
+                sounds.play(Sounds.PICKUP);
+                tell(p.base > q.base ? "Abgeschossen! Deine Basis ist um 1 repariert" : "Abgeschossen!", 2200);
+                return;
+            }
             boolean searched = false;
             for (int i = 0; i < f.empty.length; i++) searched |= f.empty[i] > o.empty[i] && f.inCloud(i, p.x, p.y);
             if (p.bombs > q.bombs) {
@@ -1054,7 +1059,7 @@ final class FlightView extends View {
                 tell(Picker.title(Game.FLIGHT, p.extra) + " für 12 Sekunden!", 2200);
             } else if (p.hp > q.hp) {
                 sounds.play(Sounds.PICKUP);
-                tell(searched ? "Werkzeug! Dein Flugzeug ist wieder heil" : p.downs > q.downs ? "Abgeschossen! Dein Flugzeug ist wieder heil" : "Dein Flugzeug ist wieder heil", 2000);
+                tell(searched ? "Werkzeug! Dein Flugzeug ist wieder heil" : "Dein Flugzeug ist wieder heil", 2000);
             } else if (searched) tell("Nichts drin", 900);
         }
     }

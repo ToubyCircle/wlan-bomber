@@ -347,7 +347,8 @@ final class Flight extends Game {
         for (int i = 0; i < p.bombs; i++) leave(p, LOADED, i + 1);
         leave(p, 1 + ((tick * 0x9E3779B9 ^ Float.floatToIntBits(p.x) * 0x85EBCA6B) >>> 12) % TOOL, 0);
         Plane q = by < 0 ? null : planes[by];
-        if (q != null && q != p && q.base > 0) { // der Schuetze wird geflickt
+        if (q != null && q != p && q.base > 0) { // der Schuetze und seine Basis werden geflickt
+            q.base = Math.min(BASE, q.base + 1);
             q.hp = q.health();
             q.downs++;
         }

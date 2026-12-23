@@ -86,7 +86,7 @@ Flugzeuge von der Seite, der Himmel geht rechts nahtlos wieder links weiter. Jed
 
 - **MG:** Wird heiß; nach rund 2,5 Sekunden Dauerfeuer ist es überhitzt und muss abkühlen. Acht Treffer holen ein Flugzeug herunter. Basen kann es nichts anhaben, fallende Bomben lassen sich abschießen.
 - **Bomben** stecken in Wolken (spätestens in jeder dritten), bis zu drei passen ins Flugzeug. Eine Basis hält sechs aus. Eigene Bomben schaden der eigenen Basis nicht. Durchsuchte Wolken sind durchsichtig und füllen sich nach 12 Sekunden wieder. Manchmal steckt Werkzeug darin, das das Flugzeug flickt.
-- **Abgeschossen:** Nach 3 Sekunden geht es an der eigenen Basis weiter. Der Schütze bekommt ein heiles Flugzeug. Steil in den Boden fliegen zählt auch; flach aufgesetzt federt das Flugzeug ab.
+- **Abgeschossen:** Nach 3 Sekunden geht es an der eigenen Basis weiter. Der Schütze bekommt ein heiles Flugzeug, und seine Basis wird um einen Punkt repariert. Steil in den Boden fliegen zählt auch; flach aufgesetzt federt das Flugzeug ab.
 - **Fallschirme:** Zerstörte Flugzeuge verlieren ihre Bomben und ein zufälliges Item (Bombe, Panzerung, Kühlung, starker Motor, Doppel-MG oder Werkzeug). Jeder kann sie im Flug oder am Boden einsammeln, nach 14 Sekunden sind sie weg. Verstärkungen wirken 12 Sekunden.
 - Wer keine Basis mehr hat, spukt weiter und kann noch Bomben werfen, aber nicht mehr gewinnen.
 - Pfeile am Bildrand zeigen zu Flugzeugen, Häuschen zu Basen außerhalb des Bildes, je näher, desto größer.

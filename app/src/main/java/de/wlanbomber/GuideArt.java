@@ -103,7 +103,7 @@ final class GuideArt {
             new Entry(MIST, "Leere Wolken", "Durchsuchte Wolken sind fast durchsichtig. Nach 12 Sekunden sind sie wieder voll."),
             new Entry(HOME, "Basis", "Hält 6 Bomben aus. Das MG kann ihr nichts anhaben, und deine eigenen Bomben schaden deiner Basis nicht."),
             new Entry(GUN, "Maschinengewehr", "Wird beim Schießen heiß. Ist es überhitzt, musst du warten, bis es abgekühlt ist. Kurze Salven sind besser."),
-            new Entry(CRASH, "Abgeschossen", "Nach 3 Sekunden startest du an deiner Basis neu. Wer trifft, bekommt ein heiles Flugzeug. Auch steil in den Boden fliegen zählt."),
+            new Entry(CRASH, "Abgeschossen", "Nach 3 Sekunden startest du an deiner Basis neu. Wer trifft, bekommt ein heiles Flugzeug, und seine Basis wird um einen Punkt repariert. Auch steil in den Boden fliegen zählt."),
             new Entry(CHUTE, "Fallschirme", "Zerstörte Flugzeuge verlieren ihre Bomben und ein Item. Durchfliegen sammelt sie ein, am Boden liegen sie noch eine Weile."),
             new Entry(Flight.TOOL, "Werkzeug", "Flickt dein Flugzeug."),
             new Entry(Flight.LOADED, "Bombe", "Startitem: Du hast von Anfang an eine Bombe."),
