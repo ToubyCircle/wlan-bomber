@@ -22,7 +22,7 @@ import java.util.List;
 
 /** Uebersicht: wer da ist und eine Taste zum Starten. */
 final class Lobby {
-    private static final int TEXT = 0xFFE8EDF1, DIM = 0xFF9AA7B2, ACCENT = 0xFFF2A33A;
+    private static final int TEXT = 0xFFE8EDF1, DIM = 0xFF9AA7B2, ACCENT = 0xFFF2A33A, PARTY = 0xFFD9489B, PARTY_END = 0xFF7B4FE0;
     final LinearLayout view;
     private final MainActivity activity;
     private final float dp;
@@ -132,20 +132,24 @@ final class Lobby {
         for (int i = 0; i < games.length; i++) {
             int kind = i;
             games[i] = button(a, 0xFF2B3640, TEXT);
-            games[i].setTextSize(14);
+            games[i].setTextSize(i == Game.PARTY ? 16 : 14);
             games[i].setSingleLine(true);
             games[i].setPadding(px(4), 0, px(4), 0);
-            games[i].setText(i == Game.BOMBER ? "Bomben" : i == Game.RACE ? "Kart" : i == Game.ARENA ? "Bogen" : "Party");
+            games[i].setText(i == Game.BOMBER ? "Bomben" : i == Game.RACE ? "Kart" : i == Game.ARENA ? "Bogen" : "Party: alle Spiele im Wechsel");
             games[i].setOnClickListener(v -> {
                 finishTyping();
                 Net.setKind(a, kind);
                 showGame();
             });
+            if (i == Game.PARTY) { // kein eigenes Spiel, deshalb abgesetzt ueber den anderen
+                two.addView(games[i], margins(12));
+                continue;
+            }
             LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, -2, 1);
             if (i > 0) half.leftMargin = px(6);
             choice.addView(games[i], half);
         }
-        two.addView(choice, margins(12));
+        two.addView(choice, margins(8));
         start = button(a, ACCENT, 0xFF14181C);
         start.setOnClickListener(v -> {
             finishTyping();
@@ -167,11 +171,17 @@ final class Lobby {
         for (int i = 0; i < games.length; i++) {
             boolean on = i == kind;
             GradientDrawable shape = new GradientDrawable();
-            shape.setColor(on ? 0xFF4A3A20 : 0xFF2B3640);
             shape.setCornerRadius(12 * dp);
-            shape.setStroke(px(2), on ? ACCENT : 0xFF2B3640);
+            if (i == Game.PARTY) { // bunter Verlauf, gewaehlt kraeftig, sonst gedaempft
+                shape.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
+                shape.setColors(on ? new int[] {PARTY, PARTY_END} : new int[] {0xFF4A2A40, 0xFF332A55});
+                shape.setStroke(px(2), on ? 0xFFFFFFFF : PARTY);
+            } else {
+                shape.setColor(on ? 0xFF4A3A20 : 0xFF2B3640);
+                shape.setStroke(px(2), on ? ACCENT : 0xFF2B3640);
+            }
             games[i].setBackground(new RippleDrawable(ColorStateList.valueOf(0x44FFFFFF), shape, null));
-            games[i].setTextColor(on ? ACCENT : TEXT);
+            games[i].setTextColor(i == Game.PARTY ? 0xFFFFFFFF : on ? ACCENT : TEXT);
             games[i].setSelected(on);
         }
         help.setText(kind == Game.PARTY ? "Bomben, Kart-Rennen und Bogenkampf im Wechsel: Der Zufall sucht das erste Spiel aus, und nach jeder Runde kommt ein anderes.\n"
