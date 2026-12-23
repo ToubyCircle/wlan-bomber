@@ -254,9 +254,10 @@ final class Lobby {
         else if (!u.problem().isEmpty()) s = u.problem();
         else if (newer != null) s = newer.name + " hat die neuere Version " + newer.version + "."
                 + (newer.compatible() ? "" : " Zusammen spielen geht erst nach dem Update.");
+        else if (older != null && older.stranded()) s = older.name + " hat noch die alte Version " + older.version + ". „Update holen“ geht dort nicht mehr: App deinstallieren und die neue APK von Hand installieren.";
         else if (older != null) s = older.name + " hat noch Version " + older.version + ". Tippt dort auf „Update holen“."
                 + (older.compatible() ? "" : " Vorher könnt ihr nicht zusammen spielen.");
-        else if (u.stranger()) s = "In der Nähe läuft eine ältere Version, die nicht mitspielen kann. Installiert dort einmal die neue APK von Hand.";
+        else if (u.stranger()) s = "In der Nähe läuft eine ältere Version, die nicht mitspielen kann. Deinstalliert sie dort und installiert die neue APK von Hand.";
         set(versions, s);
         versions.setVisibility(s.isEmpty() ? View.GONE : View.VISIBLE);
         boolean can = newer != null && !u.loading();
@@ -279,7 +280,7 @@ final class Lobby {
             running |= n.game != 0;
         }
         List<Updates.Peer> apart = net.updates.apart();
-        for (Updates.Peer p : apart) if (net.mesh.find(p.id) == null) s.append("\n• ").append(p.name).append(" (Version ").append(p.version).append(", Update nötig)");
+        for (Updates.Peer p : apart) if (net.mesh.find(p.id) == null) s.append("\n• ").append(p.name).append(" (Version ").append(p.version).append(p.stranded() ? ", neu installieren)" : ", Update nötig)");
         set(players, s.toString());
         // Wer das Spiel verlassen hat, ist wieder bereit, sobald es vorbei ist
         if (!session.isJoined() && !running) session.setJoined(true);

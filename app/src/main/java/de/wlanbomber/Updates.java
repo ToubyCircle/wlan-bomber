@@ -29,6 +29,9 @@ final class Updates {
     /** So lange bleibt ein Geraet in der Liste: Ueber Bluetooth kommt beim Neuverbinden schon einmal zehn Sekunden nichts an. */
     private static final long LISTED = 15_000;
 
+    /** Ab dieser Nummer tragen die Ausgaben den neuen Schluessel. Aeltere nimmt Android nicht als Grundlage fuer ein Update. */
+    static final int NEW_KEY = 40;
+
     static final class Peer {
         final int id;
         volatile String name = "", version = "";
@@ -39,6 +42,8 @@ final class Updates {
         Peer(int id) { this.id = id; }
         /** Koennen beide miteinander spielen? */
         boolean compatible() { return format == Packet.MAGIC; }
+        /** Kommt nur durch Deinstallieren und neu Installieren weiter. */
+        boolean stranded() { return code < NEW_KEY; }
     }
 
     private final int id, code;

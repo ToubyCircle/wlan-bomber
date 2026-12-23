@@ -66,6 +66,14 @@ public class UpdatesTest {
         }
     }
 
+    @Test public void oldKeyNeedsAFreshInstall() {
+        Updates.Peer p = new Updates.Peer(1);
+        p.code = 39; // letzter Bau mit dem alten Schluessel
+        assertTrue(p.stranded());
+        p.code = 40;
+        assertFalse(p.stranded());
+    }
+
     @Test public void bothSeeWhoIsNewer() {
         prepare(5000);
         assertEquals("Neu 6.11", old.newest().name + " " + old.newest().version);

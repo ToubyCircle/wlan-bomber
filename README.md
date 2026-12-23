@@ -85,7 +85,7 @@ Reißt die Verbindung ab oder wechselt jemand kurz die App, pausiert das Spiel, 
 Übernommen aus WLAN-Funk: gemeinsames WLAN oder Hotspot, Wi-Fi Direct und Bluetooth (Google Nearby) gleichzeitig, jedes Gerät ist Relais. Während einer Partie ruht die Suche, damit nichts stockt; fehlt jemand länger als 2,5 Sekunden, wird sofort neu gesucht. Sind alle im selben WLAN oder Hotspot, bleibt Wi-Fi Direct aus, weil es das WLAN bremst.
 
 - Am flüssigsten läuft es im selben WLAN oder über einen Hotspot, über Bluetooth reagieren die Mitspieler etwas später.
-- **Verschiedene Versionen:** Ab 5.11 zeigt das Menü, wenn jemand eine neuere oder ältere Version hat. Mit „Update holen“ kommt die neuere App direkt vom anderen Gerät, ohne Internet. Android fragt vor der Installation nach. Angenommen wird nur dieselbe App mit demselben Schlüssel und höherer Nummer. Bis 5.10 muss die APK einmal von Hand installiert werden.
+- **Verschiedene Versionen:** Ab 5.11 zeigt das Menü, wenn jemand eine neuere oder ältere Version hat. Mit „Update holen“ kommt die neuere App direkt vom anderen Gerät, ohne Internet. Android fragt vor der Installation nach. Angenommen wird nur dieselbe App mit demselben Schlüssel und höherer Nummer. Ausgaben vor 18.40 tragen den alten Schlüssel: Dort die App einmal deinstallieren und die neue APK von Hand installieren, das Menü weist darauf hin.
 - WLAN-Funk vorher ausschalten: Beide Apps benutzen sonst gleichzeitig Wi-Fi Direct und stören sich.
 - WLANs mit Client-Isolation (oft Gäste-WLANs) blockieren den Weg über WLAN.
 
