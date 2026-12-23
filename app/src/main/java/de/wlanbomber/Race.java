@@ -287,14 +287,18 @@ final class Race extends Game {
         return out;
     }
 
-    /** Runden zaehlen nur, wenn die Abschnitte der Reihe nach kommen; einen darf man auslassen. */
+    /**
+     * mark ist der Abschnitt, in dem das Kart gerade ist, vorwaerts wie rueckwaerts und egal, wohin es schaut. Wer abkuerzt, ueberspringt einige;
+     * mehr als SKIP auf einmal gehen nicht, siehe Track.fence. Eine Runde zaehlt vorwaerts ueber die Ziellinie, rueckwaerts bleibt mark dort stehen.
+     */
     private void lap(Kart k) {
         int i = track().nearest(k.x, k.y);
         if (i < 0) return;
-        int ahead = Math.floorMod(track().sector(i) - k.mark, Track.SECTORS);
-        if (ahead != 1 && ahead != 2 || Math.abs(wrap(k.course - track().dir[i])) > 1.5f) return;
-        if (k.mark + ahead >= Track.SECTORS) k.lap++;
-        k.mark = (k.mark + ahead) % Track.SECTORS;
+        int to = track().sector(i), ahead = Math.floorMod(to - k.mark, Track.SECTORS);
+        if (ahead > 0 && ahead <= Track.SKIP) {
+            if (to < k.mark) k.lap++;
+            k.mark = to;
+        } else if (ahead >= Track.SECTORS - Track.SKIP && to < k.mark) k.mark = to;
     }
 
     /** Zurueckgelegter Weg in Punkten der Mittellinie. */
@@ -302,7 +306,7 @@ final class Race extends Game {
         Track t = track();
         int start = k.mark * t.count / Track.SECTORS, i = t.nearest(k.x, k.y);
         int in = i < 0 ? 0 : Math.floorMod(t.main[i] - start, t.count);
-        return k.lap * t.count + start + (in > 2 * t.count / Track.SECTORS ? 0 : in);
+        return k.lap * t.count + start + (in > Track.SKIP * t.count / Track.SECTORS ? 0 : in);
     }
 
     @Override void predict(int slot, int input) {

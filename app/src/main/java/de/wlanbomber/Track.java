@@ -7,6 +7,8 @@ import java.util.Random;
 /** Eine Rennstrecke: geschlossene Mittellinie auf einer Karte von 1024 x 1024 Einheiten. */
 final class Track {
     static final int SIZE = 1024, CELL = 4, GRID = SIZE / CELL, HALF = 46, SECTORS = 12;
+    /** So viele Abschnitte weiter darf es beim Abkuerzen gehen. Wo sich Strassenstuecke beruehren, die noch weiter auseinander liegen, steht eine Bande. */
+    static final int SKIP = 4;
     static final int OFF = 0, ROAD = 1, WALL = 2, PAD = 3, RAMP = 4, HOLE = 5, PATH = 6, ICE = 7;
     /** Halbe Breite einer Schanze auf der Strasse und einer Abkuerzung; so breit ist der Rand der Wolkeninsel. */
     static final int RAMP_HALF = 30, PATH_HALF = 18, EDGE = 20;
@@ -116,6 +118,7 @@ final class Track {
         }
         survey();
         path();
+        fence();
         boxes = new float[3 * 4 * 2];
         for (int row = 0, k = 0; row < 3; row++) {
             int at = count * (2 + 3 * row) / 9;
@@ -264,6 +267,20 @@ final class Track {
                     ground[c] = (byte) (d <= PATH_HALF * PATH_HALF ? PATH : OFF);
                 }
         }
+    }
+
+    /** Trennt Nachbarstrassen, zwischen denen man sonst fast eine halbe Runde ueberspringen koennte. */
+    private void fence() {
+        List<Integer> cells = new ArrayList<>();
+        for (int c = 0; c < ground.length - GRID; c++)
+            for (int d = c + 1; d <= c + GRID; d += GRID - 1) {
+                if (ground[c] == WALL || ground[d] == WALL) continue;
+                int apart = Math.floorMod(sector(nearest[c]) - sector(nearest[d]), SECTORS);
+                if (apart <= SKIP || apart >= SECTORS - SKIP) continue;
+                cells.add(c);
+                cells.add(d);
+            }
+        for (int c : cells) ground[c] = WALL;
     }
 
     /** Alle Zellen neben den Punkten from bis from + n bekommen einen neuen Untergrund. */

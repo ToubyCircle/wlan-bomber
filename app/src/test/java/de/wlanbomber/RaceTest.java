@@ -343,6 +343,67 @@ public class RaceTest {
         }
     }
 
+    /** Von ueberall quer durchs Gelaende nach ueberall, wo man hinkommt, vor oder zurueck: Die Runde zaehlt genau einmal, an der Ziellinie. */
+    @Test public void lapCountsWhateverWayYouCut() {
+        String wrong = "";
+        for (int n = 1; n <= Track.count(); n++) {
+            Race r = race(1, n);
+            Track t = r.track();
+            int tried = 0, lost = 0;
+            for (int from = 12; from < t.total; from += 7)
+                for (int to = 12; to < t.count - 12; to += 7) {
+                    if (from >= t.count - 12 && from < t.count || t.ground(t.x[from], t.y[from]) == Track.HOLE) continue;
+                    if (Math.hypot(t.x[to] - t.x[from], t.y[to] - t.y[from]) > 260) continue;
+                    Race.Kart k = r.karts[0];
+                    place(r, 0, t.main[from], 0);
+                    k.lap = 1;
+                    k.mark = t.sector(from);
+                    k.x = t.x[from];
+                    k.y = t.y[from];
+                    k.angle = k.course = (float) Math.atan2(t.y[to] - k.y, t.x[to] - k.x);
+                    k.z = k.vz = k.boost = k.fall = k.spin = 0;
+                    k.speed = Race.TOP;
+                    boolean there = false, line = false;
+                    for (int i = 0; i < 200 && !there && !line; i++) {
+                        float off = Race.wrap((float) Math.atan2(t.y[to] - k.y, t.x[to] - k.x) - k.angle);
+                        r.drive(k, Race.steering(Math.round(off * 14)));
+                        int at = t.nearest(k.x, k.y);
+                        line = at >= 0 && (t.main[at] < 6 || t.main[at] > t.count - 6);
+                        there = Math.hypot(t.x[to] - k.x, t.y[to] - k.y) < 30;
+                    }
+                    if (!there || line) continue;
+                    tried++;
+                    k.lane = 1;
+                    k.angle = k.course = t.dir[to];
+                    boolean over = false, early = k.lap != 1;
+                    for (int i = 0; i < 2500 && !over; i++) {
+                        r.drive(k, r.autopilot(k));
+                        int at = t.nearest(k.x, k.y);
+                        over = at >= 0 && t.main[at] < 6;
+                        early |= !over && k.lap != 1;
+                    }
+                    if (!over || early || k.lap != 2) lost++;
+                }
+            System.out.println(t.name + ": " + tried + " Querfahrten, " + lost + " falsch gezaehlt");
+            assertTrue(t.name, tried > 200);
+            if (lost > 0) wrong += t.name + " " + lost + " ";
+        }
+        assertEquals("", wrong);
+    }
+
+    /** Kein Sprung zwischen Nachbarzellen darf weiter reichen, als die Rundenzaehlung mitmacht. */
+    @Test public void noWayAcrossSkipsTooMuch() {
+        for (int n = 0; n < Track.count(); n++) {
+            Track t = Track.get(n);
+            for (int c = 0; c < t.ground.length - Track.GRID; c++)
+                for (int d : new int[] {c + 1, c + Track.GRID}) {
+                    if (t.ground[c] == Track.WALL || t.ground[d] == Track.WALL) continue;
+                    int apart = Math.floorMod(t.sector(t.nearest[c]) - t.sector(t.nearest[d]), Track.SECTORS);
+                    assertTrue(t.name, apart <= Track.SKIP || apart >= Track.SECTORS - Track.SKIP);
+                }
+        }
+    }
+
     /** Zwei Mitspieler auf einer Geraden, der zweite 15 Punkte weiter vorn; die Computer sind weit weg. */
     private Race pair() {
         Race r = race(2, 1);
