@@ -25,6 +25,7 @@ final class FlightView extends View {
             {0xFF0C1230, 0xFF3C4882, 0xFF323D70, 0xFF252F58, 0xFF4B8867, 0xFF3A3040, 0xB9C4EA}};
     private static final int BITS = 220;
     private static final float KNOB = 40;
+    private static final String[] PLANES = {"Jäger", "Bomber", "Jagdbomber", "Überlegenheitsjäger"}, TRAITS = {"wendig, 1 Bombe", "träge, 4 Bomben", "Mittelding, 2 Bomben", "sehr schnell, 6 Raketen"};
 
     private final Session session;
     private final Sounds sounds;
@@ -111,6 +112,48 @@ final class FlightView extends View {
     }
 
     /** Der dritte Knopf erscheint nur, wenn das Flugzeug eine Lenkrakete traegt. */
+    private boolean choosing(Session.View v) {
+        if (v == null || v.slot < 0 || !(v.world instanceof Flight) || v.absent != null || v.world.hold > 0) return false;
+        Flight.Plane p = ((Flight) v.world).planes[v.slot];
+        return !p.left && (v.world.phase == Game.COUNTDOWN || v.world.phase == Game.PLAY && p.down > 0);
+    }
+
+    private static int cards(Flight.Plane p) { return p.may(Flight.ACE) ? Flight.TYPES : Flight.TYPES - 1; }
+
+    private float cardWidth(int many) { return Math.min(128 * dp, (getWidth() - 24 * dp) / many - 8 * dp); }
+    private float cardX(int i, int many) { return getWidth() / 2f + (i - (many - 1) / 2f) * (cardWidth(many) + 8 * dp); }
+    private float cardY() { return getHeight() * 0.66f; }
+
+    /** Karten zur Wahl des Flugzeugs, vor dem Start und nach jedem Abschuss. */
+    private void drawCards(Canvas c, Flight f, int slot, long now) {
+        Flight.Plane p = f.planes[slot];
+        int many = cards(p);
+        float half = cardWidth(many) / 2, tall = 46 * dp, cy = cardY();
+        for (int i = 0; i < many; i++) {
+            float cx = cardX(i, many);
+            boolean on = p.type == i;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(on ? 0xFFF2A33A : 0xFF56606A);
+            c.drawRoundRect(cx - half - 2 * dp, cy - tall - 2 * dp, cx + half + 2 * dp, cy + tall + 2 * dp, 13 * dp, 13 * dp, paint);
+            paint.setColor(on ? 0xFF4A3A20 : 0xF0222B33);
+            c.drawRoundRect(cx - half, cy - tall, cx + half, cy + tall, 12 * dp, 12 * dp, paint);
+            model(c, slot, i, cx, cy - 8 * dp, 13 * dp, now);
+            fit(c, PLANES[i], cx, cy + 25 * dp, 14 * dp, 2 * half - 8 * dp, 0xFFFFFFFF);
+            fit(c, TRAITS[i], cx, cy + 39 * dp, 11 * dp, 2 * half - 8 * dp, 0xFFB9C4CE);
+        }
+    }
+
+    private void fit(Canvas c, String s, float tx, float ty, float textSize, float most, int color) {
+        text.setTextSize(textSize);
+        write(c, s, tx, ty, textSize * Math.min(1, most / text.measureText(s)), color, Paint.Align.CENTER);
+    }
+
+    private void model(Canvas c, int slot, int type, float mx, float my, float u, long now) {
+        Flight.Plane p = new Flight.Plane();
+        p.type = type;
+        plane(c, slot, mx, my, u, p, now);
+    }
+
     private boolean armed() {
         Session.View v = session.view;
         return v != null && v.slot >= 0 && v.world instanceof Flight && ((Flight) v.world).planes[v.slot].talent == World.SEEKER && ((Flight) v.world).planes[v.slot].base > 0;
@@ -135,6 +178,15 @@ final class FlightView extends View {
             case MotionEvent.ACTION_DOWN:
             case MotionEvent.ACTION_POINTER_DOWN:
                 requestUnbufferedDispatch(e);
+                if (choosing(session.view)) {
+                    int many = cards(((Flight) session.view.world).planes[session.view.slot]), card = -1;
+                    for (int k = 0; k < many; k++) if (Math.abs(px - cardX(k, many)) < cardWidth(many) / 2 + 4 * dp && Math.abs(py - cardY()) < 50 * dp) card = k;
+                    if (card >= 0) {
+                        session.press(card + 1 << Flight.CHOOSE);
+                        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                        break;
+                    }
+                }
                 if (px < getWidth() * 0.5f) {
                     if (stick >= 0) break;
                     stick = id;
@@ -262,10 +314,11 @@ final class FlightView extends View {
         int[] theme = THEMES[f.number % THEMES.length];
         drawSky(c, f, theme, now);
         for (int s = 0; s < Game.SLOTS; s++) if (f.planes[s] != null) drawBase(c, v, f, s, now);
-        if (v.slot >= 0 && f.planes[v.slot].bombs > 0 && f.planes[v.slot].flying() && f.phase == Game.PLAY) drawAim(c, f, v.slot);
+        if (v.slot >= 0 && f.planes[v.slot].bombs > 0 && f.planes[v.slot].type != Flight.ACE && f.planes[v.slot].flying() && f.phase == Game.PLAY) drawAim(c, f, v.slot);
         drawShots(c, f, now);
         drawRockets(c, f, now);
-        if (f.phase == Game.PLAY && armed() && f.planes[v.slot].rocket == 0 && f.planes[v.slot].flying()) drawLock(c, f, v.slot, now);
+        if (f.phase == Game.PLAY && armed() && f.planes[v.slot].rocket == 0 && f.planes[v.slot].flying()) drawLock(c, f, f.prey(v.slot), now);
+        else if (f.phase == Game.PLAY && v.slot >= 0 && f.planes[v.slot].type == Flight.ACE && f.planes[v.slot].bombs > 0 && f.planes[v.slot].flying() && f.planes[v.slot].base > 0) drawLock(c, f, f.ahead(v.slot), now);
         smoke += passed;
         boolean puff = smoke > 0.05f;
         if (puff) smoke = 0;
@@ -279,6 +332,7 @@ final class FlightView extends View {
         drawEffects(c, f, passed, now);
         if (me >= 0) drawPointers(c, f, me);
         drawPanel(c, v, f, me, now);
+        if (choosing(v)) drawCards(c, f, v.slot, now);
         drawMessage(c, v, f);
         postInvalidateOnAnimation();
     }
@@ -397,7 +451,7 @@ final class FlightView extends View {
         if (p.base <= Flight.BASE / 2 && Math.random() < 0.12 * (1 + hurt)) puff(f.wrap(p.home - 1), Flight.FLOOR - 2.4f, 0x70404349, 1.2f);
         for (int i = 0; i < Flight.BASE; i++) { // was sie noch aushaelt
             paint.setColor(i < p.base ? 0xFFFFFFFF : 0x50000000);
-            c.drawRoundRect(sx + (i - 3) * 0.8f * u + 0.08f * u, g + 0.95f * u, sx + (i - 2) * 0.8f * u - 0.08f * u, g + 1.4f * u, 0.15f * u, 0.15f * u, paint);
+            c.drawRoundRect(sx + (i - 3) * 0.8f * u + 0.08f * u, g + 0.95f * u, sx + (i - (p.chip && i == p.base - 1 ? 2.45f : 2)) * 0.8f * u - 0.08f * u, g + 1.4f * u, 0.15f * u, 0.15f * u, paint);
         }
         write(c, s == v.slot ? "Deine Basis" : name(v, f, s), sx, g + 2.25f * u, Math.max(9 * dp, 0.75f * u), s == v.slot ? 0xFFFFE08A : 0xFFFFFFFF, Paint.Align.CENTER);
     }
@@ -474,8 +528,7 @@ final class FlightView extends View {
     }
 
     /** Fadenkreuz auf dem Flugzeug, das die Rakete verfolgen wuerde. */
-    private void drawLock(Canvas c, Flight f, int slot, long now) {
-        int s = f.prey(slot);
+    private void drawLock(Canvas c, Flight f, int s, long now) {
         if (s < 0 || !seen(px(f, x[s]))) return;
         float sx = px(f, x[s]), sy = py(y[s]), r = tile * (2.4f + 0.15f * (float) Math.sin(now / 120.0));
         stroke(0xE0FF5A48, 2 * dp);
@@ -486,12 +539,12 @@ final class FlightView extends View {
     private void drawRockets(Canvas c, Flight f, long now) {
         float on = Math.min(1.2f, (now - arrived) / 33f);
         for (Flight.Rocket r : f.rockets) {
-            float cos = (float) Math.cos(r.angle), sin = (float) Math.sin(r.angle), sx = px(f, r.x) + cos * 0.8f * on * tile, sy = py(r.y) + sin * 0.8f * on * tile;
+            float cos = (float) Math.cos(r.angle), sin = (float) Math.sin(r.angle), v = r.guided ? 0.8f : 1.15f, sx = px(f, r.x) + cos * v * on * tile, sy = py(r.y) + sin * v * on * tile;
             if (Math.random() < 0.6) puff(f.wrap(r.x - cos * 1.3f), r.y - sin * 1.3f, 0x90E8EDF1, 0.7f);
             if (!seen(sx)) continue;
             c.save();
             c.rotate((float) Math.toDegrees(r.angle), sx, sy);
-            missile(c, sx, sy, tile, Figures.COLORS[r.owner], now);
+            missile(c, sx, sy, tile * (r.guided ? 1 : 0.75f), Figures.COLORS[r.owner], now);
             c.restore();
         }
     }
@@ -565,6 +618,75 @@ final class FlightView extends View {
         if (p.talent != 0) figures.outfit(c, p.talent, hx, hy, r, World.RIGHT, now);
         if (p.crown) figures.crown(c, hx, hy, r);
         paint.setStyle(Paint.Style.FILL);
+        if (p.type == Flight.ACE) jet(c, sx, sy, u, p, color, shade, now);
+        else {
+            // Der Bomber ist laenger und dicker, der Jaeger kurz und schlank
+            float wide = p.type == Flight.BOMBER_PLANE ? 1.22f : p.type == Flight.FIGHTER ? 0.88f : 1, thick = p.type == Flight.BOMBER_PLANE ? 1.3f : p.type == Flight.FIGHTER ? 0.8f : 1;
+            c.save();
+            c.scale(wide, thick, sx, sy);
+            propeller(c, s, sx, sy, u, p, color, shade, now);
+            c.restore();
+            if (p.type == Flight.BOMBER_PLANE) { // zweiter Motor am Fluegel
+                paint.setColor(0xFF3B434C);
+                c.drawRoundRect(sx - u * 0.2f, sy + u * 0.05f, sx + u * 0.95f, sy + u * 0.5f, u * 0.2f, u * 0.2f, paint);
+                float blade = u * (0.2f + 0.5f * (float) Math.abs(Math.cos(now / 17.0 + s)));
+                paint.setColor(0xE02A3038);
+                c.drawRoundRect(sx + u * 0.95f, sy + u * 0.27f - blade, sx + u * 1.07f, sy + u * 0.27f + blade, u * 0.05f, u * 0.05f, paint);
+            } else if (p.type == Flight.FIGHTER) { // Doppeldecker: oberer Fluegel mit Streben
+                stroke(shade, u * 0.09f);
+                c.drawLine(sx + u * 0.6f, sy, sx + u * 0.75f, sy - u * 1.3f, paint);
+                c.drawLine(sx + u * 0.95f, sy, sx + u * 1.1f, sy - u * 1.3f, paint);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(shade);
+                c.drawRoundRect(sx + u * 0.3f, sy - u * 1.45f, sx + u * 1.45f, sy - u * 1.22f, u * 0.12f, u * 0.12f, paint);
+            }
+        }
+        for (int i = 0; i < p.bombs; i++) {
+            float ox = (i % 3 - (Math.min(3, p.bombs) - 1) / 2f) * u * 0.75f, oy = (p.type == Flight.ACE ? 0.55f : p.type == Flight.BOMBER_PLANE ? 0.95f : 0.72f) * u + i / 3 * u * 0.35f;
+            if (p.type == Flight.ACE) {
+                paint.setColor(0xFFF4F1E6);
+                c.drawRoundRect(sx + ox - u * 0.35f, sy + oy - u * 0.09f, sx + ox + u * 0.3f, sy + oy + u * 0.09f, u * 0.07f, u * 0.07f, paint);
+                paint.setColor(0xFFE2503F);
+                c.drawCircle(sx + ox + u * 0.3f, sy + oy, u * 0.1f, paint);
+            } else shell(c, sx + ox, sy + oy, u * 0.32f, color);
+        }
+    }
+
+    /** Strahlflugzeug mit Pfeilfluegeln und Nachbrenner. */
+    private void jet(Canvas c, float sx, float sy, float u, Flight.Plane p, int color, int shade, long now) {
+        float flame = u * (1 + 0.35f * (float) Math.sin(now / 23.0));
+        paint.setColor(0xD0FF7A1F);
+        c.drawOval(sx - u * 2.1f - flame, sy - u * 0.28f, sx - u * 1.7f, sy + u * 0.28f, paint);
+        paint.setColor(0xF0FFF1B0);
+        c.drawOval(sx - u * 2.1f - flame * 0.5f, sy - u * 0.15f, sx - u * 1.7f, sy + u * 0.15f, paint);
+        shape(c, shade, sx - u * 0.9f, sy - u * 0.2f, sx - u * 2.3f, sy - u * 1.5f, sx - u * 1.85f, sy - u * 1.5f, sx - u * 0.1f, sy - u * 0.3f);
+        paint.setColor(0xFF3B434C);
+        c.drawRect(sx - u * 2.1f, sy - u * 0.3f, sx - u * 1.7f, sy + u * 0.3f, paint);
+        paint.setColor(color);
+        path.rewind();
+        path.moveTo(sx - u * 1.9f, sy - u * 0.42f);
+        path.cubicTo(sx - u * 0.5f, sy - u * 0.6f, sx + u, sy - u * 0.5f, sx + u * 2.6f, sy + u * 0.08f);
+        path.cubicTo(sx + u, sy + u * 0.42f, sx - u, sy + u * 0.45f, sx - u * 1.9f, sy + u * 0.36f);
+        path.close();
+        c.drawPath(path, paint);
+        shape(c, 0xFF22272D, sx + u * 1.7f, sy - u * 0.2f, sx + u * 2.95f, sy + u * 0.08f, sx + u * 1.7f, sy + u * 0.26f);
+        shape(c, shade, sx + u * 0.7f, sy + u * 0.05f, sx - u * 1.7f, sy + u * 0.5f, sx - u * 1.2f, sy + u * 0.02f);
+        paint.setColor(mix(0xFF22272D, 0xFFFF5A2B, Math.max(0, p.heat / 100 - 0.3f) / 0.7f));
+        c.drawRect(sx + u * 0.9f, sy + u * 0.27f, sx + u * 2, sy + u * 0.39f, paint);
+    }
+
+    private void shape(Canvas c, int color, float... p) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(color);
+        path.rewind();
+        path.moveTo(p[0], p[1]);
+        for (int i = 2; i < p.length; i += 2) path.lineTo(p[i], p[i + 1]);
+        path.close();
+        c.drawPath(path, paint);
+    }
+
+    /** Rumpf, Leitwerk, Fluegel, Rohr und Propeller der einfachen Flugzeuge. */
+    private void propeller(Canvas c, int s, float sx, float sy, float u, Flight.Plane p, int color, int shade, long now) {
         paint.setColor(shade); // Leitwerk
         path.rewind();
         path.moveTo(sx - u * 1.3f, sy);
@@ -604,7 +726,6 @@ final class FlightView extends View {
         c.drawOval(sx + u * 1.62f, sy - u, sx + u * 1.88f, sy + u, paint);
         paint.setColor(0xE02A3038);
         c.drawRoundRect(sx + u * 1.68f, sy - blade, sx + u * 1.82f, sy + blade, u * 0.06f, u * 0.06f, paint);
-        for (int i = 0; i < p.bombs; i++) shell(c, sx + (i - 1) * u * 0.75f, sy + u * 0.72f, u * 0.32f, color);
     }
 
     /** Volle Wolken sind dicht und verdecken, was darin fliegt; durchsuchte sind nur ein Hauch und wachsen langsam nach. */
@@ -847,7 +968,7 @@ final class FlightView extends View {
             shadowed(c, "Flugzeug", lx, 19 * dp, 11 * dp, 0xFFE8EDF1, Paint.Align.LEFT);
             bar(c, lx + 54 * dp, 10 * dp, 74 * dp, p.hp / (float) p.health(), p.hp * 3 <= p.health() ? 0xFFFF6A50 : 0xFF7ED36B);
             shadowed(c, "Basis", lx, 36 * dp, 11 * dp, 0xFFE8EDF1, Paint.Align.LEFT);
-            bar(c, lx + 54 * dp, 27 * dp, 74 * dp, p.base / (float) Flight.BASE, p.base <= 2 ? 0xFFFF6A50 : Figures.COLORS[v.slot]);
+            bar(c, lx + 54 * dp, 27 * dp, 74 * dp, (p.base - (p.chip ? 0.5f : 0)) / Flight.BASE, p.base <= 2 ? 0xFFFF6A50 : Figures.COLORS[v.slot]);
             if (p.extraTime > 0) { // gefundenes Item mit Restzeit
                 float ex = lx + 150 * dp;
                 icon(c, p.extra, ex, 24 * dp, 13 * dp);
@@ -907,13 +1028,16 @@ final class FlightView extends View {
         if (p.base == 0) return; // Geister sind unbewaffnet
         paint.setColor(p.bombs > 0 ? 0xFFF2A33A : 0x802B3640);
         c.drawCircle(dropX, dropY, (now - dropped < 130 ? 33 : 36) * dp, paint);
-        write(c, "Bombe", dropX, dropY - 4 * dp, 13 * dp, p.bombs > 0 ? 0xFF14181C : 0x90E8EDF1, Paint.Align.CENTER);
-        for (int i = 0; i < Flight.MAX_BOMBS; i++) {
-            float bx = dropX + (i - 1) * 17 * dp;
-            if (i < p.bombs) shell(c, bx, dropY + 12 * dp, 7 * dp, 0xFFFFFFFF);
+        write(c, p.type == Flight.ACE ? "Rakete" : "Bombe", dropX, dropY - 4 * dp, 13 * dp, p.bombs > 0 ? 0xFF14181C : 0x90E8EDF1, Paint.Align.CENTER);
+        for (int i = 0; i < p.room(); i++) {
+            float bx = dropX + (i - (p.room() - 1) / 2f) * Math.min(17, 54f / p.room()) * dp;
+            if (i < p.bombs && p.type == Flight.ACE) {
+                paint.setColor(0xFF14181C);
+                c.drawRoundRect(bx - 2.5f * dp, dropY + 5 * dp, bx + 2.5f * dp, dropY + 19 * dp, 2.5f * dp, 2.5f * dp, paint);
+            } else if (i < p.bombs) shell(c, bx, dropY + 12 * dp, (p.room() > 3 ? 5.5f : 7) * dp, 0xFFFFFFFF);
             else {
                 paint.setColor(0x40000000);
-                c.drawCircle(bx, dropY + 12 * dp, 4 * dp, paint);
+                c.drawCircle(bx, dropY + 12 * dp, (p.room() > 4 ? 2.5f : 4) * dp, paint);
             }
         }
     }
@@ -978,7 +1102,9 @@ final class FlightView extends View {
     /** Fuer die Erklaerseite: Wolke, durchsuchte Wolke, Basis, Flugzeug. */
     void sample(Canvas c, int what, float ix, float iy, float r) {
         paint.setStyle(Paint.Style.FILL);
-        if (what < 2) {
+        if (what >= 10) {
+            model(c, 1, what - 10, ix, iy + r * 0.2f, r * (what == 11 ? 0.4f : what == 13 ? 0.36f : 0.48f), 0);
+        } else if (what < 2) {
             paint.setColor(0xFF5AA9E6);
             c.drawRoundRect(ix - r, iy - r, ix + r, iy + r, r * 0.2f, r * 0.2f, paint);
             puffs(c, ix - r * 0.1f, iy, r * 0.85f, what == 0 ? 0xF0FFFFFF : 0x40FFFFFF);
@@ -1007,17 +1133,17 @@ final class FlightView extends View {
             big = String.valueOf((f.hold + Game.RATE - 1) / Game.RATE);
             small = "Alle wieder da, gleich geht es weiter";
         } else if (f.phase == Game.COUNTDOWN) {
-            big = String.valueOf((f.timer + Game.RATE - 1) / Game.RATE);
-            small = Picker.heading(f, "Flug") + (p != null && p.gift + p.gift2 > 0 ? ". Du startest mit: " + Picker.titles(Game.FLIGHT, p) : "");
+            if (f.timer <= 3 * Game.RATE) big = String.valueOf((f.timer + Game.RATE - 1) / Game.RATE);
+            small = (big == null && p != null ? p.picked ? "Die anderen wählen noch (" + f.timer / Game.RATE + "). " : "Wähle dein Flugzeug (" + f.timer / Game.RATE + "). " : "") + Picker.heading(f, "Flug") + (p != null && p.gift + p.gift2 > 0 ? ". Du startest mit: " + Picker.titles(Game.FLIGHT, p) : "");
         } else if (f.phase == Game.END) {
             big = result(v, f);
             small = "Gleich geht es weiter";
         } else if (p == null) small = "Du schaust zu. In der nächsten Runde bist du dabei, wenn ein Platz frei ist.";
         else if (p.left) small = "In der nächsten Runde bist du wieder dabei.";
-        else if (p.down > 0) small = "Abgeschossen! Neues Flugzeug in " + (p.down + Game.RATE - 1) / Game.RATE;
+        else if (p.down > 0) small = "Wähle dein nächstes Flugzeug (" + (p.down + Game.RATE - 1) / Game.RATE + ")";
         else if (SystemClock.uptimeMillis() < tipUntil) small = tip;
         if (small == null) return;
-        float mx = getWidth() / 2f, my = big == null ? 90 * dp : getHeight() * 0.4f, bigSize = 34 * dp;
+        float mx = getWidth() / 2f, my = big == null ? 90 * dp : getHeight() * (f.phase == Game.COUNTDOWN ? 0.44f : 0.4f), bigSize = 34 * dp;
         text.setTextSize(14 * dp);
         float half = text.measureText(small) / 2;
         if (big != null) {
@@ -1039,7 +1165,7 @@ final class FlightView extends View {
         Session.View old = before;
         before = v;
         Flight.Plane p = v.slot < 0 ? null : f.planes[v.slot];
-        String d = (f.party ? "Party, " : "") + "Flug " + f.round + ", " + (v.absent != null ? "Pause, warte auf " + v.absent + ", " : "") + (f.phase == Game.COUNTDOWN ? "gleich geht es los"
+        String d = (f.party ? "Party, " : "") + "Flug " + f.round + ", " + (v.absent != null ? "Pause, warte auf " + v.absent + ", " : "") + (f.phase == Game.COUNTDOWN ? "gleich geht es los" + (p == null ? "" : ", " + PLANES[p.type] + (p.picked ? " gewählt" : ", Flugzeug wählen"))
                 : f.phase == Game.END ? result(v, f) : f.standing() + " Basen stehen") + (p == null ? ", du schaust zu" : p.base == 0 ? ", du spukst" : ", deine Basis " + p.base + ", Bomben " + p.bombs + (p.jam ? ", MG zu heiss" : ""));
         if (!d.equals(described)) setContentDescription(described = d);
         if (old == null || !(old.world instanceof Flight) || old.world.game != f.game || old.world.round != f.round) {
@@ -1066,7 +1192,7 @@ final class FlightView extends View {
         float loud = 0;
         for (Flight.Bullet b : f.bullets) if (b.age <= 1) loud = Math.max(loud, b.owner == v.slot ? 0.55f : 0.4f * (1 - Math.abs(f.delta(camX, b.x)) / 45));
         if (loud > 0.04f) sounds.gun(loud);
-        if (f.phase == Game.COUNTDOWN && f.timer / Game.RATE != o.timer / Game.RATE) sounds.play(Sounds.BEEP);
+        if (f.phase == Game.COUNTDOWN && f.timer < 3 * Game.RATE && f.timer / Game.RATE != o.timer / Game.RATE) sounds.play(Sounds.BEEP);
         if (f.phase == Game.END && o.phase != Game.END && f.winner >= 0) sounds.play(Sounds.WIN);
         if (f.clock >= Flight.LATE && o.clock < Flight.LATE) tell("Ab jetzt steckt in jeder Wolke eine Bombe!", 3000);
         if (p == null || old.slot != v.slot || o.planes[v.slot] == null) return;
@@ -1078,14 +1204,14 @@ final class FlightView extends View {
         }
         if (p.rocket > q.rocket + 100) sounds.play(Sounds.BOOST);
         for (Flight.Rocket r : f.rockets) if (r.target == v.slot && f.rockets.size() > o.rockets.size()) tell("Rakete im Anflug! Schiess sie ab", 2500);
-        if (p.bombs < q.bombs && p.flying()) sounds.play(Sounds.LAY);
+        if (p.bombs < q.bombs && p.flying()) sounds.play(p.type == Flight.ACE ? Sounds.BOOST : Sounds.LAY);
         if (p.base == 0 && q.base > 0) tell("Deine Basis ist zerstört! Sammle als Geist 3 Lichter, dann kehrst du zurück.", 5000);
         else if (p.base > 0 && q.base == 0) {
             sounds.play(Sounds.WIN);
-            tell("Du bist wieder da! Deine Basis hält noch 2 Bomben aus", 3500);
+            tell("Du bist wieder da! Deine Basis hält noch 2 Bomben aus", 3500 + 4000);
         } else if (p.base == 0) {
             if (p.lights > q.lights) sounds.play(Sounds.PICKUP);
-        } else if (p.base < q.base) tell("Deine Basis wurde getroffen!", 1800);
+        } else if (p.base < q.base || p.chip && !q.chip) tell("Deine Basis wurde getroffen!", 1800);
         else if (p.flying() && q.flying()) {
             if (p.downs > q.downs) {
                 sounds.play(Sounds.PICKUP);
@@ -1096,7 +1222,7 @@ final class FlightView extends View {
             for (int i = 0; i < f.empty.length; i++) searched |= f.empty[i] > o.empty[i] && f.inCloud(i, p.x, p.y);
             if (p.bombs > q.bombs) {
                 sounds.play(Sounds.PICKUP);
-                tell(searched ? "Bombe gefunden! Wirf sie auf eine fremde Basis" : "Bombe aufgefischt!", 2200);
+                tell(p.type == Flight.ACE ? "Rakete gefunden!" : searched ? "Bombe gefunden! Wirf sie auf eine fremde Basis" : "Bombe aufgefischt!", 2200);
             } else if (p.extraTime > q.extraTime) {
                 sounds.play(Sounds.PICKUP);
                 tell(Picker.title(Game.FLIGHT, p.extra) + " für 12 Sekunden!", 2200);

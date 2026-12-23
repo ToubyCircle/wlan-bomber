@@ -84,9 +84,14 @@ Flugzeuge von der Seite, der Himmel geht rechts nahtlos wieder links weiter. Jed
 
 **Steuerung:** Das Flugzeug fliegt dorthin, wohin der Joystick zeigt, losgelassen geradeaus. Rechts „MG“ halten zum Schießen, „Bombe“ wirft ab. Tasten: Pfeile oder WASD, Leertaste oder A für das MG, E oder B für die Bombe.
 
+- **Flugzeugwahl** vor dem Start und nach jedem Abschuss:
+  - Jäger: sehr wendig, höchstens 1 Bombe, startet ohne
+  - Bomber: träge, bis zu 4 Bomben, startet mit 2
+  - Jagdbomber: dazwischen, bis zu 2 Bomben, startet mit 1
+  - Luftüberlegenheitsjäger, nur nach drei Niederlagen in Folge: viel schneller, bis zu 6 Raketen statt Bomben, startet mit 3. Raketen zerstören jedes Flugzeug sofort, schaden Basen aber nur halb.
 - **MG:** Wird heiß; nach rund 2,5 Sekunden Dauerfeuer ist es überhitzt und muss abkühlen. Acht Treffer holen ein Flugzeug herunter. Basen kann es nichts anhaben, fallende Bomben lassen sich abschießen.
-- **Bomben** stecken in Wolken (spätestens in jeder dritten), bis zu drei passen ins Flugzeug. Eine Basis hält sechs aus. Eigene Bomben schaden der eigenen Basis nicht. Durchsuchte Wolken sind durchsichtig und füllen sich nach 12 Sekunden wieder. Manchmal steckt Werkzeug darin, das das Flugzeug flickt.
-- **Abgeschossen:** Nach 3 Sekunden geht es an der eigenen Basis weiter. Der Schütze bekommt ein heiles Flugzeug, und seine Basis wird um einen Punkt repariert. Steil in den Boden fliegen zählt auch; flach aufgesetzt federt das Flugzeug ab.
+- **Bomben** stecken in Wolken (spätestens in jeder dritten). Eine Basis hält sechs aus. Eigene Bomben schaden der eigenen Basis nicht. Durchsuchte Wolken sind durchsichtig und füllen sich nach 12 Sekunden wieder. Manchmal steckt Werkzeug darin, das das Flugzeug flickt.
+- **Abgeschossen:** Nach 4 Sekunden geht es an der eigenen Basis weiter. Der Schütze bekommt ein heiles Flugzeug, und seine Basis wird um einen Punkt repariert. Steil in den Boden fliegen zählt auch; flach aufgesetzt federt das Flugzeug ab.
 - **Fallschirme:** Zerstörte Flugzeuge verlieren ihre Bomben und ein zufälliges Item (Bombe, Panzerung, Kühlung, starker Motor, Doppel-MG oder Werkzeug). Jeder kann sie im Flug oder am Boden einsammeln, nach 14 Sekunden sind sie weg. Verstärkungen wirken 12 Sekunden.
 - Wer keine Basis mehr hat, spukt unbewaffnet weiter. Etwa alle 7 Sekunden erscheint ein Licht; wer als Geist drei einsammelt, kehrt mit einer Basis zurück, die zwei Bomben aushält. Lebende können Lichter auslöschen.
 - Pfeile am Bildrand zeigen zu Flugzeugen, Häuschen zu Basen außerhalb des Bildes, je näher, desto größer.

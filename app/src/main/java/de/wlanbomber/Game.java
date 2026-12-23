@@ -56,6 +56,9 @@ abstract class Game {
 
     static Game create(int kind) { return kind == RACE ? new Race() : kind == ARENA ? new Arena() : kind == FLIGHT ? new Flight() : new World(); }
 
+    /** Zaehlen Eingaben gerade? Meist nur waehrend der Runde. */
+    boolean listens() { return phase == PLAY; }
+
     /** So viele muessen uebrig sein, damit es nach der Runde weitergeht. Anfangen kann man immer allein. */
     int needed() { return 1; }
 

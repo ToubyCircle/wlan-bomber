@@ -44,7 +44,14 @@ final class Pilot {
         // Etwa ein Drittel der Zeit jagt er, sonst denkt er an die Bomben
         if (p.base == 0) return haunt(f, p, slot);
         boolean hunting = prey != null && p.base > 0 && !p.jam && close < 24 && (f.clock / 90 + slot * 2) % 3 == 0;
-        if (p.bombs > 0 && home != null && !hunting) {
+        if (p.type == Flight.ACE && p.bombs > 0 && home != null) { // Raketen: auf Flugzeuge vor der Nase, sonst im Sturzflug auf die Basis
+            boolean plane = prey != null && close < 30;
+            tx = f.delta(p.x, plane ? prey.x : home.home);
+            ty = plane ? prey.y - p.y : Math.abs(tx) > 30 ? 12 - p.y : Flight.FLOOR - 2 - p.y;
+            if (!plane && Math.abs(tx) < 9) tx = Math.cos(p.angle) >= 0 ? 10 : -10;
+            double error = Flight.turn((float) Math.atan2(ty, tx) - p.angle);
+            if (Math.abs(error) < 0.16 && Math.abs(tx) < 30 && random.nextInt(16) == 0) bits |= Flight.BOMB;
+        } else if (p.bombs > 0 && home != null && !hunting) {
             Flight.Bomb b = Flight.release(p, slot);
             int fall = 0;
             while (!f.fall(b) && fall++ < 90) { }
@@ -78,7 +85,7 @@ final class Pilot {
             }
         }
         double want = Math.atan2(ty, tx) + Math.sin(f.clock * 0.06 + slot * 2) * 0.16; // keine ruhige Hand
-        if (p.y > Flight.FLOOR - 6 && Math.sin(want) > -0.2) want = Math.cos(p.angle) >= 0 ? -0.5 : -Math.PI + 0.5; // hochziehen
+        if (p.y > Flight.FLOOR - 6 - (p.type == Flight.BOMBER_PLANE ? 2 : p.type == Flight.ACE ? 1.5 : 0) && Math.sin(want) > -0.2) want = Math.cos(p.angle) >= 0 ? -0.5 : -Math.PI + 0.5; // hochziehen
         if (prey != null && close < 26 && p.heat < 80) {
             double error = Flight.turn((float) Math.atan2(prey.y - p.y, f.delta(p.x, prey.x)) - p.angle);
             if (Math.abs(error) < 0.22 && (f.clock / 14 + slot) % 3 != 0) bits |= Flight.FIRE;

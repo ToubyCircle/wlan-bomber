@@ -227,6 +227,10 @@ if meet('', 90):
     ben.photo('auswahl4')
     ben.tap('Flug starten')
     check(anna.shows('Flug 1', 20) and ben.shows('Flug 1', 20), 'Flug: beide in der Luft')
+    w, h = size(ben)
+    for d in (anna, ben): d.shell('input', 'tap', str(w // 2), str(int(h * .66))) # Karte in der Mitte: Bomber
+    check(ben.shows('Bomber gewählt', 6) or ben.shows('Bomben 2', 6), 'Flug: Flugzeug gewaehlt')
+    ben.photo('flug-wahl')
     check(ben.shows('2 Basen stehen', 20), 'Flug: Runde laeuft')
     ben.shell('dumpsys', 'gfxinfo', APP, 'reset')
     w, h = size(ben)

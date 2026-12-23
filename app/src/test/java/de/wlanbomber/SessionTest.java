@@ -494,7 +494,12 @@ public class SessionTest {
         loss = 0.08;
         build(3);
         phones.get(2).session.start(Game.FLIGHT);
-        run(6);
+        run(2);
+        for (Phone p : phones) p.session.press(p.nr + 1 << Flight.CHOOSE); // jeder ein anderes Flugzeug
+        run(1);
+        for (int q = 0; q < 3; q++) for (int k = 0; k < 3; k++) assertEquals(k, flight(q).planes[k].type);
+        run(4);
+        assertEquals("alle haben gewaehlt", Game.PLAY, flight(1).phase);
         Session own = phones.get(2).session;
         int jumps = 0;
         for (int i = 0; i < 500; i++) {

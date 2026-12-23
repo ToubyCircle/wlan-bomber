@@ -17,7 +17,7 @@ public class FlightTest {
         for (int s = 0; s < players; s++) f.join(s).id = s + 1;
         f.newRound(random);
         while (f.phase == Game.COUNTDOWN) f.advance(random);
-        for (Flight.Plane p : f.planes) if (p != null) p.safe = 0;
+        for (Flight.Plane p : f.planes) if (p != null) p.safe = p.bombs = 0;
         java.util.Arrays.fill(f.empty, (short) 3000); // keine Funde, ausser der Test will es
         return f;
     }
@@ -58,7 +58,7 @@ public class FlightTest {
         for (int i = 0; i < 60 && p.flying(); i++) step(f, to(90));
         assertFalse(p.flying());
         assertEquals(Flight.BASE, p.base);
-        for (int i = 0; i < 95; i++) step(f, 0);
+        for (int i = 0; i < Flight.PAUSE + 5; i++) step(f, 0);
         assertTrue("startet neu", p.flying() && p.hp == Flight.HEALTH);
         p.y = 3;
         for (int i = 0; i < 60; i++) step(f, to(-90));
@@ -178,6 +178,7 @@ public class FlightTest {
     @Test public void ownBombsSpareTheOwnBase() {
         Flight f = flight(2);
         Flight.Plane p = f.planes[0];
+        p.type = Flight.BOMBER_PLANE;
         p.bombs = 3;
         for (int i = 0; i < 120; i++) {
             p.x = p.home;
@@ -206,7 +207,7 @@ public class FlightTest {
             assertTrue("nie mehr als zweimal nacheinander nichts", row < 3);
         }
         assertTrue(found + " von " + searched, found > 120 && found < 190);
-        assertTrue(p.bombs <= Flight.MAX_BOMBS);
+        assertTrue(p.bombs <= p.room());
     }
 
     @Test public void startItemsWork() {
@@ -217,7 +218,7 @@ public class FlightTest {
         f.planes[1].gift2 = Flight.ENGINE;
         f.newRound(random);
         while (f.phase == Game.COUNTDOWN) f.advance(random);
-        assertEquals("1 12", f.planes[0].bombs + " " + f.planes[0].hp);
+        assertEquals("2 12", f.planes[0].bombs + " " + f.planes[0].hp);
         f.apply(1, Flight.FIRE);
         assertEquals(2, f.bullets.size());
         f.planes[1].angle = f.planes[0].angle = 0;
@@ -232,7 +233,8 @@ public class FlightTest {
                 p.gift = Flight.TWIN;
                 p.heat = 0;
                 p.hp = 8;
-                p.bombs = 3;
+                p.type = Flight.BOMBER_PLANE;
+                p.bombs = 4;
             }
             int[] in = new int[6];
             for (int s = 0; s < 6; s++) in[s] = Pilot.think(f, s, random) | Flight.FIRE;
@@ -254,6 +256,8 @@ public class FlightTest {
             f.join(0).id = 1;
             f.newRound(random);
             assertTrue(f.planes[1].bot && f.planes[2].bot && f.planes[3] == null);
+            f.planes[0].losses = n % 8 == 1 ? 3 : 0;
+            f.apply(0, choose(n % 8 == 1 ? Flight.ACE : n / 2 % 3));
             int ticks = 0, down = 0;
             while (f.phase != Game.END) {
                 f.apply(0, n % 2 == 0 ? to(Math.sin(ticks / 30.0) * 40) : Pilot.think(f, 0, random)); // einer fliegt nur herum, einer spielt mit
@@ -322,6 +326,7 @@ public class FlightTest {
             a = f.planes[0];
             Flight.Drop bonus = f.drops.get(2);
             kinds.add(bonus.kind);
+            a.type = Flight.BOMBER_PLANE;
             a.bombs = 0;
             a.hp = 3;
             for (int i = 0; i < 6; i++) { // der Reihe nach einsammeln
@@ -383,6 +388,8 @@ public class FlightTest {
             f.advance(random);
         }
         assertEquals("2 0", p.base + " " + p.lights);
+        assertTrue("darf ein Flugzeug aussuchen", !p.flying());
+        for (int i = 0; i < Flight.PAUSE; i++) f.advance(random);
         assertTrue(p.flying() && p.safe > 0 && Math.abs(f.delta(p.x, p.home)) < 1);
         // Lebende loeschen Lichter
         f.planes[2].base = 0;
@@ -408,6 +415,84 @@ public class FlightTest {
         f.clock = Flight.LATE;
         for (int i = 0; i < 400; i++) f.advance(random);
         assertTrue(f.lights.isEmpty());
+    }
+
+    private static int choose(int type) { return type + 1 << Flight.CHOOSE; }
+
+    @Test public void everyoneChoosesAPlane() {
+        Flight f = new Flight();
+        for (int s = 0; s < 4; s++) f.join(s).id = s + 1;
+        f.planes[2].losses = 3;
+        f.planes[3].talent = World.TINKERER;
+        f.newRound(random);
+        assertEquals(Flight.MIXED, f.planes[0].type);
+        f.apply(0, choose(Flight.BOMBER_PLANE));
+        f.apply(1, choose(Flight.ACE)); // darf er nicht
+        f.apply(2, choose(Flight.ACE));
+        f.apply(3, choose(Flight.ACE));
+        f.advance(random);
+        assertTrue("einer fehlt noch", f.timer > 3 * Game.RATE);
+        f = (Flight) Game.decode(f.encode());
+        assertEquals("1 2 3 3", f.planes[0].type + " " + f.planes[1].type + " " + f.planes[2].type + " " + f.planes[3].type);
+        f.apply(1, choose(Flight.FIGHTER));
+        f.advance(random);
+        assertTrue("alle fertig", f.timer <= 3 * Game.RATE);
+        while (f.phase == Game.COUNTDOWN) f.advance(random);
+        assertEquals("2 0 3 3", f.planes[0].bombs + " " + f.planes[1].bombs + " " + f.planes[2].bombs + " " + f.planes[3].bombs);
+        assertEquals("4 1 6", f.planes[0].room() + " " + f.planes[1].room() + " " + f.planes[2].room());
+        // In der Luft geht es nicht, nach dem Abschuss schon
+        f.apply(0, choose(Flight.FIGHTER));
+        assertEquals(Flight.BOMBER_PLANE, f.planes[0].type);
+        for (Flight.Plane p : f.planes) if (p != null) p.angle = 0;
+        assertTrue(Flight.speed(f.planes[3]) > Flight.speed(f.planes[1]) * 1.3f && Flight.speed(f.planes[1]) > Flight.speed(f.planes[0]));
+        Flight.Plane p = f.planes[0];
+        p.safe = 0;
+        p.angle = 1.5f;
+        while (p.flying()) step(f, to(90));
+        f.apply(0, choose(Flight.FIGHTER));
+        for (int i = 0; i < Flight.PAUSE; i++) f.advance(random);
+        assertEquals("0 0", p.type + " " + p.bombs);
+        int[] turned = new int[2];
+        for (int i = 0; i < 2; i++) {
+            p.type = i == 0 ? Flight.FIGHTER : Flight.BOMBER_PLANE;
+            p.angle = 0;
+            for (p.y = 15; Math.abs(p.angle) < 3; turned[i]++) step(f, to(180));
+        }
+        assertTrue(turned[0] + " " + turned[1], turned[0] * 1.8 < turned[1]);
+    }
+
+    @Test public void aceRocketsKillPlanesAndHalfHurtBases() {
+        Flight f = flight(2);
+        Flight.Plane a = f.planes[0], b = f.planes[1];
+        a.type = Flight.ACE;
+        a.bombs = 6;
+        a.x = 20;
+        b.x = 40;
+        a.y = b.y = 10;
+        a.angle = b.angle = 0;
+        b.gift = Flight.ARMOR;
+        b.hp = 12;
+        step(f, to(0) | Flight.BOMB);
+        assertEquals("5 1", a.bombs + " " + f.rockets.size());
+        f = (Flight) Game.decode(f.encode());
+        for (int i = 0; i < 60 && f.planes[1].flying(); i++) f.advance(random);
+        assertFalse("ein Treffer genuegt", f.planes[1].flying());
+        assertEquals(Flight.BASE, f.planes[1].base);
+        a = f.planes[0];
+        b = f.planes[1];
+        a.base = 5;
+        for (int n = 1; n <= 4; n++) {
+            f.drops.clear();
+            a.x = f.wrap(b.home - 20);
+            a.y = Flight.FLOOR - 2;
+            a.angle = 0;
+            a.wait = 0;
+            b.down = 200;
+            f.apply(0, to(0) | Flight.BOMB);
+            for (int i = 0; i < 40; i++) f.advance(random);
+            assertEquals("Treffer " + n, Flight.BASE - n / 2 + " " + (n % 2 == 1), b.base + " " + b.chip);
+        }
+        assertEquals("0 5", f.rockets.size() + " " + a.base);
     }
 
     @Test public void leavingEndsTheRound() {

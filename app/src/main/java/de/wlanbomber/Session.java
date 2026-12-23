@@ -514,7 +514,7 @@ final class Session {
             end("Verbindung verloren. Die Runde zählt nicht.");
             return;
         }
-        if (slot < 0 || world.phase != Game.PLAY || world.seats()[slot].left) pending.clear();
+        if (slot < 0 || !world.listens() || world.seats()[slot].left) pending.clear();
         // Ohne Verbindung stehen bleiben: Alles, was man jetzt liefe, muesste nachher zurueckgenommen werden
         else if (!stalled && world.waiting < 0 && world.hold == 0 && pending.size() < MAX_PENDING) pending.add(new int[] {++seq, input});
         // Auch ohne Eingaben senden, damit das fuehrende Geraet weiss, dass dieses noch da ist

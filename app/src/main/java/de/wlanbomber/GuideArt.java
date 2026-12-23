@@ -39,7 +39,7 @@ final class GuideArt {
                     "Karte: Häuschen sind Basen, Punkte Flugzeuge. Du bist in der Mitte"}};
 
     static final int CRATE = 100, SPIRIT = 101, BOX = 102, RAMP = 103, HOLE = 104, CUT = 105, PAD = 106, ROLLER = 107, ICE = 108, DRIFT = 109,
-            QUIVER = 110, STEPS = 111, BARREL = 112, WEIGHT = 113, TORCH = 114, TARGET = 115, SPRING = 116, LIGHT = 117, FLOOD = 118, POINTER = 119, LOSER = 120, HEART = 121, CROWN = 122, DICE = 123, CLOUD = 124, MIST = 125, GUN = 126, HOME = 127, CRASH = 128, CHUTE = 129;
+            QUIVER = 110, STEPS = 111, BARREL = 112, WEIGHT = 113, TORCH = 114, TARGET = 115, SPRING = 116, LIGHT = 117, FLOOD = 118, POINTER = 119, LOSER = 120, HEART = 121, CROWN = 122, DICE = 123, CLOUD = 124, MIST = 125, GUN = 126, HOME = 127, CRASH = 128, CHUTE = 129, TYPE = 130;
 
     static final Entry[][] ENTRIES = {{
             new Entry(CRATE, "Kisten", "Sprengen macht den Weg frei. In manchen steckt etwas zum Aufsammeln."),
@@ -99,14 +99,18 @@ final class GuideArt {
             new Entry(CROWN, "Krone", "Trägt, wer zuletzt gewonnen hat, auch in einem anderen Spiel."),
             new Entry(LOSER, "Startpfeil", "Der Sieger sucht sich einen Spezialpfeil für den nächsten Kampf aus. Nach drei Niederlagen in Folge darfst du das auch und hast vier Herzen, nach der vierten sogar fünf.")
     }, {
+            new Entry(TYPE, "Jäger", "Sehr wendig. Trägt höchstens 1 Bombe und startet ohne."),
+            new Entry(TYPE + 1, "Bomber", "Träge, trägt aber bis zu 4 Bomben und startet mit 2."),
+            new Entry(TYPE + 2, "Jagdbomber", "Das Mittelding: bis zu 2 Bomben, startet mit 1."),
+            new Entry(TYPE + 3, "Luftüberlegenheitsjäger", "Nur nach drei Niederlagen in Folge. Viel schneller, mit bis zu 6 Raketen statt Bomben. Sie zerstören jedes Flugzeug sofort, schaden einer Basis aber nur halb."),
             new Entry(CLOUD, "Wolken", "In vielen steckt eine Bombe, manchmal Werkzeug, das dein Flugzeug flickt. Durchfliegen genügt. Spätestens die dritte Wolke hat eine Bombe."),
             new Entry(MIST, "Leere Wolken", "Durchsuchte Wolken sind fast durchsichtig. Nach 12 Sekunden sind sie wieder voll."),
             new Entry(HOME, "Basis", "Hält 6 Bomben aus. Das MG kann ihr nichts anhaben, und deine eigenen Bomben schaden deiner Basis nicht."),
             new Entry(GUN, "Maschinengewehr", "Wird beim Schießen heiß. Ist es überhitzt, musst du warten, bis es abgekühlt ist. Kurze Salven sind besser."),
-            new Entry(CRASH, "Abgeschossen", "Nach 3 Sekunden startest du an deiner Basis neu. Wer trifft, bekommt ein heiles Flugzeug, und seine Basis wird um einen Punkt repariert. Auch steil in den Boden fliegen zählt."),
+            new Entry(CRASH, "Abgeschossen", "Du wählst ein neues Flugzeug und startest nach 4 Sekunden an deiner Basis. Wer trifft, bekommt ein heiles Flugzeug, und seine Basis wird um einen Punkt repariert. Auch steil in den Boden fliegen zählt."),
             new Entry(CHUTE, "Fallschirme", "Zerstörte Flugzeuge verlieren ihre Bomben und ein Item. Durchfliegen sammelt sie ein, am Boden liegen sie noch eine Weile."),
             new Entry(Flight.TOOL, "Werkzeug", "Flickt dein Flugzeug."),
-            new Entry(Flight.LOADED, "Bombe", "Startitem: Du hast von Anfang an eine Bombe."),
+            new Entry(Flight.LOADED, "Bombe", "Startitem: Jedes deiner Flugzeuge startet mit einer Bombe oder Rakete mehr, solange Platz ist."),
             new Entry(Flight.ARMOR, "Panzerung", "Dein Flugzeug hält 12 statt 8 Treffer aus."),
             new Entry(Flight.COOLER, "Kühlung", "Das MG wird langsamer heiß und kühlt schneller ab."),
             new Entry(Flight.ENGINE, "Starker Motor", "Du fliegst schneller."),
@@ -270,6 +274,8 @@ final class GuideArt {
             p.safe = 0;
         }
         me.bombs = 2;
+        f.planes[1].type = Flight.FIGHTER;
+        f.planes[2].type = Flight.BOMBER_PLANE;
         me.heat = 55;
         f.planes[1].hp = 4;
         for (int i = 0; i < 4; i++) {
@@ -307,6 +313,12 @@ final class GuideArt {
             case LOSER:
                 figures.figure(c, 0, x, y + r * 0.25f, r * 0.62f, World.RIGHT, 0, true);
                 figures.misery(c, x, y + r * 0.25f, r * 0.62f, World.RIGHT, 0);
+                break;
+            case TYPE:
+            case TYPE + 1:
+            case TYPE + 2:
+            case TYPE + 3:
+                flight.sample(c, 10 + kind - TYPE, x, y, r);
                 break;
             case CLOUD:
             case MIST:
