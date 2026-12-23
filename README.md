@@ -46,7 +46,7 @@ Drei Runden mit sechs Karts auf fünf Strecken im Wechsel (Wiesenrunde, Dünensc
 - **Maulwurf:** 3 Sekunden unter der Erde, unverwundbar und auch im Gras schnell. Beim Auftauchen wirft er um, wer darüber steht.
 - **Platztausch:** tauscht Platz und Tempo mit dem Nächsten vor dir.
 
-In allen drei Spielen trägt der Sieger in der nächsten Runde eine Krone.
+In allen drei Spielen trägt der Sieger in der nächsten Runde eine Krone. Treffer sind zu hören: Jede Figur hat ihre eigene Stimme, dazu kommen Sprungfeder, Quaken, Kolbenpfeife und Posaune. Weiter entfernte Mitspieler klingen leiser.
 
 ## Bogenkampf
 
@@ -83,6 +83,7 @@ Reißt die Verbindung ab oder wechselt jemand kurz die App, pausiert das Spiel, 
 - `Session.java`: Ein Gerät führt das Spiel und schickt jedes Mal den ganzen Stand, die anderen ihre Eingaben. Die eigene Figur läuft ohne Wartezeit und wird abgeglichen. Ist ein Mitspieler nicht zu hören, pausiert das Spiel, bis alle wieder da sind. Wer die App neu öffnet, bekommt seine Figur anhand des Namens zurück. Fällt das führende Gerät aus, übernimmt ein anderes, aber nur, wenn es die Mehrheit erreicht; so gibt es nie zwei Spiele und zwei Sieger.
 - `Mesh.java`, `Net.java`, `Direct.java`, `NearbyLinks.java`: Verbindung, UDP-Port 47475
 - `Arena.java`, `Ground.java`, `Archer.java`, `ArenaView.java`: Bogenkampf (Regeln, Gelände, Computergegner, Ansicht)
+- `Sounds.java`, `Tunes.java`, `Hits.java`: Klänge, alle selbst berechnet
 - `Guide.java`, `GuideArt.java`: Erklärseiten
 - `Updates.java`, `Installer.java`: Versionsvergleich und Weitergabe der App. Dieses Format darf sich nie ändern.
 - Jeder Push auf `main` prüft den Code, baut die APK und lässt zwei Emulatoren gegeneinander spielen (`ci/`). Nur wenn alles besteht, erscheint sie unter **Releases**.

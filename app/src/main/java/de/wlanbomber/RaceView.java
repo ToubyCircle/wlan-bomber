@@ -989,17 +989,14 @@ final class RaceView extends View {
         }
         Race o = (Race) old.world;
         if (r.phase == Game.COUNTDOWN && r.timer < 3 * Game.RATE && (r.timer - 1) / Game.RATE != (o.timer - 1) / Game.RATE) sounds.play(Sounds.BEEP);
+        sounds.hits(o, r, v.slot);
         if (k == null || old.slot != v.slot || o.karts[v.slot] == null) return;
         Race.Kart q = o.karts[v.slot];
         boolean moved = q.fall == 0 && Math.abs(k.x - q.x) + Math.abs(k.y - q.y) > 60;
-        if (k.spin > 0 && q.spin == 0) {
-            sounds.play(Sounds.HIT);
-            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-        } else if (k.finish > 0 && q.finish == 0) sounds.play(k.finish == 1 ? Sounds.WIN : Sounds.PICKUP);
-        else if (k.fall > 0 && q.fall == 0) {
-            sounds.play(Sounds.CONFUSED);
-            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-        } else if (k.z > 0 && q.z == 0 || k.boost > q.boost + 10) sounds.play(Sounds.BOOST);
+        if (k.spin > 0 && q.spin == 0) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        else if (k.finish > 0 && q.finish == 0) sounds.play(k.finish == 1 ? Sounds.WIN : Sounds.PICKUP);
+        else if (k.fall > 0 && q.fall == 0) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        else if (k.z > 0 && q.z == 0 || k.boost > q.boost + 10) sounds.play(Sounds.BOOST);
         else if (k.slow > q.slow + 10) sounds.play(Sounds.CONFUSED);
         else if (k.twist > q.twist + 10) sounds.play(Sounds.CONFUSED);
         else if (k.mole > q.mole + 10) sounds.play(Sounds.LAY);

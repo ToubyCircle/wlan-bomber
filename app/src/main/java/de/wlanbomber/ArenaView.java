@@ -1005,6 +1005,7 @@ final class ArenaView extends View {
                 int kind = a.ground().tile(i);
                 burst(i % Arena.W + 0.5f, i / Arena.W + 0.5f, 5, kind == Ground.BRICK ? 0xFFA94D38 : kind == Ground.WOOD ? 0xFFB9854F : 0xFF845A38, 9);
             }
+        sounds.hits(o, a, v.slot);
         boolean boom = false;
         for (Arena.Blast b : a.blasts) boom |= b.kind == 0 && b.age < 2 && (o.blasts.isEmpty() || o.blasts.get(o.blasts.size() - 1).age > 2);
         if (boom) sounds.play(Sounds.BOOM);
@@ -1021,10 +1022,7 @@ final class ArenaView extends View {
         }
         if (f == null || old.slot != v.slot || o.fighters[v.slot] == null) return;
         Arena.Fighter q = o.fighters[v.slot];
-        if (f.hearts < q.hearts || f.stun > q.stun + 10 || f.ice > q.ice + 10) {
-            sounds.play(Sounds.HIT);
-            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-        } else if (f.small > q.small + 10) sounds.play(Sounds.CONFUSED);
+        if (f.hearts < q.hearts || f.stun > q.stun + 10 || f.ice > q.ice + 10 || f.small > q.small + 10) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         else if (f.hearts > q.hearts || Arena.specials(f) > Arena.specials(q) || f.arrows > q.arrows || f.lights > q.lights) sounds.play(Sounds.PICKUP);
         if (f.stun > q.stun + 10) tell("Bewusstlos!", 1800);
         if (f.ice > q.ice + 10) tell("Eingefroren!", 1800);

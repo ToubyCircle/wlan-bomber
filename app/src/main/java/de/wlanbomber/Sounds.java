@@ -9,21 +9,72 @@ import java.util.Random;
 
 /** Kurze, selbst berechnete Klaenge. */
 final class Sounds {
-    static final int LAY = 0, BOOM = 1, PICKUP = 2, HIT = 3, WIN = 4, BEEP = 5, CONFUSED = 6, BOOST = 7, SHOOT = 8;
+    static final int LAY = 0, BOOM = 1, PICKUP = 2, WIN = 4, BEEP = 5, CONFUSED = 6, BOOST = 7, SHOOT = 8;
+    /** Lustiges fuer Treffer; die ersten drei sind Stimmen. */
+    private static final int OUCH = 9, WHEE = 10, OOH = 11, BOING = 12, QUACK = 13, SQUEAK = 14, SLIDE = 15, TROMBONE = 16, FREEZE = 17, CLANG = 18;
+    /** Stimmlage je Figur. */
+    private static final float[] PITCH = {1, 1.32f, 0.8f, 1.15f, 0.68f, 1.5f};
     private static final int RATE = 22050;
-    private final AudioTrack[] tracks = new AudioTrack[9];
+    private final AudioTrack[] tracks = new AudioTrack[19];
+    private final Random random = new Random();
+    private boolean released;
 
     Sounds() {
         tracks[LAY] = track(tones(0.07, 0.5, 190, 140));
         tracks[BOOM] = track(boom());
         tracks[PICKUP] = track(tones(0.06, 0.4, 660, 880, 1320));
-        tracks[HIT] = track(tones(0.12, 0.6, 440, 330, 220, 147));
         tracks[WIN] = track(tones(0.13, 0.5, 523, 659, 784, 1047, 784, 1047));
         tracks[CONFUSED] = track(tones(0.08, 0.4, 520, 390, 560, 350));
         tracks[BOOST] = track(tones(0.045, 0.4, 220, 277, 330, 415, 494, 622));
         tracks[SHOOT] = track(tones(0.035, 0.45, 740, 440, 260));
         tracks[BEEP] = track(tones(0.09, 0.35, 880));
+        new Thread(() -> { // das Berechnen dauert einen Moment und soll den Start nicht aufhalten
+            add(OUCH, Tunes.ouch());
+            add(WHEE, Tunes.whee());
+            add(OOH, Tunes.ooh());
+            add(BOING, Tunes.boing());
+            add(QUACK, Tunes.quack());
+            add(SQUEAK, Tunes.squeak());
+            add(SLIDE, Tunes.slide());
+            add(TROMBONE, Tunes.trombone());
+            add(FREEZE, Tunes.freeze());
+            add(CLANG, Tunes.clang());
+        }, "klaenge").start();
     }
+
+    private synchronized void add(int which, short[] pcm) { if (!released) tracks[which] = track(pcm); }
+
+    /** Spielt, was seit dem vorigen Stand irgendwem zugestossen ist. */
+    void hits(Game old, Game now, int me) {
+        for (int s = 0; s < Game.SLOTS; s++) {
+            int what = Hits.what(old, now, s);
+            float loud = what == Hits.NONE ? 0 : Hits.volume(now, s, me);
+            if (loud < 0.05f) continue;
+            switch (what) {
+                case Hits.OUT:
+                    if (s == me) play(TROMBONE, loud, 1);
+                    else {
+                        cry(s, loud);
+                        play(SLIDE, loud * 0.6f, 1);
+                    }
+                    break;
+                case Hits.HURT: cry(s, loud); break;
+                case Hits.STUNNED: play(BOING, loud, 1); break;
+                case Hits.FROZEN: play(FREEZE, loud, 1); break;
+                case Hits.SHRUNK: play(SQUEAK, loud, 1.35f); break;
+                case Hits.SPUN:
+                    int[] funny = {BOING, QUACK, SQUEAK};
+                    play(funny[random.nextInt(3)], loud * 0.8f, 0.9f + random.nextFloat() * 0.25f);
+                    cry(s, loud);
+                    break;
+                case Hits.FALLEN: play(SLIDE, loud, 1); break;
+                default: play(CLANG, loud, 1);
+            }
+        }
+    }
+
+    /** Aufschrei in der Stimmlage der Figur, immer wieder anders. */
+    private void cry(int slot, float loud) { play(OUCH + random.nextInt(3), loud, PITCH[slot] * (0.94f + random.nextFloat() * 0.12f)); }
 
     private static short[] tones(double each, double volume, int... pitches) {
         int n = (int) (each * RATE);
@@ -66,19 +117,24 @@ final class Sounds {
         }
     }
 
-    void play(int which) {
+    void play(int which) { play(which, 1, 1); }
+
+    private synchronized void play(int which, float volume, float speed) {
         AudioTrack t = tracks[which];
         if (t == null) return;
         try {
             t.stop();
             t.reloadStaticData();
+            t.setVolume(volume);
+            t.setPlaybackRate(Math.round(RATE * speed));
             t.play();
         } catch (IllegalStateException e) {
             Log.w("wlanbomber", "Ton", e);
         }
     }
 
-    void release() {
+    synchronized void release() {
+        released = true;
         for (AudioTrack t : tracks) if (t != null) t.release();
     }
 }

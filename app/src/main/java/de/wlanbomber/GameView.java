@@ -646,6 +646,7 @@ final class GameView extends View {
         if (!d.equals(described)) setContentDescription(described = d);
         if (old == null || ((World) old.world).game != w.game || ((World) old.world).round != w.round) return;
         World o = (World) old.world;
+        sounds.hits(o, w, v.slot);
         for (int i = 0; i < w.fire.length; i++)
             if (w.fire[i] > o.fire[i] + 3) {
                 sounds.play(Sounds.BOOM);
@@ -692,9 +693,6 @@ final class GameView extends View {
                 sounds.play(Sounds.CONFUSED);
                 break;
             }
-        if (q.alive && !p.alive || q.shield && !p.shield) { // getroffen
-            sounds.play(Sounds.HIT);
-            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-        }
+        if (q.alive && !p.alive || q.shield && !p.shield) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); // getroffen
     }
 }
