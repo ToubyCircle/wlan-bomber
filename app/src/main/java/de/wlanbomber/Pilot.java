@@ -54,6 +54,14 @@ final class Pilot {
                 tx = dx;
                 ty = dy;
             }
+            for (Flight.Drop d : f.drops) { // was andere verloren haben, liegt oft naeher
+                if (!f.wants(p, d.kind)) continue;
+                float dx = f.delta(p.x, d.x), dy = d.y - p.y, cost = (float) Math.hypot(dx, dy) + (dx * Math.cos(p.angle) < 0 ? 10 : 0);
+                if (cost >= best) continue;
+                best = cost;
+                tx = dx;
+                ty = dy;
+            }
         }
         double want = Math.atan2(ty, tx) + Math.sin(f.clock * 0.06 + slot * 2) * 0.16; // keine ruhige Hand
         if (p.y > Flight.FLOOR - 6 && Math.sin(want) > -0.2) want = Math.cos(p.angle) >= 0 ? -0.5 : -Math.PI + 0.5; // hochziehen

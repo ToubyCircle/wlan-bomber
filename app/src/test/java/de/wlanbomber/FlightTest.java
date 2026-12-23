@@ -100,7 +100,8 @@ public class FlightTest {
             step(f, to(0) | Flight.FIRE, to(0));
         }
         assertFalse(b.flying());
-        assertEquals("erbt die Bomben", 2, a.bombs);
+        assertEquals("zwei Bomben und ein Item", 3, f.drops.size());
+        f.drops.clear();
         assertEquals(1, a.downs);
         a.bombs = 0;
         int sparks = 0;
@@ -286,6 +287,61 @@ public class FlightTest {
         }
         System.out.println("Lenkrakete trifft geradeaus " + hits + "/20, enge Kurven " + circles + "/20");
         assertTrue(hits >= 16);
+    }
+
+    @Test public void wrecksLeaveItems() {
+        java.util.Set<Integer> kinds = new java.util.HashSet<>();
+        for (int n = 0; n < 60; n++) {
+            Flight f = flight(3);
+            for (int i = 0; i < n; i++) f.advance(random);
+            Flight.Plane a = f.planes[0], b = f.planes[1];
+            f.planes[2].x = f.wrap(b.home + 44);
+            b.bombs = 2;
+            b.x = f.wrap(b.home + 15);
+            b.y = 27;
+            b.angle = 1.5f;
+            for (int i = 0; i < 30 && b.flying(); i++) step(f, to(-20), to(90), to(-20));
+            assertFalse(b.flying());
+            assertEquals(3, f.drops.size());
+            f = (Flight) Game.decode(f.encode());
+            assertEquals(3, f.drops.size());
+            a = f.planes[0];
+            Flight.Drop bonus = f.drops.get(2);
+            kinds.add(bonus.kind);
+            a.bombs = 0;
+            a.hp = 3;
+            for (int i = 0; i < 6; i++) { // der Reihe nach einsammeln
+                if (f.drops.isEmpty()) break;
+                a.x = f.drops.get(0).x;
+                a.y = f.drops.get(0).y;
+                f.advance(random);
+            }
+            assertTrue(f.drops.isEmpty());
+            assertEquals(bonus.kind == Flight.LOADED ? 3 : 2, a.bombs);
+            if (bonus.kind == Flight.TOOL) assertEquals(Flight.HEALTH, a.hp);
+            if (bonus.kind == Flight.ARMOR) assertEquals(12, a.hp);
+            if (bonus.kind == Flight.LOADED || bonus.kind == Flight.TOOL) continue;
+            assertTrue(a.has(bonus.kind));
+            for (int i = 0; i < Flight.LASTS; i++) f.advance(random);
+            assertFalse("wirkt nur eine Weile", a.has(bonus.kind));
+            assertTrue(a.hp <= Flight.HEALTH);
+        }
+        assertEquals("" + kinds, 6, kinds.size());
+    }
+
+    @Test public void itemsVanishWhenNobodyComes() {
+        Flight f = flight(2);
+        Flight.Plane b = f.planes[1];
+        b.x = f.wrap(b.home + 20);
+        b.y = 27;
+        b.angle = 1.5f;
+        for (int i = 0; i < 30 && b.flying(); i++) step(f, 0, to(90));
+        assertEquals(1, f.drops.size());
+        for (int i = 0; i < Flight.LIES + 5; i++) {
+            f.planes[0].y = f.planes[1].y = 3;
+            f.advance(random);
+        }
+        assertTrue(f.drops.isEmpty());
     }
 
     @Test public void leavingEndsTheRound() {

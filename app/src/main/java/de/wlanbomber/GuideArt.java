@@ -39,7 +39,7 @@ final class GuideArt {
                     "Karte: Häuschen sind Basen, Punkte Flugzeuge. Du bist in der Mitte"}};
 
     static final int CRATE = 100, SPIRIT = 101, BOX = 102, RAMP = 103, HOLE = 104, CUT = 105, PAD = 106, ROLLER = 107, ICE = 108, DRIFT = 109,
-            QUIVER = 110, STEPS = 111, BARREL = 112, WEIGHT = 113, TORCH = 114, TARGET = 115, SPRING = 116, LIGHT = 117, FLOOD = 118, POINTER = 119, LOSER = 120, HEART = 121, CROWN = 122, DICE = 123, CLOUD = 124, MIST = 125, GUN = 126, HOME = 127, CRASH = 128;
+            QUIVER = 110, STEPS = 111, BARREL = 112, WEIGHT = 113, TORCH = 114, TARGET = 115, SPRING = 116, LIGHT = 117, FLOOD = 118, POINTER = 119, LOSER = 120, HEART = 121, CROWN = 122, DICE = 123, CLOUD = 124, MIST = 125, GUN = 126, HOME = 127, CRASH = 128, CHUTE = 129;
 
     static final Entry[][] ENTRIES = {{
             new Entry(CRATE, "Kisten", "Sprengen macht den Weg frei. In manchen steckt etwas zum Aufsammeln."),
@@ -103,12 +103,14 @@ final class GuideArt {
             new Entry(MIST, "Leere Wolken", "Durchsuchte Wolken sind fast durchsichtig. Nach 12 Sekunden sind sie wieder voll."),
             new Entry(HOME, "Basis", "Hält 6 Bomben aus. Das MG kann ihr nichts anhaben, und deine eigenen Bomben schaden deiner Basis nicht."),
             new Entry(GUN, "Maschinengewehr", "Wird beim Schießen heiß. Ist es überhitzt, musst du warten, bis es abgekühlt ist. Kurze Salven sind besser."),
-            new Entry(CRASH, "Abgeschossen", "Nach 3 Sekunden startest du an deiner Basis neu. Wer trifft, bekommt deine Bomben und ein heiles Flugzeug. Auch steil in den Boden fliegen zählt."),
+            new Entry(CRASH, "Abgeschossen", "Nach 3 Sekunden startest du an deiner Basis neu. Wer trifft, bekommt ein heiles Flugzeug. Auch steil in den Boden fliegen zählt."),
+            new Entry(CHUTE, "Fallschirme", "Zerstörte Flugzeuge verlieren ihre Bomben und ein Item. Durchfliegen sammelt sie ein, am Boden liegen sie noch eine Weile."),
+            new Entry(Flight.TOOL, "Werkzeug", "Flickt dein Flugzeug."),
             new Entry(Flight.LOADED, "Bombe", "Startitem: Du hast von Anfang an eine Bombe."),
-            new Entry(Flight.ARMOR, "Panzerung", "Startitem: Dein Flugzeug hält 12 statt 8 Treffer aus."),
-            new Entry(Flight.COOLER, "Kühlung", "Startitem: Das MG wird langsamer heiß und kühlt schneller ab."),
-            new Entry(Flight.ENGINE, "Starker Motor", "Startitem: Du fliegst schneller."),
-            new Entry(Flight.TWIN, "Doppel-MG", "Startitem: Zwei Kugeln auf einen Schuss."),
+            new Entry(Flight.ARMOR, "Panzerung", "Dein Flugzeug hält 12 statt 8 Treffer aus."),
+            new Entry(Flight.COOLER, "Kühlung", "Das MG wird langsamer heiß und kühlt schneller ab."),
+            new Entry(Flight.ENGINE, "Starker Motor", "Du fliegst schneller."),
+            new Entry(Flight.TWIN, "Doppel-MG", "Zwei Kugeln auf einen Schuss. Alle vier Verstärkungen wirken vom Fallschirm 12 Sekunden, als Startitem die ganze Runde."),
             new Entry(SPIRIT, "Geist", "Ohne Basis spukst du weiter. Du kannst noch Bomben suchen und werfen, aber nicht mehr gewinnen."),
             new Entry(CROWN, "Krone", "Trägt, wer zuletzt gewonnen hat, auch in einem anderen Spiel."),
             new Entry(POINTER, "Pfeile am Rand", "Zeigen in der Farbe der Spieler, wo Flugzeuge außerhalb des Bildes sind. Häuschen am Rand zeigen zu den Basen."),
@@ -318,6 +320,15 @@ final class GuideArt {
                 stroke(0xFFDCE4EA, r * 0.08f);
                 c.drawLine(x + r * 0.7f, y - r * 0.6f, x + r * 0.7f, y - r * 0.95f, paint);
                 shape(c, 0xFF4FA8F0, x + r * 0.7f, y - r * 0.95f, x + r * 1.1f, y - r * 0.8f, x + r * 0.7f, y - r * 0.6f);
+                break;
+            case CHUTE:
+                stroke(0xFFE8EDF1, r * 0.07f);
+                for (int i = -1; i <= 1; i++) c.drawLine(x + i * r * 0.8f, y - r * 0.2f, x + i * r * 0.25f, y + r * 0.45f, paint);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(0xFFE2503F);
+                area.set(x - r * 0.85f, y - r, x + r * 0.85f, y + r * 0.6f);
+                c.drawArc(area, 180, 180, true, paint);
+                flight.icon(c, Flight.TWIN, x, y + r * 0.65f, r * 0.35f);
                 break;
             case CRASH:
                 for (int i = 0; i < 3; i++) {

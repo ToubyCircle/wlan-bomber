@@ -271,6 +271,7 @@ final class FlightView extends View {
         if (puff) smoke = 0;
         for (int s = 0; s < Game.SLOTS; s++) if (f.planes[s] != null && f.planes[s].flying()) drawPlane(c, v, f, s, puff, now);
         drawClouds(c, f, theme);
+        drawDrops(c, f, now);
         drawEffects(c, f, passed, now);
         if (me >= 0) drawPointers(c, f, me);
         drawPanel(c, v, f, me, now);
@@ -414,6 +415,27 @@ final class FlightView extends View {
             if (i % 3 != 0) continue;
             paint.setColor(0x70FFFFFF);
             c.drawCircle(sx, sy, 1.8f * dp, paint);
+        }
+    }
+
+    /** Items am Fallschirm, am Boden ohne; kurz vor dem Verschwinden blinken sie. */
+    private void drawDrops(Canvas c, Flight f, long now) {
+        for (Flight.Drop d : f.drops) {
+            float sx = px(f, d.x), r = tile * 1.05f, sy = py(d.y) + (d.landed() ? 0 : 0.08f * tile * Math.min(1.2f, (now - arrived) / 33f));
+            if (!seen(sx) || d.life < 3 * Game.RATE && now / 120 % 2 == 0) continue;
+            c.save();
+            if (!d.landed()) {
+                c.rotate((float) Math.sin(now / 420.0 + d.kind) * 9, sx, sy - 3 * r);
+                stroke(0xD0E8EDF1, tile * 0.08f);
+                for (int i = -1; i <= 1; i++) c.drawLine(sx + i * r * 1.45f, sy - r * 2.5f, sx + i * r * 0.5f, sy - r * 0.9f, paint);
+                paint.setStyle(Paint.Style.FILL);
+                for (int i = 0; i < 4; i++) { // Schirm in vier Bahnen
+                    paint.setColor(i % 2 == 0 ? 0xFFE2503F : 0xFFF4F1E6);
+                    c.drawArc(sx - r * 1.5f, sy - r * 3.9f, sx + r * 1.5f, sy - r * 1.1f, 180 + i * 45, 45, true, paint);
+                }
+            }
+            icon(c, d.kind, sx, sy, r);
+            c.restore();
         }
     }
 
@@ -796,6 +818,11 @@ final class FlightView extends View {
             bar(c, lx + 54 * dp, 10 * dp, 74 * dp, p.hp / (float) p.health(), p.hp * 3 <= p.health() ? 0xFFFF6A50 : 0xFF7ED36B);
             shadowed(c, "Basis", lx, 36 * dp, 11 * dp, 0xFFE8EDF1, Paint.Align.LEFT);
             bar(c, lx + 54 * dp, 27 * dp, 74 * dp, p.base / (float) Flight.BASE, p.base <= 2 ? 0xFFFF6A50 : Figures.COLORS[v.slot]);
+            if (p.extraTime > 0) { // gefundenes Item mit Restzeit
+                float ex = lx + 150 * dp;
+                icon(c, p.extra, ex, 24 * dp, 13 * dp);
+                bar(c, ex - 13 * dp, 40 * dp, 26 * dp, p.extraTime / (float) Flight.LASTS, 0xFFFFD45A);
+            }
         } else shadowed(c, "Geist", lx, 30 * dp, 16 * dp, 0xFFE8EDF1, Paint.Align.LEFT);
         // Bedienung
         float radius = controls.radius(true, size) * 0.8f;
@@ -888,6 +915,16 @@ final class FlightView extends View {
                 }
                 paint.setColor(0xFFE2503F);
                 c.drawCircle(ix, iy, r * 0.22f, paint);
+                break;
+            case Flight.TOOL: // Schraubenschluessel
+                c.save();
+                c.rotate(45, ix, iy);
+                paint.setColor(0xFF56636F);
+                c.drawRect(ix - r * 0.14f, iy - r * 0.45f, ix + r * 0.14f, iy + r * 0.85f, paint);
+                c.drawCircle(ix, iy - r * 0.5f, r * 0.36f, paint);
+                paint.setColor(0xFFF4F1E6);
+                c.drawRect(ix - r * 0.13f, iy - r * 0.95f, ix + r * 0.13f, iy - r * 0.48f, paint);
+                c.restore();
                 break;
             default: // zwei Laeufe
                 for (int e = -1; e <= 1; e += 2) {
@@ -1011,10 +1048,13 @@ final class FlightView extends View {
             for (int i = 0; i < f.empty.length; i++) searched |= f.empty[i] > o.empty[i] && f.inCloud(i, p.x, p.y);
             if (p.bombs > q.bombs) {
                 sounds.play(Sounds.PICKUP);
-                tell(searched ? "Bombe gefunden! Wirf sie auf eine fremde Basis" : "Abgeschossen! Seine Bomben gehören jetzt dir", 2200);
+                tell(searched ? "Bombe gefunden! Wirf sie auf eine fremde Basis" : "Bombe aufgefischt!", 2200);
+            } else if (p.extraTime > q.extraTime) {
+                sounds.play(Sounds.PICKUP);
+                tell(Picker.title(Game.FLIGHT, p.extra) + " für 12 Sekunden!", 2200);
             } else if (p.hp > q.hp) {
                 sounds.play(Sounds.PICKUP);
-                tell(searched ? "Werkzeug! Dein Flugzeug ist wieder heil" : "Abgeschossen! Dein Flugzeug ist wieder heil", 2000);
+                tell(searched ? "Werkzeug! Dein Flugzeug ist wieder heil" : p.downs > q.downs ? "Abgeschossen! Dein Flugzeug ist wieder heil" : "Dein Flugzeug ist wieder heil", 2000);
             } else if (searched) tell("Nichts drin", 900);
         }
     }
