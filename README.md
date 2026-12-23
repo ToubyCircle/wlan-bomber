@@ -11,7 +11,7 @@ Vier Spiele für bis zu 6 Spieler auf Android: ein Labyrinth mit Bomben, ein Kar
 
 ## Spielerzahl
 
-Im Menü stellst du 2 bis 6 Spieler ein (Vorgabe 4). Alle Geräte spielen immer mit, auch wenn weniger eingestellt sind; was fehlt, übernehmen Computergegner. Es gilt die Einstellung dessen, der startet. Geht jemand, springt ab der nächsten Runde ein Computer ein, kommt jemand dazu, macht einer Platz.
+Im Menü stellst du für jedes Spiel einzeln 2 bis 6 Spieler ein (Vorgabe 4), auch Party hat eine eigene Zahl. Sie steht oben rechts auf der Taste des Spiels. Alle Geräte spielen immer mit, auch wenn weniger eingestellt sind; was fehlt, übernehmen Computergegner. Es gilt die Einstellung dessen, der startet. Geht jemand, springt ab der nächsten Runde ein Computer ein, kommt jemand dazu, macht einer Platz.
 
 ## Party
 
@@ -121,6 +121,7 @@ Reißt die Verbindung ab oder wechselt jemand kurz die App, pausiert das Spiel, 
 ## Technik
 
 - `Game.java`: gemeinsame Grundlage aller Spiele, 30 Schritte pro Sekunde; Krone, Pechsträhne, Startitems und der Wechsel zwischen den Spielen
+- `Tile.java`: Spieltasten im Menü mit Bild (`res/drawable-nodpi/vorschau_*.webp`, Ausschnitte aus den Spielen) und Spielerzahl
 - `Picker.java`: Auswahlleiste nach jeder Runde
 - `World.java`, `GameView.java`: Bomben, `Rival.java`: der Computergegner
 - `Race.java`, `Track.java`, `RaceView.java`, `Scenery.java`: Kart-Rennen; der Boden wird Zeile für Zeile perspektivisch aus einer gemalten Karte berechnet

@@ -87,8 +87,15 @@ for phone, name in ((anna, 'Anna'), (ben, 'Ben')):
 time.sleep(10); calm()
 anna.photo('uebersicht')
 check(anna.shows('4 Spieler', 5) and ' Computer:' in anna.text(), 'Spielerzahl voreingestellt')
-for phone in (anna, ben):
-    for _ in range(2): phone.tap('Weniger Spieler') # die Pruefungen unten rechnen mit zweien
+for _ in range(2): anna.tap('Mehr Spieler')
+check(anna.shows('Bomben, 6 Spieler', 5) and anna.shows('Kart, 4 Spieler', 5), 'Spielerzahl je Spiel getrennt')
+anna.photo('kacheln')
+for _ in range(2): anna.tap('Weniger Spieler')
+for phone in (anna, ben): # die Pruefungen unten rechnen mit zweien
+    for kind in ('Bomben', 'Kart', 'Bogen', 'Flug', 'Party'):
+        phone.tap(kind + ', 4 Spieler')
+        for _ in range(2): phone.tap('Weniger Spieler')
+    phone.tap('Bomben, 2 Spieler')
 check(anna.shows('2 Spieler', 5) and ben.shows('2 Spieler', 5), 'Spielerzahl eingestellt')
 check(all(' starten' in d.text() for d in (anna, ben)), 'Startknopf ohne Scrollen sichtbar')
 anna.tap('Steuerung')
@@ -203,7 +210,7 @@ if ok: play('ohne')
 ben.tap('Menü'); ben.tap('ZUM MENÜ')
 anna.tap('Menü'); anna.tap('ZUM MENÜ')
 if meet('', 90):
-    ben.tap('Kart')
+    ben.tap('Kart, 2 Spieler')
     ben.photo('auswahl')
     ben.tap('Rennen starten')
     check(anna.shows('Rennen 1', 20) and ben.shows('Rennen 1', 20), 'Kart: beide im Rennen')
@@ -226,7 +233,7 @@ else: check(False, 'Kart: wieder gefunden')
 # Bogenkampf: Anna verlaesst das Rennen, Ben startet den Kampf und schiesst
 anna.tap('Menü'); anna.tap('ZUM MENÜ')
 if meet('', 90):
-    ben.tap('Bogen')
+    ben.tap('Bogen, 2 Spieler')
     ben.photo('auswahl3')
     ben.tap('Kampf starten')
     check(anna.shows('Kampf 1', 20) and ben.shows('Kampf 1', 20), 'Bogen: beide im Kampf')
@@ -257,7 +264,7 @@ else: check(False, 'Bogen: wieder gefunden')
 # Luftkampf: Ben startet, lenkt und schiesst
 anna.tap('Menü'); anna.tap('ZUM MENÜ')
 if meet('', 90):
-    ben.tap('Flug')
+    ben.tap('Flug, 2 Spieler')
     ben.photo('auswahl4')
     ben.tap('Flug starten')
     check(anna.shows('Flug 1', 20) and ben.shows('Flug 1', 20), 'Flug: beide in der Luft')
@@ -294,7 +301,7 @@ def party(phone, number):
     return m and m[1]
 anna.tap('Menü'); anna.tap('ZUM MENÜ')
 if meet('', 90):
-    ben.tap('Party')
+    ben.tap('Party, 2 Spieler')
     ben.photo('auswahl-party')
     ben.tap('Party starten')
     first = None

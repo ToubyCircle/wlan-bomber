@@ -121,9 +121,9 @@ final class Net {
     static int kind(Context c) { return settings(c).getInt("spiel", Game.BOMBER) % (Game.PARTY + 1); }
     static void setKind(Context c, int kind) { settings(c).edit().putInt("spiel", kind).apply(); }
 
-    /** Mit wie vielen gespielt wird, wenn dieses Geraet startet; fehlende uebernimmt der Computer. */
-    static int players(Context c) { return Math.max(2, Math.min(Game.SLOTS, settings(c).getInt("spieler", 4))); }
-    static void setPlayers(Context c, int n) { settings(c).edit().putInt("spieler", Math.max(2, Math.min(Game.SLOTS, n))).apply(); }
+    /** Mit wie vielen dieses Spiel laeuft, wenn dieses Geraet startet; fehlende uebernimmt der Computer. Party hat eine eigene Zahl. */
+    static int players(Context c, int kind) { return Math.max(2, Math.min(Game.SLOTS, settings(c).getInt("spieler" + kind, settings(c).getInt("spieler", 4)))); }
+    static void setPlayers(Context c, int kind, int n) { settings(c).edit().putInt("spieler" + kind, Math.max(2, Math.min(Game.SLOTS, n))).apply(); }
 
     /** Groesse der Steuerung in Prozent. */
     static int size(Context c) { return Math.max(Controls.MIN, Math.min(Controls.MAX, settings(c).getInt("groesse", 100))); }

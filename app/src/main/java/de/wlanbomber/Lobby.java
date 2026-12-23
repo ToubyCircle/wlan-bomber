@@ -1,6 +1,7 @@
 package de.wlanbomber;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.content.res.ColorStateList;
@@ -22,7 +23,8 @@ import java.util.List;
 
 /** Uebersicht: wer da ist und eine Taste zum Starten. */
 final class Lobby {
-    private static final int TEXT = 0xFFE8EDF1, DIM = 0xFF9AA7B2, ACCENT = 0xFFF2A33A, PARTY = 0xFFD9489B, PARTY_END = 0xFF7B4FE0;
+    private static final int TEXT = 0xFFE8EDF1, DIM = 0xFF9AA7B2, ACCENT = 0xFFF2A33A;
+    private static final String[] NAMES = {"Bomben", "Kart", "Bogen", "Flug", "Party"};
     final LinearLayout view;
     private final MainActivity activity;
     private final float dp;
@@ -31,9 +33,38 @@ final class Lobby {
     private final TextView versions, help;
     private final TextView crowd;
     private final Button[] games = new Button[Game.PARTY + 1];
+    private final Tile[] tiles = new Tile[Game.PARTY + 1];
     private final EditText name;
     private Net shown;
     private boolean permitted;
+
+    /** Zwei Teile uebereinander: Der untere ist immer ganz zu sehen, der obere scrollt, wenn der Platz nicht reicht. */
+    private static final class Halves extends LinearLayout {
+        private final ScrollView upper;
+        private final View content, lower;
+
+        Halves(Context c, View content, View lower) {
+            super(c);
+            setOrientation(VERTICAL);
+            setGravity(Gravity.CENTER_VERTICAL);
+            this.content = content;
+            this.lower = lower;
+            upper = new ScrollView(c);
+            upper.addView(content);
+            addView(upper, new LayoutParams(-1, -2));
+            ScrollView rest = new ScrollView(c); // nur fuer riesige Schrift
+            rest.addView(lower);
+            addView(rest, new LayoutParams(-1, -2));
+        }
+
+        @Override protected void onMeasure(int w, int h) {
+            int wide = MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(w), MeasureSpec.EXACTLY), any = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+            lower.measure(wide, any);
+            content.measure(wide, any);
+            upper.getLayoutParams().height = Math.max(0, Math.min(content.getMeasuredHeight(), MeasureSpec.getSize(h) - lower.getMeasuredHeight()));
+            super.onMeasure(w, h);
+        }
+    }
 
     Lobby(MainActivity a) {
         activity = a;
@@ -44,15 +75,12 @@ final class Lobby {
         view.setFocusableInTouchMode(true); // sonst springt die Tastatur beim Start auf
         view.setPadding(px(48), px(16), px(48), px(16));
 
-        LinearLayout one = column(a), two = column(a);
+        LinearLayout one = column(a), two = column(a), low = column(a);
         ScrollView scroll = new ScrollView(a); // bei grosser Schrift
         scroll.setFillViewport(true);
         scroll.addView(one);
         view.addView(scroll, new LinearLayout.LayoutParams(0, -1, 1));
-        ScrollView right = new ScrollView(a);
-        right.setFillViewport(true);
-        right.addView(two);
-        view.addView(right, new LinearLayout.LayoutParams(0, -1, 1));
+        view.addView(new Halves(a, two, low), new LinearLayout.LayoutParams(0, -1, 1));
 
         TextView title = label(a, 30, ACCENT);
         title.setText("WLAN-Games");
@@ -134,34 +162,40 @@ final class Lobby {
         players = label(a, 17, TEXT);
         players.setLineSpacing(0, 1.25f);
         two.addView(players, margins(8));
-        // Gleich unter der Liste: Weiter unten laege der Knopf auf kleinen Bildschirmen ausserhalb
         versions = label(a, 14, ACCENT);
-        two.addView(versions, margins(4));
+        low.addView(versions, margins(4)); // ab hier bleibt alles sichtbar, auch auf kleinen Bildschirmen
         load = button(a, 0xFF3FA34D, 0xFFFFFFFF);
         load.setOnClickListener(v -> a.loadUpdate());
-        two.addView(load, margins(8));
+        low.addView(load, margins(6));
         LinearLayout choice = new LinearLayout(a);
+        int high = a.getResources().getConfiguration().screenHeightDp, tall = high < 350 ? 54 : high < 480 ? 64 : 92;
+        Bitmap[] pictures = Tile.load(a.getResources());
         for (int i = 0; i < games.length; i++) {
             int kind = i;
             games[i] = button(a, 0xFF2B3640, TEXT);
             games[i].setTextSize(i == Game.PARTY ? 16 : 14);
             games[i].setSingleLine(true);
-            games[i].setPadding(px(4), 0, px(4), 0);
-            games[i].setText(i == Game.BOMBER ? "Bomben" : i == Game.RACE ? "Kart" : i == Game.ARENA ? "Bogen" : i == Game.FLIGHT ? "Flug" : "Party: alle Spiele im Wechsel");
+            games[i].setPadding(px(4), 0, px(4), i == Game.PARTY ? 0 : px(5));
+            if (i != Game.PARTY) games[i].setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+            games[i].setShadowLayer(3 * dp, 0, 0, 0xFF14181C);
+            tiles[i] = new Tile(i, pictures, dp);
+            games[i].setBackground(new RippleDrawable(ColorStateList.valueOf(0x44FFFFFF), tiles[i], null));
+            games[i].setText(i == Game.PARTY ? "Party: alle Spiele im Wechsel" : NAMES[i]);
             games[i].setOnClickListener(v -> {
                 finishTyping();
                 Net.setKind(a, kind);
                 showGame();
+                if (shown != null) update(shown, permitted);
             });
             if (i == Game.PARTY) { // kein eigenes Spiel, deshalb abgesetzt ueber den anderen
-                two.addView(games[i], margins(12));
+                low.addView(games[i], margins(8));
                 continue;
             }
-            LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, -2, 1);
+            LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, px(tall), 1);
             if (i > 0) half.leftMargin = px(6);
             choice.addView(games[i], half);
         }
-        two.addView(choice, margins(8));
+        low.addView(choice, margins(6));
         LinearLayout many = new LinearLayout(a);
         many.setGravity(Gravity.CENTER_VERTICAL);
         crowd = label(a, 19, TEXT);
@@ -177,8 +211,9 @@ final class Lobby {
             b.setPadding(0, 0, 0, 0);
             b.setOnClickListener(v -> {
                 finishTyping();
-                Net.setPlayers(a, Net.players(a) + by);
-                showCrowd();
+                int kind = Net.kind(a);
+                Net.setPlayers(a, kind, Net.players(a, kind) + by);
+                showGame();
                 if (shown != null) update(shown, permitted);
             });
             if (step > 0) many.addView(crowd, new LinearLayout.LayoutParams(px(32), -2));
@@ -194,20 +229,21 @@ final class Lobby {
         LinearLayout.LayoutParams wideStart = new LinearLayout.LayoutParams(0, -2, 1);
         wideStart.leftMargin = px(8);
         many.addView(start, wideStart); // in einer Zeile, sonst laege der Start auf kleinen Bildschirmen unter dem Rand
-        two.addView(many, margins(8));
+        low.addView(many, margins(8));
         hint = label(a, 14, DIM);
         two.addView(hint, margins(12));
         allow = button(a, 0xFF2B3640, TEXT);
         allow.setText("Berechtigungen erlauben");
         allow.setOnClickListener(v -> a.askPermissions());
-        two.addView(allow, margins(8));
+        low.addView(allow, margins(6));
         showGame();
     }
 
-    /** Eingestellte Spielerzahl; wer hier ist, spielt immer mit, der Rest sind Computer (stehen ueber der Liste). */
+    /** Spielerzahl des gewaehlten Spiels; wer hier ist, spielt immer mit, der Rest sind Computer (stehen ueber der Liste). */
     private void showCrowd() {
-        set(crowd, String.valueOf(Net.players(activity)));
-        crowd.setContentDescription(Net.players(activity) + " Spieler");
+        int n = Net.players(activity, Net.kind(activity));
+        set(crowd, String.valueOf(n));
+        crowd.setContentDescription(n + " Spieler");
     }
 
     /** Hebt das gewaehlte Spiel hervor und erklaert es. */
@@ -215,18 +251,10 @@ final class Lobby {
         int kind = Net.kind(activity);
         for (int i = 0; i < games.length; i++) {
             boolean on = i == kind;
-            GradientDrawable shape = new GradientDrawable();
-            shape.setCornerRadius(12 * dp);
-            if (i == Game.PARTY) { // bunter Verlauf, gewaehlt kraeftig, sonst gedaempft
-                shape.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
-                shape.setColors(on ? new int[] {PARTY, PARTY_END} : new int[] {0xFF4A2A40, 0xFF332A55});
-                shape.setStroke(px(2), on ? 0xFFFFFFFF : PARTY);
-            } else {
-                shape.setColor(on ? 0xFF4A3A20 : 0xFF2B3640);
-                shape.setStroke(px(2), on ? ACCENT : 0xFF2B3640);
-            }
-            games[i].setBackground(new RippleDrawable(ColorStateList.valueOf(0x44FFFFFF), shape, null));
-            games[i].setTextColor(i == Game.PARTY ? 0xFFFFFFFF : on ? ACCENT : TEXT);
+            int n = Net.players(activity, i);
+            tiles[i].show(on, n);
+            games[i].setTextColor(on && i != Game.PARTY ? ACCENT : 0xFFFFFFFF);
+            games[i].setContentDescription(NAMES[i] + ", " + n + " Spieler");
             games[i].setSelected(on);
         }
         help.setText(kind == Game.PARTY ? "Bomben, Kart-Rennen, Bogenkampf und Luftkampf im Wechsel: Der Zufall sucht das erste Spiel aus, und nach jeder Runde kommt ein anderes.\n"
@@ -334,7 +362,7 @@ final class Lobby {
         Session session = net.session;
         List<Mesh.Node> nodes = net.mesh.all();
         nodes.sort((a, b) -> a.name.equals(b.name) ? Integer.compare(a.id, b.id) : a.name.compareTo(b.name));
-        int computers = Math.max(0, Net.players(activity) - Math.max(1, net.session.ready()));
+        int computers = Math.max(0, Net.players(activity, Net.kind(activity)) - Math.max(1, net.session.ready()));
         StringBuilder s = new StringBuilder(computers == 0 ? "Hier sind:" : "Hier sind, dazu " + computers + " Computer:").append("\n• ").append(net.mesh.name).append(" (du)");
         boolean running = false;
         for (Mesh.Node n : nodes) {
