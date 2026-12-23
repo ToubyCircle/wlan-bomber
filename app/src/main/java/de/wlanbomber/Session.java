@@ -338,19 +338,19 @@ final class Session {
     /** Wer weg ist, verliert den Platz; wer dazugekommen ist, bekommt einen. */
     private void nextRound() {
         List<Integer> ready = candidates(world.game);
-        int king = world.champion();
+        int kings = world.winners();
         for (int s = 0; s < Game.SLOTS; s++)
             if (world.seats()[s] != null && !ready.remove((Integer) world.seats()[s].id)) {
                 // Wer nur gerade nicht zu hoeren ist, behaelt den Platz; auf ihn wird gewartet
                 if (world.seats()[s].left || gone(world.seats()[s].id)) {
                     world.vacate(s);
-                    if (s == king) king = -1;
+                    kings &= ~(1 << s);
                 }
             }
         for (int s = 0; s < Game.SLOTS && !ready.isEmpty(); s++)
             if (world.seats()[s] == null) {
                 world.join(s).id = ready.remove(0);
-                if (s == king) king = -1; // sass ein Computergegner
+                kings &= ~(1 << s); // sass ein Computergegner
                 queues[s].clear();
                 queued[s] = 0;
                 names[s] = null;
@@ -364,9 +364,9 @@ final class Session {
                 int then = p == null ? -1 : last.slotOf(p.id);
                 if (then < 0) continue;
                 p.losses = last.seats()[then].losses;
-                if (then == last.champion()) king = s;
+                if ((last.winners() >> then & 1) != 0) kings |= 1 << s;
             }
-            world.heir = king;
+            world.heir = kings;
             if (world.party && world.round > 0) world = world.change(world.next);
             world.next = world.party ? (world.kind() + 1 + random.nextInt(Game.ALL - 1)) % Game.ALL : world.kind();
             for (Game.Seat p : world.seats()) {

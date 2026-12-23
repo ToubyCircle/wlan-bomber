@@ -115,7 +115,7 @@ final class World extends Game {
             if (old == null) continue;
             Player p = players[s] = new Player();
             p.inherit(old);
-            p.crown = s == king;
+            p.crown = (king >> s & 1) != 0;
             equip(p);
             give(p, p.gift);
             give(p, p.gift2);

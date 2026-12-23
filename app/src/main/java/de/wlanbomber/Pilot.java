@@ -29,7 +29,7 @@ final class Pilot {
         float close = 1e9f, far = 1e9f;
         for (int s = 0; s < Game.SLOTS; s++) {
             Flight.Plane q = f.planes[s];
-            if (q == null || s == slot || q.base == 0) continue;
+            if (q == null || !f.foes(s, slot) || q.base == 0) continue;
             float d = Math.abs(f.delta(p.x, q.home));
             if (d < far) {
                 far = d;

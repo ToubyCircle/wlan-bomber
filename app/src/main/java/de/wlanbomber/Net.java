@@ -128,15 +128,23 @@ final class Net {
     static int sizes(Context c) {
         int all = 0;
         for (int k = 0; k < Game.ALL; k++) all |= players(c, k) << 4 * k;
-        return all;
+        return all | (teams(c) ? Game.TEAMS : 0);
     }
+
+    /** Luftkampf Team gegen Team? */
+    static boolean teams(Context c) { return settings(c).getBoolean("teams", false); }
+    static void setTeams(Context c, boolean on) { settings(c).edit().putBoolean("teams", on).apply(); }
 
     /** Merkt sich die gemeinsame Auswahl fuers naechste Mal; liefert, ob sie sich geaendert hat. */
     static boolean remember(Context c, int kind, int sizes) {
         boolean changed = kind != kind(c);
         if (changed) setKind(c, kind);
+        if (teams(c) != ((sizes & Game.TEAMS) != 0)) {
+            setTeams(c, !teams(c));
+            changed = true;
+        }
         for (int k = 0; k < Game.ALL; k++) {
-            int n = sizes >> 4 * k & 15;
+            int n = sizes >> 4 * k & 7;
             if (n < 2 || n > Game.SLOTS || n == players(c, k)) continue;
             setPlayers(c, k, n);
             changed = true;

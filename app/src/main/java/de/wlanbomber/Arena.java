@@ -151,7 +151,7 @@ final class Arena extends Game {
             if (old == null) continue;
             Fighter f = fighters[s] = new Fighter();
             f.inherit(old);
-            f.crown = s == king;
+            f.crown = (king >> s & 1) != 0;
             f.hearts = f.most();
             if (f.gift != PLAIN) {
                 f.special = f.gift;

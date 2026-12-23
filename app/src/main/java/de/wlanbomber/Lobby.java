@@ -29,7 +29,7 @@ final class Lobby {
     private final MainActivity activity;
     private final float dp;
     private final TextView hint, players;
-    private final Button start, allow, load, chat;
+    private final Button start, allow, load, chat, mode;
     private final TextView versions, help;
     private final TextView crowd;
     private final Button[] steps = new Button[2]; // weniger, mehr
@@ -197,6 +197,18 @@ final class Lobby {
             choice.addView(games[i], half);
         }
         low.addView(choice, margins(6));
+        mode = button(a, 0xFF2B3640, TEXT);
+        mode.setTextSize(14);
+        mode.setSingleLine(true);
+        mode.setPadding(px(6), 0, px(6), 0);
+        mode.setMinimumHeight(px(high < 350 ? 40 : 48));
+        mode.setOnClickListener(v -> {
+            finishTyping();
+            Net.setTeams(a, !Net.teams(a));
+            select();
+            if (shown != null) update(shown, permitted);
+        });
+        low.addView(mode, margins(6));
         LinearLayout many = new LinearLayout(a);
         many.setGravity(Gravity.CENTER_VERTICAL);
         crowd = label(a, 19, TEXT);
@@ -214,7 +226,8 @@ final class Lobby {
             b.setOnClickListener(v -> {
                 finishTyping();
                 int kind = Net.kind(a);
-                Net.setPlayers(a, kind, Net.players(a, kind) + by);
+                int n = Net.players(a, kind);
+                Net.setPlayers(a, kind, teams(kind) ? (n + n % 2 * by) + (n % 2 == 0 ? 2 * by : 0) : n + by); // Teams sind gleich gross
                 select();
                 if (shown != null) update(shown, permitted);
             });
@@ -240,6 +253,8 @@ final class Lobby {
         low.addView(allow, margins(6));
         showGame();
     }
+
+    private boolean teams(int kind) { return kind == Game.FLIGHT && Net.teams(activity); }
 
     /** Die Auswahl gilt fuer alle Geraete. */
     private void select() {
@@ -268,8 +283,13 @@ final class Lobby {
             games[i].setContentDescription(n == 0 ? NAMES[i] : NAMES[i] + ", " + n + " Spieler");
             games[i].setSelected(on);
         }
+        mode.setVisibility(kind == Game.FLIGHT ? View.VISIBLE : View.GONE);
+        set(mode, Net.teams(activity) ? "Modus: Zwei Teams" : "Modus: Jeder gegen jeden");
+        mode.setTextColor(Net.teams(activity) ? ACCENT : TEXT);
         help.setText(kind == Game.PARTY ? "Bomben, Kart-Rennen, Bogenkampf und Luftkampf im Wechsel: Der Zufall sucht das erste Spiel aus, und nach jeder Runde kommt ein anderes.\n"
                 + "Siege, Krone, Pechsträhne und Startitems wandern von Spiel zu Spiel mit. Jedes Spiel nutzt seine eigene Spielerzahl."
+                : teams(kind) ? "Team Blau gegen Team Rot, jedes hat eine gemeinsame Basis. Vor dem Start kannst du das Team wechseln.\n"
+                + "In Wolken stecken Bomben: Zerstört damit die Basis der anderen. Der Joystick bestimmt Richtung und Tempo; zu steil oder zu langsam kippt das Flugzeug ab."
                 : kind == Game.FLIGHT ? "Das Flugzeug fliegt dorthin, wohin der Joystick zeigt, je weiter, desto schneller. Zu steil oder zu langsam kippt es ab. Das MG wird heiß und muss abkühlen.\n"
                 + "In Wolken stecken Bomben: Wirf sie auf die Basen der anderen. Wessen Basis als letzte steht, gewinnt."
                 : kind == Game.ARENA ? "Rechts ziehen spannt den Bogen, loslassen schießt. In der Luft geht ein zweiter Sprung. Bunte Köcher enthalten Spezialpfeile, Pfeile in der Wand sind Stufen.\n"
@@ -378,7 +398,8 @@ final class Lobby {
         Session session = net.session;
         List<Mesh.Node> nodes = net.mesh.all();
         nodes.sort((a, b) -> a.name.equals(b.name) ? Integer.compare(a.id, b.id) : a.name.compareTo(b.name));
-        int computers = Net.kind(activity) == Game.PARTY ? 0 : Math.max(0, Net.players(activity, Net.kind(activity)) - Math.max(1, net.session.ready()));
+        int chosen = Net.kind(activity), here = Math.max(1, net.session.ready()), all = Math.max(here, chosen == Game.PARTY ? 0 : Net.players(activity, chosen));
+        int computers = all + (teams(chosen) ? all % 2 : 0) - here;
         StringBuilder s = new StringBuilder(computers == 0 ? "Hier sind:" : "Hier sind, dazu " + computers + " Computer:").append("\n• ").append(net.mesh.name).append(session.isReady() ? " (du, bereit)" : " (du)");
         boolean running = false;
         for (Mesh.Node n : nodes) {

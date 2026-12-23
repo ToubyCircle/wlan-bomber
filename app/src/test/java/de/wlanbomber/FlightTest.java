@@ -578,6 +578,151 @@ public class FlightTest {
         assertTrue(!f.planes[1].flying() && !f.planes[2].flying());
     }
 
+    private Flight team(int humans, int size) {
+        Flight f = new Flight();
+        f.count(size << 12 | Game.TEAMS);
+        for (int s = 0; s < humans; s++) f.join(s).id = s + 1;
+        f.newRound(random);
+        return f;
+    }
+
+    private static int[] sides(Flight f) {
+        int[] n = new int[4]; // Mitglieder je Team, dann Mitspieler je Team
+        for (Flight.Plane p : f.planes) {
+            if (p == null) continue;
+            n[p.side]++;
+            if (!p.bot) n[2 + p.side]++;
+        }
+        return n;
+    }
+
+    @Test public void teamsAreEvenAndShareABase() {
+        for (int humans = 1; humans <= 6; humans++)
+            for (int size = 2; size <= 6; size++) {
+                Flight f = team(humans, size);
+                int[] n = sides(f);
+                assertEquals(n[0], n[1]);
+                assertEquals((Math.max(humans, size) + 1) / 2, n[0]);
+                assertTrue(Math.abs(n[2] - n[3]) <= 1);
+                assertEquals(2, f.standing());
+                for (int a = 0; a < Game.SLOTS; a++)
+                    for (int b = 0; b < Game.SLOTS; b++)
+                        if (f.mates(a, b)) assertEquals(f.planes[a].home, f.planes[b].home, 0);
+                Flight g = (Flight) Game.decode(f.encode());
+                assertNotNull(g);
+                assertTrue(java.util.Arrays.equals(f.encode(), g.encode()));
+                assertTrue(g.teams() && g.full == f.full);
+            }
+    }
+
+    private static int[] pair(Flight f) { // zwei aus einem Team, einer aus dem anderen
+        for (int a = 0; a < Game.SLOTS; a++) for (int b = 0; b < Game.SLOTS; b++) for (int c = 0; c < Game.SLOTS; c++)
+            if (f.mates(a, b) && f.planes[c] != null && f.foes(a, c)) return new int[] {a, b, c};
+        throw new AssertionError();
+    }
+
+    private void drop(Flight f, int owner, float at) {
+        Flight.Bomb b = new Flight.Bomb();
+        b.owner = owner;
+        b.x = at;
+        b.y = Flight.FLOOR - 6;
+        f.bombs.add(b);
+        for (int i = 0; i < 40; i++) f.advance(random);
+    }
+
+    @Test public void teamBaseIsHitOnceAndNeverByMates() {
+        Flight f = team(4, 4);
+        while (f.phase == Game.COUNTDOWN) f.advance(random);
+        java.util.Arrays.fill(f.empty, (short) 3000);
+        int[] who = pair(f);
+        Flight.Plane a = f.planes[who[0]], b = f.planes[who[1]], c = f.planes[who[2]];
+        for (Flight.Plane p : f.planes) if (p != null) p.y = 5;
+        assertEquals(9, a.base);
+        drop(f, who[1], a.home);
+        assertEquals("eigenes Team", 9, a.base);
+        drop(f, who[2], a.home);
+        assertEquals(8, a.base);
+        assertEquals("eine Bombe, ein Treffer, bei beiden", 8, b.base);
+        // Kugeln gehen durch Freunde hindurch
+        a.safe = b.safe = c.safe = 0;
+        b.x = f.wrap(a.x + 6);
+        b.y = a.y;
+        a.angle = 0;
+        for (int i = 0; i < 30; i++) step(f, who[0] == 0 ? Flight.FIRE : 0, who[0] == 1 ? Flight.FIRE : 0, who[0] == 2 ? Flight.FIRE : 0);
+        assertEquals(b.health(), b.hp);
+        assertTrue(f.prey(who[0]) != who[1]);
+        // Geht einer, verteidigt der andere weiter; danach faellt die Basis und alle Gegner siegen
+        f.drop(who[0]);
+        a.left = true;
+        for (int i = 0; i < 40; i++) f.advance(random);
+        assertEquals(Game.PLAY, f.phase);
+        assertEquals(2, f.standing());
+        while (f.phase == Game.PLAY && b.base > 0) drop(f, who[2], b.home);
+        for (int i = 0; i < 40; i++) f.advance(random);
+        assertEquals(Game.END, f.phase);
+        assertEquals(2, Integer.bitCount(f.winners()));
+        for (int s = 0; s < 4; s++) {
+            boolean won = f.planes[s].side == c.side;
+            assertEquals(won ? 1 : 0, f.planes[s].wins);
+            assertEquals(won ? 0 : 1, f.planes[s].losses);
+            assertEquals(won ? 1 : 0, f.picks(s));
+        }
+        int side = c.side;
+        f.vacate(who[0]);
+        f.newRound(random);
+        for (int s = 0; s < 4; s++) if (!f.planes[s].bot) {
+            assertEquals("bleibt im Team", f.planes[s].wins == 1, f.planes[s].side == side);
+            assertEquals("alle Sieger mit Krone", f.planes[s].wins == 1, f.planes[s].crown);
+        }
+        assertEquals(sides(f)[0], sides(f)[1]);
+    }
+
+    @Test public void teamsCanBeSwitchedBeforeTheStart() {
+        Flight f = team(2, 4); // zwei Mitspieler beginnen als Gegner
+        assertTrue(f.foes(0, 1));
+        f.apply(0, Flight.SWITCH);
+        assertTrue("sofort, denn der Computer tauscht", f.mates(0, 1));
+        assertEquals(f.planes[0].home, f.planes[1].home, 0);
+        assertEquals(2, sides(f)[0]);
+        f.winner = -1;
+        f.newRound(random);
+        assertTrue("auch in der naechsten Runde", f.mates(0, 1));
+        f = team(2, 2); // ohne Computer braucht es beide
+        int side = f.planes[0].side;
+        f.apply(0, Flight.SWITCH);
+        assertEquals(side, f.planes[0].side);
+        assertTrue(f.planes[0].swap);
+        f.apply(1, Flight.SWITCH);
+        assertEquals(1 - side, f.planes[0].side);
+        assertEquals(side, f.planes[1].side);
+        assertFalse(f.planes[0].swap || f.planes[1].swap);
+    }
+
+    @Test public void teamRoundsEndAndAreFair() {
+        for (int each = 1; each <= 3; each++) {
+            int total = 0, longest = 0, decided = 0, first = 0, late = 0;
+            for (int n = 0; n < 60; n++) {
+                Flight f = team(1, 2 * each);
+                int ticks = 0;
+                while (f.phase != Game.END) {
+                    f.apply(0, f.phase == Game.COUNTDOWN ? choose(n % 3) : Pilot.think(f, 0, random));
+                    f.advance(random);
+                    assertTrue(++ticks < 9000);
+                    if (ticks % 50 == 0) assertNotNull(Game.decode(f.encode()));
+                    assertTrue(f.encode().length < 1300);
+                }
+                total += f.clock;
+                longest = Math.max(longest, f.clock);
+                if (f.clock >= Flight.LIMIT) late++;
+                if (f.winner < 0) continue;
+                decided++;
+                if (f.planes[f.winner].side == 0) first++;
+            }
+            System.out.println("Teams " + each + " gegen " + each + ": im Schnitt " + total / 60 / 30 + " s, laengste " + longest / 30 + " s, durch Zeitablauf " + late + "/60, entschieden " + decided + "/60, davon links " + first);
+            assertTrue(decided > 45 && first > 12 && first < decided - 12);
+        }
+    }
+
     @Test public void leavingEndsTheRound() {
         Flight f = flight(2);
         f.drop(1);

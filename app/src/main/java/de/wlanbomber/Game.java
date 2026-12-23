@@ -54,8 +54,8 @@ abstract class Game {
     boolean party;
     /** Welches Spiel nach dieser Runde kommt; steht schon vorher fest, damit man sich das Passende aussuchen kann. */
     int next = kind();
-    private static final int UNSET = -2;
-    /** Wer die naechste Runde mit Krone beginnt, falls nicht einfach der Sieger der vorigen, sonst UNSET. */
+    private static final int UNSET = -1;
+    /** Wer die naechste Runde mit Krone beginnt, je Platz ein Bit, falls nicht einfach die Sieger der vorigen, sonst UNSET. */
     int heir = UNSET;
 
     static Game create(int kind) { return kind == RACE ? new Race() : kind == ARENA ? new Arena() : kind == FLIGHT ? new Flight() : new World(); }
@@ -71,6 +71,10 @@ abstract class Game {
     /** Dieselbe Zahl fuer alle Spiele. */
     static int everywhere(int size) { return size * 0x1111; }
 
+    /** In sizes neben der Zahl des Luftkampfs: Er geht Team gegen Team. */
+    static final int TEAMS = 8 << 4 * FLIGHT;
+    final boolean teams() { return kind() == FLIGHT && (sizes & TEAMS) != 0; }
+
     static final String[] NICKNAMES = {
             "Blechbert", "Schraubine", "Robo-Rüdiger", "Toastbrot", "Kabelsalat", "Pixelpaul", "Bitbärbel", "Knatterkarl", "Turbo-Trudi", "Wackelkontakt",
             "Rostlaube", "Gurkenhans", "Dosenöffner", "Oma Erna", "Schnitzelfritz", "Zahnradzenzi", "Piepmatz", "Hektik-Heidi", "Lötkolben-Lutz", "Quietschi",
@@ -85,7 +89,7 @@ abstract class Game {
     /** Uebernimmt aus den Zahlen aller Spiele die eigene. */
     final void count(int sizes) {
         this.sizes = sizes;
-        if (sizes != 0) size = Math.min(SLOTS, sizes >> 4 * kind() & 15);
+        if (sizes != 0) size = Math.min(SLOTS, sizes >> 4 * kind() & 7);
     }
 
     /** Wie viele Computergegner es bei so vielen Mitspielern braucht; usual gilt ohne Vorgabe fuer jemanden, der allein ist. */
@@ -111,6 +115,8 @@ abstract class Game {
 
     /** Wer am Ende der Runde gewonnen hat, sonst -1. */
     abstract int champion();
+    /** Alle Sieger der Runde, je Platz ein Bit; im Team sind es mehrere. */
+    int winners() { return champion() < 0 ? 0 : 1 << champion(); }
     /** Wer Siege und Niederlagen sammelt: Mitspieler und Computergegner, die einen Mitspieler ersetzen. */
     abstract Seat figure(int slot);
 
@@ -126,15 +132,15 @@ abstract class Game {
         g.party = party;
         g.size = size;
         g.count(sizes);
-        g.heir = heir == UNSET ? champion() : heir;
+        g.heir = heir == UNSET ? winners() : heir;
         Seat[] seats = seats();
         for (int s = 0; s < SLOTS; s++) if (seats[s] != null) g.join(s).inherit(seats[s]);
         return g;
     }
 
-    /** Wer in der neuen Runde die Krone traegt. */
+    /** Wer in der neuen Runde die Krone traegt, je Platz ein Bit. */
     final int crowned() {
-        int king = heir == UNSET ? champion() : heir;
+        int king = heir == UNSET ? winners() : heir;
         heir = UNSET;
         return king;
     }
@@ -144,12 +150,12 @@ abstract class Game {
 
     /** Nach dem Ende einer Runde: Niederlagen zaehlen und die Auswahl eroeffnen. */
     final void settle(Random random) {
-        int king = champion();
+        int kings = winners();
         for (int s = 0; s < SLOTS; s++) {
             Seat p = figure(s);
             if (p == null) continue;
             p.gift = p.gift2 = 0;
-            if (king >= 0) p.losses = s == king ? 0 : Math.min(99, p.losses + 1); // unentschieden zaehlt nicht
+            if (kings != 0) p.losses = (kings >> s & 1) != 0 ? 0 : Math.min(99, p.losses + 1); // unentschieden zaehlt nicht
             if (!p.bot) continue;
             int many = offer(next).length, first = 1 + random.nextInt(many); // der Computer waehlt sofort
             pick(s, first | (picks(s) > 1 ? first % many + 1 << 3 : 0));
@@ -160,7 +166,7 @@ abstract class Game {
     /** Wie viel darf sich dieser Mitspieler nach der Runde aussuchen? Der Sieger eines, Pechvoegel zwei; im Bogenkampf haben sie dafuer mehr Herzen. */
     final int picks(int slot) {
         Seat p = slot < 0 || phase != END ? null : figure(slot);
-        return p == null || p.left ? 0 : slot == champion() ? 1 : !p.gloomy() ? 0 : next == ARENA ? 1 : 2;
+        return p == null || p.left ? 0 : (winners() >> slot & 1) != 0 ? 1 : !p.gloomy() ? 0 : next == ARENA ? 1 : 2;
     }
 
     /** Uebernimmt die Auswahl: zwei Nummern aus offer(next) ab 1, je drei Bit. */

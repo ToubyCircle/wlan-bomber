@@ -294,6 +294,21 @@ if meet('', 90):
         if re.search('Total frames|Janky frames:|50th|90th', line): print('BILDER Flug', line.strip())
     ben.tap('Menü'); ben.tap('ZUM MENÜ')
     check(ben.shows('WLAN-Games', 10), 'Flug: zurueck ins Menue')
+    anna.tap('Menü'); anna.tap('ZUM MENÜ')
+    check(anna.shows('WLAN-Games', 10), 'Teams: Anna auch im Menue')
+    if meet('', 90):
+        ben.tap('Modus: Jeder gegen jeden')
+        check(anna.shows('Modus: Zwei Teams', 8), 'Teams: Modus auf beiden Geraeten gleich')
+        ben.photo('teams-menue')
+        ben.tap('Bereit'); anna.tap('Bereit')
+        check(all(p.shows('Team ', 10) for p in (anna, ben)), 'Teams: beide eingeteilt')
+        ben.photo('teams-wahl')
+        check(ben.shows('eure Basis 6', 25) and anna.shows('eure Basis 6', 10), 'Teams: Runde laeuft mit gemeinsamer Basis')
+        ben.photo('teams')
+        ben.tap('Menü'); ben.tap('ZUM MENÜ')
+        check(ben.shows('Modus: Zwei Teams', 10), 'Teams: zurueck ins Menue')
+        ben.tap('Modus: Zwei Teams')
+    else: check(False, 'Teams: wieder gefunden')
 else: check(False, 'Flug: wieder gefunden')
 
 # Party: ein zufaelliges Spiel, danach ein anderes. Beim Rennen und im Kampf wird gewartet, bis die Zeit um ist

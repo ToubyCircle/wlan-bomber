@@ -103,6 +103,13 @@ Flugzeuge von der Seite, der Himmel geht rechts nahtlos wieder links weiter. Jed
 - Ab 2:30 Minuten steckt in jeder Wolke eine Bombe, und es kommen keine Lichter mehr, nach 4 Minuten gewinnt die heilste Basis.
 - Startitems: Bombe, Panzerung, Kühlung, starker Motor, Doppel-MG.
 
+**Zwei Teams:** Im Menü lässt sich der Modus umschalten, für alle Geräte gemeinsam und auch für den Luftkampf in der Party.
+
+- Team Blau gegen Team Rot, jedes hat eine gemeinsame Basis. Sie hält je nach Teamgröße 6, 9 oder 12 Bomben aus; Abschüsse reparieren sie.
+- Beide Teams sind gleich groß, der Computer füllt auf. Vor dem Start kann man das Team wechseln: sofort mit einem Computer, sonst sobald drüben auch jemand wechseln will. Das Team bleibt für die nächsten Runden.
+- Eigene Kugeln, Bomben und Raketen schaden dem Team nicht.
+- Fällt eine Basis, ist die Runde entschieden; Geister gibt es hier nicht. Sieg, Krone und Startitem bekommt das ganze Siegerteam.
+
 ## Chat
 
 Im Menü über „Chat“, im Spiel über „Menü“ und dann „Chat öffnen“. Nachrichten gehen an alle in der Nähe, auch über Relais. Bei den anderen stehen sie fünf Sekunden links oben; die Einblendung nimmt keine Berührungen an, das Spiel läuft ungestört weiter. Für unterwegs gibt es fertige Sätze zum Antippen. Der Verlauf (60 Nachrichten) bleibt nur, solange die App läuft.

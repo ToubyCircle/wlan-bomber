@@ -8,10 +8,11 @@ import java.util.Random;
 /**
  * Luftkampf von der Seite. Jeder hat ein Flugzeug mit Maschinengewehr und eine Basis am Boden. Nur Bomben zerstoeren
  * Basen, und die stecken in Wolken. Wessen Basis als letzte steht, gewinnt. Der Himmel geht links und rechts endlos weiter.
+ * Mit Teams gibt es nur zwei Basen: Jedes Mitglied fuehrt denselben Stand (home, base, chip), siehe share.
  */
 final class Flight extends Game {
     /** Eingabe: Tasten, dazu ab Bit 8 die Richtung in 256 Teilen eines Kreises (0 rechts, 64 unten), ab Bit 16 der Schub von 0 bis 15. */
-    static final int STEER = 1, FIRE = 2, BOMB = 4, ROCKET = 8, CHOOSE = 4; // ab diesem Bit: gewaehltes Flugzeug + 1
+    static final int STEER = 1, FIRE = 2, BOMB = 4, ROCKET = 8, SWITCH = 128, CHOOSE = 4; // ab diesem Bit: gewaehltes Flugzeug + 1
     /** Flugzeuge: Jaeger, Bomber, Jagdbomber und der Ueberlegene, den nicht jeder nehmen darf. */
     static final int FIGHTER = 0, BOMBER_PLANE = 1, MIXED = 2, ACE = 3, TYPES = 4;
     private static final float[] TURNS = {0.21f, 0.1f, 0.15f, 0.17f}, SPEEDS = {1.08f, 0.92f, 1, 1.5f};
@@ -39,6 +40,8 @@ final class Flight extends Game {
         int gas = FULL;
         boolean stall; // Stroemung abgerissen: Das Flugzeug kippt nach unten, bis es wieder schnell genug ist
         int type = MIXED;
+        int side = -1; // Team 0 oder 1, -1: jeder gegen jeden
+        boolean swap; // moechte vor dem Start das Team wechseln und wartet auf einen Tauschpartner
         boolean picked; // hat vor dem Start gewaehlt
         boolean chip; // die Basis hat einen halben Treffer abbekommen
         int lights; // als Geist eingesammelt
@@ -95,6 +98,8 @@ final class Flight extends Game {
     final List<float[]> lights = new ArrayList<>(); // x, y
     final List<Blast> blasts = new ArrayList<>();
     int number, clock, winner = -1, ending, w = 3 * SPACE;
+    /** So viel haelt eine heile Basis aus; im Team mehr, weil mehr Bomben fallen. */
+    int full = BASE;
     /** Je Wolke: Schritte, bis sie nachgewachsen ist. */
     short[] empty = new short[0];
 
@@ -108,10 +113,39 @@ final class Flight extends Game {
     @Override void vacate(int slot) { planes[slot] = null; }
     @Override boolean listens() { return phase != END; } // Flugzeugwahl vor dem Start
     @Override int champion() { return winner; }
+    @Override int winners() {
+        if (winner < 0 || planes[winner] == null) return 0;
+        int all = 1 << winner;
+        for (int s = 0; s < SLOTS; s++) if (mates(s, winner)) all |= 1 << s;
+        return all;
+    }
+
+    /** Verschiedene Mitglieder desselben Teams? */
+    boolean mates(int a, int b) { return a != b && planes[a] != null && planes[b] != null && planes[a].side >= 0 && planes[a].side == planes[b].side; }
+    boolean foes(int a, int b) { return a != b && !mates(a, b); }
+
+    /** Steht dieser Platz fuer seine Basis? Im Team nur der erste, damit gemeinsame Basen einmal zaehlen. */
+    boolean leads(int slot) {
+        for (int s = 0; s < SLOTS; s++) if ((s == slot || mates(s, slot)) && planes[s].base > 0) return s == slot;
+        return true;
+    }
+
+    /** Traegt den Zustand der Basis bei allen im Team ein. */
+    private void share(Plane p) {
+        for (Plane q : planes) {
+            if (q == null || q == p || q.left || q.side < 0 || q.side != p.side) continue;
+            q.base = p.base;
+            q.chip = p.chip;
+        }
+    }
+
     @Override Seat figure(int slot) { return planes[slot]; }
     @Override void drop(int slot) {
-        if (planes[slot].base > 0) blast(planes[slot].home, FLOOR - 1.5f, Blast.BASE);
-        planes[slot].base = 0;
+        Plane p = planes[slot];
+        boolean had = p.base > 0;
+        p.base = 0;
+        for (int s = 0; s < SLOTS; s++) if (mates(s, slot) && planes[s].base > 0) return; // das Team verteidigt sie weiter
+        if (had) blast(p.home, FLOOR - 1.5f, Blast.BASE);
     }
 
     private void size(int width) {
@@ -135,7 +169,8 @@ final class Flight extends Game {
         blasts.clear();
         int humans = 0, bots = 0;
         for (Plane p : planes) if (p != null && !p.bot) humans++;
-        int want = bots(humans, 2);
+        int each = teams() ? sides(humans, random) : 0, want = teams() ? 2 * each - humans : bots(humans, 2);
+        full = teams() ? 3 + 3 * each : BASE;
         for (int s = 0; s < SLOTS; s++) if (planes[s] != null && planes[s].bot && ++bots > want) planes[s] = null;
         for (int s = 0; s < SLOTS && bots < want; s++)
             if (planes[s] == null) {
@@ -144,25 +179,69 @@ final class Flight extends Game {
             }
         List<Integer> order = new ArrayList<>();
         for (int s = 0; s < SLOTS; s++) if (planes[s] != null) order.add(random.nextInt(order.size() + 1), s);
-        size(Math.max(3, order.size()) * SPACE);
+        if (teams()) {
+            int[] free = {each, each};
+            for (Plane p : planes) if (p != null && !p.bot) free[p.side]--;
+            for (Plane p : planes) if (p != null && p.bot) p.side = free[0]-- > 0 ? 0 : 1;
+        }
+        size((teams() ? Math.max(3, 2 + each) : Math.max(3, order.size())) * SPACE);
         for (int i = 0; i < order.size(); i++) {
             int s = order.get(i);
             Plane p = new Plane();
             p.inherit(planes[s]);
-            p.crown = s == king;
-            p.home = (i + 0.5f) * w / order.size(); // gleich weit voneinander entfernt
+            p.crown = (king >> s & 1) != 0;
+            p.side = teams() ? planes[s].side : -1;
+            p.base = full;
+            p.home = p.side < 0 ? (i + 0.5f) * w / order.size() : (p.side + 0.5f) * w / 2; // gleich weit voneinander entfernt
             p.type = p.may(planes[s].type) ? planes[s].type : MIXED;
             if (p.bot) {
                 p.type = random.nextInt(p.gloomy() ? TYPES : ACE);
                 p.picked = true;
             }
             planes[s] = p;
-            launch(p);
         }
+        for (Plane p : planes) if (p != null) launch(p);
+    }
+
+    /** Verteilt die Mitspieler; wer schon ein Team hat, behaelt es. Liefert die Groesse beider Teams, der Computer gleicht aus. */
+    private int sides(int humans, Random random) {
+        int[] many = new int[2];
+        for (Plane p : planes) if (p != null && !p.bot && p.side >= 0) many[p.side]++;
+        for (Plane p : planes) {
+            if (p == null || p.bot || p.side >= 0) continue;
+            p.side = many[0] == many[1] ? random.nextInt(2) : many[0] < many[1] ? 0 : 1;
+            many[p.side]++;
+        }
+        return Math.max((humans + bots(humans, 3) + 1) / 2, Math.max(many[0], many[1]));
+    }
+
+    /** Teamwechsel vor dem Start: sofort mit einem Computer, sonst sobald auch drueben jemand wechseln will. */
+    private void cross(int slot) {
+        Plane p = planes[slot];
+        p.swap = !p.swap;
+        if (!p.swap) return;
+        for (int pass = 0; pass < 2; pass++)
+            for (Plane q : planes) {
+                if (q == null || q.side == p.side || !(pass == 0 ? q.swap : q.bot)) continue;
+                float home = p.home;
+                p.home = q.home;
+                q.home = home;
+                q.side = p.side;
+                p.side = 1 - p.side;
+                p.swap = q.swap = false;
+                for (Plane o : planes) if (o != null) launch(o);
+                return;
+            }
     }
 
     private void launch(Plane p) {
-        p.x = p.home;
+        int before = 0, all = 0; // im Team nebeneinander
+        for (Plane q : planes) {
+            if (q == null || q.side < 0 || q.side != p.side) continue;
+            if (q == p) before = all;
+            all++;
+        }
+        p.x = all < 2 ? p.home : wrap(p.home + (before - (all - 1) / 2f) * 4);
         p.y = FLOOR - 9;
         p.angle = -0.35f;
         p.hp = p.health();
@@ -176,7 +255,7 @@ final class Flight extends Game {
 
     int standing() {
         int n = 0;
-        for (Plane p : planes) if (p != null && p.base > 0) n++;
+        for (int s = 0; s < SLOTS; s++) if (planes[s] != null && planes[s].base > 0 && leads(s)) n++;
         return n;
     }
 
@@ -267,6 +346,7 @@ final class Flight extends Game {
             p.picked = true;
             if (phase == COUNTDOWN) launch(p); // steht schon so da
         }
+        if (phase == COUNTDOWN && (input & SWITCH) != 0 && p.side >= 0) cross(slot);
         if (phase != PLAY) return;
         if (fly(p, input)) {
             shootDown(p, -1);
@@ -298,7 +378,7 @@ final class Flight extends Game {
         double least = 70;
         for (int s = 0; s < SLOTS; s++) {
             Plane q = planes[s];
-            if (q == null || s == slot || !q.flying() || q.base == 0 || q.safe > 0) continue;
+            if (q == null || !foes(s, slot) || !q.flying() || q.base == 0 || q.safe > 0) continue;
             float dx = delta(p.x, q.x), dy = q.y - p.y;
             double cost = StrictMath.sqrt(dx * dx + dy * dy) * (dx * StrictMath.cos(p.angle) + dy * StrictMath.sin(p.angle) < 0 ? 1.8 : 1);
             if (cost >= least) continue;
@@ -334,7 +414,7 @@ final class Flight extends Game {
         float least = 1e9f;
         for (int s = 0; s < SLOTS; s++) {
             Plane q = planes[s];
-            if (q == null || s == slot || !q.flying() || q.base == 0 || q.safe > 0) continue;
+            if (q == null || !foes(s, slot) || !q.flying() || q.base == 0 || q.safe > 0) continue;
             float dx = delta(p.x, q.x), dy = q.y - p.y, d = (float) StrictMath.sqrt(dx * dx + dy * dy);
             if (d > 65 || Math.abs(turn((float) StrictMath.atan2(dy, dx) - p.angle)) > 0.7f) continue;
             for (Rocket r : rockets) if (r.owner == slot && r.target == s) d += 100;
@@ -344,7 +424,7 @@ final class Flight extends Game {
         }
         if (best >= 0) return best;
         for (int s = 0; s < SLOTS; s++) {
-            if (planes[s] == null || s == slot || planes[s].base == 0) continue;
+            if (planes[s] == null || !foes(s, slot) || planes[s].base == 0) continue;
             float dx = delta(p.x, planes[s].home), dy = FLOOR - 1.5f - p.y, d = (float) StrictMath.sqrt(dx * dx + dy * dy);
             if (d > 50 || d >= least || Math.abs(turn((float) StrictMath.atan2(dy, dx) - p.angle)) > 0.6f) continue;
             least = d;
@@ -365,7 +445,7 @@ final class Flight extends Game {
         r.y += (float) StrictMath.sin(r.angle) * v;
         if (!r.guided) for (int s = 0; s < SLOTS; s++) {
             Plane o = planes[s];
-            if (o == null || s == r.owner) continue;
+            if (o == null || !foes(s, r.owner)) continue;
             float dx = delta(r.x, o.x), dy = o.y - r.y;
             if (o.flying() && o.base > 0 && o.safe == 0 && dx * dx + dy * dy < 1.4f * 1.4f) {
                 shootDown(o, r.owner);
@@ -425,7 +505,7 @@ final class Flight extends Game {
         b.x = wrap(b.x + b.vx);
         b.y += b.vy;
         if (b.y >= FLOOR) return true;
-        for (int s = 0; s < SLOTS; s++) if (s != b.owner && onBase(s, b.x, b.y)) return true;
+        for (int s = 0; s < SLOTS; s++) if (foes(s, b.owner) && onBase(s, b.x, b.y)) return true;
         return false;
     }
 
@@ -460,8 +540,9 @@ final class Flight extends Game {
         leave(p, 1 + ((tick * 0x9E3779B9 ^ Float.floatToIntBits(p.x) * 0x85EBCA6B) >>> 12) % TOOL, 0);
         Plane q = by < 0 ? null : planes[by];
         if (q != null && q != p && q.base > 0) { // der Schuetze und seine Basis werden geflickt
-            if (q.base == BASE) q.chip = false;
-            q.base = Math.min(BASE, q.base + 1);
+            if (q.base == full) q.chip = false;
+            q.base = Math.min(full, q.base + 1);
+            share(q);
             q.hp = q.health();
             q.downs++;
         }
@@ -474,11 +555,20 @@ final class Flight extends Game {
     private void wreck(Plane p, boolean half) {
         if (half) {
             p.chip = !p.chip;
-            if (p.chip) return;
+            if (p.chip) {
+                share(p);
+                return;
+            }
         }
-        if (--p.base > 0) return;
+        p.base--;
+        if (p.base == 0) p.chip = false;
+        share(p);
+        if (p.base > 0) return;
         blast(p.home, FLOOR - 1.5f, Blast.BASE);
-        p.chip = false;
+        for (Plane q : planes) if (q == p || q != null && !q.left && q.side >= 0 && q.side == p.side) haunts(q);
+    }
+
+    private static void haunts(Plane p) {
         p.bombs = p.lights = p.extraTime = 0;
         p.down = 0; // ab jetzt Geist, auch wenn das Flugzeug gerade kaputt war
         p.hp = p.health();
@@ -533,8 +623,8 @@ final class Flight extends Game {
         blast(b.x, Math.min(b.y, FLOOR), Blast.BOOM);
         for (int s = 0; s < SLOTS; s++) {
             Plane p = planes[s];
-            if (p == null || s == b.owner) continue;
-            if (p.base > 0 && b.y > FLOOR - TALL - 1 && Math.abs(delta(p.home, b.x)) < REACH + 1.2f) wreck(p, false);
+            if (p == null || !foes(s, b.owner)) continue;
+            if (p.base > 0 && leads(s) && b.y > FLOOR - TALL - 1 && Math.abs(delta(p.home, b.x)) < REACH + 1.2f) wreck(p, false);
             float dx = delta(p.x, b.x), dy = p.y - b.y;
             if (dx * dx + dy * dy < 3.5f * 3.5f) hurt(p, 5, b.owner);
         }
@@ -550,7 +640,7 @@ final class Flight extends Game {
     private boolean strikes(Bullet b) {
         for (int s = 0; s < SLOTS; s++) {
             Plane p = planes[s];
-            if (p == null || s == b.owner) continue;
+            if (p == null || !foes(s, b.owner)) continue;
             if (p.flying() && p.base > 0 && p.safe == 0 && near(b, p.x, p.y, 1.35f)) {
                 blast(b.x, b.y, Blast.HIT);
                 hurt(p, 1, b.owner);
@@ -563,14 +653,14 @@ final class Flight extends Game {
         }
         for (int i = bombs.size() - 1; i >= 0; i--) {
             Bomb m = bombs.get(i);
-            if (m.owner == b.owner || !near(b, m.x, m.y, 0.9f)) continue;
+            if (!foes(m.owner, b.owner) || !near(b, m.x, m.y, 0.9f)) continue;
             bombs.remove(i);
             explode(m);
             return true;
         }
         for (int i = rockets.size() - 1; i >= 0; i--) {
             Rocket r = rockets.get(i);
-            if (r.owner == b.owner || !near(b, r.x, r.y, 0.9f)) continue;
+            if (!foes(r.owner, b.owner) || !near(b, r.x, r.y, 0.9f)) continue;
             rockets.remove(i);
             blast(r.x, r.y, Blast.PLANE);
             return true;
@@ -623,21 +713,23 @@ final class Flight extends Game {
         timer = 7 * RATE;
         int best = 0;
         for (int s = 0; s < SLOTS; s++) { // nach Ablauf der Zeit zaehlt die heilste Basis, dann die Abschuesse
-            if (planes[s] == null || planes[s].base == 0) continue;
-            int score = planes[s].base * 200 - (planes[s].chip ? 100 : 0) + Math.min(99, planes[s].downs);
+            if (planes[s] == null || planes[s].base == 0 || !leads(s)) continue;
+            int downs = planes[s].downs;
+            for (int m = 0; m < SLOTS; m++) if (mates(m, s)) downs += planes[m].downs;
+            int score = planes[s].base * 200 - (planes[s].chip ? 100 : 0) + Math.min(99, downs);
             if (score == best) winner = -1;
             if (score <= best) continue;
             best = score;
             winner = s;
         }
-        if (winner >= 0) planes[winner].wins++;
+        for (int s = 0; s < SLOTS; s++) if ((winners() >> s & 1) != 0) planes[s].wins++;
         settle(random);
     }
 
     /** Solange jemand spukt, leuchten Lichter auf. Geister sammeln sie, Lebende loeschen sie; gegen Ende kommen keine mehr. */
     private void haunt(Random random) {
         boolean anyone = false;
-        for (Plane p : planes) anyone |= p != null && p.spirit();
+        for (Plane p : planes) anyone |= p != null && p.spirit() && p.side < 0; // im Team ist ohne Basis Schluss
         if (!anyone) {
             lights.clear();
             return;
@@ -689,14 +781,14 @@ final class Flight extends Game {
     private static short fine(float v) { return (short) Math.round(v * 100); }
 
     @Override protected void write(ByteBuffer b) {
-        b.putShort((short) number).put((byte) (w / SPACE)).putShort((short) clock).put((byte) winner).put((byte) ending);
+        b.putShort((short) number).put((byte) (w / SPACE)).putShort((short) clock).put((byte) winner).put((byte) ending).put((byte) full);
         for (Plane p : planes) {
-            b.put((byte) (p == null ? 0 : 1 | (p.jam ? 2 : 0) | (p.left ? 4 : 0) | (p.bot ? 8 : 0) | (p.crown ? 16 : 0) | (p.picked ? 32 : 0) | (p.chip ? 64 : 0)));
+            b.put((byte) (p == null ? 0 : 1 | (p.jam ? 2 : 0) | (p.left ? 4 : 0) | (p.bot ? 8 : 0) | (p.crown ? 16 : 0) | (p.picked ? 32 : 0) | (p.chip ? 64 : 0) | (p.swap ? 128 : 0)));
             if (p == null) continue;
             b.putInt(p.id).putInt(p.ack).putShort((short) p.wins).put((byte) p.talent).put((byte) p.losses).put((byte) p.gift).put((byte) p.gift2)
                     .putFloat(p.x).putFloat(p.y).putFloat(p.angle).put((byte) p.heat).putShort(fine(p.home))
                     .put((byte) p.hp).put((byte) p.base).put((byte) p.bombs).put((byte) p.cool).put((byte) p.wait).put((byte) p.down).put((byte) p.safe)
-                    .put((byte) Math.min(9, p.dry)).put((byte) Math.min(99, p.downs)).putShort((short) p.rocket).putFloat(p.v).put((byte) (p.gas | (p.stall ? 16 : 0))).put((byte) (p.lights | p.type << 4)).put((byte) p.extra).putShort((short) p.extraTime);
+                    .put((byte) Math.min(9, p.dry)).put((byte) Math.min(99, p.downs)).putShort((short) p.rocket).putFloat(p.v).put((byte) (p.gas | (p.stall ? 16 : 0) | p.side + 1 << 5)).put((byte) (p.lights | p.type << 4)).put((byte) p.extra).putShort((short) p.extraTime);
         }
         b.put((byte) bullets.size());
         for (Bullet p : bullets) b.putShort(fine(p.x)).putShort(fine(p.y)).put((byte) Math.round(p.angle * 128 / Math.PI)).put((byte) (p.owner | p.age << 3));
@@ -723,7 +815,8 @@ final class Flight extends Game {
         clock = b.getShort();
         winner = b.get();
         ending = b.get();
-        if (winner >= SLOTS) return false;
+        full = b.get();
+        if (winner >= SLOTS || full < BASE || full > 2 * BASE) return false;
         for (int s = 0; s < SLOTS; s++) {
             int flags = b.get();
             if ((flags & 1) == 0) continue;
@@ -734,6 +827,7 @@ final class Flight extends Game {
             p.crown = (flags & 16) != 0;
             p.picked = (flags & 32) != 0;
             p.chip = (flags & 64) != 0;
+            p.swap = (flags & 128) != 0;
             p.id = b.getInt();
             p.ack = b.getInt();
             p.wins = b.getShort();
@@ -760,6 +854,8 @@ final class Flight extends Game {
             int thrust = b.get();
             p.gas = thrust & 15;
             p.stall = (thrust & 16) != 0;
+            p.side = (thrust >> 5 & 3) - 1;
+            if (p.side > 1) return false;
             int more = b.get();
             p.lights = more & 15;
             p.type = more >> 4 & 3;

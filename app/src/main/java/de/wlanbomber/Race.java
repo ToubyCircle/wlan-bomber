@@ -112,7 +112,7 @@ final class Race extends Game {
                 continue;
             }
             int start = grid.get(row++);
-            k.crown = s == king;
+            k.crown = (king >> s & 1) != 0;
             if (old != null) {
                 k.inherit(old);
                 k.item = k.gift != 0 ? k.gift : k.gift2;

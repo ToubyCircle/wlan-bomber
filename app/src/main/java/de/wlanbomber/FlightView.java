@@ -113,6 +113,24 @@ final class FlightView extends View {
         originY = py - dy / far * limit;
     }
 
+    private static final String[] TEAM = {"Blau", "Rot"};
+    private static final int[] PAINT = {0xFF4A90E8, 0xFFE8574A}, DARK = {0xFF2F66B0, 0xFFAD3A30}, LIGHT = {0xFFA9D0FF, 0xFFFFB9B0};
+
+    /** Im Team tragen Flugzeuge und Basis dessen Farbe, sonst die der Figur. */
+    private static int color(Flight f, int s) { return color(f.planes[s], s); }
+    private static int color(Flight.Plane p, int s) { return p == null || p.side < 0 ? Figures.COLORS[s] : PAINT[p.side]; }
+    private static int shade(Flight.Plane p, int s) { return p.side < 0 ? Figures.SHADES[s] : DARK[p.side]; }
+
+    private static boolean switching(Session.View v) { return v.world.phase == Game.COUNTDOWN && v.world.teams(); }
+    private float switchY() { return Math.min(cardY() + 72 * dp, getHeight() - 26 * dp); }
+
+    /** Wer im Team dieses Platzes ist, der eigene Name zuerst. */
+    private static String team(Session.View v, Flight f, int slot) {
+        StringBuilder names = new StringBuilder("Du");
+        for (int s = 0; s < Game.SLOTS; s++) if (f.mates(s, slot)) names.append(", ").append(v.name(s));
+        return "Team " + TEAM[f.planes[slot].side] + ": " + names;
+    }
+
     /** Der dritte Knopf erscheint nur, wenn das Flugzeug eine Lenkrakete traegt. */
     private boolean choosing(Session.View v) {
         if (v == null || v.slot < 0 || !(v.world instanceof Flight) || v.absent != null || v.world.hold > 0) return false;
@@ -139,10 +157,16 @@ final class FlightView extends View {
             c.drawRoundRect(cx - half - 2 * dp, cy - tall - 2 * dp, cx + half + 2 * dp, cy + tall + 2 * dp, 13 * dp, 13 * dp, paint);
             paint.setColor(on ? 0xFF4A3A20 : 0xF0222B33);
             c.drawRoundRect(cx - half, cy - tall, cx + half, cy + tall, 12 * dp, 12 * dp, paint);
-            model(c, slot, i, cx, cy - 8 * dp, 13 * dp, now);
+            model(c, slot, i, p.side, cx, cy - 8 * dp, 13 * dp, now);
             fit(c, PLANES[i], cx, cy + 25 * dp, 14 * dp, 2 * half - 8 * dp, 0xFFFFFFFF);
             fit(c, TRAITS[i], cx, cy + 39 * dp, 11 * dp, 2 * half - 8 * dp, 0xFFB9C4CE);
         }
+        if (f.phase != Game.COUNTDOWN || p.side < 0) return;
+        float wide = 130 * dp, sy = switchY();
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(p.swap ? 0xFF56606A : PAINT[1 - p.side]);
+        c.drawRoundRect(getWidth() / 2f - wide, sy - 19 * dp, getWidth() / 2f + wide, sy + 19 * dp, 12 * dp, 12 * dp, paint);
+        fit(c, p.swap ? "Warte auf jemanden aus Team " + TEAM[1 - p.side] + " …" : "Zu Team " + TEAM[1 - p.side] + " wechseln", getWidth() / 2f, sy + 5 * dp, 15 * dp, 2 * wide - 16 * dp, 0xFFFFFFFF);
     }
 
     private void fit(Canvas c, String s, float tx, float ty, float textSize, float most, int color) {
@@ -150,9 +174,10 @@ final class FlightView extends View {
         write(c, s, tx, ty, textSize * Math.min(1, most / text.measureText(s)), color, Paint.Align.CENTER);
     }
 
-    private void model(Canvas c, int slot, int type, float mx, float my, float u, long now) {
+    private void model(Canvas c, int slot, int type, int side, float mx, float my, float u, long now) {
         Flight.Plane p = new Flight.Plane();
         p.type = type;
+        p.side = side;
         plane(c, slot, mx, my, u, p, now);
     }
 
@@ -183,6 +208,11 @@ final class FlightView extends View {
                 if (choosing(session.view)) {
                     int many = cards(((Flight) session.view.world).planes[session.view.slot]), card = -1;
                     for (int k = 0; k < many; k++) if (Math.abs(px - cardX(k, many)) < cardWidth(many) / 2 + 4 * dp && Math.abs(py - cardY()) < 50 * dp) card = k;
+                    if (switching(session.view) && Math.abs(px - getWidth() / 2f) < 134 * dp && Math.abs(py - switchY()) < 23 * dp) {
+                        session.press(Flight.SWITCH);
+                        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                        break;
+                    }
                     if (card >= 0) {
                         session.press(card + 1 << Flight.CHOOSE);
                         performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
@@ -315,7 +345,7 @@ final class FlightView extends View {
 
         int[] theme = THEMES[f.number % THEMES.length];
         drawSky(c, f, theme, now);
-        for (int s = 0; s < Game.SLOTS; s++) if (f.planes[s] != null) drawBase(c, v, f, s, now);
+        for (int s = 0; s < Game.SLOTS; s++) if (f.planes[s] != null && f.leads(s)) drawBase(c, v, f, s, now);
         if (v.slot >= 0 && f.planes[v.slot].bombs > 0 && f.planes[v.slot].type != Flight.ACE && f.planes[v.slot].flying() && f.phase == Game.PLAY) drawAim(c, f, v.slot);
         drawShots(c, f, now);
         drawRockets(c, f, now);
@@ -399,7 +429,7 @@ final class FlightView extends View {
         Flight.Plane p = f.planes[s];
         float sx = px(f, p.home), g = py(Flight.FLOOR), u = tile;
         if (!seen(sx)) return;
-        int color = Figures.COLORS[s], shade = Figures.SHADES[s];
+        int color = color(p, s), shade = shade(p, s);
         if (p.base == 0) {
             for (int i = 0; i < 7; i++) {
                 float ox = (i - 3) * 0.85f * u, high = (0.4f + i * 29 % 10 / 10f) * u;
@@ -414,7 +444,7 @@ final class FlightView extends View {
             if (Math.random() < 0.15) puff(f.wrap(p.home + (float) Math.random() * 4 - 2), Flight.FLOOR - 0.6f, 0x605A5F66, 1);
             return;
         }
-        float hurt = 1 - p.base / (float) Flight.BASE;
+        float hurt = 1 - p.base / (float) f.full;
         paint.setColor(0xFF59636E);
         c.drawRect(sx + 1.55f * u, g - 3.3f * u, sx + 2.75f * u, g, paint); // Turm
         paint.setColor(0xFFBFE6F7);
@@ -433,7 +463,7 @@ final class FlightView extends View {
         c.drawRoundRect(sx - 2.3f * u, g - 1.5f * u, sx + 0.5f * u, g + 0.02f * u, 0.3f * u, 0.3f * u, paint);
         stroke(mix(shade, 0xFF000000, 0.35f), 0.09f * u);
         for (int i = 1; i < 4; i++) c.drawLine(sx + (-2.3f + i * 0.7f) * u, g - 1.4f * u, sx + (-2.3f + i * 0.7f) * u, g, paint);
-        for (int i = 0; i < Flight.BASE - p.base; i++) { // Risse
+        for (int i = 0; i < Math.round(hurt * 6); i++) { // Risse
             float ox = sx + (-2.6f + i * 0.72f) * u, oy = g - (1.6f + i % 2 * 0.5f) * u;
             stroke(0xFF26282C, 0.13f * u);
             c.drawLine(ox, oy, ox + 0.3f * u, oy + 0.45f * u, paint);
@@ -450,12 +480,14 @@ final class FlightView extends View {
         path.lineTo(sx + 2.2f * u, g - 4.3f * u);
         path.close();
         c.drawPath(path, paint);
-        if (p.base <= Flight.BASE / 2 && Math.random() < 0.12 * (1 + hurt)) puff(f.wrap(p.home - 1), Flight.FLOOR - 2.4f, 0x70404349, 1.2f);
-        for (int i = 0; i < Flight.BASE; i++) { // was sie noch aushaelt
+        if (p.base <= f.full / 2 && Math.random() < 0.12 * (1 + hurt)) puff(f.wrap(p.home - 1), Flight.FLOOR - 2.4f, 0x70404349, 1.2f);
+        float step = 4.8f * u / f.full, first = sx - 2.4f * u;
+        for (int i = 0; i < f.full; i++) { // was sie noch aushaelt
             paint.setColor(i < p.base ? 0xFFFFFFFF : 0x50000000);
-            c.drawRoundRect(sx + (i - 3) * 0.8f * u + 0.08f * u, g + 0.95f * u, sx + (i - (p.chip && i == p.base - 1 ? 2.45f : 2)) * 0.8f * u - 0.08f * u, g + 1.4f * u, 0.15f * u, 0.15f * u, paint);
+            c.drawRoundRect(first + (i + 0.1f) * step, g + 0.95f * u, first + (i + (p.chip && i == p.base - 1 ? 0.45f : 0.9f)) * step, g + 1.4f * u, 0.15f * u, 0.15f * u, paint);
         }
-        write(c, s == v.slot ? "Deine Basis" : v.name(s), sx, g + 2.25f * u, Math.max(9 * dp, 0.75f * u), s == v.slot ? 0xFFFFE08A : 0xFFFFFFFF, Paint.Align.CENTER);
+        boolean ours = s == v.slot || v.slot >= 0 && f.mates(s, v.slot);
+        write(c, p.side >= 0 ? ours ? "Eure Basis" : "Basis " + TEAM[p.side] : ours ? "Deine Basis" : v.name(s), sx, g + 2.25f * u, Math.max(9 * dp, 0.75f * u), ours ? 0xFFFFE08A : 0xFFFFFFFF, Paint.Align.CENTER);
     }
 
     /** Wo die naechste Bombe aufschlagen wuerde. */
@@ -524,7 +556,7 @@ final class FlightView extends View {
             if (!seen(sx)) continue;
             c.save();
             c.rotate((float) Math.toDegrees(Math.atan2(b.vy, b.vx)), sx, sy);
-            shell(c, sx, sy, tile * 0.75f, Figures.COLORS[b.owner]);
+            shell(c, sx, sy, tile * 0.75f, color(f, b.owner));
             c.restore();
         }
     }
@@ -549,7 +581,7 @@ final class FlightView extends View {
             if (!seen(sx)) continue;
             c.save();
             c.rotate((float) Math.toDegrees(r.angle), sx, sy);
-            missile(c, sx, sy, tile * (r.guided ? 1 : 0.75f), Figures.COLORS[r.owner], now);
+            missile(c, sx, sy, tile * (r.guided ? 1 : 0.75f), color(f, r.owner), now);
             c.restore();
         }
     }
@@ -611,7 +643,7 @@ final class FlightView extends View {
             if (p.stall) shadowed(c, "Strömungsabriss!", sx, sy - u * 2.4f, 15 * dp, now / 150 % 2 == 0 ? 0xFFFF6A50 : 0xFFFFFFFF, Paint.Align.CENTER);
             return;
         }
-        write(c, v.name(s), sx, sy - u * 2.7f, Math.max(9 * dp, u * 0.8f), 0xFFFFFFFF, Paint.Align.CENTER);
+        write(c, v.name(s), sx, sy - u * 2.7f, Math.max(9 * dp, u * 0.8f), p.side < 0 ? 0xFFFFFFFF : LIGHT[p.side], Paint.Align.CENTER);
         paint.setColor(0x80000000);
         c.drawRect(sx - u * 1.5f, sy - u * 2.4f, sx + u * 1.5f, sy - u * 2.05f, paint);
         paint.setColor(p.hp * 3 <= p.health() ? 0xFFFF6A50 : 0xFF7ED36B);
@@ -620,7 +652,7 @@ final class FlightView extends View {
 
     /** Flugzeug mit Pilot, Nase nach rechts; u ist eine Einheit der Welt. */
     private void plane(Canvas c, int s, float sx, float sy, float u, Flight.Plane p, long now) {
-        int color = Figures.COLORS[s], shade = Figures.SHADES[s];
+        int color = color(p, s), shade = shade(p, s);
         float hx = sx - u * 0.25f, hy = sy - u * 0.95f, r = u * 0.62f;
         figures.figure(c, s, hx, hy, r, World.RIGHT, 0, p.gloomy()); // Kopf schaut aus dem Rumpf
         if (p.gloomy()) figures.misery(c, hx, hy, r, World.RIGHT, now);
@@ -831,7 +863,7 @@ final class FlightView extends View {
                 int s = i % Game.SLOTS;
                 boolean base = i >= Game.SLOTS;
                 Flight.Plane p = f.planes[s];
-                if (p == null || p.left || p.base == 0 || !base && (s == me || !p.flying())) continue;
+                if (p == null || p.left || p.base == 0 || (base ? !f.leads(s) : s == me || !p.flying())) continue;
                 float sx = px(f, base ? p.home : x[s]), margin = (base ? 3 : 1.5f) * tile;
                 if (side < 0 ? sx > -margin : sx < w + margin) continue;
                 n = place(n, i, base ? h * 0.5f : py(y[s]));
@@ -847,7 +879,7 @@ final class FlightView extends View {
                 int s = mark[i] % Game.SLOTS;
                 boolean base = mark[i] >= Game.SLOTS;
                 float far = Math.abs(f.delta(camX, base ? f.planes[s].home : x[s])), r = (13 - Math.min(5, far / 14)) * dp;
-                pointer(c, side < 0 ? insetLeft + 20 * dp : w - insetRight - 20 * dp, markY[i], side, r, base, Figures.COLORS[s]);
+                pointer(c, side < 0 ? insetLeft + 20 * dp : w - insetRight - 20 * dp, markY[i], side, r, base, color(f, s));
             }
         }
     }
@@ -936,7 +968,7 @@ final class FlightView extends View {
             Flight.Plane p = f.planes[s];
             if (p == null) continue;
             float bx = w / 2f + f.delta(middle, p.home) / f.w * 2 * half;
-            paint.setColor(p.base > 0 ? Figures.COLORS[s] : 0xFF56606A);
+            paint.setColor(p.base > 0 ? color(f, s) : 0xFF56606A);
             path.rewind();
             path.moveTo(bx - 5 * dp, my + 6 * dp);
             path.lineTo(bx - 5 * dp, my + 1 * dp);
@@ -944,27 +976,29 @@ final class FlightView extends View {
             path.lineTo(bx + 5 * dp, my + 1 * dp);
             path.lineTo(bx + 5 * dp, my + 6 * dp);
             path.close();
-            c.drawPath(path, paint);
+            if (f.leads(s)) c.drawPath(path, paint);
             if (!p.flying() || p.base == 0) continue;
             float qx = w / 2f + f.delta(middle, x[s]) / f.w * 2 * half, qy = my - 6 * dp + y[s] / Flight.FLOOR * 10 * dp;
             paint.setColor(0xFFFFFFFF);
             c.drawCircle(qx, qy, (s == v.slot ? 4.6f : 3.6f) * dp, paint);
-            paint.setColor(Figures.COLORS[s]);
+            paint.setColor(color(f, s));
             c.drawCircle(qx, qy, 2.7f * dp, paint);
         }
         for (float[] l : f.lights) glow(c, w / 2f + f.delta(middle, l[0]) / f.w * 2 * half, my - 6 * dp + l[1] / Flight.FLOOR * 10 * dp, 1.7f * dp);
         float rx = w - insetRight - 14 * dp;
-        for (int s = Game.SLOTS - 1; s >= 0; s--) { // alle auf einen Blick: Farbe, Basis, Siege
+        for (int i0 = 2 * Game.SLOTS - 1; i0 >= 0; i0--) { // alle auf einen Blick, Teams beisammen: Farbe, Basis, Siege
+            int s = i0 % Game.SLOTS;
             Flight.Plane p = f.planes[s];
-            if (p == null) continue;
-            paint.setColor((p.base > 0 ? 0xC0000000 : 0x50000000) | 0x14181C);
+            if (p == null || Math.max(0, p.side) != i0 / Game.SLOTS) continue;
+            paint.setColor((p.base > 0 ? 0xC0000000 : 0x50000000) | (p.side < 0 ? 0x14181C : DARK[p.side] & 0xFFFFFF));
             c.drawRoundRect(rx - 44 * dp, 8 * dp, rx, 42 * dp, 8 * dp, 8 * dp, paint);
             paint.setColor((p.base > 0 ? 0xFF000000 : 0x60000000) | Figures.COLORS[s] & 0xFFFFFF);
             c.drawCircle(rx - 32 * dp, 20 * dp, 6 * dp, paint);
             write(c, "★" + p.wins, rx - 22 * dp, 24.5f * dp, 11 * dp, 0xFFFFD24A, Paint.Align.LEFT);
-            for (int i = 0; i < Flight.BASE; i++) {
+            float part = 36f / f.full;
+            for (int i = 0; i < f.full; i++) {
                 paint.setColor(i < p.base ? 0xFFE8EDF1 : 0x40FFFFFF);
-                c.drawRect(rx - (39 - 6 * i) * dp, 32 * dp, rx - (34.5f - 6 * i) * dp, 37 * dp, paint);
+                c.drawRect(rx - (39 - part * i) * dp, 32 * dp, rx - (39 - part * (i + 0.75f)) * dp, 37 * dp, paint);
             }
             rx -= 50 * dp;
         }
@@ -975,7 +1009,7 @@ final class FlightView extends View {
             shadowed(c, "Flugzeug", lx, 19 * dp, 11 * dp, 0xFFE8EDF1, Paint.Align.LEFT);
             bar(c, lx + 54 * dp, 10 * dp, 74 * dp, p.hp / (float) p.health(), p.hp * 3 <= p.health() ? 0xFFFF6A50 : 0xFF7ED36B);
             shadowed(c, "Basis", lx, 36 * dp, 11 * dp, 0xFFE8EDF1, Paint.Align.LEFT);
-            bar(c, lx + 54 * dp, 27 * dp, 74 * dp, (p.base - (p.chip ? 0.5f : 0)) / Flight.BASE, p.base <= 2 ? 0xFFFF6A50 : Figures.COLORS[v.slot]);
+            bar(c, lx + 54 * dp, 27 * dp, 74 * dp, (p.base - (p.chip ? 0.5f : 0)) / f.full, p.base <= f.full / 3 ? 0xFFFF6A50 : p.side < 0 ? Figures.COLORS[v.slot] : 0xFFFFD45A);
             float slow = Flight.slow(p) / (Flight.top(p) * 1.3f); // Strich: darunter reisst die Stroemung ab
             boolean danger = p.v < Flight.slow(p) * 1.2f || p.stall;
             shadowed(c, "Tempo", lx, 53 * dp, 11 * dp, 0xFFE8EDF1, Paint.Align.LEFT);
@@ -1116,7 +1150,7 @@ final class FlightView extends View {
     void sample(Canvas c, int what, float ix, float iy, float r) {
         paint.setStyle(Paint.Style.FILL);
         if (what >= 10) {
-            model(c, 1, what - 10, ix, iy + r * 0.2f, r * (what == 11 ? 0.4f : what == 13 ? 0.36f : 0.48f), 0);
+            model(c, 1, what - 10, -1, ix, iy + r * 0.2f, r * (what == 11 ? 0.4f : what == 13 ? 0.36f : 0.48f), 0);
         } else if (what < 2) {
             paint.setColor(0xFF5AA9E6);
             c.drawRoundRect(ix - r, iy - r, ix + r, iy + r, r * 0.2f, r * 0.2f, paint);
@@ -1134,7 +1168,7 @@ final class FlightView extends View {
         tipUntil = SystemClock.uptimeMillis() + millis;
     }
 
-    private static String result(Session.View v, Flight f) { return f.winner < 0 || f.planes[f.winner] == null ? "Unentschieden" : f.winner == v.slot ? "Du gewinnst!" : v.name(f.winner) + " gewinnt!"; }
+    private static String result(Session.View v, Flight f) { return f.winner < 0 || f.planes[f.winner] == null ? "Unentschieden" : f.planes[f.winner].side >= 0 ? f.planes[f.winner].side == (v.slot < 0 ? -1 : f.planes[v.slot].side) ? "Dein Team gewinnt!" : "Team " + TEAM[f.planes[f.winner].side] + " gewinnt!" : f.winner == v.slot ? "Du gewinnst!" : v.name(f.winner) + " gewinnt!"; }
 
     private void drawMessage(Canvas c, Session.View v, Flight f) {
         String big = null, small = null;
@@ -1147,7 +1181,7 @@ final class FlightView extends View {
             small = "Alle wieder da, gleich geht es weiter";
         } else if (f.phase == Game.COUNTDOWN) {
             if (f.timer <= 3 * Game.RATE) big = String.valueOf((f.timer + Game.RATE - 1) / Game.RATE);
-            small = (big == null && p != null ? p.picked ? "Die anderen wählen noch (" + f.timer / Game.RATE + "). " : "Wähle dein Flugzeug (" + f.timer / Game.RATE + "). " : "") + Picker.heading(f, "Flug") + (p != null && p.gift + p.gift2 > 0 ? ". Du startest mit: " + Picker.titles(Game.FLIGHT, p) : "");
+            small = (big == null && p != null ? p.picked ? "Die anderen wählen noch (" + f.timer / Game.RATE + "). " : "Wähle dein Flugzeug (" + f.timer / Game.RATE + "). " : "") + (p != null && p.side >= 0 ? team(v, f, v.slot) : Picker.heading(f, "Flug")) + (p != null && p.gift + p.gift2 > 0 ? ". Du startest mit: " + Picker.titles(Game.FLIGHT, p) : "");
         } else if (f.phase == Game.END) {
             big = result(v, f);
             small = "Gleich geht es weiter";
@@ -1158,6 +1192,8 @@ final class FlightView extends View {
         if (small == null) return;
         float mx = getWidth() / 2f, my = big == null ? 90 * dp : getHeight() * (f.phase == Game.COUNTDOWN ? 0.44f : 0.4f), bigSize = 34 * dp;
         text.setTextSize(14 * dp);
+        float smallSize = 14 * dp * Math.min(1, (getWidth() - 60 * dp) / text.measureText(small));
+        text.setTextSize(smallSize);
         float half = text.measureText(small) / 2;
         if (big != null) {
             text.setTextSize(bigSize);
@@ -1168,8 +1204,8 @@ final class FlightView extends View {
         half += 20 * dp;
         paint.setColor(0xD914181C);
         c.drawRoundRect(mx - half, my - (big == null ? 20 : 66) * dp, mx + half, my + 10 * dp, 12 * dp, 12 * dp, paint);
-        if (big != null) write(c, big, mx, my - 24 * dp, bigSize, f.phase == Game.END && f.winner >= 0 ? Figures.COLORS[f.winner] : 0xFFFFFFFF, Paint.Align.CENTER);
-        write(c, small, mx, my, 14 * dp, 0xFFE8EDF1, Paint.Align.CENTER);
+        if (big != null) write(c, big, mx, my - 24 * dp, bigSize, f.phase == Game.END && f.winner >= 0 ? f.planes[f.winner].side >= 0 ? LIGHT[f.planes[f.winner].side] : Figures.COLORS[f.winner] : 0xFFFFFFFF, Paint.Align.CENTER);
+        write(c, small, mx, my, smallSize, 0xFFE8EDF1, Paint.Align.CENTER);
     }
 
     // ---- Klaenge und Beschreibung ----
@@ -1178,12 +1214,12 @@ final class FlightView extends View {
         Session.View old = before;
         before = v;
         Flight.Plane p = v.slot < 0 ? null : f.planes[v.slot];
-        String d = (f.party ? "Party, " : "") + "Flug " + f.round + ", " + (v.absent != null ? "Pause, warte auf " + v.absent + ", " : "") + (f.phase == Game.COUNTDOWN ? "gleich geht es los" + (p == null ? "" : ", " + PLANES[p.type] + (p.picked ? " gewählt" : ", Flugzeug wählen"))
-                : f.phase == Game.END ? result(v, f) : f.standing() + " Basen stehen") + (p == null ? ", du schaust zu" : p.base == 0 ? ", du spukst" : ", deine Basis " + p.base + ", Bomben " + p.bombs + (p.jam ? ", MG zu heiss" : ""));
+        String d = (f.party ? "Party, " : "") + "Flug " + f.round + ", " + (v.absent != null ? "Pause, warte auf " + v.absent + ", " : "") + (f.phase == Game.COUNTDOWN ? "gleich geht es los" + (p == null ? "" : ", " + PLANES[p.type] + (p.picked ? " gewählt" : ", Flugzeug wählen") + (p.side < 0 ? "" : ", " + team(v, f, v.slot)))
+                : f.phase == Game.END ? result(v, f) : f.standing() + " Basen stehen") + (p == null ? ", du schaust zu" : p.base == 0 ? ", du spukst" : (p.side < 0 ? ", deine Basis " : ", Team " + TEAM[p.side] + ", eure Basis ") + p.base + ", Bomben " + p.bombs + (p.jam ? ", MG zu heiss" : ""));
         if (!d.equals(described)) setContentDescription(described = d);
         if (old == null || !(old.world instanceof Flight) || old.world.game != f.game || old.world.round != f.round) {
             fresh = true;
-            if (f.phase == Game.COUNTDOWN) tell("Flieg durch Wolken, um Bomben zu finden", 8000);
+            if (f.phase == Game.COUNTDOWN) tell(f.teams() ? "Zerstört gemeinsam die Basis des anderen Teams! Bomben stecken in Wolken" : "Flieg durch Wolken, um Bomben zu finden", 8000);
             return;
         }
         Flight o = (Flight) old.world;
@@ -1223,17 +1259,17 @@ final class FlightView extends View {
         if (p.rocket > q.rocket + 100) sounds.play(Sounds.BOOST);
         for (Flight.Rocket r : f.rockets) if (r.target == v.slot && f.rockets.size() > o.rockets.size()) tell("Rakete im Anflug! Schiess sie ab", 2500);
         if (p.bombs < q.bombs && p.flying()) sounds.play(p.type == Flight.ACE ? Sounds.BOOST : Sounds.LAY);
-        if (p.base == 0 && q.base > 0) tell("Deine Basis ist zerstört! Sammle als Geist 3 Lichter, dann kehrst du zurück.", 5000);
+        if (p.base == 0 && q.base > 0) tell(p.side >= 0 ? "Eure Basis ist zerstört!" : "Deine Basis ist zerstört! Sammle als Geist 3 Lichter, dann kehrst du zurück.", 5000);
         else if (p.base > 0 && q.base == 0) {
             sounds.play(Sounds.WIN);
             tell("Du bist wieder da! Deine Basis hält noch 2 Bomben aus", 3500 + 4000);
         } else if (p.base == 0) {
             if (p.lights > q.lights) sounds.play(Sounds.PICKUP);
-        } else if (p.base < q.base || p.chip && !q.chip) tell("Deine Basis wurde getroffen!", 1800);
+        } else if (p.base < q.base || p.chip && !q.chip) tell(p.side >= 0 ? "Eure Basis wurde getroffen!" : "Deine Basis wurde getroffen!", 1800);
         else if (p.flying() && q.flying()) {
             if (p.downs > q.downs) {
                 sounds.play(Sounds.PICKUP);
-                tell(p.base > q.base ? "Abgeschossen! Deine Basis ist um 1 repariert" : "Abgeschossen!", 2200);
+                tell(p.base > q.base ? p.side >= 0 ? "Abgeschossen! Eure Basis ist um 1 repariert" : "Abgeschossen! Deine Basis ist um 1 repariert" : "Abgeschossen!", 2200);
                 return;
             }
             boolean searched = false;
