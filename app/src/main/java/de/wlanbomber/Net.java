@@ -128,8 +128,12 @@ final class Net {
     static int sizes(Context c) {
         int all = 0;
         for (int k = 0; k < Game.ALL; k++) all |= players(c, k) << 4 * k;
-        return all | (teams(c) ? Game.TEAMS : 0);
+        return all | (teams(c) ? Game.TEAMS : 0) | out(c) << Game.OUT;
     }
+
+    /** Je Spiel ein Bit: in der Party nicht dabei. */
+    static int out(Context c) { return settings(c).getInt("ausgelassen", 0) & (1 << Game.ALL) - 1; }
+    static void setOut(Context c, int out) { settings(c).edit().putInt("ausgelassen", out).apply(); }
 
     /** Luftkampf Team gegen Team? */
     static boolean teams(Context c) { return settings(c).getBoolean("teams", false); }
@@ -141,6 +145,11 @@ final class Net {
         if (changed) setKind(c, kind);
         if (teams(c) != ((sizes & Game.TEAMS) != 0)) {
             setTeams(c, !teams(c));
+            changed = true;
+        }
+        int out = sizes >> Game.OUT & (1 << Game.ALL) - 1;
+        if (out != out(c)) {
+            setOut(c, out);
             changed = true;
         }
         for (int k = 0; k < Game.ALL; k++) {

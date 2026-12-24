@@ -239,8 +239,8 @@ final class Session {
         boolean wish = joined && (world == null ? ready : goOn);
         if (world == null || world.phase != Game.END) choice = 0;
         synchronized (this) {
-            return mesh.setStatus((joined ? Mesh.JOINED : 0) | choice << Mesh.CHOICE | (wish ? Mesh.WISH : 0) | kind << Mesh.KIND | sizes << Mesh.SIZES, world == null ? 0 : world.game,
-                    revision, author == 0 ? mesh.id : author);
+            return mesh.setStatus((joined ? Mesh.JOINED : 0) | choice << Mesh.CHOICE | (wish ? Mesh.WISH : 0) | kind << Mesh.KIND, world == null ? 0 : world.game,
+                    revision, author == 0 ? mesh.id : author, sizes);
         }
     }
 
@@ -309,7 +309,7 @@ final class Session {
         if (waiting > 0 && now - readySince < patience) return;
         // Nur das Geraet mit der kleinsten Kennung legt los, sonst entstuenden zwei Spiele
         if (here.get(0) != mesh.id) return;
-        world = Game.create(kind == Game.PARTY ? random.nextInt(Game.ALL) : kind);
+        world = Game.create(kind == Game.PARTY ? Game.draw(sizes, -1, random) : kind);
         world.party = kind == Game.PARTY;
         world.count(sizes);
         do world.game = random.nextInt(); while (world.game == 0);
@@ -368,7 +368,7 @@ final class Session {
             }
             world.heir = kings;
             if (world.party && world.round > 0) world = world.change(world.next);
-            world.next = world.party ? (world.kind() + 1 + random.nextInt(Game.ALL - 1)) % Game.ALL : world.kind();
+            world.next = world.party ? Game.draw(world.sizes, world.kind(), random) : world.kind();
             for (Game.Seat p : world.seats()) {
                 Mesh.Node n = p == null ? null : mesh.find(p.id);
                 if (p != null) p.talent = p.id == mesh.id ? talent(mesh.name) : n == null ? p.talent : talent(n.name);

@@ -28,7 +28,7 @@ final class Tile extends Drawable {
     private final Path path = new Path();
     private final Matrix matrix = new Matrix();
     private boolean on;
-    private int players;
+    private int players, out;
 
     /** Alle Bilder, einmal geladen fuer alle Tasten. */
     static Bitmap[] load(Resources r) {
@@ -46,8 +46,10 @@ final class Tile extends Drawable {
         paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
     }
 
-    void show(boolean on, int players) {
-        if (this.on == on && this.players == players) return;
+    /** out: Spiele, die in der Party fehlen, je ein Bit; so eine Taste wird dunkel, und im Bild der Party fehlt ihr Streifen. */
+    void show(boolean on, int players, int out) {
+        if (this.on == on && this.players == players && this.out == out) return;
+        this.out = out;
         this.on = on;
         this.players = players;
         invalidateSelf();
@@ -73,8 +75,9 @@ final class Tile extends Drawable {
         float w = box.width(), h = box.height();
         if (kind < pictures.length) {
             picture(c, pictures[kind], box.left, box.right);
+            boolean off = (out >> kind & 1) != 0;
             if (!on) {
-                paint.setColor(0x2414181C);
+                paint.setColor(off ? 0xB814181C : 0x2414181C);
                 c.drawRoundRect(box, 12 * dp, 12 * dp, paint);
             }
             paint.setShader(new LinearGradient(0, box.bottom - 27 * dp, 0, box.bottom - 14 * dp, 0x0014181C, 0xE614181C, Shader.TileMode.CLAMP));
@@ -82,7 +85,9 @@ final class Tile extends Drawable {
             c.drawRoundRect(box, 12 * dp, 12 * dp, paint);
             paint.setShader(null);
         } else {
-            int n = pictures.length;
+            int n = 0;
+            int[] in = new int[pictures.length];
+            for (int i = 0; i < in.length; i++) if ((out >> i & 1) == 0) in[n++] = i;
             float part = w / n, lean = h * 0.2f;
             for (int i = 0; i < n; i++) { // schraege Streifen
                 float l = box.left + i * part, r = l + part;
@@ -94,7 +99,7 @@ final class Tile extends Drawable {
                 path.close();
                 c.save();
                 c.clipPath(path);
-                picture(c, pictures[i], l - lean, r + lean);
+                picture(c, pictures[in[i]], l - lean, r + lean);
                 c.restore();
             }
             int alpha = on ? 0x7C000000 : 0xAA000000;

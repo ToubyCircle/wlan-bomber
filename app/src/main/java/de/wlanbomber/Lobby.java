@@ -1,5 +1,6 @@
 package de.wlanbomber;
 
+import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.drawable.GradientDrawable;
@@ -18,6 +19,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.util.List;
 
@@ -36,6 +38,7 @@ final class Lobby {
     private final Button[] games = new Button[Game.PARTY + 1];
     private final Tile[] tiles = new Tile[Game.PARTY + 1];
     private final EditText name;
+    private final Button[] picks = new Button[Game.ALL]; // im offenen Dialog, sonst null
     private Net shown;
     private boolean permitted;
 
@@ -181,7 +184,7 @@ final class Lobby {
             games[i].setShadowLayer(3 * dp, 0, 0, 0xFF14181C);
             tiles[i] = new Tile(i, pictures, dp);
             games[i].setBackground(new RippleDrawable(ColorStateList.valueOf(0x44FFFFFF), tiles[i], null));
-            games[i].setText(i == Game.PARTY ? "Party: alle Spiele im Wechsel" : NAMES[i]);
+            games[i].setText(i == Game.PARTY ? "Party: Spiele im Wechsel" : NAMES[i]);
             games[i].setOnClickListener(v -> {
                 finishTyping();
                 Net.setKind(a, kind);
@@ -204,6 +207,10 @@ final class Lobby {
         mode.setMinimumHeight(px(high < 350 ? 40 : 48));
         mode.setOnClickListener(v -> {
             finishTyping();
+            if (Net.kind(a) == Game.PARTY) {
+                pickGames();
+                return;
+            }
             Net.setTeams(a, !Net.teams(a));
             select();
             if (shown != null) update(shown, permitted);
@@ -256,6 +263,70 @@ final class Lobby {
 
     private boolean teams(int kind) { return kind == Game.FLIGHT && Net.teams(activity); }
 
+    /** Welche Spiele in der Party drankommen; wirkt sofort und auf allen Geraeten. */
+    private void pickGames() {
+        LinearLayout page = column(activity);
+        page.setPadding(px(18), px(14), px(18), px(4));
+        TextView title = label(activity, 17, TEXT);
+        title.setText("Welche Spiele sind dabei?");
+        page.addView(title);
+        LinearLayout row = null;
+        for (int i = 0; i < picks.length; i++) {
+            int kind = i;
+            if (i % 3 == 0) page.addView(row = new LinearLayout(activity), margins(8));
+            Button b = picks[i] = button(activity, 0xFF2B3640, TEXT);
+            b.setTextSize(15);
+            b.setSingleLine(true);
+            b.setPadding(px(4), 0, px(4), 0);
+            b.setOnClickListener(v -> {
+                int out = Net.out(activity) ^ 1 << kind;
+                if (Integer.bitCount(out) > Game.ALL - 2) {
+                    Toast.makeText(activity, "Mindestens zwei Spiele müssen dabei sein", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                Net.setOut(activity, out);
+                select();
+            });
+            LinearLayout.LayoutParams part = new LinearLayout.LayoutParams(0, -2, 1);
+            if (i % 3 > 0) part.leftMargin = px(8);
+            row.addView(b, part);
+        }
+        showPicks();
+        ScrollView scroll = new ScrollView(activity);
+        scroll.addView(page);
+        AlertDialog d = new AlertDialog.Builder(activity).setView(scroll).setPositiveButton("Fertig", null).create();
+        d.setOnDismissListener(x -> java.util.Arrays.fill(picks, null));
+        d.show();
+        if (d.getWindow() != null) {
+            GradientDrawable back = new GradientDrawable();
+            back.setColor(0xFF1D242B);
+            back.setCornerRadius(16 * dp);
+            d.getWindow().setBackgroundDrawable(back);
+        }
+        d.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(ACCENT);
+    }
+
+    private void showPicks() {
+        for (int i = 0; i < picks.length; i++) {
+            if (picks[i] == null) continue;
+            boolean in = (Net.out(activity) >> i & 1) == 0;
+            set(picks[i], (in ? "✓ " : "") + NAMES[i]);
+            picks[i].setTextColor(in ? 0xFF14181C : DIM);
+            picks[i].setBackground(back(in ? ACCENT : 0xFF2B3640));
+            picks[i].setSelected(in);
+            picks[i].setContentDescription(NAMES[i] + (in ? " ist dabei" : " ist nicht dabei"));
+        }
+    }
+
+    /** Aufschrift der Taste darunter: alle oder die Namen derer, die drankommen. */
+    private String party() {
+        int out = Net.out(activity);
+        if (out == 0) return "Dabei: alle Spiele";
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < Game.ALL; i++) if ((out >> i & 1) == 0) b.append(b.length() == 0 ? "Dabei: " : ", ").append(NAMES[i]);
+        return b.toString();
+    }
+
     /** Die Auswahl gilt fuer alle Geraete. */
     private void select() {
         if (shown != null) shown.session.select(Net.kind(activity), Net.sizes(activity));
@@ -278,15 +349,17 @@ final class Lobby {
         for (int i = 0; i < games.length; i++) {
             boolean on = i == kind;
             int n = i == Game.PARTY ? 0 : Net.players(activity, i);
-            tiles[i].show(on, n);
+            tiles[i].show(on, n, kind == Game.PARTY || i == Game.PARTY ? Net.out(activity) : 0);
             games[i].setTextColor(on && i != Game.PARTY ? ACCENT : 0xFFFFFFFF);
             games[i].setContentDescription(n == 0 ? NAMES[i] : NAMES[i] + ", " + n + " Spieler");
             games[i].setSelected(on);
         }
-        mode.setVisibility(kind == Game.FLIGHT ? View.VISIBLE : View.GONE);
-        set(mode, Net.teams(activity) ? "Modus: Zwei Teams" : "Modus: Jeder gegen jeden");
-        mode.setTextColor(Net.teams(activity) ? ACCENT : TEXT);
-        help.setText(kind == Game.PARTY ? "Bomben, Kart-Rennen, Bogenkampf, Luftkampf und Schatzinsel im Wechsel: Der Zufall sucht das erste Spiel aus, und nach jeder Runde kommt ein anderes.\n"
+        showPicks();
+        boolean party = kind == Game.PARTY;
+        mode.setVisibility(kind == Game.FLIGHT || party ? View.VISIBLE : View.GONE);
+        set(mode, party ? party() : Net.teams(activity) ? "Modus: Zwei Teams" : "Modus: Jeder gegen jeden");
+        mode.setTextColor(party ? Net.out(activity) != 0 ? ACCENT : TEXT : Net.teams(activity) ? ACCENT : TEXT);
+        help.setText(kind == Game.PARTY ? "Alle Spiele im Wechsel: Der Zufall sucht das erste aus, und nach jeder Runde kommt ein anderes. Mit „Dabei“ bestimmst du, welche mitmachen.\n"
                 + "Siege, Krone, Pechsträhne und Startitems wandern von Spiel zu Spiel mit. Jedes Spiel nutzt seine eigene Spielerzahl."
                 : teams(kind) ? "Team Blau gegen Team Rot, jedes hat eine gemeinsame Basis. Die Teams werden vor jeder Runde neu ausgelost.\n"
                 + "In Wolken stecken Bomben: Zerstört damit die Basis der anderen. Der Joystick bestimmt Richtung und Tempo; zu steil oder zu langsam kippt das Flugzeug ab."

@@ -15,7 +15,7 @@ Im Menü stellst du für jedes Spiel einzeln 2 bis 6 Spieler ein (Vorgabe 4). Si
 
 ## Party
 
-Das erste Spiel sucht der Zufall aus, nach jeder Runde kommt ein anderes. Am Ende jeder Runde steht unten, welches.
+Das erste Spiel sucht der Zufall aus, nach jeder Runde kommt ein anderes. Am Ende jeder Runde steht unten, welches. Mit der Taste „Dabei“ unter den Spielen bestimmst du, welche drankommen (mindestens zwei); das gilt für alle Geräte.
 
 ## Krone, Pechsträhne und Startitems
 

@@ -29,7 +29,7 @@ final class GuideArt {
             "Duell mit Pfeil und Bogen. Die Karte geht links und rechts endlos weiter. Wer als Letzter steht, gewinnt.",
             "Jeder hat ein Flugzeug und eine Basis. Wirf Bomben auf die anderen Basen. Wessen Basis als letzte steht, gewinnt.",
             "Bau dir auf einer unbekannten Insel etwas auf und bahne dir den Weg zur Mitte. Wer dort die Schatztruhe zuerst öffnet, gewinnt.",
-            "Alle fünf Spiele in einer Partie. Das erste sucht der Zufall aus, und nach jeder Runde kommt ein anderes."};
+            "Mehrere Spiele in einer Partie, im Menü wählst du, welche. Das erste sucht der Zufall aus, und nach jeder Runde kommt ein anderes."};
     /** Zu den Nummern im Bild. */
     static final String[][] LEGENDS = {
             {"Laufen: Steuerkreuz oder Joystick", "Bombe legen, danach schnell um die Ecke", "Zünden: erscheint, wenn eine Bombe mit Fernzünder liegt", "Deine Verbesserungen: Bomben, Reichweite, Tempo, Schild"},
@@ -151,7 +151,7 @@ final class GuideArt {
             new Entry(LOSER, "Startitem", "Der Sieger sucht sich eins für die nächste Insel aus. Nach drei Niederlagen in Folge gibt es zwei, aber auch eine Regenwolke."),
             new Entry(FLOOD, "Schluss", "Nach 10 Minuten endet die Runde ohne Sieger.")
     }, {
-            new Entry(DICE, "Zufall", "Nie zweimal hintereinander dasselbe Spiel. Am Ende jeder Runde steht unten, was als Nächstes kommt."),
+            new Entry(DICE, "Zufall", "Nie zweimal hintereinander dasselbe Spiel. Am Ende jeder Runde steht unten, was als Nächstes kommt. Mit „Dabei“ im Menü lässt du Spiele weg, mindestens zwei bleiben."),
             new Entry(CROWN, "Krone und Siege", "Der Sieger trägt die Krone im nächsten Spiel, und alle Siege zählen zusammen. Beim Kart gewinnt der beste Mitspieler, auch wenn der Computer vorneweg fährt."),
             new Entry(LOSER, "Pechsträhne", "Drei Niederlagen in Folge zählen über alle Spiele. Die Regenwolke bleibt bis zum nächsten Sieg."),
             new Entry(BOX, "Startitems", "Der Sieger sucht sich eins aus, passend zum nächsten Spiel. Pechvögel bekommen zwei, im Bogenkampf einen Spezialpfeil und dafür mehr Herzen.")

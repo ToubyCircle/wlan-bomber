@@ -345,21 +345,20 @@ def party(phone, number):
     return m and m[1]
 anna.tap('Menü'); anna.tap('ZUM MENÜ')
 if meet('', 90):
-    ben.tap('Party: alle')
+    ben.tap('Party: Spiele')
     check('Weniger Spieler' not in ben.text() and 'Kart, 2 Spieler' in ben.text(), 'Party: Zahlen der einzelnen Spiele gelten')
+    # Ohne die Insel, dort dauert es zehn Minuten, bis ohne Zutun Schluss ist
+    ben.tap('Dabei: alle')
+    ben.photo('dabei')
+    ben.tap('Schatz ist dabei')
+    check(ben.shows('Schatz ist nicht dabei', 5), 'Party: Spiel abgewaehlt')
+    ben.tap('FERTIG') if 'FERTIG' in ben.text() else ben.tap('Fertig')
+    check(anna.shows('Dabei: Bomben, Kart, Bogen, Flug', 8) and 'Schatz' not in re.search('Dabei: [^|]*', anna.text())[0], 'Party: Auswahl auf beiden Geraeten gleich')
     ben.photo('auswahl-party')
     ben.tap('Bereit'); anna.tap('Bereit')
     first = None
     for _ in range(10): first = first or party(ben, 1)
-    for _ in range(3): # auf der Insel dauert es zehn Minuten, bis ohne Zutun Schluss ist: lieber neu auslosen
-        if first != 'Insel': break
-        check(party(anna, 1) == first, 'Party: beide auf der Insel')
-        for d in (ben, anna): d.tap('Menü'); d.tap('ZUM MENÜ')
-        if not meet('', 90): break
-        ben.tap('Bereit'); anna.tap('Bereit')
-        first = None
-        for _ in range(10): first = first or party(ben, 1)
-    check(first and party(anna, 1) == first, f'Party: beide im selben Spiel ({first})')
+    check(first and first != 'Insel' and party(anna, 1) == first, f'Party: beide im selben Spiel ({first})')
     end, second, told = time.time() + 420, None, time.time()
     while time.time() < end and not second:
         if time.time() - told > 45: # sonst weiss man nachher nicht, worauf gewartet wurde
@@ -369,7 +368,7 @@ if meet('', 90):
         if 'Als Nächstes' in ben.text(): ben.photo('party-ende')
         time.sleep(3)
         second = party(ben, 2)
-    check(second and second != first and party(anna, 2) == second, f'Party: danach ein anderes Spiel ({second})')
+    check(second and second not in (first, 'Insel') and party(anna, 2) == second, f'Party: danach ein anderes Spiel ({second})')
     time.sleep(5)
     ben.photo('party-zweites'); anna.photo('party-anna')
     ben.tap('Menü'); ben.tap('ZUM MENÜ')

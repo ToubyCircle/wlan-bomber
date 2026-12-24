@@ -48,7 +48,7 @@ abstract class Game {
     int hold;
     /** So viele sollen mitspielen (2 bis 6); was an Mitspielern fehlt, uebernimmt der Computer. 0: jedes Spiel nach eigener Vorgabe. */
     int size;
-    /** Eingestellte Spielerzahl aller Spiele, je vier Bit, damit im Partymodus jedes seine eigene hat. */
+    /** Eingestellte Spielerzahl aller Spiele, je vier Bit, damit im Partymodus jedes seine eigene hat; dazu TEAMS und ab OUT, was in der Party fehlt. */
     int sizes;
     /** Nach jeder Runde ein anderes Spiel. */
     boolean party;
@@ -74,6 +74,18 @@ abstract class Game {
     /** In sizes neben der Zahl des Luftkampfs: Er geht Team gegen Team. */
     static final int TEAMS = 8 << 4 * FLIGHT;
     final boolean teams() { return kind() == FLIGHT && (sizes & TEAMS) != 0; }
+
+    /** In sizes ab diesem Bit: Spiele, die in der Party nicht drankommen. */
+    static final int OUT = 4 * ALL;
+    static boolean takesPart(int sizes, int kind) { return (sizes >> OUT + kind & 1) == 0; }
+
+    /** Zufaelliges Spiel fuer die Party, nach Moeglichkeit ein anderes als das letzte. */
+    static int draw(int sizes, int last, Random random) {
+        int[] in = new int[ALL];
+        int n = 0;
+        for (int k = 0; k < ALL; k++) if (k != last && takesPart(sizes, k)) in[n++] = k;
+        return n > 0 ? in[random.nextInt(n)] : last >= 0 ? last : random.nextInt(ALL);
+    }
 
     static final String[] NICKNAMES = {
             "Blechbert", "Schraubine", "Robo-Rüdiger", "Toastbrot", "Kabelsalat", "Pixelpaul", "Bitbärbel", "Knatterkarl", "Turbo-Trudi", "Wackelkontakt",

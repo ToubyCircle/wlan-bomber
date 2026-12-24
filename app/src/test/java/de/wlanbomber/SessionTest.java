@@ -697,6 +697,30 @@ public class SessionTest {
         assertEquals(3, game(0).round);
     }
 
+    @Test public void partyLeavesOutWhatIsNotWanted() {
+        build(2);
+        int out = 1 << Game.BOMBER | 1 << Game.TREASURE | 1 << Game.ARENA;
+        phones.get(1).session.select(Game.PARTY, Game.everywhere(2) | out << Game.OUT);
+        run(3);
+        assertEquals("beide wissen es", phones.get(1).session.sizes(), phones.get(0).session.sizes());
+        phones.get(0).session.setReady(true);
+        phones.get(1).session.setReady(true);
+        run(2);
+        for (int round = 0; round < 8; round++) {
+            untilNext();
+            int kind = game(0).kind();
+            assertTrue("" + kind, kind == Game.RACE || kind == Game.FLIGHT);
+            assertEquals(kind == Game.RACE ? Game.FLIGHT : Game.RACE, game(1).next);
+            win(0);
+        }
+        Random r = new Random(1);
+        for (int mask = 0; mask < 1 << Game.ALL; mask++) for (int last = -1; last < Game.ALL; last++) {
+            int kind = Game.draw(mask << Game.OUT, last, r);
+            assertTrue(kind >= 0 && kind < Game.ALL);
+            if (Integer.bitCount(mask) <= Game.ALL - 2) assertTrue(kind != last && Game.takesPart(mask << Game.OUT, kind));
+        }
+    }
+
     @Test public void partyUsesTheNumberOfEachGame() {
         build(2);
         phones.get(1).session.start(Game.PARTY, 3 | 6 << 4 | 2 << 8 | 5 << 12 | 4 << 16); // Bomben 3, Kart 6, Bogen 2, Flug 5, Schatz 4

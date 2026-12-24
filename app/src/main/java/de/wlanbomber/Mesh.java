@@ -29,7 +29,7 @@ final class Mesh {
 
     static final int JOINED = 1, WISH = 2; // Zustand: spielt mit / ist bereit
     static final int CHOICE = 2; // ab diesem Bit: gewaehlte Startitems, siehe Session.choose
-    static final int KIND = 8, SIZES = 11; // ab diesen Bits: gemeinsame Auswahl, das Spiel und die Spielerzahlen, je Spiel vier Bit
+    static final int KIND = 8; // ab diesem Bit: das gemeinsam gewaehlte Spiel
     private static final int MAX_NODES = 32;
     private static final long NODE_TIMEOUT = 9000, LINK_TIMEOUT = 5000, QUIET = 250;
 
@@ -40,6 +40,8 @@ final class Mesh {
         volatile int status, game;
         /** Stand der Auswahl: Die hoechste Nummer gilt fuer alle, bei Gleichstand die groessere Kennung dessen, der sie traf. */
         volatile int revision, author;
+        /** Rest der Auswahl: Spielerzahlen und was in der Party fehlt, siehe Game.sizes. */
+        volatile int sizes;
         private volatile int relays;
         private volatile Set<Integer> neighbours = Collections.emptySet();
         /** Alle Wege zu diesem Nachbarn und wann zuletzt etwas darueber kam. */
@@ -48,7 +50,7 @@ final class Mesh {
         Node(int id) { this.id = id; }
         boolean joined() { return (status & JOINED) != 0; }
         int kind() { return status >> KIND & 7; }
-        int sizes() { return status >>> SIZES & 0xFFFFF; }
+        int sizes() { return sizes; }
         int choice() { return status >> CHOICE & 63; }
         boolean wishes() { return (status & WISH) != 0; }
     }
@@ -84,7 +86,7 @@ final class Mesh {
     volatile boolean playing;
     /** Solange eine Partie ungestoert laeuft, ruht jede Suche. Fehlt jemand, wird neu gesucht. */
     volatile boolean calm;
-    private volatile int status, game, revision, author;
+    private volatile int status, game, revision, author, sizes;
     private final LongSupplier clock;
     private final Map<Integer, Node> nodes = new ConcurrentHashMap<>();
     /** Abgemeldete Geraete: verspaetete Pakete duerfen sie nicht wieder auftauchen lassen. Kennungen gelten nur einmal. */
@@ -100,10 +102,11 @@ final class Mesh {
     void setName(String n) { name = n.substring(0, Math.min(MAX_NAME, n.length())).trim(); }
 
     /** Liefert, ob sich etwas geaendert hat und die Kennung sofort neu verbreitet werden sollte. */
-    boolean setStatus(int status, int game) { return setStatus(status, game, revision, author); }
+    boolean setStatus(int status, int game) { return setStatus(status, game, revision, author, sizes); }
 
-    boolean setStatus(int status, int game, int revision, int author) {
-        if (this.status == status && this.game == game && this.revision == revision && this.author == author) return false;
+    boolean setStatus(int status, int game, int revision, int author, int sizes) {
+        if (this.status == status && this.game == game && this.revision == revision && this.author == author && this.sizes == sizes) return false;
+        this.sizes = sizes;
         this.revision = revision;
         this.author = author;
         this.status = status;
@@ -208,9 +211,9 @@ final class Mesh {
         List<Integer> ids = new ArrayList<>();
         for (Node n : nodes.values()) if (link(n) != null) ids.add(n.id);
         byte[] n = name.getBytes(StandardCharsets.UTF_8);
-        ByteBuffer b = ByteBuffer.allocate(17 + ids.size() * 4 + n.length).put((byte) ids.size());
+        ByteBuffer b = ByteBuffer.allocate(21 + ids.size() * 4 + n.length).put((byte) ids.size());
         for (int i : ids) b.putInt(i);
-        emit(Packet.BEACON, b.putInt(status).putInt(game).putInt(revision).putInt(author).put(n).array(), announce);
+        emit(Packet.BEACON, b.putInt(status).putInt(game).putInt(revision).putInt(author).putInt(sizes).put(n).array(), announce);
     }
 
     synchronized void bye(Collection<? extends Link> announce) { emit(Packet.BYE, new byte[0], announce); }
@@ -316,7 +319,7 @@ final class Mesh {
     }
 
     private static void readBeacon(Node n, byte[] payload) {
-        if (payload.length == 0 || payload[0] < 0 || payload.length < 17 + payload[0] * 4) return;
+        if (payload.length == 0 || payload[0] < 0 || payload.length < 21 + payload[0] * 4) return;
         ByteBuffer b = ByteBuffer.wrap(payload);
         Set<Integer> ids = new HashSet<>();
         for (int i = b.get(); i > 0; i--) ids.add(b.getInt());
@@ -325,6 +328,7 @@ final class Mesh {
         n.game = b.getInt();
         n.revision = b.getInt();
         n.author = b.getInt();
+        n.sizes = b.getInt();
         String s = new String(payload, b.position(), Math.min(96, b.remaining()), StandardCharsets.UTF_8);
         if (!s.isEmpty()) n.name = s;
     }
