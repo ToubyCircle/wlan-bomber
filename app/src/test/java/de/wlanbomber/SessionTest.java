@@ -622,8 +622,8 @@ public class SessionTest {
         for (int n = 1; n < 12; n++) {
             int kind = game(0).kind(), seconds = 0;
             assertEquals(n, game(0).round);
-            while (game(0).round == n && seconds++ < 400) run(1);
-            assertTrue("Spiel " + kind + " dauerte " + seconds + " s", seconds < 330);
+            while (game(0).round == n && seconds++ < 700) run(1);
+            assertTrue("Spiel " + kind + " dauerte " + seconds + " s", seconds < (kind == Game.TREASURE ? 640 : 330));
             assertTrue(game(0).kind() != kind);
         }
     }
@@ -699,17 +699,17 @@ public class SessionTest {
 
     @Test public void partyUsesTheNumberOfEachGame() {
         build(2);
-        phones.get(1).session.start(Game.PARTY, 3 | 6 << 4 | 2 << 8 | 5 << 12); // Bomben 3, Kart 6, Bogen 2, Flug 5
+        phones.get(1).session.start(Game.PARTY, 3 | 6 << 4 | 2 << 8 | 5 << 12 | 4 << 16); // Bomben 3, Kart 6, Bogen 2, Flug 5, Schatz 4
         run(1.5);
-        int[] want = {3, 6, 2, 5};
+        int[] want = {3, 6, 2, 5, 4};
         Set<Integer> seen = new HashSet<>();
-        for (int round = 0; round < 14; round++) {
+        for (int round = 0; round < 24; round++) {
             untilNext();
             for (int q = 0; q < 2; q++) assertEquals("Spiel " + game(q).kind(), want[game(q).kind()], crowd(game(q))[1]);
             seen.add(game(0).kind());
             win(0);
         }
-        assertEquals(4, seen.size());
+        assertEquals(Game.ALL, seen.size());
     }
 
     // ---- Chat ----
@@ -766,10 +766,12 @@ public class SessionTest {
             if (g instanceof World && ((World) g).players[s] != null) ((World) g).players[s].alive = s == slot;
             if (g instanceof Arena && ((Arena) g).fighters[s] != null) ((Arena) g).fighters[s].alive = s == slot;
             if (g instanceof Flight && ((Flight) g).planes[s] != null) ((Flight) g).planes[s].base = s == slot ? 3 : 0;
+            if (g instanceof Treasure) ((Treasure) g).winner = slot;
         }
         if (g instanceof Race) {
             Race r = (Race) g;
-            r.racer(5).lap = r.karts[slot].lap = Race.LAPS + 1; // ein Computer ist mit im Ziel
+            for (int s = 0; s < Game.SLOTS; s++) if (r.racer(s) != null && r.karts[s] == null) r.racer(s).lap = Race.LAPS + 1; // die Computer sind mit im Ziel
+            r.karts[slot].lap = Race.LAPS + 1;
             r.clock = 2000;
             r.timer = 0;
         }
@@ -840,7 +842,7 @@ public class SessionTest {
             }
         }
         assertEquals("alle Spiele", Game.ALL, seen.size());
-        assertEquals("" + gifts, 7, gifts.size());
+        assertEquals("" + gifts, 2 * Game.ALL - 1, gifts.size()); // im Bogenkampf nie zwei
     }
 
     @Test public void partyGoesOnAloneAndWithGuestsAndWithoutTheLeader() {

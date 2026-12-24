@@ -24,7 +24,7 @@ import java.util.List;
 /** Uebersicht: wer da ist und eine Taste zum Starten. */
 final class Lobby {
     private static final int TEXT = 0xFFE8EDF1, DIM = 0xFF9AA7B2, ACCENT = 0xFFF2A33A;
-    private static final String[] NAMES = {"Bomben", "Kart", "Bogen", "Flug", "Party"};
+    private static final String[] NAMES = {"Bomben", "Kart", "Bogen", "Flug", "Schatz", "Party"};
     final LinearLayout view;
     private final MainActivity activity;
     private final float dp;
@@ -286,12 +286,14 @@ final class Lobby {
         mode.setVisibility(kind == Game.FLIGHT ? View.VISIBLE : View.GONE);
         set(mode, Net.teams(activity) ? "Modus: Zwei Teams" : "Modus: Jeder gegen jeden");
         mode.setTextColor(Net.teams(activity) ? ACCENT : TEXT);
-        help.setText(kind == Game.PARTY ? "Bomben, Kart-Rennen, Bogenkampf und Luftkampf im Wechsel: Der Zufall sucht das erste Spiel aus, und nach jeder Runde kommt ein anderes.\n"
+        help.setText(kind == Game.PARTY ? "Bomben, Kart-Rennen, Bogenkampf, Luftkampf und Schatzinsel im Wechsel: Der Zufall sucht das erste Spiel aus, und nach jeder Runde kommt ein anderes.\n"
                 + "Siege, Krone, Pechsträhne und Startitems wandern von Spiel zu Spiel mit. Jedes Spiel nutzt seine eigene Spielerzahl."
                 : teams(kind) ? "Team Blau gegen Team Rot, jedes hat eine gemeinsame Basis. Die Teams werden vor jeder Runde neu ausgelost.\n"
                 + "In Wolken stecken Bomben: Zerstört damit die Basis der anderen. Der Joystick bestimmt Richtung und Tempo; zu steil oder zu langsam kippt das Flugzeug ab."
                 : kind == Game.FLIGHT ? "Das Flugzeug fliegt dorthin, wohin der Joystick zeigt, je weiter, desto schneller. Zu steil oder zu langsam kippt es ab. Das MG wird heiß und muss abkühlen.\n"
                 + "In Wolken stecken Bomben: Wirf sie auf die Basen der anderen. Wessen Basis als letzte steht, gewinnt."
+                : kind == Game.TREASURE ? "Fäll Bäume, brich Steine und bau Häuser, die das für dich übernehmen. An der Basis verkaufst du und kaufst bessere Werkzeuge.\n"
+                + "Flüsse trennen die Spieler, nur Brücken führen hinüber. Wer den Schatz in der Mitte zuerst öffnet, gewinnt. Die Karte deckst du beim Erkunden auf."
                 : kind == Game.ARENA ? "Rechts ziehen spannt den Bogen, loslassen schießt. In der Luft geht ein zweiter Sprung. Bunte Köcher enthalten Spezialpfeile, Pfeile in der Wand sind Stufen.\n"
                 + "Fässer, Seile, Fackeln und Mauern lassen sich benutzen. Wer stirbt, kehrt als Geist mit 3 Lichtern zurück."
                 : kind == Game.RACE ? "Drei Runden, bis zu sechs Karts. Freie Plätze fährt der Computer, es geht also auch allein.\n"

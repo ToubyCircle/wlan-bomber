@@ -22,13 +22,14 @@ final class GuideArt {
         }
     }
 
-    static final String[] TITLES = {"Bomben", "Kart-Rennen", "Bogenkampf", "Luftkampf", "Party"};
+    static final String[] TITLES = {"Bomben", "Kart-Rennen", "Bogenkampf", "Luftkampf", "Schatzinsel", "Party"};
     static final String[] AIMS = {
             "Bis zu 6 Spieler sprengen sich durch ein Labyrinth. Wer als Letzter übrig ist, gewinnt die Runde.",
             "Drei Runden auf fünf verschiedenen Strecken. Wie viele Karts mitfahren, stellst du im Menü ein, freie Plätze fährt der Computer.",
             "Duell mit Pfeil und Bogen. Die Karte geht links und rechts endlos weiter. Wer als Letzter steht, gewinnt.",
             "Jeder hat ein Flugzeug und eine Basis. Wirf Bomben auf die anderen Basen. Wessen Basis als letzte steht, gewinnt.",
-            "Alle vier Spiele in einer Partie. Das erste sucht der Zufall aus, und nach jeder Runde kommt ein anderes."};
+            "Bau dir auf einer unbekannten Insel etwas auf und bahne dir den Weg zur Mitte. Wer dort die Schatztruhe zuerst öffnet, gewinnt.",
+            "Alle fünf Spiele in einer Partie. Das erste sucht der Zufall aus, und nach jeder Runde kommt ein anderes."};
     /** Zu den Nummern im Bild. */
     static final String[][] LEGENDS = {
             {"Laufen: Steuerkreuz oder Joystick", "Bombe legen, danach schnell um die Ecke", "Zünden: erscheint, wenn eine Bombe mit Fernzünder liegt", "Deine Verbesserungen: Bomben, Reichweite, Tempo, Schild"},
@@ -36,7 +37,9 @@ final class GuideArt {
             {"Laufen, hoch springt, runter duckt", "Sprung. In der Luft noch einmal tippen: Doppelsprung", "Schlag mit dem Bogen: betäubt, bricht Mauern, wehrt Pfeile ab", "Zwischen normalen und Spezialpfeilen wechseln",
                     "Bogen: irgendwo rechts ziehen, loslassen schießt. Die Punkte zeigen die Flugbahn", "Herzen und Pfeile"},
             {"Joystick: Das Flugzeug fliegt dorthin, wohin du zeigst, je weiter gezogen, desto schneller. Losgelassen fliegt es geradeaus", "Maschinengewehr: halten zum Schießen. Der Ring zeigt die Hitze", "Bombe abwerfen, die Punktlinie zeigt, wo sie aufschlägt", "Zustand von Flugzeug und Basis, darunter das Tempo mit der Grenze zum Strömungsabriss",
-                    "Karte: Häuschen sind Basen, Punkte Flugzeuge. Du bist in der Mitte"}};
+                    "Karte: Häuschen sind Basen, Punkte Flugzeuge. Du bist in der Mitte"},
+            {"Laufen", "Arbeiten: halten. Fällt, baut ab, schlägt Brücken und öffnet die Truhe, je nachdem, was vor dir ist", "Bauen: öffnet die Karten der Häuser. Gebaut wird auf dem gelb umrandeten Feld", "Basis: verkaufen und Verbesserungen kaufen. Erscheint nur in der Nähe",
+                    "Dein Holz, deine Steine und Münzen", "Übersichtskarte mit allem, was du erkundet hast"}};
 
     static final int CRATE = 100, SPIRIT = 101, BOX = 102, RAMP = 103, HOLE = 104, CUT = 105, PAD = 106, ROLLER = 107, ICE = 108, DRIFT = 109,
             QUIVER = 110, STEPS = 111, BARREL = 112, WEIGHT = 113, TORCH = 114, TARGET = 115, SPRING = 116, LIGHT = 117, FLOOD = 118, POINTER = 119, LOSER = 120, HEART = 121, CROWN = 122, DICE = 123, CLOUD = 124, MIST = 125, GUN = 126, HOME = 127, CRASH = 128, CHUTE = 129, TYPE = 130, STALLED = 134;
@@ -123,6 +126,31 @@ final class GuideArt {
             new Entry(LOSER, "Startitem", "Der Sieger sucht sich eins für den nächsten Flug aus. Nach drei Niederlagen in Folge gibt es zwei, aber auch eine Regenwolke."),
             new Entry(FLOOD, "Schluss", "Ab 2:30 Minuten steckt in jeder Wolke eine Bombe, und es kommen keine Lichter mehr. Nach 4 Minuten gewinnt die Basis mit den wenigsten Schäden.")
     }, {
+            new Entry(TreasureView.TREE, "Bäume", "Fällen gibt 3 Holz. Nach einer Weile wachsen sie nach."),
+            new Entry(TreasureView.ROCK, "Felsen", "Abbauen gibt 3 Steine. Sie kommen nur langsam wieder."),
+            new Entry(TreasureView.BRIDGE, "Brücke", "Stell dich ans Wasser und halte „Arbeiten“. Jedes Feld kostet 6 Holz und 4 Steine. Benutzen dürfen sie alle!"),
+            new Entry(TreasureView.BASE, "Basis", "Holz bringt 1 Münze, Stein 2. Mit Münzen kaufst du Verbesserungen."),
+            new Entry(TreasureView.HOUSE, "Holzfäller", "Holt von selbst Holz, solange Bäume in der Nähe stehen. Kostet 10 Holz. Jedes weitere Haus derselben Art kostet mehr."),
+            new Entry(TreasureView.HOUSE + 1, "Steinbruch", "Bricht von selbst Steine, überall auf der Wiese."),
+            new Entry(TreasureView.HOUSE + 2, "Markt", "Verkauft von selbst, was über die Hälfte des Lagers hinausgeht. Du kannst dort auch selbst verkaufen."),
+            new Entry(TreasureView.HOUSE + 3, "Lager", "Ohne Lager passen 40 Holz und 40 Steine hinein, jedes Lager bringt Platz für 40 mehr."),
+            new Entry(TreasureView.HOUSE + 4, "Turm", "Deckt die Karte weit um sich herum auf."),
+            new Entry(TreasureView.FOG, "Nebel", "Die Karte wird erst sichtbar, wenn du sie erkundest. Der Pfeil am Rand zeigt immer zur Mitte."),
+            new Entry(TreasureView.GRANITE, "Granit", "Umschließt den Schatz. Nur eine Hacke ab Stufe 2 schafft ihn."),
+            new Entry(TreasureView.CHEST, "Schatz", "Liegt in der Mitte hinter Fluss, Wildnis, See und Granit. Öffnen dauert 5 Sekunden, und alle anderen werden gewarnt."),
+            new Entry(Treasure.GOOD_AXE, "Axt", "Fällt schneller. Als Startitem beginnst du mit Stufe 1."),
+            new Entry(Treasure.GOOD_PICK, "Hacke", "Baut schneller ab. Als Startitem beginnst du mit Stufe 1."),
+            new Entry(Treasure.GOOD_BOOTS, "Schuhe", "Damit läufst du schneller. Auch als Startitem."),
+            new Entry(TreasureView.CREW, "Arbeiter", "Alle deine Häuser arbeiten schneller."),
+            new Entry(TreasureView.SCOPE, "Fernrohr", "Du siehst weiter in den Nebel."),
+            new Entry(Treasure.WOOD, "Holzvorrat", "Startitem: 25 Holz mehr."),
+            new Entry(Treasure.STONE, "Steinvorrat", "Startitem: 20 Steine."),
+            new Entry(Treasure.COINS, "Münzen", "Startitem: 40 Münzen."),
+            new Entry(Treasure.HUT, "Holzfällerhütte", "Startitem: Sie steht schon neben deiner Basis."),
+            new Entry(CROWN, "Krone", "Trägt, wer zuletzt gewonnen hat, auch in einem anderen Spiel."),
+            new Entry(LOSER, "Startitem", "Der Sieger sucht sich eins für die nächste Insel aus. Nach drei Niederlagen in Folge gibt es zwei, aber auch eine Regenwolke."),
+            new Entry(FLOOD, "Schluss", "Nach 10 Minuten endet die Runde ohne Sieger.")
+    }, {
             new Entry(DICE, "Zufall", "Nie zweimal hintereinander dasselbe Spiel. Am Ende jeder Runde steht unten, was als Nächstes kommt."),
             new Entry(CROWN, "Krone und Siege", "Der Sieger trägt die Krone im nächsten Spiel, und alle Siege zählen zusammen. Beim Kart gewinnt der beste Mitspieler, auch wenn der Computer vorneweg fährt."),
             new Entry(LOSER, "Pechsträhne", "Drei Niederlagen in Folge zählen über alle Spiele. Die Regenwolke bleibt bis zum nächsten Sieg."),
@@ -136,6 +164,7 @@ final class GuideArt {
     private final RaceView race;
     private final ArenaView arena;
     private final FlightView flight;
+    private final TreasureView treasure;
     private final Figures figures = new Figures();
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
@@ -149,6 +178,8 @@ final class GuideArt {
         arena = new ArenaView(c, session, null);
         flight = new FlightView(c, session, null);
         flight.setControls(pad, size);
+        treasure = new TreasureView(c, session, null);
+        treasure.setControls(pad, size);
         game.setControls(pad, size);
         race.setControls(pad, size, Race.FULL);
         arena.setControls(pad, size);
@@ -163,13 +194,14 @@ final class GuideArt {
 
     /** Zeichnet die Szene in der Groesse w mal h mit Nummern. */
     void scene(Canvas c, int kind, int w, int h) {
-        session.view = new Session.View(kind == Game.BOMBER ? bombs() : kind == Game.RACE ? karts() : kind == Game.FLIGHT ? planes() : archers(), 0, NAMES, false);
-        android.view.View v = kind == Game.BOMBER ? game : kind == Game.RACE ? race : kind == Game.FLIGHT ? flight : arena;
+        session.view = new Session.View(kind == Game.BOMBER ? bombs() : kind == Game.RACE ? karts() : kind == Game.FLIGHT ? planes() : kind == Game.TREASURE ? settlers() : archers(), 0, NAMES, false);
+        android.view.View v = kind == Game.BOMBER ? game : kind == Game.RACE ? race : kind == Game.FLIGHT ? flight : kind == Game.TREASURE ? treasure : arena;
         v.layout(0, 0, w, h);
         if (kind == Game.ARENA) arena.reset();
+        if (kind == Game.TREASURE) treasure.reveal(9);
         if (kind == Game.ARENA) arena.pose();
         v.draw(c);
-        float[] at = kind == Game.BOMBER ? game.spots() : kind == Game.RACE ? race.spots() : kind == Game.FLIGHT ? flight.spots() : arena.spots();
+        float[] at = kind == Game.BOMBER ? game.spots() : kind == Game.RACE ? race.spots() : kind == Game.FLIGHT ? flight.spots() : kind == Game.TREASURE ? treasure.spots() : arena.spots();
         for (int i = 0; i < at.length / 2; i++) number(c, i + 1, at[2 * i], at[2 * i + 1]);
     }
 
@@ -290,6 +322,26 @@ final class GuideArt {
         return f;
     }
 
+    /** Eine kleine Siedlung am Fluss, nach ein paar Minuten. */
+    static Treasure settlers() {
+        Treasure t = new Treasure();
+        Random random = new Random(5);
+        for (int s = 0; s < 4; s++) t.join(s).id = s + 1;
+        t.newRound(random);
+        while (t.phase == Game.COUNTDOWN) t.advance(random);
+        Treasure.Settler me = t.settlers[0];
+        me.wood = me.stone = 40;
+        for (int i = 0; i < 3000 && (i < 1500 || !t.atHome(me)); i++) {
+            t.apply(0, Digger.think(t, 0, random));
+            t.advance(random);
+        }
+        me.wood = 34;
+        me.stone = 21;
+        me.coins = 47;
+        for (int dir = 0; dir < 32 && t.reach(me) < 0; dir++) me.face = dir;
+        return t;
+    }
+
     // ---- Zeichen ----
 
     void icon(Canvas c, int page, int kind, float x, float y, float r) {
@@ -298,6 +350,7 @@ final class GuideArt {
             if (page == Game.BOMBER) game.drawPrize(c, kind, x, y, r);
             else if (page == Game.RACE) race.drawItem(c, kind, x, y, r);
             else if (page == Game.FLIGHT) flight.icon(c, kind, x, y, r);
+            else if (page == Game.TREASURE) treasure.icon(c, kind, x, y, r);
             else arena.icon(c, kind, x, y, r);
             return;
         }

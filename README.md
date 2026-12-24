@@ -1,13 +1,13 @@
 # WLAN-Games
 
-Vier Spiele für bis zu 6 Spieler auf Android: ein Labyrinth mit Bomben, ein Kart-Rennen, ein Bogenkampf und ein Luftkampf. Im Partymodus wechseln sie sich zufällig ab. Kein Server im Internet, kein Konto.
+Fünf Spiele für bis zu 6 Spieler auf Android: ein Labyrinth mit Bomben, ein Kart-Rennen, ein Bogenkampf, ein Luftkampf und eine Schatzinsel zum Aufbauen. Im Partymodus wechseln sie sich zufällig ab. Kein Server im Internet, kein Konto.
 
 ## Spielen
 
 1. `wlan-games.apk` aus **Releases** auf allen Geräten installieren und öffnen.
 2. Berechtigungen erlauben. Bluetooth, WLAN und Standort einschalten.
 3. Wer mag, trägt im Menü seinen Namen ein. Er bleibt gespeichert.
-4. Die Geräte finden sich von selbst. Im Menü „Bomben“, „Kart“, „Bogen“, „Flug“ oder „Party“ wählen und auf „Bereit“ tippen. Spiel und Spielerzahlen sind auf allen Geräten gleich: Ändert sie jemand, ändern sie sich überall, und alle bestätigen noch einmal. Sind alle bereit, geht es los, spätestens 10 Sekunden nach dem Ersten. Nochmals tippen nimmt „Bereit“ zurück. „So geht’s“ erklärt jedes Spiel mit Bildern.
+4. Die Geräte finden sich von selbst. Im Menü „Bomben“, „Kart“, „Bogen“, „Flug“, „Schatz“ oder „Party“ wählen und auf „Bereit“ tippen. Spiel und Spielerzahlen sind auf allen Geräten gleich: Ändert sie jemand, ändern sie sich überall, und alle bestätigen noch einmal. Sind alle bereit, geht es los, spätestens 10 Sekunden nach dem Ersten. Nochmals tippen nimmt „Bereit“ zurück. „So geht’s“ erklärt jedes Spiel mit Bildern.
 
 ## Spielerzahl
 
@@ -22,7 +22,7 @@ Das erste Spiel sucht der Zufall aus, nach jeder Runde kommt ein anderes. Am End
 Sie gelten über alle Spiele, im Partymodus und auch, wenn man über das Menü ein anderes Spiel startet:
 
 - **Der Sieger** trägt in der nächsten Runde die Krone und sucht sich ein Startitem aus.
-- **Wer dreimal in Folge verloren hat,** sieht bis zum nächsten Sieg ziemlich geknickt aus und bekommt Hilfe: zwei Startitems bei Bomben, Kart und Flug, im Bogenkampf einen Spezialpfeil (drei Stück) und vier Herzen, nach der nächsten Niederlage fünf.
+- **Wer dreimal in Folge verloren hat,** sieht bis zum nächsten Sieg ziemlich geknickt aus und bekommt Hilfe: zwei Startitems bei Bomben, Kart, Flug und Schatz, im Bogenkampf einen Spezialpfeil (drei Stück) und vier Herzen, nach der nächsten Niederlage fünf.
 - Zur Wahl steht, was zum nächsten Spiel passt. Die Auswahl gilt für die nächste Runde; wer dazwischen ins Menü geht, verliert sie. Siege zählen, solange die Partie läuft.
 - Beim Kart gewinnt unter mehreren Mitspielern der beste, auch wenn ein Computer vorneweg fährt.
 
@@ -109,6 +109,20 @@ Flugzeuge von der Seite, der Himmel geht rechts nahtlos wieder links weiter. Jed
 - Beide Teams sind gleich groß, der Computer füllt auf. Vor jeder Runde wird neu ausgelost, wer mit wem fliegt.
 - Eigene Kugeln, Bomben und Raketen schaden dem Team nicht.
 - Fällt eine Basis, ist die Runde entschieden; Geister gibt es hier nicht. Sieg, Krone und Startitem bekommt das ganze Siegerteam.
+
+## Schatzinsel
+
+Aufbauspiel von oben. Jeder beginnt mit einer Basis auf einem eigenen Stück Land, das Flüsse von allen anderen trennen. In der Mitte der Insel liegt ein Schatz; wer die Truhe zuerst öffnet, gewinnt. Die Insel sieht jede Runde anders aus.
+
+**Steuerung:** links laufen, rechts „Arbeiten“ halten: fällt, baut ab, schlägt Brücken und öffnet die Truhe, je nachdem, was vor der Figur ist. „Bauen“ zeigt die Häuser, an der Basis erscheint „Basis“ zum Verkaufen und Verbessern. Tasten: Pfeile oder WASD, Leertaste arbeitet, B baut, E öffnet die Basis, Ziffern wählen eine Karte.
+
+- **Nebel:** Die Karte wird erst sichtbar, wo man war. Ein Pfeil am Rand zeigt zur Mitte. Türme und das Fernrohr zeigen mehr.
+- **Holz und Steine** gibt es von Hand (je 3) oder von selbst: Holzfäller (10 Holz) und Steinbruch (14 Holz, 4 Steine) arbeiten weiter, während man unterwegs ist. Der Markt (20/12) verkauft Überschüsse selbst, das Lager (16/10) bringt Platz, der Turm (10/10) deckt auf. Jedes weitere Haus derselben Art kostet die Hälfte mehr, höchstens 12 Häuser.
+- **Verkaufen:** 1 Münze je Holz, 2 je Stein, an der Basis oder am eigenen Markt. Verbesserungen gibt es an der Basis: Axt, Hacke, Schuhe, Arbeiter, Fernrohr.
+- **Brücken** kosten je Feld 6 Holz und 4 Steine. Benutzen dürfen sie alle.
+- **Der Schatz** liegt hinter dem Ringfluss, der Wildnis, einem breiten See und Granit, den erst eine Hacke der Stufe 2 schafft. Öffnen dauert 5 Sekunden, die anderen werden gewarnt.
+- Eine Runde dauert etwa 4 bis 7 Minuten, nach 10 Minuten endet sie ohne Sieger.
+- Startitems: Holz, Steine, Münzen, Axt, Hacke, Schuhe, Holzfällerhütte.
 
 ## Chat
 

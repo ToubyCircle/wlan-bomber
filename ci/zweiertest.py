@@ -93,7 +93,7 @@ for _ in range(2): anna.tap('Mehr Spieler')
 check(anna.shows('Bomben, 6 Spieler', 5) and anna.shows('Kart, 4 Spieler', 5), 'Spielerzahl je Spiel getrennt')
 anna.photo('kacheln')
 for _ in range(2): anna.tap('Weniger Spieler')
-for kind in ('Bomben', 'Kart', 'Bogen', 'Flug'): # die Pruefungen unten rechnen mit zweien; Ben uebernimmt es von Anna
+for kind in ('Bomben', 'Kart', 'Bogen', 'Flug', 'Schatz'): # die Pruefungen unten rechnen mit zweien; Ben uebernimmt es von Anna
     anna.tap(kind + ', 4 Spieler')
     for _ in range(2): anna.tap('Weniger Spieler')
 anna.tap('Bomben, 2 Spieler')
@@ -135,7 +135,7 @@ anna.tap('Schließen')
 check(anna.shows('Diagnose', 10), 'Erklaerseite geschlossen')
 ok = meet('WLAN', 150)
 check(ok, 'Im WLAN gefunden')
-check(all(ben.shows(kind + ', 2 Spieler', 8) for kind in ('Bomben', 'Kart', 'Bogen', 'Flug')), 'Einstellungen auf beiden Geraeten gleich')
+check(all(ben.shows(kind + ', 2 Spieler', 8) for kind in ('Bomben', 'Kart', 'Bogen', 'Flug', 'Schatz')), 'Einstellungen auf beiden Geraeten gleich')
 if ok: play('wlan')
 
 ben.tap('Menü'); ben.tap('Chat öffnen')
@@ -311,8 +311,35 @@ if meet('', 90):
     else: check(False, 'Teams: wieder gefunden')
 else: check(False, 'Flug: wieder gefunden')
 
+# Schatzinsel: Ben baut eine Huette, die von selbst Holz holt
+anna.tap('Menü'); anna.tap('ZUM MENÜ')
+if meet('', 90):
+    ben.tap('Schatz, 2 Spieler')
+    ben.photo('auswahl5')
+    ben.tap('Bereit'); anna.tap('Bereit')
+    check(anna.shows('Insel 1', 20) and ben.shows('Insel 1', 20), 'Schatz: beide auf der Insel')
+    check(ben.shows('Holz 10, Stein 0', 20) and 'an der Basis' in ben.text(), 'Schatz: Runde laeuft')
+    ben.shell('dumpsys', 'gfxinfo', APP, 'reset')
+    w, h = size(ben)
+    unit = int(re.findall(r'\d+', ben.shell('wm', 'density'))[-1]) / 160
+    ben.shell('input', 'tap', str(int(w - 142 * unit)), str(int(h - 42 * unit))) # Bauen
+    time.sleep(1)
+    ben.photo('schatz-bauen')
+    ben.shell('input', 'tap', str(int(w / 2 - min(98, (w / unit - 40) / 5) * 2 * unit)), str(int(92 * unit))) # erste Karte: Holzfaeller
+    check(ben.shows('Häuser 1', 6), 'Schatz: Haus gebaut')
+    ben.shell('input', 'tap', str(int(w - 142 * unit)), str(int(h - 42 * unit)))
+    check(any(re.search('Holz [1-9]', ben.text()) for _ in range(15)), 'Schatz: Holzfaeller arbeitet von selbst')
+    walk(ben, 1, 0, 1500)
+    time.sleep(1)
+    ben.photo('schatz-ben'); anna.photo('schatz-anna')
+    for line in ben.shell('dumpsys', 'gfxinfo', APP).splitlines():
+        if re.search('Total frames|Janky frames:|50th|90th', line): print('BILDER Schatz', line.strip())
+    ben.tap('Menü'); ben.tap('ZUM MENÜ')
+    check(ben.shows('WLAN-Games', 10), 'Schatz: zurueck ins Menue')
+else: check(False, 'Schatz: wieder gefunden')
+
 # Party: ein zufaelliges Spiel, danach ein anderes. Beim Rennen und im Kampf wird gewartet, bis die Zeit um ist
-KINDS = ('Runde', 'Rennen', 'Kampf', 'Flug')
+KINDS = ('Runde', 'Rennen', 'Kampf', 'Flug', 'Insel')
 def party(phone, number):
     m = re.search(r'Party, (?:Pause.*, )?(' + '|'.join(KINDS) + f') {number}\\b', phone.text())
     return m and m[1]
@@ -324,6 +351,14 @@ if meet('', 90):
     ben.tap('Bereit'); anna.tap('Bereit')
     first = None
     for _ in range(10): first = first or party(ben, 1)
+    for _ in range(3): # auf der Insel dauert es zehn Minuten, bis ohne Zutun Schluss ist: lieber neu auslosen
+        if first != 'Insel': break
+        check(party(anna, 1) == first, 'Party: beide auf der Insel')
+        for d in (ben, anna): d.tap('Menü'); d.tap('ZUM MENÜ')
+        if not meet('', 90): break
+        ben.tap('Bereit'); anna.tap('Bereit')
+        first = None
+        for _ in range(10): first = first or party(ben, 1)
     check(first and party(anna, 1) == first, f'Party: beide im selben Spiel ({first})')
     end, second, told = time.time() + 420, None, time.time()
     while time.time() < end and not second:

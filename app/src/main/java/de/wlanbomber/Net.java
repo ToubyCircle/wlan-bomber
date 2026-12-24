@@ -119,8 +119,8 @@ final class Net {
     /** Festes Steuerkreuz (Vorgabe) oder freier Knueppel? */
     static boolean pad(Context c) { return settings(c).getBoolean("kreuz", true); }
     /** Zuletzt gewaehltes Spiel, siehe Game. */
-    static int kind(Context c) { return settings(c).getInt("spiel", Game.BOMBER) % (Game.PARTY + 1); }
-    static void setKind(Context c, int kind) { settings(c).edit().putInt("spiel", kind).apply(); }
+    static int kind(Context c) { return settings(c).getInt("auswahl", settings(c).getInt("spiel", Game.BOMBER) == 4 ? Game.PARTY : settings(c).getInt("spiel", Game.BOMBER)) % (Game.PARTY + 1); } // "spiel" stammt aus der Zeit mit vier Spielen
+    static void setKind(Context c, int kind) { settings(c).edit().putInt("auswahl", kind).apply(); }
 
     /** Mit wie vielen dieses Spiel laeuft, wenn dieses Geraet startet; fehlende uebernimmt der Computer. Im Partymodus behaelt jedes Spiel seine Zahl. */
     static int players(Context c, int kind) { return Math.max(2, Math.min(Game.SLOTS, settings(c).getInt("spieler" + kind, settings(c).getInt("spieler", 4)))); }

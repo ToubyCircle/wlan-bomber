@@ -1,0 +1,142 @@
+package de.wlanbomber;
+
+import java.util.Arrays;
+import java.util.PriorityQueue;
+import java.util.Random;
+
+/** Computersiedler: baut erst Huetten, verkauft fuer eine bessere Hacke und bahnt sich dann den Weg zum Schatz. */
+final class Digger {
+    private static final int N = Island.N, FOOT = 0, ANY = 1;
+    private Digger() {}
+
+    static int think(Treasure t, int slot, Random random) {
+        Treasure.Settler p = t.settlers[slot];
+        if (p.rest > 0) {
+            p.rest--;
+            return 0;
+        }
+        if (p.path == null || p.step >= p.path.length) return plan(t, slot, p, random);
+        if (p.work == 0 && Math.hypot(p.x - p.lastX, p.y - p.lastY) < 0.02) p.stuck++;
+        else p.stuck = 0;
+        p.lastX = p.x;
+        p.lastY = p.y;
+        if (p.stuck > 40) {
+            p.stuck = 0;
+            p.path = null;
+            p.rest = 5;
+            return 1 + random.nextInt(32);
+        }
+        int next = p.path[p.step], here = Island.cell(p.x, p.y);
+        if (t.open(next)) {
+            float dx = Island.x(next) - p.x, dy = Island.y(next) - p.y;
+            if (Math.hypot(dx, dy) < 0.22) {
+                p.step++;
+                return 0;
+            }
+            return direction(dx, dy);
+        }
+        // Hindernis: genau davorstellen und bearbeiten
+        float ox = Island.x(here) - p.x, oy = Island.y(here) - p.y;
+        if (p.work == 0 && Math.hypot(ox, oy) > 0.25) return direction(ox, oy);
+        if (t.effort(p, next) == 0) {
+            p.path = null; // Material fehlt, neu planen
+            return 0;
+        }
+        if (p.work + 1 >= t.effort(p, next)) p.rest = (45 + random.nextInt(60)) * (80 + Math.floorMod(t.number * 31 + slot * 47, 70)) / 100; // verschnauft, jeder verschieden lang, sonst waere er zu flink
+        return direction(Island.x(next) - p.x, Island.y(next) - p.y) | Treasure.WORK;
+    }
+
+    private static int direction(float dx, float dy) { return 1 + Math.floorMod(Math.round((float) (Math.atan2(dy, dx) * 16 / Math.PI)), 32); }
+
+    private static int plan(Treasure t, int slot, Treasure.Settler p, Random random) {
+        p.path = null;
+        p.rest = 4 + random.nextInt(8);
+        int[] houses = {Treasure.LUMBER, Treasure.QUARRY, Treasure.LUMBER, Treasure.QUARRY, Treasure.STORE};
+        int[] have = new int[Treasure.HOUSES];
+        for (int type : houses) {
+            if (t.count(slot, type) > have[type]++) continue;
+            int wood = t.woodFor(slot, type), stone = t.stoneFor(slot, type);
+            if (p.level[Treasure.PICK] == 0 && have[type] > 1) break; // erst die Hacke
+            if (p.wood < wood) return fetch(t, p, Island.TREE);
+            if (p.stone < stone) return fetch(t, p, Island.ROCK);
+            int spot = t.spot(p);
+            if (spot >= 0 && Island.far(spot, t.home(p)) < 7) return Treasure.BUILD | type << Treasure.NUMBER;
+            return go(t, p, near(t, p, random), FOOT);
+        }
+        if (p.level[Treasure.PICK] < 2) {
+            int price = t.price(p, Treasure.PICK), worth = p.coins + p.wood + 2 * p.stone;
+            if (p.coins >= price && t.atHome(p)) return Treasure.BUY | Treasure.PICK << Treasure.NUMBER;
+            if (worth >= price || p.stone >= t.room(slot) - 2) {
+                if (!t.atHome(p)) return go(t, p, home(t, p), FOOT);
+                return Treasure.SELL | (p.stone > 0 ? 3 : 1) << Treasure.NUMBER;
+            }
+            return fetch(t, p, Island.ROCK);
+        }
+        int[] way = path(t, p, t.land.chest, -1, ANY);
+        int water = 0;
+        if (way != null) for (int c : way) if (t.at(c) == Island.WATER && !t.open(c)) water++;
+        if (p.wood < Math.min(water * Treasure.BRIDGE_WOOD, 35)) return fetch(t, p, Island.TREE);
+        if (p.stone < Math.min(water * Treasure.BRIDGE_STONE, 35)) return fetch(t, p, Island.ROCK);
+        p.path = way;
+        p.step = 0;
+        return 0;
+    }
+
+    /** Naechster Baum oder Stein, zu dem man zu Fuss kommt; sonst abwarten, bis etwas nachwaechst. */
+    private static int fetch(Treasure t, Treasure.Settler p, int kind) {
+        p.path = path(t, p, -1, kind, FOOT);
+        p.step = 0;
+        if (p.path == null) p.rest = 45;
+        return 0;
+    }
+
+    private static int go(Treasure t, Treasure.Settler p, int cell, int how) {
+        p.path = cell < 0 ? null : path(t, p, cell, -1, how);
+        p.step = 0;
+        return 0;
+    }
+
+    private static int home(Treasure t, Treasure.Settler p) { return t.home(p); }
+
+    private static int near(Treasure t, Treasure.Settler p, Random random) {
+        for (int i = 0; i < 40; i++) {
+            int x = t.home(p) % N + random.nextInt(9) - 4, y = t.home(p) / N + random.nextInt(9) - 4;
+            if (x > 0 && y > 0 && x < N - 1 && y < N - 1 && t.buildable(y * N + x)) return y * N + x;
+        }
+        return t.home(p);
+    }
+
+    /** Billigster Weg zu einem Feld oder zum naechsten Feld dieser Art; Hindernisse kosten, was ihr Wegraeumen dauert. Ohne das Startfeld, null wenn es keinen gibt. */
+    static int[] path(Treasure t, Treasure.Settler p, int goal, int kind, int how) {
+        int from = Island.cell(p.x, p.y);
+        int[] cost = new int[N * N], back = new int[N * N];
+        Arrays.fill(cost, Integer.MAX_VALUE);
+        PriorityQueue<Long> open = new PriorityQueue<>();
+        cost[from] = 0;
+        back[from] = -1;
+        open.add((long) from);
+        while (!open.isEmpty()) {
+            long top = open.poll();
+            int c = (int) (top & 0xFFFF);
+            if (top >> 16 > cost[c]) continue;
+            if (c == goal || kind >= 0 && c != from && t.at(c) == kind) {
+                int n = 0;
+                for (int i = c; i != from; i = back[i]) n++;
+                int[] way = new int[n];
+                for (int i = c; i != from; i = back[i]) way[--n] = i;
+                return way;
+            }
+            for (int d : new int[] {1, -1, N, -N}) {
+                int e = c + d;
+                if (e < 0 || e >= cost.length) continue;
+                int at = t.at(e), price = t.open(e) || e == t.land.chest ? 10
+                        : at == Island.TREE || at == Island.ROCK ? 35 : how == FOOT ? -1 : at == Island.WATER ? 110 : at == Island.GRANITE && p.level[Treasure.PICK] > 1 ? 130 : -1;
+                if (price < 0 || cost[c] + price >= cost[e]) continue;
+                cost[e] = cost[c] + price;
+                back[e] = c;
+                open.add((long) cost[e] << 16 | e);
+            }
+        }
+        return null;
+    }
+}

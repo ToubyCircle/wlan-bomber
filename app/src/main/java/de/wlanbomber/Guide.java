@@ -71,7 +71,7 @@ final class Guide {
         }
         page.removeAllViews();
         scroll.scrollTo(0, 0);
-        page.addView(label("So geht " + (kind == Game.PARTY ? "die " : kind == Game.RACE ? "das " : kind == Game.ARENA || kind == Game.FLIGHT ? "der " : "das Spiel ") + (kind == Game.BOMBER ? "„Bomben“" : GuideArt.TITLES[kind]), 22, ACCENT));
+        page.addView(label("So geht " + (kind == Game.PARTY ? "die " : kind == Game.RACE ? "das " : kind == Game.ARENA || kind == Game.FLIGHT ? "der " : kind == Game.TREASURE ? "die " : "das Spiel ") + (kind == Game.BOMBER ? "„Bomben“" : GuideArt.TITLES[kind]), 22, ACCENT));
         page.addView(label(GuideArt.AIMS[kind], 15, TEXT), below(4));
         if (kind != Game.PARTY) picture(kind, fresh);
         page.addView(label(kind == Game.PARTY ? "Was mitwandert" : "Was es alles gibt", 18, ACCENT), below(18));

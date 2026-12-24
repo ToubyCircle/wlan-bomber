@@ -18,7 +18,7 @@ import android.graphics.drawable.Drawable;
 
 /** Hintergrund einer Spieltaste: Bild aus dem Spiel, Streifen fuer den Namen und oben rechts die Spielerzahl. Party zeigt alle Spiele nebeneinander. */
 final class Tile extends Drawable {
-    private static final int[] PICTURES = {R.drawable.vorschau_bomben, R.drawable.vorschau_kart, R.drawable.vorschau_bogen, R.drawable.vorschau_flug};
+    private static final int[] PICTURES = {R.drawable.vorschau_bomben, R.drawable.vorschau_kart, R.drawable.vorschau_bogen, R.drawable.vorschau_flug, R.drawable.vorschau_schatz};
     private static final int ACCENT = 0xFFF2A33A, PINK = 0xFFD9489B, VIOLET = 0xFF7B4FE0;
     private final int kind;
     private final float dp;

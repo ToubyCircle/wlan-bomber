@@ -10,9 +10,9 @@ import java.util.Random;
  * und jedes Geraet kann es jederzeit uebernehmen.
  */
 abstract class Game {
-    static final int BOMBER = 0, RACE = 1, ARENA = 2, FLIGHT = 3, ALL = 4;
+    static final int BOMBER = 0, RACE = 1, ARENA = 2, FLIGHT = 3, TREASURE = 4, ALL = 5;
     /** Kein eigenes Spiel, sondern der Wunsch nach staendigem Wechsel. */
-    static final int PARTY = 4;
+    static final int PARTY = 5;
     private static final int CHOOSING = 18 * 30; // Schritte, Zeit zum Aussuchen
     static final int RATE = 30, SLOTS = 6;
     static final int COUNTDOWN = 0, PLAY = 1, END = 2;
@@ -58,7 +58,7 @@ abstract class Game {
     /** Wer die naechste Runde mit Krone beginnt, je Platz ein Bit, falls nicht einfach die Sieger der vorigen, sonst UNSET. */
     int heir = UNSET;
 
-    static Game create(int kind) { return kind == RACE ? new Race() : kind == ARENA ? new Arena() : kind == FLIGHT ? new Flight() : new World(); }
+    static Game create(int kind) { return kind == RACE ? new Race() : kind == ARENA ? new Arena() : kind == FLIGHT ? new Flight() : kind == TREASURE ? new Treasure() : new World(); }
 
     /** Zaehlen Eingaben gerade? Meist nur waehrend der Runde. */
     boolean listens() { return phase == PLAY; }
@@ -69,7 +69,7 @@ abstract class Game {
     abstract int kind();
 
     /** Dieselbe Zahl fuer alle Spiele. */
-    static int everywhere(int size) { return size * 0x1111; }
+    static int everywhere(int size) { return size * 0x11111; }
 
     /** In sizes neben der Zahl des Luftkampfs: Er geht Team gegen Team. */
     static final int TEAMS = 8 << 4 * FLIGHT;
@@ -146,7 +146,7 @@ abstract class Game {
     }
 
     /** Was sich jemand fuer den Start in dieses Spiel aussuchen kann, hoechstens sieben. */
-    static int[] offer(int kind) { return kind == RACE ? Race.GIFTS : kind == ARENA ? Arena.GIFTS : kind == FLIGHT ? Flight.GIFTS : World.GIFTS; }
+    static int[] offer(int kind) { return kind == RACE ? Race.GIFTS : kind == ARENA ? Arena.GIFTS : kind == FLIGHT ? Flight.GIFTS : kind == TREASURE ? Treasure.GIFTS : World.GIFTS; }
 
     /** Nach dem Ende einer Runde: Niederlagen zaehlen und die Auswahl eroeffnen. */
     final void settle(Random random) {
@@ -202,8 +202,8 @@ abstract class Game {
 
     final byte[] encode() {
         ByteBuffer b = ByteBuffer.allocate(2048);
-        b.put((byte) (kind() | (party ? 64 : 0) | next << 2)).putInt(game).putInt(epoch).putInt(tick).putShort((short) round).put((byte) phase).putShort((short) timer)
-                .put((byte) waiting).put((byte) hold).put((byte) size).putShort((short) sizes);
+        b.put((byte) (kind() | (party ? 64 : 0) | next << 3)).putInt(game).putInt(epoch).putInt(tick).putShort((short) round).put((byte) phase).putShort((short) timer)
+                .put((byte) waiting).put((byte) hold).put((byte) size).putInt(sizes);
         write(b);
         byte[] out = new byte[b.position()];
         System.arraycopy(b.array(), 0, out, 0, out.length);
@@ -214,7 +214,7 @@ abstract class Game {
     static Game decode(byte[] data) {
         try {
             ByteBuffer b = ByteBuffer.wrap(data);
-            int head = b.get(), kind = head & 3, next = head >> 2 & 3;
+            int head = b.get(), kind = head & 7, next = head >> 3 & 7;
             if (kind >= ALL || next >= ALL) return null;
             Game g = create(kind);
             g.party = (head & 64) != 0;
@@ -228,7 +228,7 @@ abstract class Game {
             g.waiting = b.get();
             g.hold = b.get();
             g.size = b.get();
-            g.sizes = b.getShort() & 0xFFFF;
+            g.sizes = b.getInt();
             boolean fine = g.size >= 0 && g.size <= SLOTS && g.waiting < SLOTS && g.phase >= COUNTDOWN && g.phase <= END && g.round >= 0;
             return fine && g.read(b) ? g : null;
         } catch (BufferUnderflowException | IndexOutOfBoundsException e) {

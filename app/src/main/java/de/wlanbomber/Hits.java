@@ -23,6 +23,7 @@ final class Hits {
             if (p == null || q == null || p.left) return NONE;
             return q.base > 0 && p.base == 0 ? OUT : p.base < q.base ? HURT : p.down > 0 && q.down == 0 ? FALLEN : p.base > 0 && p.hp < q.hp ? BLOCKED : NONE;
         }
+        if (!(now instanceof Arena)) return NONE; // auf der Schatzinsel tut niemand jemandem weh
         Arena.Fighter q = ((Arena) old).fighters[slot], p = ((Arena) now).fighters[slot];
         if (p == null || q == null || p.left) return NONE;
         return q.alive && !p.alive ? OUT : !p.alive || !q.alive ? NONE : p.ice > q.ice + 10 ? FROZEN : p.stun > q.stun + 10 ? STUNNED

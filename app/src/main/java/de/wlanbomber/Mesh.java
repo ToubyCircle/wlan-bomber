@@ -48,7 +48,7 @@ final class Mesh {
         Node(int id) { this.id = id; }
         boolean joined() { return (status & JOINED) != 0; }
         int kind() { return status >> KIND & 7; }
-        int sizes() { return status >> SIZES & 0xFFFF; }
+        int sizes() { return status >>> SIZES & 0xFFFFF; }
         int choice() { return status >> CHOICE & 63; }
         boolean wishes() { return (status & WISH) != 0; }
     }
