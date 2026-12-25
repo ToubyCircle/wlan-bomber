@@ -199,7 +199,7 @@ final class Direct {
     private void countGuests() {
         try {
             manager.requestGroupInfo(channel, g -> guests = g == null ? 0 : g.getClientList().size());
-        } catch (SecurityException e) {
+        } catch (SecurityException ignored) {
             last = "Berechtigung fehlt";
         }
     }

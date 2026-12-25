@@ -176,6 +176,29 @@ public final class TreasureTest {
     }
 
     /** Zwei Trupps in Sichtweite kaempfen, bis einer geschlagen ist; Gleichstarke haben gleiche Aussichten. */
+    @Test public void twoSoldiersLootAHouseOnlyOnce() {
+        Treasure t = running(2, 2);
+        Treasure.Settler p = t.settlers[0];
+        int c = meadow(t);
+        put(t, Treasure.STORE, 1, c);
+        Treasure.House h = t.houses.get(t.houses.size() - 1);
+        h.hp = 1;
+        p.x = Island.x(c) + 0.5f;
+        p.y = Island.y(c);
+        for (int i = 0; i < 2; i++) { // schlagen im selben Schritt zu
+            Treasure.Soldier m = new Treasure.Soldier();
+            m.id = i;
+            m.x = p.x;
+            m.y = p.y;
+            t.soldiers.add(m);
+        }
+        p.wood = p.stone = 0;
+        t.advance(random);
+        assertFalse(t.houses.contains(h));
+        assertEquals(10, p.wood);
+        assertEquals(5, p.stone);
+    }
+
     @Test public void soldiersFightSoldiers() {
         int[] wins = new int[3];
         for (int g = 0; g < 200; g++) {
@@ -372,7 +395,7 @@ public final class TreasureTest {
     }
 
     @Test public void computersFindTheTreasureInReasonableTime() {
-        int total = 0, longest = 0, none = 0, razed = 0;
+        int total = 0, longest = 0, none = 0;
         int[] wins = new int[6];
         for (int g = 0; g < 40; g++) {
             Treasure t = game(1, 2 + g % 5);
@@ -382,9 +405,8 @@ public final class TreasureTest {
             longest = Math.max(longest, t.clock);
             if (t.winner < 0) none++;
             else wins[t.winner]++;
-            razed += t.razed;
         }
-        System.out.println("Schatz: im Schnitt " + total / 40 / Game.RATE + " s, laengste " + longest / Game.RATE + " s, ohne Sieger " + none + ", zerstörte Häuser " + razed + ", Siege " + java.util.Arrays.toString(wins));
+        System.out.println("Schatz: im Schnitt " + total / 40 / Game.RATE + " s, laengste " + longest / Game.RATE + " s, ohne Sieger " + none + ", Siege " + java.util.Arrays.toString(wins));
         assertTrue(none <= 2 && total / 40 > 200 * Game.RATE);
     }
 

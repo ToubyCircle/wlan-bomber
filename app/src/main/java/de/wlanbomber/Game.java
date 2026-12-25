@@ -68,9 +68,6 @@ abstract class Game {
 
     abstract int kind();
 
-    /** Dieselbe Zahl fuer alle Spiele. */
-    static int everywhere(int size) { return size * 0x11111; }
-
     /** In sizes neben der Zahl des Luftkampfs: Er geht Team gegen Team. */
     static final int TEAMS = 8 << 4 * FLIGHT;
     final boolean teams() { return kind() == FLIGHT && (sizes & TEAMS) != 0; }
@@ -243,7 +240,7 @@ abstract class Game {
             g.sizes = b.getInt();
             boolean fine = g.size >= 0 && g.size <= SLOTS && g.waiting < SLOTS && g.phase >= COUNTDOWN && g.phase <= END && g.round >= 0;
             return fine && g.read(b) ? g : null;
-        } catch (BufferUnderflowException | IndexOutOfBoundsException e) {
+        } catch (BufferUnderflowException | IndexOutOfBoundsException ignored) {
             return null;
         }
     }

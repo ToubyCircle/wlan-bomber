@@ -2,6 +2,7 @@ package de.wlanbomber;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 
@@ -62,7 +63,7 @@ final class Race extends Game {
 
     Track track() { return Track.get(round - 1); }
 
-    /** Fahrer 0 bis 3: Mitspieler oder Computer. */
+    /** Fahrer auf diesem Platz: Mitspieler oder Computer. */
     Kart racer(int s) { return karts[s] != null ? karts[s] : bots[s]; }
 
     @Override int kind() { return RACE; }
@@ -98,7 +99,7 @@ final class Race extends Game {
         oils.clear();
         balls.clear();
         bubbles.clear();
-        java.util.Arrays.fill(gone, (byte) 0);
+        Arrays.fill(gone, (byte) 0);
         Track t = track();
         int humans = 0;
         for (Kart k : karts) if (k != null) humans++;
@@ -503,9 +504,9 @@ final class Race extends Game {
             {13, 11, 15, 9, 4, 14, 10, 9, 8, 7},
             {17, 2, 13, 3, 13, 17, 2, 8, 9, 16}};
 
-    /** Wer hinten liegt, bekommt die staerkeren Sachen. */
-    private static int draw(int place, Random random) {
-        int[] c = CHANCES[place == 1 ? 0 : place >= SLOTS - 1 ? 2 : 1];
+    /** Wer hinten liegt, bekommt die staerkeren Sachen. Zu zweit oder dritt gilt nur der Letzte als hinten. */
+    static int draw(int place, int many, Random random) {
+        int[] c = CHANCES[place == 1 ? 0 : place == many || many > 3 && place == many - 1 ? 2 : 1];
         int r = random.nextInt(100);
         for (int i = 0; i < c.length; i++) if ((r -= c[i]) < 0) return i + 1;
         return TURBO;
@@ -524,10 +525,12 @@ final class Race extends Game {
             return;
         }
         if (phase == PLAY) clock++;
+        int many = 0;
+        for (int s = 0; s < SLOTS; s++) if (racer(s) != null) many++;
         for (int s = 0; s < SLOTS; s++) {
             Kart k = racer(s);
             if (k == null) continue;
-            if (k.roll > 0 && --k.roll == 0) collect(k, draw(k.place, random));
+            if (k.roll > 0 && --k.roll == 0) collect(k, draw(k.place, many, random));
             if (k.rockets > 0 && phase == PLAY) k.rockets--;
             if (k == karts[s] && k.finish == 0 && !k.left && phase == PLAY) continue;
             if (k == bots[s]) k.pace = pace(k, k.pace);
@@ -752,7 +755,7 @@ final class Race extends Game {
             k.finish = b.get();
             k.time = b.getShort();
             k.lane = b.get();
-            k.think = b.get();
+            k.think = b.get() & 0xFF;
             k.band = b.get();
             k.bandTo = b.get();
             k.twist = b.get();

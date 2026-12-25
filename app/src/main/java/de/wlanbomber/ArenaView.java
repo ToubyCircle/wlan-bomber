@@ -300,7 +300,7 @@ final class ArenaView extends View {
         for (int s = 0; s < Game.SLOTS; s++) if (a.fighters[s] != null && !a.fighters[s].left) drawFighter(c, v, a, s, now);
         if (v.slot >= 0 && a.fighters[v.slot].alive && a.fighters[v.slot].aim) drawPreview(c, a, v.slot);
         drawEffects(c, a, passed, now);
-        drawPointers(c, v, a, me);
+        drawPointers(c, a, me);
         drawPanel(c, v, a, now);
         drawMessage(c, v, a);
         postInvalidateOnAnimation();
@@ -724,7 +724,7 @@ final class ArenaView extends View {
     }
 
     /** Pfeile am Bildrand zeigen in der Farbe des Mitspielers, wo er steckt. */
-    private void drawPointers(Canvas c, Session.View v, Arena a, int me) {
+    private void drawPointers(Canvas c, Arena a, int me) {
         float w = getWidth(), h = getHeight(), edge = 24 * dp;
         for (int s = 0; s < Game.SLOTS; s++) {
             Arena.Fighter f = a.fighters[s];

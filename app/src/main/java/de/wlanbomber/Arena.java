@@ -2,6 +2,7 @@ package de.wlanbomber;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 
@@ -113,7 +114,7 @@ final class Arena extends Game {
         ground = Ground.get(number);
         targets = new byte[ground.targets.length / 2];
         weights = new float[ground.weights.length / 2];
-        java.util.Arrays.fill(cutter = new int[weights.length], -1);
+        Arrays.fill(cutter = new int[weights.length], -1);
     }
 
     @Override void newRound(Random random) {
@@ -124,7 +125,7 @@ final class Arena extends Game {
         int king = crowned();
         winner = -1;
         prepare(random.nextInt(30000));
-        java.util.Arrays.fill(broken, (byte) 0);
+        Arrays.fill(broken, (byte) 0);
         arrows.clear();
         stuck.clear();
         quivers.clear();
@@ -191,7 +192,7 @@ final class Arena extends Game {
     void smash(int cx, int cy) {
         if (cy < 0 || cy >= H || !Ground.soft(tile(cx, cy))) return;
         int i = index(cx, cy);
-        broken[i >> 3] |= 1 << (i & 7);
+        broken[i >> 3] |= (byte) (1 << (i & 7));
     }
 
     boolean smashed(int i) { return (broken[i >> 3] >> (i & 7) & 1) != 0; }
@@ -522,8 +523,8 @@ final class Arena extends Game {
     private void hurt(Fighter f, int damage, float push, int by) {
         if (!f.alive || f.safe > 0) return;
         f.hearts -= damage;
-        Fighter winner = by < 0 ? null : fighters[by];
-        if (winner != null && winner != f && winner.alive) winner.hearts = f.hearts <= 0 ? winner.most() : Math.min(winner.most(), winner.hearts + 1);
+        Fighter shooter = by < 0 ? null : fighters[by];
+        if (shooter != null && shooter != f && shooter.alive) shooter.hearts = f.hearts <= 0 ? shooter.most() : Math.min(shooter.most(), shooter.hearts + 1);
         f.safe = CALM;
         f.ice = 0;
         f.vx = push;
@@ -533,7 +534,7 @@ final class Arena extends Game {
         f.hearts = 0;
         f.alive = f.aim = f.crouch = false;
         f.stun = f.lights = f.small = f.extra = 0;
-        java.util.Arrays.fill(f.stock, 0);
+        Arrays.fill(f.stock, 0);
         f.cool = 30;
         // Die Pfeile des Ausgeschiedenen bleiben liegen
         if (f.arrows > 0 && quivers.size() < MAX_QUIVERS) quivers.add(new float[] {f.x, f.y - 0.5f, PLAIN});

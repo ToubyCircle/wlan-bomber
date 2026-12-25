@@ -40,7 +40,7 @@ final class Treasure extends Game {
         final int[] level = new int[TOOLS];
         // Nur fuer Computersiedler auf dem fuehrenden Geraet
         int[] path;
-        int step, rest, goal = -1, stuck;
+        int step, rest, stuck;
         boolean ready, raided; // Ueberfall vorbereitet, erledigt
         float lastX, lastY;
     }
@@ -62,7 +62,6 @@ final class Treasure extends Game {
     final List<Soldier> soldiers = new ArrayList<>();
     private final short[][] fields = new short[SLOTS][]; // Wege der Soldaten zu ihrem Anfuehrer, nur auf dem fuehrenden Geraet
     private int recruits;
-    int razed; // nur fuer die Tests
     int number, many = 2, winner = -1, clock;
     Island land;
     /** Gefaellt, abgebaut oder ueberbrueckt, nach Island.index. */
@@ -438,7 +437,7 @@ final class Treasure extends Game {
                 near = 5.5;
                 for (House h : houses) {
                     double far = Math.hypot(Island.x(h.cell) - m.x, Island.y(h.cell) - m.y);
-                    if (h.owner == m.owner || far >= near || !clear(m.x, m.y, Island.x(h.cell), Island.y(h.cell))) continue;
+                    if (h.owner == m.owner || h.hp <= 0 || far >= near || !clear(m.x, m.y, Island.x(h.cell), Island.y(h.cell))) continue;
                     near = far;
                     prey = h;
                 }
@@ -453,7 +452,7 @@ final class Treasure extends Game {
                 if (m.rest > 0) return;
                 m.rest = 15;
                 if (foe != null) foe.hp--;
-                else if (--prey.hp <= 0) raze(prey, m.owner);
+                else if (--prey.hp <= 0) loot(m.owner);
             }
             return;
         }
@@ -548,8 +547,7 @@ final class Treasure extends Game {
     }
 
     /** Haus eingerissen: Die Sieger nehmen etwas mit. */
-    private void raze(House h, int by) {
-        razed++;
+    private void loot(int by) {
         Settler p = settlers[by];
         p.wood = Math.max(p.wood, Math.min(room(by), p.wood + 10));
         p.stone = Math.max(p.stone, Math.min(room(by), p.stone + 5));
@@ -563,8 +561,7 @@ final class Treasure extends Game {
             if (workplace(LUMBER, h.cell) >= 0) p.wood = Math.max(p.wood, Math.min(room, p.wood + 2));
         } else if (h.type == QUARRY) {
             if (workplace(QUARRY, h.cell) >= 0) p.stone = Math.max(p.stone, Math.min(room, p.stone + 2));
-        }
-        else { // Markt: verkauft, was reichlich da ist
+        } else { // Markt: verkauft, was reichlich da ist
             int spare = room / 2;
             if (Math.max(p.wood, p.stone) <= spare) return;
             if (p.stone >= p.wood) {

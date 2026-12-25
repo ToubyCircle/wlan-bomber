@@ -63,9 +63,6 @@ jobs:
         if: always()
         with: { name: bilder, path: 'bild-*.png', if-no-files-found: ignore }
 
-  # ci/altneu.py (alte Ausgabe holt sich das Update von der neuen) ruht: Ausgaben vor dem Schluesselwechsel
-  # nehmen kein Update der neuen an. Wieder einbauen, sobald es zwei Ausgaben mit neuem Schluessel gibt.
-
   veroeffentlichen:
     needs: emulator
     runs-on: ubuntu-latest

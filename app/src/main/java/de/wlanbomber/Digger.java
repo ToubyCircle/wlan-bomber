@@ -63,13 +63,13 @@ final class Digger {
             if (p.stone < stone) return fetch(t, p, Island.ROCK);
             int spot = t.spot(p);
             if (spot >= 0 && Island.far(spot, t.home(p)) < 7) return Treasure.BUILD | type << Treasure.NUMBER;
-            return go(t, p, near(t, p, random), FOOT);
+            return go(t, p, near(t, p, random));
         }
         if (p.level[Treasure.PICK] < 2) {
             int price = t.price(p, Treasure.PICK), worth = p.coins + p.wood + 2 * p.stone;
             if (p.coins >= price && t.atHome(p)) return Treasure.BUY | Treasure.PICK << Treasure.NUMBER;
             if (worth >= price || p.stone >= t.room(slot) - 2) {
-                if (!t.atHome(p)) return go(t, p, home(t, p), FOOT);
+                if (!t.atHome(p)) return go(t, p, t.home(p));
                 return Treasure.SELL | (p.stone > 0 ? 3 : 1) << Treasure.NUMBER;
             }
             return fetch(t, p, Island.ROCK);
@@ -83,12 +83,12 @@ final class Digger {
                 else if (troop >= 3) p.rest = 30; // wartet auf die Ausbildung
                 else if (p.coins >= Treasure.SOLDIER) {
                     Treasure.House h = t.barracks(slot);
-                    if (h == null) for (Treasure.House o : t.houses) if (o.owner == slot && o.type == Treasure.BARRACKS) return go(t, p, o.cell, FOOT);
+                    if (h == null) for (Treasure.House o : t.houses) if (o.owner == slot && o.type == Treasure.BARRACKS) return go(t, p, o.cell);
                     if (h == null) p.raided = true;
                     else if (h.clock == 0) return Treasure.TRAIN;
                     else p.rest = 30;
                 } else if (p.stone < 15) return fetch(t, p, Island.ROCK);
-                else return t.atHome(p) ? Treasure.SELL | 3 << Treasure.NUMBER : go(t, p, home(t, p), FOOT);
+                else return t.atHome(p) ? Treasure.SELL | 3 << Treasure.NUMBER : go(t, p, t.home(p));
                 return 0;
             } else if (marching == 0) p.raided = true;
             else {
@@ -129,13 +129,11 @@ final class Digger {
         return 0;
     }
 
-    private static int go(Treasure t, Treasure.Settler p, int cell, int how) {
-        p.path = cell < 0 ? null : path(t, p, cell, -1, how);
+    private static int go(Treasure t, Treasure.Settler p, int cell) {
+        p.path = path(t, p, cell, -1, FOOT);
         p.step = 0;
         return 0;
     }
-
-    private static int home(Treasure t, Treasure.Settler p) { return t.home(p); }
 
     private static int near(Treasure t, Treasure.Settler p, Random random) {
         for (int i = 0; i < 40; i++) {

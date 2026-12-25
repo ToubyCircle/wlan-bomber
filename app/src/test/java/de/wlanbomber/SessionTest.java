@@ -628,8 +628,11 @@ public class SessionTest {
         }
     }
 
-    @Test public void partyGoesOnWithoutAnyInput() { idleParty(Game.everywhere(2)); }
-    @Test public void partyWithTeamsGoesOnWithoutAnyInput() { idleParty(Game.everywhere(4) | Game.TEAMS); }
+    /** Dieselbe Spielerzahl fuer alle Spiele. */
+    private static int everywhere(int size) { return size * 0x11111; }
+
+    @Test public void partyGoesOnWithoutAnyInput() { idleParty(everywhere(2)); }
+    @Test public void partyWithTeamsGoesOnWithoutAnyInput() { idleParty(everywhere(4) | Game.TEAMS); }
 
     @Test public void computersHaveTheSameDifferentNamesEverywhere() {
         build(2);
@@ -669,7 +672,7 @@ public class SessionTest {
                 links.clear();
                 air.clear();
                 build(3);
-                phones.get(1).session.start(kind, Game.everywhere(size)); // nicht das fuehrende Geraet
+                phones.get(1).session.start(kind, everywhere(size)); // nicht das fuehrende Geraet
                 run(1.5);
                 for (int q = 0; q < 3; q++) {
                     int[] c = crowd(game(q));
@@ -680,7 +683,7 @@ public class SessionTest {
 
     @Test public void guestsReplaceComputersAndLeaversAreReplaced() {
         build(1);
-        phones.get(0).session.start(Game.PARTY, Game.everywhere(4));
+        phones.get(0).session.start(Game.PARTY, everywhere(4));
         run(1);
         untilNext();
         assertEquals("1 4", crowd(game(0))[0] + " " + crowd(game(0))[1]);
@@ -700,7 +703,7 @@ public class SessionTest {
     @Test public void partyLeavesOutWhatIsNotWanted() {
         build(2);
         int out = 1 << Game.BOMBER | 1 << Game.TREASURE | 1 << Game.ARENA;
-        phones.get(1).session.select(Game.PARTY, Game.everywhere(2) | out << Game.OUT);
+        phones.get(1).session.select(Game.PARTY, everywhere(2) | out << Game.OUT);
         run(3);
         assertEquals("beide wissen es", phones.get(1).session.sizes(), phones.get(0).session.sizes());
         phones.get(0).session.setReady(true);

@@ -545,6 +545,7 @@ final class World extends Game {
             cells[i] = (byte) (v >> 4 & 15);
             if (i + 1 < cells.length) cells[i + 1] = (byte) (v & 15);
         }
+        for (int c = 0; c < cells.length; c++) if (border(c) && cells[c] != WALL) return false; // sonst liefe jemand hinaus
         for (int n = b.get() & 0xFF; n > 0; n--) fire[b.get() & 0xFF] = b.get();
         for (int n = b.get(); n > 0; n--) {
             Bomb m = new Bomb(b.get() & 0xFF, b.get(), b.get(), b.get());
@@ -552,7 +553,7 @@ final class World extends Game {
             m.dir = rolling & 7;
             m.remote = (rolling & 8) != 0;
             m.slide = b.get();
-            if (m.dir > LEFT || m.cell >= cells.length || m.owner < 0 || m.owner >= SLOTS) return false;
+            if (m.dir > LEFT || m.cell >= cells.length || border(m.cell) || m.owner < 0 || m.owner >= SLOTS) return false;
             bombs.add(m);
         }
         return winner < SLOTS;

@@ -15,6 +15,7 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
+import java.util.Arrays;
 
 /** Die Schatzinsel von oben: links laufen, rechts arbeiten und bauen. Was dieses Geraet noch nicht gesehen hat, liegt im Nebel. */
 @SuppressLint("ViewConstructor")
@@ -341,7 +342,7 @@ final class TreasureView extends View {
         int x0 = Math.max(0, wx0), x1 = Math.min(N - 1, wx1), y0 = Math.max(0, wy0), y1 = Math.min(N - 1, wy1); // was davon auf der Karte liegt
         paint.setStyle(Paint.Style.FILL);
         for (int y = wy0; y <= wy1; y++) for (int x = wx0; x <= wx1; x++) if (seen(x, y)) ground(c, t, x, y, now);
-        if (me != null && t.phase == Game.PLAY) hints(c, v, t, me, now);
+        if (me != null && t.phase == Game.PLAY) hints(c, t, me, now);
         for (int y = y0; y <= y1; y++) { // von hinten nach vorn
             for (int i = 0; i < t.many; i++) if (t.land.homes[i] / N == y && seen(t.land.homes[i] % N, y)) base(c, v, t, i);
             for (int x = x0; x <= x1; x++) if (seen(x, y)) thing(c, t, x, y, now);
@@ -358,7 +359,7 @@ final class TreasureView extends View {
         }
         fog(c, wx0, wy0, wx1, wy1);
         pointers(c, v, t, me);
-        sides(c, v, t, me, now);
+        sides(c, v, t, me);
         message(c, v, t, me, now);
         postInvalidateOnAnimation();
     }
@@ -380,11 +381,11 @@ final class TreasureView extends View {
         String key = t.game + "/" + t.round;
         if (!key.equals(explored)) {
             explored = key;
-            java.util.Arrays.fill(seen, false);
+            Arrays.fill(seen, false);
             workplaces.clear();
         }
         if (me == null || t.phase == Game.END) {
-            java.util.Arrays.fill(seen, true);
+            Arrays.fill(seen, true);
             return;
         }
         look(me.x, me.y, 4.6f + 1.8f * me.level[Treasure.SCOPE]);
@@ -396,7 +397,7 @@ final class TreasureView extends View {
     void reveal(float far) {
         Treasure t = (Treasure) session.view.world;
         explored = t.game + "/" + t.round;
-        java.util.Arrays.fill(seen, false);
+        Arrays.fill(seen, false);
         Treasure.Settler me = t.settlers[session.view.slot];
         look(me.x, me.y, far);
     }
@@ -824,7 +825,7 @@ final class TreasureView extends View {
     }
 
     /** Hebt hervor, woran gearbeitet oder wo gebaut wuerde. */
-    private void hints(Canvas c, Session.View v, Treasure t, Treasure.Settler me, long now) {
+    private void hints(Canvas c, Treasure t, Treasure.Settler me, long now) {
         int cell = panel == BUILDING ? t.spot(me) : t.reach(me);
         if (cell < 0) {
             if (working && panel != BUILDING && t.land.kind[t.front(me)] == Island.SEA) tell("Das offene Meer ist zu tief für eine Brücke", 2000);
@@ -1053,7 +1054,7 @@ final class TreasureView extends View {
         write(c, s, x, y, wide > width ? size * width / wide : size, color, Paint.Align.CENTER);
     }
 
-    private void sides(Canvas c, Session.View v, Treasure t, Treasure.Settler me, long now) {
+    private void sides(Canvas c, Session.View v, Treasure t, Treasure.Settler me) {
         // Vorraete oben in der Mitte
         near = me != null && t.phase == Game.PLAY && (t.atHome(me) || t.atMarket(v.slot));
         if (!near && panel == TRADING) panel = NOTHING;

@@ -311,7 +311,7 @@ final class RaceView extends View {
             drawThings(c, v, r, track, s, me, now);
         }
         drawPanel(c, v, r, s, me, now);
-        drawMessage(c, v, r, me);
+        drawMessage(c, v, r);
         postInvalidateOnAnimation();
     }
 
@@ -914,7 +914,7 @@ final class RaceView extends View {
         write(c, "Drift", driftX, driftY + 5 * dp, 14 * dp, drifting ? 0xFF14181C : 0xFFE8EDF1, Paint.Align.CENTER);
     }
 
-    private void drawMessage(Canvas c, Session.View v, Race r, int me) {
+    private void drawMessage(Canvas c, Session.View v, Race r) {
         float x = getWidth() / 2f, y = getHeight() * 0.3f;
         if (v.absent != null) box(c, "Pause", "Warte auf " + v.absent + " …" + (v.canGoOn ? "" : " Beenden über „Menü“."), x, y);
         else if (r.hold > 0) box(c, String.valueOf((r.hold + Game.RATE - 1) / Game.RATE), "Alle wieder da, gleich geht es weiter", x, y);

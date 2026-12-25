@@ -264,11 +264,11 @@ final class Updates {
         int who = b.getInt();
         if (who == id || peers.size() > 50 && !peers.containsKey(who)) return;
         int format = b.getInt(), theirCode = b.getInt(), size = b.getInt();
-        byte[] hash = new byte[32], v = new byte[0];
+        byte[] hash = new byte[32];
         b.get(hash);
         int n = b.get() & 0xFF;
         if (n > 40) return;
-        v = new byte[n];
+        byte[] v = new byte[n];
         b.get(v);
         byte[] name = new byte[Math.min(96, b.remaining())];
         b.get(name);
@@ -295,8 +295,8 @@ final class Updates {
     }
 
     private void store(long key, int i, ByteBuffer b, Mesh.Link from) {
-        byte[] complete = null;
-        Consumer<byte[]> then = null;
+        byte[] complete;
+        Consumer<byte[]> then;
         synchronized (this) {
             if (source == null || key != ByteBuffer.wrap(wanted).getLong() || i < 0 || i >= got.length || got[i]) return;
             int at = i * CHUNK, n = Math.min(CHUNK, buffer.length - at);

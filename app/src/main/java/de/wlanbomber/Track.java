@@ -1,6 +1,7 @@
 package de.wlanbomber;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 
@@ -104,9 +105,9 @@ final class Track {
         }
         int extra = Math.round(far[200] / STEP), skipped = Math.floorMod(join - leave, count);
         total = count + extra;
-        this.x = java.util.Arrays.copyOf(x, total);
-        this.y = java.util.Arrays.copyOf(y, total);
-        this.dir = java.util.Arrays.copyOf(dir, total);
+        this.x = Arrays.copyOf(x, total);
+        this.y = Arrays.copyOf(y, total);
+        this.dir = Arrays.copyOf(dir, total);
         main = new int[total];
         for (int i = 0; i < count; i++) main[i] = i;
         for (int i = 0, j = 0; i < extra; i++) {
@@ -233,9 +234,9 @@ final class Track {
     /** Traegt fuer jede Zelle den Untergrund und den naechsten Punkt der Strecke ein. */
     private void survey() {
         float[] best = new float[GRID * GRID];
-        java.util.Arrays.fill(best, 1e9f);
-        java.util.Arrays.fill(nearest, (short) -1);
-        java.util.Arrays.fill(ground, (byte) WALL);
+        Arrays.fill(best, 1e9f);
+        Arrays.fill(nearest, (short) -1);
+        Arrays.fill(ground, (byte) WALL);
         int reach = (int) ((HALF + VERGE) / CELL) + 1;
         for (int i = 0; i < count; i++) {
             int gx = (int) (x[i] / CELL), gy = (int) (y[i] / CELL);
@@ -255,7 +256,7 @@ final class Track {
     private void path() {
         int wide = PATH_HALF + 14, reach = wide / CELL + 1;
         float[] best = new float[GRID * GRID];
-        java.util.Arrays.fill(best, wide * wide);
+        Arrays.fill(best, wide * wide);
         for (int i = count; i < total; i++) {
             int gx = (int) (x[i] / CELL), gy = (int) (y[i] / CELL);
             for (int cy = Math.max(1, gy - reach); cy <= Math.min(GRID - 2, gy + reach); cy++)

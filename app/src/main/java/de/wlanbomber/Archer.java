@@ -1,5 +1,6 @@
 package de.wlanbomber;
 
+import java.util.Arrays;
 import java.util.PriorityQueue;
 import java.util.Random;
 
@@ -196,7 +197,7 @@ final class Archer {
         if (best == start || best.rest > start.rest - 2) return null;
         int[] way = new int[best.depth];
         for (Node n = best; n != start; n = n.from) way[n.depth - 1] = n.move;
-        return way.length > 5 ? java.util.Arrays.copyOf(way, 5) : way; // danach neu ueberlegen, der Gegner laeuft ja auch
+        return way.length > 5 ? Arrays.copyOf(way, 5) : way; // danach neu ueberlegen, der Gegner laeuft ja auch
     }
 
     /** Sucht Winkel und Spannung, deren Flugbahn den Gegner trifft; 0, wenn keine passt. */

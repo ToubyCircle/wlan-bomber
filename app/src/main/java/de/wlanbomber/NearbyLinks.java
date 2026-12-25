@@ -233,7 +233,7 @@ final class NearbyLinks {
     private static Integer parse(String name) {
         try {
             return Integer.parseUnsignedInt(name, 16);
-        } catch (NumberFormatException e) {
+        } catch (NumberFormatException ignored) {
             return null;
         }
     }

@@ -89,7 +89,7 @@ final class Session {
     private boolean stalled;
     private int seq;
     private final Deque<int[]> pending = new ArrayDeque<>();
-    @SuppressWarnings("unchecked")
+    @SuppressWarnings({"unchecked", "rawtypes"})
     private final Deque<int[]>[] queues = new Deque[Game.SLOTS];
     private final int[] queued = new int[Game.SLOTS];
     private final String[] names = new String[Game.SLOTS];

@@ -542,8 +542,6 @@ final class GameView extends View {
         return new float[] {padX, padY, middle - 34 * dp, getHeight() - 50 * dp, detonateX - 32 * dp, detonateY - 18 * dp, middle - 68 * dp, 34 * dp};
     }
 
-    private static String left(World w) { return " (" + (w.timer + World.RATE - 1) / World.RATE + " s)"; }
-
     private void drawMessage(Canvas c, Session.View v) {
         World w = (World) v.world;
         String big = null, small = null;

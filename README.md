@@ -151,6 +151,7 @@ Reißt die Verbindung ab oder wechselt jemand kurz die App, pausiert das Spiel, 
 - `Mesh.java`, `Net.java`, `Direct.java`, `NearbyLinks.java`: Verbindung, UDP-Port 47475
 - `Arena.java`, `Ground.java`, `Archer.java`, `ArenaView.java`: Bogenkampf (Regeln, Gelände, Computergegner, Ansicht)
 - `Flight.java`, `Pilot.java`, `FlightView.java`: Luftkampf (Regeln, Computergegner, Ansicht)
+- `Treasure.java`, `Island.java`, `Digger.java`, `TreasureView.java`: Schatzinsel (Regeln, Insel, Computergegner, Ansicht)
 - `Sounds.java`, `Tunes.java`, `Hits.java`: Klänge, alle selbst berechnet
 - `Chat.java`, `ChatDialog.java`: Nachrichten, jede geht fünfmal hinaus, weil Funk Pakete verliert
 - `Guide.java`, `GuideArt.java`: Erklärseiten

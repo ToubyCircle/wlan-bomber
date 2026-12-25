@@ -330,7 +330,7 @@ final class FlightView extends View {
         fresh = false;
 
         int[] theme = THEMES[f.number % THEMES.length];
-        drawSky(c, f, theme, now);
+        drawSky(c, f, theme);
         for (int s = 0; s < Game.SLOTS; s++) if (f.planes[s] != null && f.leads(s)) drawBase(c, v, f, s, now);
         if (v.slot >= 0 && f.planes[v.slot].bombs > 0 && f.planes[v.slot].type != Flight.ACE && f.planes[v.slot].flying() && f.phase == Game.PLAY) drawAim(c, f, v.slot);
         drawShots(c, f, now);
@@ -361,7 +361,7 @@ final class FlightView extends View {
         return out;
     }
 
-    private void drawSky(Canvas c, Flight f, int[] theme, long now) {
+    private void drawSky(Canvas c, Flight f, int[] theme) {
         int w = getWidth(), h = getHeight(), bands = 60;
         for (int i = 0; i < bands; i++) {
             paint.setColor(mix(theme[0], theme[1], i / (bands - 1f)));

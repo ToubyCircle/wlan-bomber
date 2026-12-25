@@ -507,4 +507,18 @@ public class RaceTest {
         float tap = Math.abs(Race.wrap(k.angle - a));
         assertTrue("" + tap, tap > 0.01f && tap < 0.06f);
     }
+
+    /** Auch mit wenigen Karts bekommt der Letzte die Aufholhilfen, und der Erste nie. */
+    @Test public void theLastOneGetsTheStrongItems() {
+        for (int many = 2; many <= Game.SLOTS; many++) {
+            int first = 0, last = 0;
+            Random r = new Random(many);
+            for (int i = 0; i < 4000; i++) {
+                if (Race.draw(1, many, r) == Race.SWAP) first++;
+                if (Race.draw(many, many, r) == Race.SWAP) last++;
+            }
+            assertEquals(0, first);
+            assertTrue(many + " Karts: " + last, last > 500);
+        }
+    }
 }

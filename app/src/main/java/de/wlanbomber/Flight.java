@@ -756,11 +756,11 @@ final class Flight extends Game {
         b.put((byte) bullets.size());
         for (Bullet p : bullets) b.putShort(fine(p.x)).putShort(fine(p.y)).put((byte) Math.round(p.angle * 128 / Math.PI)).put((byte) (p.owner | p.age << 3));
         b.put((byte) bombs.size());
-        for (Bomb p : bombs) b.putShort(fine(p.x)).putShort(fine(p.y)).putShort((short) (p.vx * 10000)).putShort((short) (p.vy * 10000)).put((byte) p.owner);
+        for (Bomb p : bombs) b.putShort(fine(p.x)).putShort(fine(p.y)).putShort((short) Math.round(p.vx * 10000)).putShort((short) Math.round(p.vy * 10000)).put((byte) p.owner);
         b.put((byte) rockets.size());
         for (Rocket p : rockets) b.putFloat(p.x).putFloat(p.y).putFloat(p.angle).put((byte) p.owner).put((byte) p.target).put((byte) (p.life / 2 | (p.guided ? 128 : 0)));
         b.put((byte) drops.size());
-        for (Drop p : drops) b.putShort(fine(p.x)).putShort(fine(p.y)).putShort((short) (p.vx * 10000)).put((byte) p.kind).putShort((short) p.life);
+        for (Drop p : drops) b.putShort(fine(p.x)).putShort(fine(p.y)).putShort((short) Math.round(p.vx * 10000)).put((byte) p.kind).putShort((short) p.life);
         b.put((byte) lights.size());
         for (float[] l : lights) b.putShort(fine(l[0])).putShort(fine(l[1]));
         b.put((byte) blasts.size());

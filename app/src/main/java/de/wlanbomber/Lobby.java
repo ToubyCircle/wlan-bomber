@@ -21,6 +21,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.util.Arrays;
 import java.util.List;
 
 /** Uebersicht: wer da ist und eine Taste zum Starten. */
@@ -295,7 +296,7 @@ final class Lobby {
         ScrollView scroll = new ScrollView(activity);
         scroll.addView(page);
         AlertDialog d = new AlertDialog.Builder(activity).setView(scroll).setPositiveButton("Fertig", null).create();
-        d.setOnDismissListener(x -> java.util.Arrays.fill(picks, null));
+        d.setOnDismissListener(x -> Arrays.fill(picks, null));
         d.show();
         if (d.getWindow() != null) {
             GradientDrawable back = new GradientDrawable();

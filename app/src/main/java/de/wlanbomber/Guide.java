@@ -19,6 +19,9 @@ import android.widget.TextView;
 final class Guide {
     private static final int TEXT = 0xFFE8EDF1, DIM = 0xFF9AA7B2, ACCENT = 0xFFF2A33A, PANEL = 0xFF222B33;
 
+    /** Wie GuideArt.TITLES, mit Artikel. */
+    private static final String[] NAMES = {"das Spiel „Bomben“", "das Kart-Rennen", "der Bogenkampf", "der Luftkampf", "die Schatzinsel", "die Party"};
+
     private final Activity activity;
     private final float dp;
     private final Dialog dialog;
@@ -71,7 +74,7 @@ final class Guide {
         }
         page.removeAllViews();
         scroll.scrollTo(0, 0);
-        page.addView(label("So geht " + (kind == Game.PARTY ? "die " : kind == Game.RACE ? "das " : kind == Game.ARENA || kind == Game.FLIGHT ? "der " : kind == Game.TREASURE ? "die " : "das Spiel ") + (kind == Game.BOMBER ? "„Bomben“" : GuideArt.TITLES[kind]), 22, ACCENT));
+        page.addView(label("So geht " + NAMES[kind], 22, ACCENT));
         page.addView(label(GuideArt.AIMS[kind], 15, TEXT), below(4));
         if (kind != Game.PARTY) picture(kind, fresh);
         page.addView(label(kind == Game.PARTY ? "Was mitwandert" : "Was es alles gibt", 18, ACCENT), below(18));
