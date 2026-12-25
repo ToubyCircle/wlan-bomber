@@ -230,6 +230,65 @@ public final class TreasureTest {
         assertTrue("nachgewachsen " + grown, grown > felled.size() / 8);
     }
 
+    private Treasure lasting(int humans, int size) {
+        Treasure t = new Treasure();
+        t.count(size << 4 * Game.TREASURE | Game.LASTING);
+        for (int s = 0; s < humans; s++) t.join(s).id = s + 1;
+        t.newRound(random);
+        return t;
+    }
+
+    @Test public void theLongGameNeedsKeys() {
+        Treasure t = lasting(2, 2);
+        while (t.phase == Game.COUNTDOWN) t.advance(random);
+        t = (Treasure) Game.decode(t.encode());
+        assertTrue(t.lasting());
+        assertEquals("passt durch die Leitung", Treasure.LONG_LIMIT, t.timer);
+        Treasure.Settler p = t.settlers[0], q = t.settlers[1];
+        q.keys = 2;
+        int c = meadow(t);
+        put(t, Treasure.STORE, 1, c);
+        t.houses.get(t.houses.size() - 1).hp = 1;
+        Treasure.Soldier m = new Treasure.Soldier();
+        m.x = p.x = Island.x(c) + 0.5f;
+        m.y = p.y = Island.y(c);
+        t.soldiers.add(m);
+        t.advance(random);
+        assertEquals(1, p.keys);
+        assertEquals("geraubt", 1, q.keys);
+        assertEquals(40, p.coins);
+        assertEquals(0, t.effort(p, t.land.chest));
+        p.x = Island.x(t.home(p));
+        p.y = Island.y(t.home(p)) + 1;
+        p.coins = 700;
+        for (int i = 0; i < 6; i++) t.apply(0, Treasure.BUY | Treasure.KEY << Treasure.NUMBER);
+        assertEquals(Treasure.KEYS, p.keys);
+        assertEquals(700 - 4 * Treasure.KEY_PRICE, p.coins);
+        assertEquals(Treasure.KEYS, ((Treasure) Game.decode(t.encode())).settlers[0].keys);
+        assertEquals(15 * Game.RATE, t.effort(p, t.land.chest));
+        Treasure n = running(2, 2); // im normalen Modus gibt es keine
+        n.settlers[0].coins = 500;
+        n.apply(0, Treasure.BUY | Treasure.KEY << Treasure.NUMBER);
+        assertEquals(500, n.settlers[0].coins);
+    }
+
+    @Test public void theLongGameLastsAndHasRaids() {
+        int total = 0, none = 0, fallen = 0;
+        for (int g = 0; g < 20; g++) {
+            Treasure t = lasting(1, 2 + g % 5);
+            t.settlers[0].bot = true;
+            while (t.phase != Game.END) {
+                int before = t.houses.size();
+                t.advance(random);
+                fallen += Math.max(0, before - t.houses.size());
+            }
+            total += t.clock;
+            if (t.winner < 0) none++;
+        }
+        System.out.println("Langzeit: im Schnitt " + total / 20 / Game.RATE + " s, ohne Sieger " + none + ", zerstörte Häuser " + fallen);
+        assertTrue(none <= 5 && total / 20 > 9 * 60 * Game.RATE && fallen > 20);
+    }
+
     @Test public void soldiersFightSoldiers() {
         int[] wins = new int[3];
         for (int g = 0; g < 200; g++) {

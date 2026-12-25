@@ -124,6 +124,10 @@ Aufbauspiel von oben. Jeder beginnt mit einer Basis auf einem eigenen Stück Lan
 - **Kaserne** (20/16): bildet Soldaten für je 25 Münzen aus, höchstens 5. Sie laufen mit und greifen zuerst fremde Soldaten im Umkreis von 8 Feldern an, auch über Brücken, dann fremde Häuser; ein zerstörtes Haus bringt 10 Holz und 5 Steine. Taste R bildet aus. Basen und Spieler sind sicher.
 - **Der Schatz** liegt hinter dem Ringfluss, der Wildnis, einem breiten See und Granit, den erst eine Hacke der Stufe 2 schafft; wer es ohne versucht, bekommt einen Hinweis. Öffnen dauert 5 Sekunden, die anderen werden gewarnt.
 - Eine Runde dauert etwa 4 bis 7 Minuten, nach 10 Minuten endet sie ohne Sieger.
+- **Langzeitmodus:** im Menü umschaltbar, für alle Geräte gemeinsam und auch in der Party. Bis zu 30 Minuten.
+  - Die Truhe hat 5 Schlösser. Jedes zerstörte fremde Haus bringt einen Schlüssel, 40 Münzen, 30 Holz und 20 Steine; sein Besitzer verliert einen Schlüssel, falls er einen hat.
+  - An der Basis gibt es Schlüssel für je 150 Münzen, also geht es auch friedlich, nur langsamer.
+  - Granit braucht eine Hacke der Stufe 3, und das Öffnen dauert 15 Sekunden. Die Computergegner überfallen einander und dich deutlich öfter.
 - Startitems: Holz, Steine, Münzen, Axt, Hacke, Schuhe, Holzfällerhütte.
 
 ## Chat

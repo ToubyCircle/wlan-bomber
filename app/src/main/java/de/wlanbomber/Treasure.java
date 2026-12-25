@@ -31,14 +31,16 @@ final class Treasure extends Game {
     /** Startitems, zugleich Nummern der Zeichen. */
     static final int WOOD = 1, STONE = 2, COINS = 3, GOOD_AXE = 4, GOOD_PICK = 5, GOOD_BOOTS = 6, HUT = 7;
     static final int[] GIFTS = {WOOD, STONE, COINS, GOOD_AXE, GOOD_PICK, GOOD_BOOTS, HUT};
-    static final int LIMIT = 10 * 60 * RATE;
+    static final int LIMIT = 10 * 60 * RATE, LONG_LIMIT = 30 * 60 * RATE;
+    /** Langzeitmodus: So viele Schloesser hat die Truhe. Einen Schluessel gibt es fuer jedes zerstoerte fremde Haus oder fuer viel Geld. */
+    static final int KEYS = 5, KEY = TOOLS, KEY_PRICE = 150;
     private static final float BODY = 0.3f;
 
     static final class Settler extends Seat {
         float x, y;
         int face; // 0 bis 31, im Uhrzeigersinn ab rechts
         int work, target = -1; // Fortschritt an diesem Feld
-        int wood, stone, coins, sector;
+        int wood, stone, coins, sector, keys;
         final int[] level = new int[TOOLS];
         // Nur fuer Computersiedler auf dem fuehrenden Geraet
         int[] path;
@@ -218,15 +220,18 @@ final class Treasure extends Game {
     /** So viele Schritte dauert die Arbeit an diesem Feld, 0 wenn sie noch nicht geht. */
     int effort(Settler p, int cell) {
         if (cell < 0) return 0;
-        if (cell == land.chest) return 5 * RATE;
+        if (cell == land.chest) return !lasting() ? 5 * RATE : p.keys < KEYS ? 0 : 15 * RATE;
         switch (at(cell)) {
             case Island.TREE: return 36 - 8 * p.level[AXE];
             case Island.ROCK: return 48 - 10 * p.level[PICK];
-            case Island.GRANITE: return p.level[PICK] < 2 ? 0 : p.level[PICK] == 2 ? 100 : 60;
+            case Island.GRANITE: return p.level[PICK] < strength() ? 0 : p.level[PICK] == 2 ? 100 : 60;
             case Island.WATER: return !changed(cell) && p.wood >= BRIDGE_WOOD && p.stone >= BRIDGE_STONE ? 30 : 0;
             default: return 0;
         }
     }
+
+    /** Welche Hacke der Granit braucht. */
+    int strength() { return lasting() ? 3 : 2; }
 
     int room(int slot) {
         int n = 40;
@@ -243,7 +248,7 @@ final class Treasure extends Game {
     /** Jedes weitere Haus derselben Art kostet die Haelfte mehr. */
     int woodFor(int slot, int type) { return HOUSE_WOOD[type] * (2 + count(slot, type)) / 2; }
     int stoneFor(int slot, int type) { return HOUSE_STONE[type] * (2 + count(slot, type)) / 2; }
-    int price(Settler p, int tool) { return p.level[tool] >= PRICE[tool].length ? 0 : PRICE[tool][p.level[tool]]; }
+    int price(Settler p, int tool) { return tool == KEY ? lasting() && p.keys < KEYS ? KEY_PRICE : 0 : p.level[tool] >= PRICE[tool].length ? 0 : PRICE[tool][p.level[tool]]; }
 
     /** Bauplatz: vor der Figur, sonst unter ihr; -1 wenn dort nichts hinpasst. */
     int spot(Settler p) {
@@ -346,11 +351,12 @@ final class Treasure extends Game {
             if (n < 2) p.wood -= sold;
             else p.stone -= sold;
             p.coins = Math.min(9999, p.coins + sold * (n < 2 ? 1 : 2));
-        } else if (what == BUY >> 7 && n < TOOLS && atHome(p)) {
+        } else if (what == BUY >> 7 && n <= KEY && atHome(p)) {
             int price = price(p, n);
             if (price == 0 || p.coins < price) return;
             p.coins -= price;
-            p.level[n]++;
+            if (n == KEY) p.keys++;
+            else p.level[n]++;
         }
     }
 
@@ -467,7 +473,7 @@ final class Treasure extends Game {
                 if (m.rest > 0) return;
                 m.rest = 15;
                 if (foe != null) foe.hp--;
-                else if (--prey.hp <= 0) loot(m.owner);
+                else if (--prey.hp <= 0) loot(prey, m.owner);
             }
             return;
         }
@@ -561,11 +567,15 @@ final class Treasure extends Game {
         if (dry(Island.cell(m.x, m.y + dy))) m.y += dy;
     }
 
-    /** Haus eingerissen: Die Sieger nehmen etwas mit. */
-    private void loot(int by) {
-        Settler p = settlers[by];
-        p.wood = Math.max(p.wood, Math.min(room(by), p.wood + 10));
-        p.stone = Math.max(p.stone, Math.min(room(by), p.stone + 5));
+    /** Haus eingerissen: Die Sieger nehmen etwas mit, im Langzeitmodus viel mehr und einen Schluessel, notfalls den des Besitzers. */
+    private void loot(House h, int by) {
+        Settler p = settlers[by], q = settlers[h.owner];
+        p.wood = Math.max(p.wood, Math.min(room(by), p.wood + (lasting() ? 30 : 10)));
+        p.stone = Math.max(p.stone, Math.min(room(by), p.stone + (lasting() ? 20 : 5)));
+        if (!lasting()) return;
+        p.coins = Math.min(9999, p.coins + 40);
+        p.keys = Math.min(KEYS, p.keys + 1);
+        if (q != null && q.keys > 0) q.keys--;
     }
 
     /** Ein Arbeitsgang ist fertig. */
@@ -595,7 +605,7 @@ final class Treasure extends Game {
         if (phase == COUNTDOWN) {
             if (timer == 0) {
                 phase = PLAY;
-                timer = LIMIT;
+                timer = lasting() ? LONG_LIMIT : LIMIT;
             }
             return;
         }
@@ -666,7 +676,7 @@ final class Treasure extends Game {
             b.putShort((short) p.wood).putShort((short) p.stone).putShort((short) p.coins);
             int levels = 0;
             for (int i = 0; i < TOOLS; i++) levels |= p.level[i] << 2 * i;
-            b.putShort((short) levels);
+            b.putShort((short) (levels | p.keys << 2 * TOOLS));
         }
         b.put((byte) houses.size());
         for (House h : houses) b.putInt(h.type | h.owner << 3 | Math.max(0, h.hp) << 6 | h.cell << 12 | h.clock << 24);
@@ -680,7 +690,7 @@ final class Treasure extends Game {
         if (n < 0 || m < 2 || m > SLOTS) return false;
         prepare(n, m);
         winner = b.get();
-        clock = b.getShort();
+        clock = b.getShort() & 0xFFFF;
         b.get(changed);
         readPaths(b);
         int cells = Island.N * Island.N;
@@ -710,7 +720,8 @@ final class Treasure extends Game {
             p.coins = b.getShort();
             int levels = b.getShort();
             for (int i = 0; i < TOOLS; i++) p.level[i] = levels >> 2 * i & 3;
-            if (p.sector >= many || p.x < 0 || p.y < 0 || p.x >= Island.N || p.y >= Island.N || p.target < -1 || p.target >= cells) return false;
+            p.keys = levels >> 2 * TOOLS & 7;
+            if (p.keys > KEYS || p.sector >= many || p.x < 0 || p.y < 0 || p.x >= Island.N || p.y >= Island.N || p.target < -1 || p.target >= cells) return false;
         }
         for (int i = b.get() & 0xFF; i > 0; i--) {
             House h = new House();

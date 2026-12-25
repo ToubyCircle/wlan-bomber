@@ -315,20 +315,28 @@ else: check(False, 'Flug: wieder gefunden')
 anna.tap('Menü'); anna.tap('ZUM MENÜ')
 if meet('', 90):
     ben.tap('Schatz, 2 Spieler')
+    ben.tap('Modus: Normal')
+    check(anna.shows('Modus: Langzeit', 8), 'Schatz: Langzeitmodus auf beiden Geraeten gleich')
     ben.photo('auswahl5')
     ben.tap('Bereit'); anna.tap('Bereit')
     check(anna.shows('Insel 1', 20) and ben.shows('Insel 1', 20), 'Schatz: beide auf der Insel')
     check(ben.shows('Holz 10, Stein 0', 20) and 'an der Basis' in ben.text(), 'Schatz: Runde laeuft')
+    check(ben.shows('Schlüssel 0', 5) and anna.shows('Schlüssel 0', 5), 'Schatz: Runde im Langzeitmodus')
     ben.shell('dumpsys', 'gfxinfo', APP, 'reset')
     w, h = size(ben)
     unit = int(re.findall(r'\d+', ben.shell('wm', 'density'))[-1]) / 160
     ben.shell('input', 'tap', str(int(w - 142 * unit)), str(int(h - 42 * unit))) # Bauen
     time.sleep(1)
     ben.photo('schatz-bauen')
-    ben.shell('input', 'tap', str(int(w / 2 - min(98, (w / unit - 40) / 6) * 2.5 * unit)), str(int(92 * unit))) # erste Karte: Holzfaeller
+    def card(i): # sechs Haeuser und der Weg
+        ben.shell('input', 'tap', str(int(w / 2 + min(98, (w / unit - 40) / 7) * (i - 3) * unit)), str(int(92 * unit)))
+    card(0) # Holzfaeller
     check(ben.shows('Häuser 1', 6), 'Schatz: Haus gebaut')
     ben.shell('input', 'tap', str(int(w - 142 * unit)), str(int(h - 42 * unit)))
     check(any(re.search('Holz [1-9]', ben.text()) for _ in range(15)), 'Schatz: Holzfaeller arbeitet von selbst')
+    ben.shell('input', 'tap', str(int(w - 142 * unit)), str(int(h - 42 * unit)))
+    time.sleep(1)
+    card(6) # Weg, entsteht beim Laufen
     walk(ben, 1, 0, 1500)
     time.sleep(1)
     ben.photo('schatz-ben'); anna.photo('schatz-anna')

@@ -212,7 +212,8 @@ final class Lobby {
                 pickGames();
                 return;
             }
-            Net.setTeams(a, !Net.teams(a));
+            if (Net.kind(a) == Game.TREASURE) Net.setLasting(a, !Net.lasting(a));
+            else Net.setTeams(a, !Net.teams(a));
             select();
             if (shown != null) update(shown, permitted);
         });
@@ -357,16 +358,19 @@ final class Lobby {
         }
         showPicks();
         boolean party = kind == Game.PARTY;
-        mode.setVisibility(kind == Game.FLIGHT || party ? View.VISIBLE : View.GONE);
-        set(mode, party ? party() : Net.teams(activity) ? "Modus: Zwei Teams" : "Modus: Jeder gegen jeden");
-        mode.setTextColor(party ? Net.out(activity) != 0 ? ACCENT : TEXT : Net.teams(activity) ? ACCENT : TEXT);
+        mode.setVisibility(kind == Game.FLIGHT || kind == Game.TREASURE || party ? View.VISIBLE : View.GONE);
+        boolean island = kind == Game.TREASURE, special = party ? Net.out(activity) != 0 : island ? Net.lasting(activity) : Net.teams(activity);
+        set(mode, party ? party() : island ? special ? "Modus: Langzeit" : "Modus: Normal" : special ? "Modus: Zwei Teams" : "Modus: Jeder gegen jeden");
+        mode.setTextColor(special ? ACCENT : TEXT);
         help.setText(kind == Game.PARTY ? "Alle Spiele im Wechsel: Der Zufall sucht das erste aus, und nach jeder Runde kommt ein anderes. Mit „Dabei“ bestimmst du, welche mitmachen.\n"
                 + "Siege, Krone, Pechsträhne und Startitems wandern von Spiel zu Spiel mit. Jedes Spiel nutzt seine eigene Spielerzahl."
                 : teams(kind) ? "Team Blau gegen Team Rot, jedes hat eine gemeinsame Basis. Die Teams werden vor jeder Runde neu ausgelost.\n"
                 + "In Wolken stecken Bomben: Zerstört damit die Basis der anderen. Der Joystick bestimmt Richtung und Tempo; zu steil oder zu langsam kippt das Flugzeug ab."
                 : kind == Game.FLIGHT ? "Das Flugzeug fliegt dorthin, wohin der Joystick zeigt, je weiter, desto schneller. Zu steil oder zu langsam kippt es ab. Das MG wird heiß und muss abkühlen.\n"
                 + "In Wolken stecken Bomben: Wirf sie auf die Basen der anderen. Wessen Basis als letzte steht, gewinnt."
-                : kind == Game.TREASURE ? "Fäll Bäume, brich Steine und bau Häuser, die das für dich übernehmen. An der Basis verkaufst du und kaufst bessere Werkzeuge.\n"
+                : island && special ? "Bis zu 30 Minuten: Die Truhe hat " + Treasure.KEYS + " Schlösser. Für jedes fremde Haus, das deine Soldaten einreißen, bekommst du einen Schlüssel und viel Beute.\n"
+                + "Schlüssel gibt es auch an der Basis, aber sie sind teuer. Verlierst du ein Haus, verlierst du auch einen Schlüssel: Türme und Soldaten schützen."
+                : island ? "Fäll Bäume, brich Steine und bau Häuser, die das für dich übernehmen. An der Basis verkaufst du und kaufst bessere Werkzeuge.\n"
                 + "Flüsse trennen die Spieler, nur Brücken führen hinüber. Soldaten aus der Kaserne reißen fremde Häuser ein. Wer den Schatz in der Mitte zuerst öffnet, gewinnt. Die Karte deckst du beim Erkunden auf."
                 : kind == Game.ARENA ? "Rechts ziehen spannt den Bogen, loslassen schießt. In der Luft geht ein zweiter Sprung. Bunte Köcher enthalten Spezialpfeile, Pfeile in der Wand sind Stufen.\n"
                 + "Fässer, Seile, Fackeln und Mauern lassen sich benutzen. Wer stirbt, kehrt als Geist mit 3 Lichtern zurück."

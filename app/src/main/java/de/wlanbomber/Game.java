@@ -48,7 +48,7 @@ abstract class Game {
     int hold;
     /** So viele sollen mitspielen (2 bis 6); was an Mitspielern fehlt, uebernimmt der Computer. 0: jedes Spiel nach eigener Vorgabe. */
     int size;
-    /** Eingestellte Spielerzahl aller Spiele, je vier Bit, damit im Partymodus jedes seine eigene hat; dazu TEAMS und ab OUT, was in der Party fehlt. */
+    /** Eingestellte Spielerzahl aller Spiele, je vier Bit, damit im Partymodus jedes seine eigene hat; dazu TEAMS, LASTING und ab OUT, was in der Party fehlt. */
     int sizes;
     /** Nach jeder Runde ein anderes Spiel. */
     boolean party;
@@ -71,6 +71,10 @@ abstract class Game {
     /** In sizes neben der Zahl des Luftkampfs: Er geht Team gegen Team. */
     static final int TEAMS = 8 << 4 * FLIGHT;
     final boolean teams() { return kind() == FLIGHT && (sizes & TEAMS) != 0; }
+
+    /** In sizes neben der Zahl der Schatzinsel: Langzeitmodus. */
+    static final int LASTING = 8 << 4 * TREASURE;
+    final boolean lasting() { return kind() == TREASURE && (sizes & LASTING) != 0; }
 
     /** In sizes ab diesem Bit: Spiele, die in der Party nicht drankommen. */
     static final int OUT = 4 * ALL;
@@ -233,7 +237,7 @@ abstract class Game {
             g.tick = b.getInt();
             g.round = b.getShort();
             g.phase = b.get();
-            g.timer = b.getShort();
+            g.timer = b.getShort() & 0xFFFF;
             g.waiting = b.get();
             g.hold = b.get();
             g.size = b.get();

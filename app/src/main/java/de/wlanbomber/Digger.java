@@ -53,7 +53,8 @@ final class Digger {
         p.rest = 4 + random.nextInt(8);
         // Jeder hat seine Art: Einer von dreien rueckt mit Soldaten aus, einer schuetzt sich mit einem Turm
         int mood = Math.floorMod(t.number + slot, 3);
-        int[] houses = {Treasure.LUMBER, Treasure.QUARRY, Treasure.LUMBER, Treasure.QUARRY, mood == 0 ? Treasure.BARRACKS : mood == 1 ? Treasure.TOWER : Treasure.STORE};
+        boolean raider = mood == 0 || t.lasting() && mood == 2;
+        int[] houses = {Treasure.LUMBER, Treasure.QUARRY, Treasure.LUMBER, Treasure.QUARRY, raider ? Treasure.BARRACKS : mood == 1 ? Treasure.TOWER : Treasure.STORE};
         int[] have = new int[Treasure.HOUSES];
         for (int type : houses) {
             if (t.count(slot, type) > have[type]++) continue;
@@ -65,19 +66,14 @@ final class Digger {
             if (spot >= 0 && Island.far(spot, t.home(p)) < 7) return Treasure.BUILD | type << Treasure.NUMBER;
             return go(t, p, near(t, p, random));
         }
-        if (p.level[Treasure.PICK] < 2) {
-            int price = t.price(p, Treasure.PICK), worth = p.coins + p.wood + 2 * p.stone;
-            if (p.coins >= price && t.atHome(p)) return Treasure.BUY | Treasure.PICK << Treasure.NUMBER;
-            if (worth >= price || p.stone >= t.room(slot) - 2) {
-                if (!t.atHome(p)) return go(t, p, t.home(p));
-                return Treasure.SELL | (p.stone > 0 ? 3 : 1) << Treasure.NUMBER;
-            }
-            return fetch(t, p, Island.ROCK);
-        }
-        if (mood == 0 && !p.raided) {
-            int troop = t.troop(slot), marching = 0, victim = victim(t, slot);
+        if (p.level[Treasure.PICK] < t.strength()) return save(t, slot, p, Treasure.PICK);
+        int victim = victim(t, slot);
+        boolean keyless = t.lasting() && p.keys < Treasure.KEYS;
+        if (keyless && (!raider || victim < 0)) return save(t, slot, p, Treasure.KEY);
+        if (raider && !p.raided && (keyless || !t.lasting())) {
+            int troop = t.troop(slot), marching = 0;
             for (Treasure.Soldier m : t.soldiers) if (m.owner == slot) marching++;
-            if (victim < 0 || t.clock > 6 * 60 * Game.RATE) p.raided = true;
+            if (victim < 0 || !t.lasting() && t.clock > 6 * 60 * Game.RATE) p.raided = true;
             else if (!p.ready) {
                 if (marching >= 3) p.ready = true;
                 else if (troop >= 3) p.rest = 30; // wartet auf die Ausbildung
@@ -90,7 +86,11 @@ final class Digger {
                 } else if (p.stone < 15) return fetch(t, p, Island.ROCK);
                 else return t.atHome(p) ? Treasure.SELL | 3 << Treasure.NUMBER : go(t, p, t.home(p));
                 return 0;
-            } else if (marching == 0) p.raided = true;
+            } else if (marching == 0) {
+                p.ready = false;
+                p.raided = !t.lasting(); // sonst gleich noch einmal, es fehlen noch Schluessel
+                return 0;
+            }
             else {
                 if (Island.far(victim, Island.cell(p.x, p.y)) < 3) {
                     p.rest = 45; // die Soldaten machen das
@@ -100,6 +100,17 @@ final class Digger {
             }
         }
         return cross(t, p, path(t, p, t.land.chest, -1, ANY));
+    }
+
+    /** Spart auf eine Verbesserung oder einen Schluessel und kauft, sobald es reicht. */
+    private static int save(Treasure t, int slot, Treasure.Settler p, int tool) {
+        int price = t.price(p, tool), worth = p.coins + p.wood + 2 * p.stone;
+        if (p.coins >= price && t.atHome(p)) return Treasure.BUY | tool << Treasure.NUMBER;
+        if (worth >= price || p.stone >= t.room(slot) - 2) {
+            if (!t.atHome(p)) return go(t, p, t.home(p));
+            return Treasure.SELL | (p.stone > 0 ? 3 : 1) << Treasure.NUMBER;
+        }
+        return fetch(t, p, Island.ROCK);
     }
 
     /** Naechstes fremdes Haus, -1 wenn es keines gibt. */
@@ -167,7 +178,7 @@ final class Digger {
                 int e = c + d;
                 if (e < 0 || e >= cost.length) continue;
                 int at = t.at(e), price = t.open(e) || e == t.land.chest ? 10
-                        : at == Island.TREE || at == Island.ROCK ? 35 : how == FOOT ? -1 : at == Island.WATER ? 110 : at == Island.GRANITE && p.level[Treasure.PICK] > 1 ? 130 : -1;
+                        : at == Island.TREE || at == Island.ROCK ? 35 : how == FOOT ? -1 : at == Island.WATER ? 110 : at == Island.GRANITE && p.level[Treasure.PICK] >= t.strength() ? 130 : -1;
                 if (price < 0 || cost[c] + price >= cost[e]) continue;
                 cost[e] = cost[c] + price;
                 back[e] = c;

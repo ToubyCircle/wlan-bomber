@@ -141,6 +141,7 @@ final class GuideArt {
             new Entry(TreasureView.FOG, "Nebel", "Die Karte wird erst sichtbar, wenn du sie erkundest. Der Pfeil am Rand zeigt immer zur Mitte."),
             new Entry(TreasureView.GRANITE, "Granit", "Umschließt den Schatz. Nur eine Hacke ab Stufe 2 schafft ihn, die gibt es an deiner Basis."),
             new Entry(TreasureView.CHEST, "Schatz", "Liegt in der Mitte hinter Fluss, Wildnis, See und Granit. Öffnen dauert 5 Sekunden, und alle anderen werden gewarnt."),
+            new Entry(TreasureView.KEY, "Langzeitmodus", "Im Menü umschaltbar, bis 30 Minuten. Die Truhe hat 5 Schlösser, und der Granit braucht eine Hacke der Stufe 3. Jedes fremde Haus, das deine Soldaten einreißen, bringt einen Schlüssel, 40 Münzen, 30 Holz und 20 Steine. Sein Besitzer verliert einen Schlüssel, falls er einen hat. An der Basis kostet ein Schlüssel 150 Münzen. Öffnen dauert 15 Sekunden."),
             new Entry(Treasure.GOOD_AXE, "Axt", "Fällt schneller. Als Startitem beginnst du mit Stufe 1."),
             new Entry(Treasure.GOOD_PICK, "Hacke", "Baut schneller ab. Als Startitem beginnst du mit Stufe 1."),
             new Entry(Treasure.GOOD_BOOTS, "Schuhe", "Damit läufst du schneller. Auch als Startitem."),

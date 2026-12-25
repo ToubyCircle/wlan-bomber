@@ -131,7 +131,7 @@ final class Net {
     static int sizes(Context c) {
         int all = 0;
         for (int k = 0; k < Game.ALL; k++) all |= players(c, k) << 4 * k;
-        return all | (teams(c) ? Game.TEAMS : 0) | out(c) << Game.OUT;
+        return all | (teams(c) ? Game.TEAMS : 0) | (lasting(c) ? Game.LASTING : 0) | out(c) << Game.OUT;
     }
 
     /** Je Spiel ein Bit: in der Party nicht dabei. */
@@ -142,12 +142,20 @@ final class Net {
     static boolean teams(Context c) { return settings(c).getBoolean("teams", false); }
     static void setTeams(Context c, boolean on) { settings(c).edit().putBoolean("teams", on).apply(); }
 
+    /** Schatzinsel im Langzeitmodus? */
+    static boolean lasting(Context c) { return settings(c).getBoolean("langzeit", false); }
+    static void setLasting(Context c, boolean on) { settings(c).edit().putBoolean("langzeit", on).apply(); }
+
     /** Merkt sich die gemeinsame Auswahl fuers naechste Mal; liefert, ob sie sich geaendert hat. */
     static boolean remember(Context c, int kind, int sizes) {
         boolean changed = kind != kind(c);
         if (changed) setKind(c, kind);
         if (teams(c) != ((sizes & Game.TEAMS) != 0)) {
             setTeams(c, !teams(c));
+            changed = true;
+        }
+        if (lasting(c) != ((sizes & Game.LASTING) != 0)) {
+            setLasting(c, !lasting(c));
             changed = true;
         }
         int out = sizes >> Game.OUT & (1 << Game.ALL) - 1;
