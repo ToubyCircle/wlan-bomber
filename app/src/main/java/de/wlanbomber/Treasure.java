@@ -204,7 +204,9 @@ final class Treasure extends Game {
         if (Math.hypot(Island.x(land.chest) - p.x, Island.y(land.chest) - p.y) < 1.7) return land.chest;
         for (int turn : new int[] {0, 2, -2, 4, -4}) { // geradeaus, sonst leicht daneben, etwa schraeg am Ufer
             int cell = ahead(p, (p.face + turn) * Math.PI / 16);
-            if (cell >= 0) return cell;
+            if (cell < 0) continue;
+            int gap = Math.abs(cell - Island.cell(p.x, p.y)), bank = turn == 0 || at(cell) != Island.WATER || gap == 1 || gap == Island.N ? -1 : bank(p);
+            return bank >= 0 ? bank : cell; // lieber das Wasser direkt nebenan als das schraeg gegenueber
         }
         int best = -1;
         double near = 1.4;

@@ -453,7 +453,7 @@ final class TreasureView extends View {
             if (!wet(t, x, y + 1)) c.drawRect(left, top + u - edge * 0.6f, left + u + 0.6f, top + u + 0.6f, paint);
             if (!wet(t, x - 1, y)) c.drawRect(left, top, left + edge, top + u + 0.6f, paint);
             if (!wet(t, x + 1, y)) c.drawRect(left + u - edge, top, left + u + 0.6f, top + u + 0.6f, paint);
-            if (kind == Island.WATER && t.changed(cell)) bridge(c, left, top, u, wet(t, x, y - 1) && wet(t, x, y + 1) && !(wet(t, x - 1, y) && wet(t, x + 1, y)) || bridged(t, x - 1, y) || bridged(t, x + 1, y));
+            if (kind == Island.WATER && t.changed(cell)) bridge(c, left, top, u, wet(t, x, y - 1) && wet(t, x, y + 1) && !(wet(t, x - 1, y) && wet(t, x + 1, y)) || bridged(t, x - 1, y) || bridged(t, x + 1, y), 255);
             return;
         }
         double middle = Math.hypot(x - N / 2f, y - N / 2f);
@@ -497,14 +497,16 @@ final class TreasureView extends View {
 
     private static boolean bridged(Treasure t, int x, int y) { return x >= 0 && x < N && t.land.kind[y * N + x] == Island.WATER && t.changed(y * N + x); }
 
-    private void bridge(Canvas c, float left, float top, float u, boolean flat) {
+    /** Bretter und Gelaender ueberdecken sich nicht, so genuegen fuer die Vorschau durchscheinende Farben. */
+    private void bridge(Canvas c, float left, float top, float u, boolean flat, int alpha) {
+        int clear = alpha << 24;
         for (int i = 0; i < 4; i++) {
             float a = i * u / 4;
-            paint.setColor(i % 2 == 0 ? 0xFFB98049 : 0xFFA87240);
-            if (flat) c.drawRect(left + a, top + u * 0.1f, left + a + u * 0.23f, top + u * 0.9f, paint);
-            else c.drawRect(left + u * 0.1f, top + a, left + u * 0.9f, top + a + u * 0.23f, paint);
+            paint.setColor(clear | (i % 2 == 0 ? 0xB98049 : 0xA87240));
+            if (flat) c.drawRect(left + a, top + u * 0.16f, left + a + u * 0.23f, top + u * 0.84f, paint);
+            else c.drawRect(left + u * 0.16f, top + a, left + u * 0.84f, top + a + u * 0.23f, paint);
         }
-        paint.setColor(0xFF7A5230);
+        paint.setColor(clear | 0x7A5230);
         for (int i = 0; i < 2; i++) {
             float b = i == 0 ? 0.06f : 0.84f;
             if (flat) c.drawRect(left, top + u * b, left + u, top + u * (b + 0.1f), paint);
@@ -885,10 +887,9 @@ final class TreasureView extends View {
         c.drawRoundRect(left + in, top + in, left + u - in, top + u - in, u * 0.15f, u * 0.15f, paint);
         paint.setStyle(Paint.Style.FILL);
         if (panel != BUILDING && t.at(cell) == Island.WATER && !t.changed(cell)) {
-            int layer = c.saveLayerAlpha(left, top, left + u, top + u, 110);
-            boolean flat = Math.abs(Math.cos(me.face * Math.PI / 16)) > 0.7;
-            bridge(c, left, top, u, flat);
-            c.restoreToCount(layer);
+            int x = cell % N, y = cell / N;
+            boolean flat = Math.abs(me.x - x - 0.5f) > Math.abs(me.y - y - 0.5f); // in der Richtung, in der man hinueberginge
+            bridge(c, left, top, u, flat, 170);
         }
     }
 
@@ -1046,8 +1047,8 @@ final class TreasureView extends View {
                 break;
             case BRIDGE:
                 box(c, x, y, r, 0xFF3485C4);
-                bridge(c, x - r, y - r * 0.55f, r * 1.1f, true);
-                bridge(c, x - r * 0.1f, y - r * 0.55f, r * 1.1f, true);
+                bridge(c, x - r, y - r * 0.55f, r * 1.1f, true, 255);
+                bridge(c, x - r * 0.1f, y - r * 0.55f, r * 1.1f, true, 255);
                 break;
             case CHEST: chest(c, x, y, r * 0.75f, false, 0); break;
             case GRANITE: rock(c, x, y + r * 0.3f, r * 1.7f, true, 5); break;
