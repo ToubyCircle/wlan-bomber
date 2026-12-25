@@ -931,27 +931,33 @@ final class TreasureView extends View {
 
     /** Hebt hervor, woran gearbeitet oder wo gebaut wuerde. */
     private void hints(Canvas c, Treasure t, Treasure.Settler me, long now) {
-        int cell = panel == BUILDING ? t.spot(me) : t.reach(me);
+        int spot = panel == BUILDING ? t.spot(me) : -1, cell = t.reach(me);
+        if (spot >= 0) frame(c, spot, 0xFFFFE08A, now); // Bauplatz fuer Haeuser
         if (cell < 0) {
-            if (working && panel != BUILDING && t.land.kind[t.front(me)] == Island.SEA) tell("Das offene Meer ist zu tief für eine Brücke", 2000);
+            if (working && t.land.kind[t.front(me)] == Island.SEA) tell("Das offene Meer ist zu tief für eine Brücke", 2000);
             return;
         }
-        boolean can = panel == BUILDING || t.effort(me, cell) > 0;
+        boolean can = t.effort(me, cell) > 0;
         if (!can && working) { // sagt, was fehlt
             if (cell == t.land.chest && t.guarded(me)) tell("Fremde Soldaten bei der Truhe! Besiege sie zuerst", 2500);
             else if (cell == t.land.chest) tell("Die Truhe hat " + Treasure.KEYS + " Schlösser, dir fehlen noch " + (Treasure.KEYS - me.keys) + " Schlüssel", 3000);
             else if (t.at(cell) == Island.GRANITE) tell("Granit! Dafür brauchst du eine Hacke der Stufe " + t.strength() + ". Die gibt es an deiner Basis", 3000);
             else if (t.at(cell) == Island.WATER) tell("Eine Brücke kostet " + Treasure.BRIDGE_WOOD + " Holz und " + Treasure.BRIDGE_STONE + " Steine", 2000);
         }
+        boolean water = t.at(cell) == Island.WATER && !t.changed(cell);
+        // Der Knopf zum Arbeiten geht auch bei offenen Karten, also bleibt auch die Bruecke immer sichtbar
+        if (panel != BUILDING || water) frame(c, cell, can ? 0xD0FFFFFF : 0x90FF8A70, now);
+        if (!water) return;
+        int x = cell % N, y = cell / N;
+        boolean flat = Math.abs(me.x - x - 0.5f) > Math.abs(me.y - y - 0.5f); // in der Richtung, in der man hinueberginge
+        bridge(c, sx(x), sy(y), u, flat, 170);
+    }
+
+    private void frame(Canvas c, int cell, int color, long now) {
         float left = sx(cell % N), top = sy(cell / N), in = u * (0.04f + 0.03f * (float) Math.sin(now / 200.0));
-        stroke(panel == BUILDING ? 0xFFFFE08A : can ? 0xD0FFFFFF : 0x90FF8A70, 2.2f * dp);
+        stroke(color, 2.2f * dp);
         c.drawRoundRect(left + in, top + in, left + u - in, top + u - in, u * 0.15f, u * 0.15f, paint);
         paint.setStyle(Paint.Style.FILL);
-        if (panel != BUILDING && t.at(cell) == Island.WATER && !t.changed(cell)) {
-            int x = cell % N, y = cell / N;
-            boolean flat = Math.abs(me.x - x - 0.5f) > Math.abs(me.y - y - 0.5f); // in der Richtung, in der man hinueberginge
-            bridge(c, left, top, u, flat, 170);
-        }
     }
 
     /** Dunkle Wolken ueber allem Unbekannten; am Rand rund. */
