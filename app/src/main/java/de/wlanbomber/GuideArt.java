@@ -135,6 +135,7 @@ final class GuideArt {
             new Entry(TreasureView.HOUSE + 2, "Markt", "Verkauft von selbst, was über die Hälfte des Lagers hinausgeht. Du kannst dort auch selbst verkaufen."),
             new Entry(TreasureView.HOUSE + 3, "Lager", "Ohne Lager passen 40 Holz und 40 Steine hinein, jedes Lager bringt Platz für 40 mehr."),
             new Entry(TreasureView.HOUSE + 4, "Turm", "Deckt die Karte weit um sich herum auf und schießt auf fremde Soldaten."),
+            new Entry(TreasureView.PATH, "Weg", "Kostet nichts. Tippe bei „Bauen“ auf „Weg“ und lauf los: Unter dir entsteht ein Weg, auf dem keine Bäume und Felsen nachwachsen. „Weg fertig“ beendet das."),
             new Entry(TreasureView.HOUSE + 5, "Kaserne", "Bildet in deiner Nähe Soldaten aus, je 25 Münzen und höchstens 5."),
             new Entry(TreasureView.SWORD, "Soldaten", "Laufen dir nach und greifen fremde Soldaten im Umkreis von 8 Feldern an, danach fremde Häuser. Ein zerstörtes Haus bringt 10 Holz und 5 Steine. Basen und Spielern tun sie nichts."),
             new Entry(TreasureView.FOG, "Nebel", "Die Karte wird erst sichtbar, wenn du sie erkundest. Der Pfeil am Rand zeigt immer zur Mitte."),

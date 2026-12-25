@@ -210,7 +210,7 @@ abstract class Game {
     }
 
     final byte[] encode() {
-        ByteBuffer b = ByteBuffer.allocate(2048);
+        ByteBuffer b = ByteBuffer.allocate(4096);
         b.put((byte) (kind() | (party ? 64 : 0) | next << 3)).putInt(game).putInt(epoch).putInt(tick).putShort((short) round).put((byte) phase).putShort((short) timer)
                 .put((byte) waiting).put((byte) hold).put((byte) size).putInt(sizes);
         write(b);

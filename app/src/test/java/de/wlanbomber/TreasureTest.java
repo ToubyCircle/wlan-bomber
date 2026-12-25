@@ -4,6 +4,8 @@ import static org.junit.Assert.*;
 
 import org.junit.Test;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
 
 public final class TreasureTest {
@@ -199,6 +201,35 @@ public final class TreasureTest {
         assertEquals(5, p.stone);
     }
 
+    @Test public void nothingGrowsOnPaths() {
+        Treasure t = running(2, 2);
+        Treasure.Settler p = t.settlers[0];
+        p.wood = p.stone = p.coins = 0;
+        List<Integer> felled = new ArrayList<>();
+        for (int c = 0; c < t.land.kind.length; c++)
+            if (t.land.kind[c] == Island.TREE || t.land.kind[c] == Island.ROCK) {
+                t.changed[t.land.index[c] >> 3] |= (byte) (1 << (t.land.index[c] & 7));
+                felled.add(c);
+            }
+        for (int i = 0; i < felled.size(); i += 2) {
+            p.x = Island.x(felled.get(i));
+            p.y = Island.y(felled.get(i));
+            t.apply(0, Treasure.BUILD | Treasure.PATH << Treasure.NUMBER);
+        }
+        p.x = Island.x(t.home(p));
+        p.y = Island.y(t.home(p));
+        assertEquals("kostet nichts", 0, p.wood + p.stone + p.coins);
+        t = (Treasure) Game.decode(t.encode()); // Wege kommen auf den anderen Geraeten an
+        for (int i = 0; i < 4 * 60 * Game.RATE; i++) t.advance(random);
+        int grown = 0;
+        for (int i = 0; i < felled.size(); i++) {
+            assertEquals(i % 2 == 0, t.paths[felled.get(i)]);
+            if (i % 2 == 0) assertEquals(Island.GRASS, t.at(felled.get(i)));
+            else if (t.at(felled.get(i)) != Island.GRASS) grown++;
+        }
+        assertTrue("nachgewachsen " + grown, grown > felled.size() / 8);
+    }
+
     @Test public void soldiersFightSoldiers() {
         int[] wins = new int[3];
         for (int g = 0; g < 200; g++) {
@@ -376,22 +407,35 @@ public final class TreasureTest {
                 Game.decode(java.util.Arrays.copyOf(data, random.nextInt(data.length)));
             }
         }
-        // Auch voll bebaut passt alles in ein Paket
+        // Drei volle Siedlungen passen in ein Paket; voller geht es auch, dann teilt das Netz es auf
         Treasure t = game(6, 6);
         for (int i = 0; i < 6 * Treasure.MOST; i++) {
             Treasure.House h = new Treasure.House();
             h.owner = i % 6;
-            h.cell = 100 + i;
+            h.cell = Island.N * Island.N - 1 - i;
+            h.type = i % Treasure.HOUSES;
+            h.hp = 1 + i % Treasure.WALLS;
+            h.clock = i % 128;
             t.houses.add(h);
+            if (i == 3 * Treasure.MOST) assertTrue("" + t.encode().length, t.encode().length + Packet.HEADER + 28 <= 1500); // mit IP- und UDP-Kopf
         }
+        java.util.Arrays.fill(t.paths, true);
         for (int i = 0; i < 6 * Treasure.TROOP; i++) {
             Treasure.Soldier m = new Treasure.Soldier();
             m.id = i;
             m.owner = i % 6;
             t.soldiers.add(m);
         }
-        assertNotNull(Game.decode(t.encode()));
-        assertTrue("" + t.encode().length, t.encode().length < 1200);
+        Treasure u = (Treasure) Game.decode(t.encode());
+        assertNotNull(u);
+        assertEquals(6 * Treasure.MOST, u.houses.size());
+        for (int i = 0; i < u.houses.size(); i++) {
+            Treasure.House a = t.houses.get(i), b = u.houses.get(i);
+            assertArrayEquals(new int[] {a.type, a.owner, a.cell, a.hp, a.clock}, new int[] {b.type, b.owner, b.cell, b.hp, b.clock});
+        }
+        System.out.println("Voll bebaute Insel: " + t.encode().length + " Byte");
+        assertArrayEquals(t.paths, u.paths);
+        assertTrue("" + t.encode().length, t.encode().length < 2048);
     }
 
     @Test public void computersFindTheTreasureInReasonableTime() {

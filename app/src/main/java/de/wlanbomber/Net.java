@@ -281,7 +281,7 @@ final class Net {
 
     private void receiveLoop(boolean viaWifi) {
         Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY);
-        byte[] buf = new byte[2048];
+        byte[] buf = new byte[4096];
         while (running) {
             Network n = wifi;
             if (viaWifi && n == null) {

@@ -16,8 +16,10 @@ final class Treasure extends Game {
     static final int WORK = 64, BUILD = 1 << 7, SELL = 2 << 7, BUY = 3 << 7, TRAIN = 4 << 7, NUMBER = 10;
     /** Haeuser. */
     static final int LUMBER = 0, QUARRY = 1, MARKET = 2, STORE = 3, TOWER = 4, BARRACKS = 5, HOUSES = 6;
+    static final int PATH = HOUSES; // wird wie ein Haus gebaut, kostet nichts und liegt unter der Figur
     static final int[] HOUSE_WOOD = {10, 14, 20, 16, 10, 20}, HOUSE_STONE = {0, 4, 12, 10, 10, 16};
-    static final int MOST = 12;
+    /** Haeuser je Spieler. Erst wenn fast alle so viel bauen, braucht der Stand mehr als ein Paket. */
+    static final int MOST = 40;
     /** Verbesserungen. */
     static final int AXE = 0, PICK = 1, BOOTS = 2, CREW = 3, SCOPE = 4, TOOLS = 5;
     static final int[][] PRICE = {{20, 45, 90}, {60, 280, 200}, {25, 55, 100}, {40, 80, 130}, {15, 40}};
@@ -66,6 +68,8 @@ final class Treasure extends Game {
     Island land;
     /** Gefaellt, abgebaut oder ueberbrueckt, nach Island.index. */
     byte[] changed = new byte[0];
+    /** Wege: Darauf waechst nichts nach. */
+    final boolean[] paths = new boolean[Island.N * Island.N];
 
     @Override int kind() { return TREASURE; }
 
@@ -97,6 +101,7 @@ final class Treasure extends Game {
         winner = -1;
         houses.clear();
         soldiers.clear();
+        Arrays.fill(paths, false);
         for (Settler p : settlers) if (p != null && !p.bot) humans++;
         int want = bots(humans, 2);
         for (int s = 0; s < SLOTS; s++) if (settlers[s] != null && settlers[s].bot && ++bots > want) settlers[s] = null;
@@ -246,6 +251,13 @@ final class Treasure extends Game {
         return buildable(front) ? front : buildable(own) ? own : -1;
     }
 
+    /** Passt hier ein Weg hin? Ueberall, wo man auf freiem Land steht. */
+    boolean pavable(int cell) {
+        if (paths[cell] || cell == land.chest || at(cell) != Island.GRASS) return false;
+        for (House h : houses) if (h.cell == cell) return false;
+        return true;
+    }
+
     boolean buildable(int cell) {
         if (cell == land.chest || at(cell) != Island.GRASS) return false;
         for (int i = 0; i < many; i++) if (Island.far(cell, land.homes[i]) < 1.5) return false;
@@ -315,7 +327,10 @@ final class Treasure extends Game {
     }
 
     private void command(int slot, Settler p, int what, int n) {
-        if (what == BUILD >> 7 && n < HOUSES) {
+        if (what == BUILD >> 7 && n == PATH) {
+            int cell = Island.cell(p.x, p.y);
+            if (pavable(cell)) paths[cell] = true;
+        } else if (what == BUILD >> 7 && n < HOUSES) {
             int cell = spot(p), wood = woodFor(slot, n), stone = stoneFor(slot, n);
             if (cell < 0 || p.wood < wood || p.stone < stone || count(slot, -1) >= MOST) return;
             p.wood -= wood;
@@ -603,17 +618,43 @@ final class Treasure extends Game {
         settle(random);
     }
 
-    /** Gefaelltes waechst nach, Stein seltener; nie unter Haeusern oder jemandem vor der Nase. */
+    /** Gefaelltes waechst nach, Stein seltener; nie auf Wegen, unter Haeusern oder jemandem vor der Nase. */
     private void grow(Random random) {
         int c = random.nextInt(Island.N * Island.N), k = land.kind[c];
-        if (!changed(c) || k != Island.TREE && (k != Island.ROCK || random.nextInt(2) == 0)) return;
+        if (paths[c] || !changed(c) || k != Island.TREE && (k != Island.ROCK || random.nextInt(2) == 0)) return;
         for (House h : houses) if (h.cell == c) return;
         for (Settler p : settlers) if (p != null && Math.hypot(Island.x(c) - p.x, Island.y(c) - p.y) < 2) return;
         flip(c);
     }
 
+    /** Nur Zeilen mit Wegen: je Zeile ein Bit, dann je Feld eines. */
+    private void writePaths(ByteBuffer b) {
+        int at = b.position(), n = Island.N;
+        long rows = 0;
+        b.putLong(0);
+        for (int y = 0; y < n; y++) {
+            long row = 0;
+            for (int x = 0; x < n; x++) if (paths[y * n + x]) row |= 1L << x;
+            if (row == 0) continue;
+            rows |= 1L << y;
+            for (int i = 0; i < n; i += 8) b.put((byte) (row >> i));
+        }
+        b.putLong(at, rows);
+    }
+
+    private void readPaths(ByteBuffer b) {
+        int n = Island.N;
+        long rows = b.getLong();
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n && (rows >> y & 1) != 0; x += 8) {
+                int bits = b.get();
+                for (int i = 0; i < 8; i++) paths[y * n + x + i] = (bits >> i & 1) != 0;
+            }
+    }
+
     @Override protected void write(ByteBuffer b) {
         b.putShort((short) number).put((byte) many).put((byte) winner).putShort((short) clock).put(changed);
+        writePaths(b);
         for (Settler p : settlers) {
             if (p == null) {
                 b.put((byte) 0);
@@ -628,7 +669,7 @@ final class Treasure extends Game {
             b.putShort((short) levels);
         }
         b.put((byte) houses.size());
-        for (House h : houses) b.put((byte) (h.type | h.owner << 4)).putShort((short) h.cell).put((byte) h.clock).put((byte) h.hp);
+        for (House h : houses) b.putInt(h.type | h.owner << 3 | Math.max(0, h.hp) << 6 | h.cell << 12 | h.clock << 24);
         b.put((byte) soldiers.size());
         for (Soldier m : soldiers)
             b.put((byte) m.id).put((byte) (m.owner | m.hp << 3)).put((byte) (m.face | (m.fighting ? 32 : 0))).putShort((short) Math.round(m.x * 512)).putShort((short) Math.round(m.y * 512));
@@ -641,6 +682,7 @@ final class Treasure extends Game {
         winner = b.get();
         clock = b.getShort();
         b.get(changed);
+        readPaths(b);
         int cells = Island.N * Island.N;
         for (int s = 0; s < SLOTS; s++) {
             int flags = b.get();
@@ -670,15 +712,15 @@ final class Treasure extends Game {
             for (int i = 0; i < TOOLS; i++) p.level[i] = levels >> 2 * i & 3;
             if (p.sector >= many || p.x < 0 || p.y < 0 || p.x >= Island.N || p.y >= Island.N || p.target < -1 || p.target >= cells) return false;
         }
-        for (int i = b.get(); i > 0; i--) {
+        for (int i = b.get() & 0xFF; i > 0; i--) {
             House h = new House();
-            int what = b.get();
-            h.type = what & 15;
-            h.owner = what >> 4;
-            h.cell = b.getShort();
-            h.clock = b.get();
-            h.hp = b.get();
-            if (h.type >= HOUSES || h.owner < 0 || h.owner >= SLOTS || h.cell < 0 || h.cell >= cells) return false;
+            int what = b.getInt();
+            h.type = what & 7;
+            h.owner = what >> 3 & 7;
+            h.hp = what >> 6 & 63;
+            h.cell = what >> 12 & 4095;
+            h.clock = what >>> 24;
+            if (h.type >= HOUSES || h.owner >= SLOTS || h.cell >= cells) return false;
             houses.add(h);
         }
         for (int i = b.get(); i > 0; i--) {
