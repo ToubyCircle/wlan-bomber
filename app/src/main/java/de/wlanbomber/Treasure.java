@@ -24,6 +24,7 @@ final class Treasure extends Game {
     static final int BRIDGE_WOOD = 12, BRIDGE_STONE = 8;
     /** Soldaten: Preis in Muenzen, Hoechstzahl je Spieler, Ausbildung in Zehntelsekunden, was sie und Haeuser aushalten. */
     static final int SOLDIER = 25, TROOP = 5, DRILL = 50, BRAVE = 10, WALLS = 40;
+    static final int SIGHT = 8; // so weit sehen Soldaten fremde Soldaten
     static final int REACH = 8; // so weit laufen Arbeiter
     /** Startitems, zugleich Nummern der Zeichen. */
     static final int WOOD = 1, STONE = 2, COINS = 3, GOOD_AXE = 4, GOOD_PICK = 5, GOOD_BOOTS = 6, HUT = 7;
@@ -52,6 +53,8 @@ final class Treasure extends Game {
         int id, owner, hp = BRAVE, face, rest;
         float x, y;
         boolean fighting;
+        // Nur auf dem fuehrenden Geraet: Weg zum fremden Soldaten, auf den er es abgesehen hat
+        short[] way;
     }
 
     final Settler[] settlers = new Settler[SLOTS];
@@ -398,7 +401,8 @@ final class Treasure extends Game {
         }
         if (soldiers.isEmpty()) return;
         if (clock % 10 == 0) Arrays.fill(fields, null);
-        for (Soldier m : soldiers) if (m.hp > 0) march(m);
+        // Auch wer eben fiel, schlaegt noch zu, und die Reihenfolge wechselt: Sie soll nichts entscheiden
+        for (int i = 0, n = soldiers.size(); i < n; i++) march(soldiers.get(clock % 2 == 0 ? i : n - 1 - i));
         soldiers.removeIf(m -> m.hp <= 0);
     }
 
@@ -419,16 +423,17 @@ final class Treasure extends Game {
         Settler lead = settlers[m.owner];
         m.fighting = false;
         if (m.rest > 0) m.rest--;
-        double away = Math.hypot(lead.x - m.x, lead.y - m.y), near = 4.5;
+        double away = Math.hypot(lead.x - m.x, lead.y - m.y), near = SIGHT;
         Soldier foe = null;
         House prey = null;
-        if (away < 9) {
+        if (away < SIGHT + 4) {
             for (Soldier o : soldiers) {
                 double far = Math.hypot(o.x - m.x, o.y - m.y);
                 if (o.owner == m.owner || o.hp <= 0 || far >= near || !clear(m.x, m.y, o.x, o.y)) continue;
                 near = far;
                 foe = o;
             }
+            if (foe == null && detour(m)) return;
             if (foe == null) {
                 near = 5.5;
                 for (House h : houses) {
@@ -461,7 +466,34 @@ final class Treasure extends Game {
             return;
         }
         if (fields[m.owner] == null) fields[m.owner] = field(Island.cell(lead.x, lead.y));
-        short[] way = fields[m.owner];
+        descend(m, fields[m.owner]);
+    }
+
+    /** Kein Gegner auf geradem Weg: Vielleicht fuehrt eine Bruecke in der Naehe hin. Liefert, ob er unterwegs ist. */
+    private boolean detour(Soldier m) {
+        if ((clock + m.id) % 10 == 0) {
+            m.way = null;
+            double near = SIGHT;
+            Soldier foe = null;
+            for (Soldier o : soldiers) {
+                double far = Math.hypot(o.x - m.x, o.y - m.y);
+                if (o.owner == m.owner || o.hp <= 0 || far >= near) continue;
+                near = far;
+                foe = o;
+            }
+            if (foe != null) {
+                short[] way = field(Island.cell(foe.x, foe.y));
+                int steps = way[Island.cell(m.x, m.y)];
+                if (steps >= 0 && steps <= 2 * SIGHT) m.way = way;
+            }
+        }
+        if (m.way == null) return false;
+        descend(m, m.way);
+        return true;
+    }
+
+    /** Einen Schritt den kuerzesten Weg entlang. */
+    private void descend(Soldier m, short[] way) {
         int here = Island.cell(m.x, m.y), best = here;
         for (int d : new int[] {1, -1, Island.N, -Island.N}) {
             int c = here + d;

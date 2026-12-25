@@ -136,7 +136,7 @@ final class GuideArt {
             new Entry(TreasureView.HOUSE + 3, "Lager", "Ohne Lager passen 40 Holz und 40 Steine hinein, jedes Lager bringt Platz für 40 mehr."),
             new Entry(TreasureView.HOUSE + 4, "Turm", "Deckt die Karte weit um sich herum auf und schießt auf fremde Soldaten."),
             new Entry(TreasureView.HOUSE + 5, "Kaserne", "Bildet in deiner Nähe Soldaten aus, je 25 Münzen und höchstens 5."),
-            new Entry(TreasureView.SWORD, "Soldaten", "Laufen dir nach und greifen fremde Häuser und Soldaten in der Nähe an. Ein zerstörtes Haus bringt 10 Holz und 5 Steine. Basen und Spielern tun sie nichts."),
+            new Entry(TreasureView.SWORD, "Soldaten", "Laufen dir nach und greifen fremde Soldaten im Umkreis von 8 Feldern an, danach fremde Häuser. Ein zerstörtes Haus bringt 10 Holz und 5 Steine. Basen und Spielern tun sie nichts."),
             new Entry(TreasureView.FOG, "Nebel", "Die Karte wird erst sichtbar, wenn du sie erkundest. Der Pfeil am Rand zeigt immer zur Mitte."),
             new Entry(TreasureView.GRANITE, "Granit", "Umschließt den Schatz. Nur eine Hacke ab Stufe 2 schafft ihn, die gibt es an deiner Basis."),
             new Entry(TreasureView.CHEST, "Schatz", "Liegt in der Mitte hinter Fluss, Wildnis, See und Granit. Öffnen dauert 5 Sekunden, und alle anderen werden gewarnt."),

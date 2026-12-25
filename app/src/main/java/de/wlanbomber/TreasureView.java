@@ -1292,7 +1292,7 @@ final class TreasureView extends View {
         for (Treasure.House h : o.houses) if (h.owner == v.slot) stood += h.hp;
         if (mine > had) {
             sounds.play(Sounds.PICKUP);
-            tell("Ein Soldat folgt dir. Er greift fremde Häuser in der Nähe an", 3000);
+            tell("Ein Soldat folgt dir. Er greift fremde Soldaten und Häuser an", 3000);
         }
         if (t.count(v.slot, -1) < o.count(v.slot, -1)) {
             sounds.play(Sounds.CONFUSED);

@@ -175,6 +175,66 @@ public final class TreasureTest {
         assertEquals(0, t.soldiers.size());
     }
 
+    /** Zwei Trupps in Sichtweite kaempfen, bis einer geschlagen ist; Gleichstarke haben gleiche Aussichten. */
+    @Test public void soldiersFightSoldiers() {
+        int[] wins = new int[3];
+        for (int g = 0; g < 200; g++) {
+            Treasure t = running(2, 2);
+            Treasure.Settler p = t.settlers[0], q = t.settlers[1];
+            double gap = 2 + g % 5, a = random.nextDouble() * 2 * Math.PI;
+            p.x = Island.x(t.home(p));
+            p.y = Island.y(t.home(p));
+            q.x = p.x + (float) (Math.cos(a) * gap);
+            q.y = p.y + (float) (Math.sin(a) * gap);
+            if (t.land.kind[Island.cell(q.x, q.y)] < Island.GRASS) continue;
+            int[] way = Digger.path(t, p, Island.cell(q.x, q.y), -1, 0);
+            if (way == null || way.length > 14) continue; // Fluss dazwischen
+            for (int i = 0; i < 6; i++) {
+                Treasure.Soldier m = new Treasure.Soldier();
+                m.id = i;
+                m.owner = i % 2;
+                m.x = t.settlers[i % 2].x;
+                m.y = t.settlers[i % 2].y;
+                t.soldiers.add(m);
+            }
+            for (int i = 0; i < 40 * Game.RATE && t.troop(0) > 0 && t.troop(1) > 0; i++) t.advance(random);
+            assertTrue("Abstand " + gap + ": " + t.troop(0) + " gegen " + t.troop(1), t.troop(0) == 0 || t.troop(1) == 0);
+            wins[t.troop(0) > 0 ? 0 : t.troop(1) > 0 ? 1 : 2]++;
+        }
+        System.out.println("Gefechte: " + java.util.Arrays.toString(wins));
+        assertTrue(Math.abs(wins[0] - wins[1]) < 45);
+    }
+
+    /** Fluss dazwischen: erst ueber eine Bruecke kommen sie zusammen. */
+    @Test public void soldiersUseABridgeToReachTheEnemy() {
+        int tried = 0;
+        for (int g = 0; g < 200 && tried < 15; g++) {
+            Treasure t = running(2, 2);
+            int left = -1;
+            for (int c = Island.N; c < t.land.kind.length - Island.N - 4 && left < 0; c++)
+                if (t.open(c) && t.land.kind[c + 1] == Island.WATER && t.land.kind[c + 2] == Island.WATER && t.open(c + 3) && c % Island.N < Island.N - 4) left = c;
+            if (left < 0) continue;
+            t.settlers[0].x = Island.x(left);
+            t.settlers[0].y = Island.y(left);
+            if (Digger.path(t, t.settlers[0], left + 3, -1, 0) != null) continue; // geht auch aussen herum
+            tried++;
+            for (int i = 0; i < 2; i++) {
+                Treasure.Soldier m = new Treasure.Soldier();
+                m.id = i;
+                m.owner = i;
+                m.x = t.settlers[i].x = Island.x(left + 3 * i);
+                m.y = t.settlers[i].y = Island.y(left);
+                t.soldiers.add(m);
+            }
+            for (int i = 0; i < 200; i++) t.advance(random);
+            assertEquals(2, t.soldiers.size());
+            for (int c = left + 1; c < left + 3; c++) t.changed[t.land.index[c] >> 3] |= (byte) (1 << (t.land.index[c] & 7));
+            for (int i = 0; i < 25 * Game.RATE; i++) t.advance(random);
+            assertTrue(t.soldiers.size() < 2);
+        }
+        assertTrue(tried > 5);
+    }
+
     @Test public void soldiersCrossBridgesButNotWater() {
         for (int g = 0; g < 20; g++) {
             Treasure t = running(1, 2);
