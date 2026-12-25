@@ -17,12 +17,17 @@ final class Treasure extends Game {
     /** Haeuser. */
     static final int LUMBER = 0, QUARRY = 1, MARKET = 2, STORE = 3, TOWER = 4, BARRACKS = 5, HOUSES = 6;
     static final int PATH = HOUSES; // wird wie ein Haus gebaut, kostet nichts und liegt unter der Figur
-    static final int[] HOUSE_WOOD = {10, 14, 20, 16, 10, 20}, HOUSE_STONE = {0, 4, 12, 10, 10, 16};
+    static final int UNPAVE = HOUSES + 1; // reisst den Weg unter der Figur wieder ab
+    static final int[] HOUSE_WOOD = {10, 14, 20, 16, 10, 30}, HOUSE_STONE = {0, 4, 12, 10, 10, 26};
     /** Haeuser je Spieler. Erst wenn fast alle so viel bauen, braucht der Stand mehr als ein Paket. */
     static final int MOST = 40;
     /** Verbesserungen. */
     static final int AXE = 0, PICK = 1, BOOTS = 2, CREW = 3, SCOPE = 4, TOOLS = 5;
-    static final int[][] PRICE = {{20, 45, 90}, {60, 280, 200}, {25, 55, 100}, {40, 80, 130}, {15, 40}};
+    static final int[][] PRICE = {{20, 45, 90}, {40, 140, 100}, {25, 55, 100}, {40, 80, 130}, {15, 40}};
+    /** Die Hacke ist im Langzeitmodus teurer, denn an ihr haengt der Weg durch den Granit. */
+    static final int[] LONG_PICK = {60, 280, 200};
+    /** So viel passt von allem ohne Lager hinein, und so viel mehr mit jedem Lager. Die Kaserne kostet absichtlich mehr als ohne Lager Platz hat. */
+    static final int ROOM = 25, STORE_ROOM = 40;
     static final int BRIDGE_WOOD = 12, BRIDGE_STONE = 8;
     /** Soldaten: Preis in Muenzen, Hoechstzahl je Spieler, Ausbildung in Zehntelsekunden, was sie und Haeuser aushalten. */
     static final int SOLDIER = 25, TROOP = 5, DRILL = 50, BRAVE = 10, WALLS = 40;
@@ -261,8 +266,8 @@ final class Treasure extends Game {
     int strength() { return lasting() ? 3 : 2; }
 
     int room(int slot) {
-        int n = 40;
-        for (House h : houses) if (h.owner == slot && h.type == STORE) n += 40;
+        int n = ROOM;
+        for (House h : houses) if (h.owner == slot && h.type == STORE) n += STORE_ROOM;
         return n;
     }
 
@@ -275,7 +280,11 @@ final class Treasure extends Game {
     /** Jedes weitere Haus derselben Art kostet die Haelfte mehr. */
     int woodFor(int slot, int type) { return HOUSE_WOOD[type] * (2 + count(slot, type)) / 2; }
     int stoneFor(int slot, int type) { return HOUSE_STONE[type] * (2 + count(slot, type)) / 2; }
-    int price(Settler p, int tool) { return tool == KEY ? lasting() && p.keys < KEYS ? KEY_PRICE : 0 : p.level[tool] >= PRICE[tool].length ? 0 : PRICE[tool][p.level[tool]]; }
+    int price(Settler p, int tool) {
+        if (tool == KEY) return lasting() && p.keys < KEYS ? KEY_PRICE : 0;
+        int[] prices = lasting() && tool == PICK ? LONG_PICK : PRICE[tool];
+        return p.level[tool] >= prices.length ? 0 : prices[p.level[tool]];
+    }
 
     /** Bauplatz: vor der Figur, sonst unter ihr; -1 wenn dort nichts hinpasst. */
     int spot(Settler p) {
@@ -362,7 +371,8 @@ final class Treasure extends Game {
     }
 
     private void command(int slot, Settler p, int what, int n) {
-        if (what == BUILD >> 7 && n == PATH) {
+        if (what == BUILD >> 7 && n == UNPAVE) paths[Island.cell(p.x, p.y)] = false;
+        else if (what == BUILD >> 7 && n == PATH) {
             int cell = Island.cell(p.x, p.y);
             if (pavable(cell)) paths[cell] = true;
         } else if (what == BUILD >> 7 && n < HOUSES) {

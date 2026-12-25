@@ -26,7 +26,7 @@ final class TreasureView extends View {
     static final String[] TOOLS = {"Axt", "Hacke", "Schuhe", "Arbeiter", "Fernrohr", "Schlüssel"};
     private static final int[] TOOL_ICONS = {Treasure.GOOD_AXE, Treasure.GOOD_PICK, Treasure.GOOD_BOOTS, 8, 9};
     /** Weitere Zeichen neben den Startitems. */
-    static final int CREW = 8, SCOPE = 9, HOUSE = 10, BRIDGE = 16, CHEST = 17, GRANITE = 18, TREE = 19, ROCK = 20, FOG = 21, BASE = 22, SWORD = 23, PATH = 24, KEY = 25;
+    static final int CREW = 8, SCOPE = 9, HOUSE = 10, BRIDGE = 16, CHEST = 17, GRANITE = 18, TREE = 19, ROCK = 20, FOG = 21, BASE = 22, SWORD = 23, PATH = 24, KEY = 25, UNPAVE = 26;
     private static final int TEXT = 0xFFE8EDF1, DIM = 0xFFA9B5BF, ACCENT = 0xFFF2A33A, DARK = 0xFF14181C;
     private static final int NOTHING = 0, BUILDING = 1, TRADING = 2;
 
@@ -115,9 +115,10 @@ final class TreasureView extends View {
     private float drillX() { return getWidth() - insetRight - 208 * dp; }
     private float drillY() { return getHeight() - 42 * dp; }
     private int tools = Treasure.TOOLS; // im Langzeitmodus gibt es dazu Schluessel
-    private boolean paving; // legt gerade einen Weg an
+    private int paving = NOTHING; // Treasure.PATH: legt beim Laufen einen Weg an, Treasure.UNPAVE: reisst ihn ab
+    private boolean paths; // gibt es Wege zum Abreissen?
     private long paved, warned;
-    private int cards() { return panel == BUILDING ? Treasure.HOUSES + 1 : tools; } // Haeuser und der Weg
+    private int cards() { return panel == BUILDING ? Treasure.HOUSES + (paths ? 2 : 1) : tools; } // Haeuser, der Weg und sein Abriss
 
     /** Karten: Bauen eine Reihe, an der Basis Verkaufen und darunter Verbessern. */
     private float cardW() { return Math.min(98 * dp, (getWidth() - insetLeft - insetRight - 40 * dp) / cards()); }
@@ -146,13 +147,14 @@ final class TreasureView extends View {
         if (v == null || v.slot < 0 || !(v.world instanceof Treasure)) return;
         Treasure t = (Treasure) v.world;
         Treasure.Settler p = t.settlers[v.slot];
-        if (type == Treasure.PATH) {
-            paving = true;
+        if (type >= Treasure.PATH) {
+            paving = type;
             panel = NOTHING;
             performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-            tell("Lauf los: Hinter dir entsteht ein Weg", 3000);
+            tell(type == Treasure.PATH ? "Lauf los: Hinter dir entsteht ein Weg" : "Lauf über den Weg: Er verschwindet hinter dir", 3000);
         } else if (t.count(v.slot, -1) >= Treasure.MOST) tell("Mehr als " + Treasure.MOST + " Häuser gehen nicht", 1800);
         else if (type == Treasure.MARKET && t.count(v.slot, type) > 0) tell("Ein Markt genügt, er verkauft schon allen Überschuss", 2000);
+        else if (Math.max(t.woodFor(v.slot, type), t.stoneFor(v.slot, type)) > t.room(v.slot)) tell("So viel passt nicht in dein Lager. Bau zuerst ein Lager", 2500);
         else if (p.wood < t.woodFor(v.slot, type) || p.stone < t.stoneFor(v.slot, type)) tell("Dafür fehlt noch Material", 1500);
         else if (t.spot(p) < 0) tell("Hier ist kein Platz. Geh auf eine freie Wiese", 1800);
         else {
@@ -164,16 +166,18 @@ final class TreasureView extends View {
 
     /** Oeffnet oder schliesst die Karten zum Bauen; beim Wegebau ist damit zuerst dieser fertig. */
     private void toggleBuilding() {
-        if (paving) paving = false;
+        if (paving != NOTHING) paving = NOTHING;
         else panel = panel == BUILDING ? NOTHING : BUILDING;
     }
 
     /** Wegebau: legt unter der Figur einen Weg an, sobald dort noch keiner ist. */
     private void pave(Treasure t, Treasure.Settler me, long now) {
-        if (me == null || t.phase != Game.PLAY) paving = false;
-        if (!paving || now - paved < 150 || !t.pavable(Island.cell(me.x, me.y))) return;
+        if (me == null || t.phase != Game.PLAY) paving = NOTHING;
+        if (paving == NOTHING || now - paved < 150) return;
+        int cell = Island.cell(me.x, me.y);
+        if (paving == Treasure.PATH ? !t.pavable(cell) : !t.paths[cell]) return;
         paved = now;
-        session.press(Treasure.BUILD | Treasure.PATH << Treasure.NUMBER);
+        session.press(Treasure.BUILD | paving << Treasure.NUMBER);
     }
 
     private void train() {
@@ -292,7 +296,7 @@ final class TreasureView extends View {
         else if (code == KeyEvent.KEYCODE_R && e.getRepeatCount() == 0 && drill) train();
         else if (code >= KeyEvent.KEYCODE_1 && code <= KeyEvent.KEYCODE_9 && panel != NOTHING && e.getRepeatCount() == 0) { // Karten der Reihe nach
             int n = code - KeyEvent.KEYCODE_1;
-            if (panel == BUILDING && n <= Treasure.PATH) build(n);
+            if (panel == BUILDING && n < cards()) build(n);
             else if (panel == TRADING && n < 4) command(Treasure.SELL | n << Treasure.NUMBER);
             else if (panel == TRADING) buy(n - 4);
         } else return super.onKeyDown(code, e);
@@ -339,6 +343,8 @@ final class TreasureView extends View {
         react(v, t, me, now);
         explore(v, t, me);
         pave(t, me, now);
+        paths = false;
+        for (boolean path : t.paths) paths |= path;
         tools = t.lasting() ? Treasure.TOOLS + 1 : Treasure.TOOLS;
         u = Math.max(getHeight() / 10.5f, getWidth() / 24f);
         float follow = 1 - (float) Math.exp(-passed * 24);
@@ -1062,6 +1068,13 @@ final class TreasureView extends View {
                 c.drawCircle(x + r * 0.5f, y + r * 0.4f, r * 0.5f, paint);
                 c.drawCircle(x - r * 0.2f, y - r * 0.6f, r * 0.4f, paint);
                 break;
+            case UNPAVE:
+                icon(c, PATH, x, y, r);
+                stroke(0xFFE2503F, r * 0.26f);
+                c.drawLine(x - r * 0.6f, y - r * 0.6f, x + r * 0.6f, y + r * 0.6f, paint);
+                c.drawLine(x - r * 0.6f, y + r * 0.6f, x + r * 0.6f, y - r * 0.6f, paint);
+                paint.setStyle(Paint.Style.FILL);
+                break;
             case PATH:
                 box(c, x, y, r, 0xFF69B04E);
                 paint.setColor(0xFFD8BC85);
@@ -1155,7 +1168,8 @@ final class TreasureView extends View {
         int sign = cell < 0 ? Treasure.GOOD_AXE : cell == t.land.chest ? CHEST : at == Island.TREE ? Treasure.GOOD_AXE : at == Island.WATER ? BRIDGE : Treasure.GOOD_PICK;
         button(c, workX(), workY(), 42 * dp, working ? 0xFFFFC46B : can ? ACCENT : 0xFF56606A, sign, what);
         if (cell >= 0 && at == Island.WATER) write(c, Treasure.BRIDGE_WOOD + " Holz, " + Treasure.BRIDGE_STONE + " Stein", workX(), workY() - 49 * dp, 12 * dp, can ? TEXT : 0xFFFFB454, Paint.Align.CENTER);
-        button(c, buildX(), buildY(), 29 * dp, panel == BUILDING || paving ? 0xFFFFC46B : 0xFF3FA34D, paving ? PATH : HOUSE, paving ? "Weg fertig" : "Bauen");
+        button(c, buildX(), buildY(), 29 * dp, panel == BUILDING || paving != NOTHING ? 0xFFFFC46B : 0xFF3FA34D, paving == NOTHING ? HOUSE : paving == Treasure.PATH ? PATH : UNPAVE,
+                paving == NOTHING ? "Bauen" : paving == Treasure.PATH ? "Weg fertig" : "Fertig");
         if (near) button(c, tradeX(), tradeY(), 29 * dp, panel == TRADING ? 0xFFFFC46B : 0xFF4FA8F0, Treasure.COINS, t.atHome(me) ? "Basis" : "Markt");
         if (drill) {
             button(c, drillX(), drillY(), 29 * dp, t.troop(v.slot) < Treasure.TROOP && quarters.clock == 0 && me.coins >= Treasure.SOLDIER ? 0xFFE2503F : 0xFF56606A, SWORD, "Soldat");
@@ -1167,6 +1181,7 @@ final class TreasureView extends View {
             card(c, i, cards(), 0, HOUSE + i, HOUSES[i] + (have > 0 && !enough ? " " + (have + 1) : ""), enough ? "schon gebaut" : DOES[i], enough ? 0 : wood, enough ? 0 : stone, 0, !enough && me.wood >= wood && me.stone >= stone && t.spot(me) >= 0);
         }
         if (panel == BUILDING) card(c, Treasure.PATH, cards(), 0, PATH, "Weg, gratis", "nichts wächst nach", 0, 0, 0, true);
+        if (panel == BUILDING && paths) card(c, Treasure.UNPAVE, cards(), 0, UNPAVE, "Abreißen", "entfernt den Weg", 0, 0, 0, true);
         if (panel == TRADING) {
             String[] sell = {"10 Holz", "Alles Holz", "10 Steine", "Alle Steine"};
             for (int i = 0; i < 4; i++) {
@@ -1203,13 +1218,13 @@ final class TreasureView extends View {
         text.setTextSize(12.5f * dp);
         float all = 0;
         for (String s : parts) if (!s.isEmpty()) all += 19 * dp + text.measureText(s);
-        float px = x - all / 2 + 7 * dp, py = top + 76 * dp;
-        for (int k = 0; k < 3; k++) {
-            if (parts[k].isEmpty()) continue;
-            icon(c, Treasure.WOOD + k, px, py - 4 * dp, 6.5f * dp);
-            write(c, parts[k], px + 9 * dp, py, 12.5f * dp, can ? 0xFFFFE08A : DIM, Paint.Align.LEFT);
-            text.setTextSize(12.5f * dp);
-            px += 19 * dp + text.measureText(parts[k]);
+        float k = Math.min(1, (wide - 8 * dp) / Math.max(1, all)), px = x - all * k / 2 + 7 * dp * k, py = top + 76 * dp; // auf schmalen Karten kleiner
+        for (int part = 0; part < 3; part++) {
+            if (parts[part].isEmpty()) continue;
+            icon(c, Treasure.WOOD + part, px, py - 4 * dp, 6.5f * dp * k);
+            write(c, parts[part], px + 9 * dp * k, py, 12.5f * dp * k, can ? 0xFFFFE08A : DIM, Paint.Align.LEFT);
+            text.setTextSize(12.5f * dp * k);
+            px += 19 * dp * k + text.measureText(parts[part]);
         }
     }
 

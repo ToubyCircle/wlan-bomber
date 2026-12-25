@@ -1,5 +1,7 @@
 package de.wlanbomber;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Arrays;
 import java.util.PriorityQueue;
 import java.util.Random;
@@ -67,9 +69,9 @@ final class Digger {
         // Jeder hat seine Art: Einer von dreien rueckt mit Soldaten aus, einer schuetzt sich mit einem Turm
         int mood = Math.floorMod(t.number + slot, 3);
         boolean raider = mood == 0 || t.lasting(); // im Langzeitmodus gibt es Schluessel fast nur im Kampf
-        int special = raider ? Treasure.BARRACKS : mood == 1 ? Treasure.TOWER : Treasure.STORE;
-        int[] houses = t.lasting() ? new int[] {Treasure.LUMBER, Treasure.QUARRY, Treasure.LUMBER, Treasure.QUARRY, special, Treasure.TOWER, Treasure.STORE}
-                : new int[] {Treasure.LUMBER, Treasure.QUARRY, Treasure.LUMBER, Treasure.QUARRY, special};
+        List<Integer> houses = new ArrayList<>(Arrays.asList(Treasure.LUMBER, Treasure.QUARRY, Treasure.STORE, Treasure.LUMBER, Treasure.QUARRY)); // ohne Lager ist zu wenig Platz zum Sparen und fuer die Kaserne
+        if (raider) houses.add(Treasure.BARRACKS);
+        if (t.lasting() || mood == 1) houses.add(Treasure.TOWER);
         int[] have = new int[Treasure.HOUSES];
         for (int type : houses) {
             if (t.count(slot, type) > have[type]++) continue;

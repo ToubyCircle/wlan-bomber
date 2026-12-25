@@ -108,10 +108,11 @@ public final class TreasureTest {
         while (t.spot(p) < 0) p.face = (p.face + 1) % 32;
         t.apply(0, Treasure.BUILD | Treasure.LUMBER << Treasure.NUMBER);
         assertEquals(2, t.houses.size());
-        int wood = p.wood;
+        int wood = p.wood = 5;
         t.settlers[1].left = true; // stoert sonst
+        p.stone = t.room(0) - 5;
         for (int i = 0; i < 40 * Game.RATE; i++) t.advance(random);
-        assertEquals("volles Lager", 40, p.stone);
+        assertEquals("volles Lager", t.room(0), p.stone);
         assertTrue(p.wood >= wood + 10);
         // Der Markt verkauft den Ueberschuss
         Treasure.House h = new Treasure.House();
@@ -272,6 +273,42 @@ public final class TreasureTest {
         assertEquals(500, n.settlers[0].coins);
     }
 
+    @Test public void pathsCanBeRemoved() {
+        Treasure t = running(1, 2);
+        Treasure.Settler p = t.settlers[0];
+        int c = meadow(t);
+        p.x = Island.x(c);
+        p.y = Island.y(c);
+        t.apply(0, Treasure.BUILD | Treasure.PATH << Treasure.NUMBER);
+        assertTrue(t.paths[c]);
+        int houses = t.houses.size();
+        t.apply(0, Treasure.BUILD | Treasure.UNPAVE << Treasure.NUMBER);
+        assertFalse(t.paths[c]);
+        t.apply(0, Treasure.BUILD | Treasure.UNPAVE << Treasure.NUMBER); // ohne Weg geschieht nichts
+        assertFalse(t.paths[c]);
+        assertEquals(houses, t.houses.size());
+        assertTrue("und wieder neu", t.pavable(c));
+    }
+
+    @Test public void barracksNeedAStore() {
+        Treasure t = running(1, 2);
+        assertTrue(t.woodFor(0, Treasure.BARRACKS) > t.room(0) && t.stoneFor(0, Treasure.BARRACKS) > t.room(0));
+        put(t, Treasure.STORE, 0, meadow(t));
+        assertTrue(t.woodFor(0, Treasure.BARRACKS) <= t.room(0) && t.stoneFor(0, Treasure.BARRACKS) <= t.room(0));
+        for (int type = 0; type < Treasure.BARRACKS; type++) assertTrue(Treasure.HOUSE_WOOD[type] <= Treasure.ROOM && Treasure.HOUSE_STONE[type] <= Treasure.ROOM);
+    }
+
+    @Test public void thePickCostsLessInTheNormalGame() {
+        Treasure n = running(1, 2), l = lasting(1, 2);
+        for (int tool = 0; tool < Treasure.TOOLS; tool++)
+            for (int level = 0; level <= 3; level++) {
+                n.settlers[0].level[tool] = l.settlers[0].level[tool] = level;
+                int a = n.price(n.settlers[0], tool), b = l.price(l.settlers[0], tool);
+                if (tool == Treasure.PICK && level < 3) assertTrue(a > 0 && a < b);
+                else assertEquals(b, a);
+            }
+    }
+
     @Test public void afterAnHourTheMostKeysWin() {
         for (int more = 0; more < 2; more++) {
             Treasure t = lasting(2, 2);
@@ -309,12 +346,12 @@ public final class TreasureTest {
         Treasure.Settler p = t.settlers[0];
         int c = meadow(t);
         put(t, Treasure.LUMBER, 0, c); // so liegt gleich nebenan Wiese
-        p.wood = 39;
+        p.wood = t.room(0) - 1;
         p.coins = 0;
         for (int i = 0; i < 2; i++) { // ohne Markt geht der Rest verloren, mit ihm wird er zu Geld
             int cell = face(t, p, Island.TREE);
             for (int k = 0; k < 40 && t.at(cell) == Island.TREE; k++) t.apply(0, Treasure.WORK);
-            assertEquals(40, p.wood);
+            assertEquals(t.room(0), p.wood);
             assertEquals(3 * i, p.coins);
             put(t, Treasure.MARKET, 0, c);
         }
@@ -498,13 +535,13 @@ public final class TreasureTest {
         assertEquals(80, p.coins);
         t.apply(0, Treasure.BUY | Treasure.PICK << Treasure.NUMBER);
         assertEquals(1, p.level[Treasure.PICK]);
-        assertEquals(20, p.coins);
+        assertEquals(40, p.coins);
         t.apply(0, Treasure.BUY | Treasure.PICK << Treasure.NUMBER);
         assertEquals("zu teuer", 1, p.level[Treasure.PICK]);
         face(t, p, Island.TREE);
         t.apply(0, Treasure.SELL);
         t.apply(0, Treasure.BUY);
-        assertEquals("zu weit weg", 20, p.coins);
+        assertEquals("zu weit weg", 40, p.coins);
     }
 
     @Test public void graniteNeedsAGoodPickAndTheChestWins() {
