@@ -151,9 +151,12 @@ public final class TreasureTest {
         p.coins = 60;
         t.apply(0, Treasure.TRAIN);
         t.apply(0, Treasure.TRAIN);
-        assertEquals("einer nach dem anderen", 35, p.coins);
+        assertEquals("beide eingereiht", 10, p.coins);
+        assertEquals(2, t.houses.get(0).queued());
         for (int i = 0; i < 6 * Game.RATE; i++) t.advance(random);
-        assertEquals(1, t.soldiers.size());
+        assertEquals("einer nach dem anderen", 1, t.soldiers.size());
+        assertTrue("und kommt gleich mit", t.soldiers.get(0).with);
+        t.houses.get(0).queue = 1;
         // Folgt ueber Land bis nach Hause
         Treasure.Soldier m = t.soldiers.get(0);
         p.x = Island.x(t.home(p));
@@ -391,6 +394,118 @@ public final class TreasureTest {
         assertEquals(0, t.winner);
     }
 
+    /** Eine Siedlung mit Kaserne, viel Geld und der Figur daneben. */
+    private Treasure garrison() {
+        Treasure t = running(2, 2);
+        t.settlers[1].left = true; // stoert sonst
+        int c = meadow(t);
+        put(t, Treasure.BARRACKS, 0, c);
+        t.settlers[0].x = Island.x(c) + 1;
+        t.settlers[0].y = Island.y(c);
+        t.settlers[0].coins = 1000;
+        return t;
+    }
+
+    private void seconds(Treasure t, int n) { for (int i = 0; i < n * Game.RATE; i++) t.advance(random); }
+
+    @Test public void fiveFollowAndTheRestWaitsInTheBarracks() {
+        Treasure t = garrison();
+        for (int i = 0; i < 7; i++) t.apply(0, Treasure.TRAIN);
+        assertEquals("fuenf je Art", 5, t.troop(0));
+        for (int i = 0; i < 7; i++) t.apply(0, Treasure.TRAIN | Treasure.ARCHER << Treasure.NUMBER);
+        assertEquals(10, t.troop(0));
+        assertEquals(1000 - 10 * Treasure.SOLDIER, t.settlers[0].coins);
+        assertEquals(10, ((Treasure) Game.decode(t.encode())).troop(0));
+        seconds(t, 26);
+        assertEquals("die ersten fuenf kommen mit", 5, t.squad(0, Treasure.SWORDSMAN, true));
+        seconds(t, 30);
+        assertEquals(1, t.houses.get(0).queue);
+        assertEquals(5, t.squad(0, Treasure.SWORDSMAN, true));
+        assertEquals("die uebrigen bleiben", 5, t.squad(0, Treasure.ARCHER, false));
+        for (Treasure.Soldier m : t.soldiers) assertEquals(!m.with, m.housed);
+        // Einen Bogenschuetzen statt eines Schwertkaempfers
+        t.soldiers.get(2).hp = 4;
+        t.apply(0, Treasure.TRAIN | (Treasure.MORE + Treasure.ARCHER) << Treasure.NUMBER);
+        assertEquals(4, t.squad(0, Treasure.SWORDSMAN, true));
+        assertEquals(1, t.squad(0, Treasure.ARCHER, true));
+        assertFalse("der Verletzte geht", t.soldiers.get(2).with);
+        seconds(t, 16);
+        assertEquals("erholt", Treasure.BRAVE, t.soldiers.get(2).hp);
+        assertEquals("und die Mischung bleibt", 4, t.squad(0, Treasure.SWORDSMAN, true));
+        // Faellt der Bogenschuetze, rueckt wieder einer nach
+        t.soldiers.removeIf(m -> m.with && m.kind == Treasure.ARCHER);
+        seconds(t, 1);
+        assertEquals(1, t.squad(0, Treasure.ARCHER, true));
+        assertEquals(4, t.squad(0, Treasure.SWORDSMAN, true));
+        // Verletzte heimschicken: Gesunde springen ein
+        for (Treasure.Soldier m : t.soldiers) if (m.with) m.hp = 3;
+        t.apply(0, Treasure.TRAIN | Treasure.HEAL << Treasure.NUMBER);
+        assertEquals(0, t.squad(0, 0, true) + t.squad(0, 1, true));
+        seconds(t, 3);
+        assertEquals(4, t.squad(0, 0, true) + t.squad(0, 1, true));
+        seconds(t, 20);
+        assertEquals(5, t.squad(0, 0, true) + t.squad(0, 1, true));
+    }
+
+    @Test public void reservesComeOnlyWhenTheWayIsClear() {
+        Treasure t = garrison();
+        Treasure.Settler p = t.settlers[0];
+        t.apply(0, Treasure.TRAIN);
+        int c = t.houses.get(0).cell, one = t.home(p), two = t.home(t.settlers[1]), far = Island.far(c, one) > Island.far(c, two) ? one : two;
+        p.x = Island.x(far); // jenseits des Flusses
+        p.y = Island.y(far);
+        seconds(t, 10);
+        assertEquals("kein Weg", 1, t.squad(0, Treasure.SWORDSMAN, false));
+        for (int w = 0; w < t.land.kind.length; w++) if (t.land.kind[w] == Island.WATER) t.changed[t.land.index[w] >> 3] |= (byte) (1 << (t.land.index[w] & 7));
+        seconds(t, 40);
+        assertEquals(1, t.squad(0, Treasure.SWORDSMAN, true));
+        assertTrue(Math.hypot(t.soldiers.get(0).x - p.x, t.soldiers.get(0).y - p.y) < 3);
+    }
+
+    /** Wer gewinnt, fuenf gegen fuenf aus einiger Entfernung? Liefert die Ueberlebenden beider Seiten. */
+    private int[] duel(int a, int b) {
+        Treasure t = running(2, 2);
+        int c = meadow(t);
+        for (int i = 0; i < 10; i++) {
+            Treasure.Soldier m = new Treasure.Soldier();
+            m.id = i;
+            m.owner = i % 2;
+            m.kind = i % 2 == 0 ? a : b;
+            m.x = t.settlers[i % 2].x = Island.x(c) + (i % 2 == 0 ? 0 : 1);
+            m.y = t.settlers[i % 2].y = Island.y(c);
+            t.soldiers.add(m);
+        }
+        for (int i = 0; i < 60 * Game.RATE && t.troop(0) > 0 && t.troop(1) > 0; i++) t.advance(random);
+        return new int[] {t.troop(0), t.troop(1)};
+    }
+
+    @Test public void archersBeatSwordsmenButNotHouses() {
+        int swords = 0, bows = 0;
+        for (int g = 0; g < 30; g++) {
+            int[] left = duel(Treasure.SWORDSMAN, Treasure.ARCHER);
+            swords += left[0];
+            bows += left[1];
+        }
+        System.out.println("Schwerter gegen Bogen, selbst Mann an Mann: " + swords + " zu " + bows);
+        assertTrue(bows > 3 * 30 && swords < 10);
+        int[] time = new int[2];
+        for (int kind = 0; kind < 2; kind++) {
+            Treasure t = running(2, 2);
+            int c = meadow(t);
+            put(t, Treasure.STORE, 1, c);
+            Treasure.Soldier m = new Treasure.Soldier();
+            m.kind = kind;
+            m.x = t.settlers[0].x = Island.x(c) + 1;
+            m.y = t.settlers[0].y = Island.y(c);
+            t.soldiers.add(m);
+            while (t.count(1, -1) > 0 && time[kind] < 400 * Game.RATE) {
+                t.advance(random);
+                time[kind]++;
+            }
+        }
+        assertTrue(time[0] + " " + time[1], time[1] > 4 * time[0]);
+    }
+
     @Test public void soldiersFightSoldiers() {
         int[] wins = new int[3];
         for (int g = 0; g < 200; g++) {
@@ -600,14 +715,17 @@ public final class TreasureTest {
             h.type = i % Treasure.HOUSES;
             h.hp = 1 + i % Treasure.WALLS;
             h.clock = i % 128;
+            if (h.type == Treasure.BARRACKS) h.queue = 1024 + i;
             t.houses.add(h);
             if (i == 3 * Treasure.MOST) assertTrue("" + t.encode().length, t.encode().length + Packet.HEADER + 28 <= 1500); // mit IP- und UDP-Kopf
         }
         java.util.Arrays.fill(t.paths, true);
-        for (int i = 0; i < 6 * Treasure.TROOP; i++) {
+        for (int i = 0; i < 12 * Treasure.TROOP; i++) {
             Treasure.Soldier m = new Treasure.Soldier();
             m.id = i;
             m.owner = i % 6;
+            m.kind = i / 6 % 2;
+            m.with = i % 4 > 0;
             t.soldiers.add(m);
         }
         Treasure u = (Treasure) Game.decode(t.encode());
@@ -615,11 +733,16 @@ public final class TreasureTest {
         assertEquals(6 * Treasure.MOST, u.houses.size());
         for (int i = 0; i < u.houses.size(); i++) {
             Treasure.House a = t.houses.get(i), b = u.houses.get(i);
+            assertEquals(a.queue, b.queue);
             assertArrayEquals(new int[] {a.type, a.owner, a.cell, a.hp, a.clock}, new int[] {b.type, b.owner, b.cell, b.hp, b.clock});
         }
         System.out.println("Voll bebaute Insel: " + t.encode().length + " Byte");
         assertArrayEquals(t.paths, u.paths);
-        assertTrue("" + t.encode().length, t.encode().length < 2048);
+        for (int i = 0; i < t.soldiers.size(); i++) {
+            assertEquals(t.soldiers.get(i).kind, u.soldiers.get(i).kind);
+            assertEquals(t.soldiers.get(i).with, u.soldiers.get(i).with);
+        }
+        assertTrue("" + t.encode().length, t.encode().length < 2600);
     }
 
     @Test public void computersFindTheTreasureInReasonableTime() {

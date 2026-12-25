@@ -29,7 +29,12 @@ final class Treasure extends Game {
     /** So viel passt von allem ohne Lager hinein, und so viel mehr mit jedem Lager. Die Kaserne kostet absichtlich mehr als ohne Lager Platz hat. */
     static final int ROOM = 25, STORE_ROOM = 40;
     static final int BRIDGE_WOOD = 12, BRIDGE_STONE = 8;
-    /** Soldaten: Preis in Muenzen, Hoechstzahl je Spieler, Ausbildung in Zehntelsekunden, was sie und Haeuser aushalten. */
+    /** Truppen: Schwertkaempfer reissen Haeuser ein, Bogenschuetzen treffen aus der Ferne, vor allem Schwertkaempfer. */
+    static final int SWORDSMAN = 0, ARCHER = 1;
+    /** Was man an der Kaserne befiehlt: ausbilden (0 und 1 wie oben), einen mehr dieser Art mitnehmen, Verletzte heimschicken. */
+    static final int MORE = 2, HEAL = 4;
+    static final int RANGE = 5, HOUSE_RANGE = 3; // Reichweite der Bogenschuetzen
+    /** Soldaten: Preis in Muenzen, so viele laufen mit und so viele gibt es je Art, Ausbildung in Zehntelsekunden, was sie und Haeuser aushalten. */
     static final int SOLDIER = 25, TROOP = 5, DRILL = 50, BRAVE = 10, WALLS = 40;
     static final int SIGHT = 8; // so weit sehen Soldaten fremde Soldaten
     static final int GUARD = 5; // so nahe bei der Truhe stoeren fremde Soldaten
@@ -47,6 +52,7 @@ final class Treasure extends Game {
         int face; // 0 bis 31, im Uhrzeigersinn ab rechts
         int work, target = -1; // Fortschritt an diesem Feld
         int wood, stone, coins, sector, keys;
+        int mix = -1; // so viele der Begleiter sollen Schwertkaempfer sein, -1: wie sie kommen
         final int[] level = new int[TOOLS];
         // Nur fuer Computersiedler auf dem fuehrenden Geraet
         int[] path;
@@ -58,12 +64,19 @@ final class Treasure extends Game {
 
     static final class House {
         int type, owner, cell, clock, hp = WALLS;
+        /** Warteschlange der Kaserne: nach einer fuehrenden Eins je Auftrag ein Bit, der vorderste zuerst und schon in Ausbildung. */
+        int queue = 1;
+
+        int queued() { return 31 - Integer.numberOfLeadingZeros(queue); }
+        /** Art des Auftrags an dieser Stelle. */
+        int order(int i) { return queue >> queued() - 1 - i & 1; }
     }
 
     static final class Soldier {
-        int id, owner, hp = BRAVE, face, rest;
+        int id, owner, kind, hp = BRAVE, face, rest;
         float x, y;
-        boolean fighting;
+        boolean fighting, with = true; // laeuft mit, sonst wartet er in der Kaserne
+        boolean housed; // ist gerade drin: unsichtbar, sicher vor Tuermen und erholt sich
         // Nur auf dem fuehrenden Geraet: Weg zum fremden Soldaten, auf den er es abgesehen hat
         short[] way;
     }
@@ -313,19 +326,28 @@ final class Treasure extends Game {
         return false;
     }
 
-    /** Eigene Kaserne in der Naehe, am liebsten eine freie. */
+    /** Eigene Kaserne in der Naehe, am liebsten die mit der kuerzesten Warteschlange. */
     House barracks(int slot) {
         House best = null;
         for (House h : houses)
-            if (h.owner == slot && h.type == BARRACKS && Math.hypot(Island.x(h.cell) - settlers[slot].x, Island.y(h.cell) - settlers[slot].y) < 2.5 && (best == null || best.clock > 0)) best = h;
+            if (h.owner == slot && h.type == BARRACKS && Math.hypot(Island.x(h.cell) - settlers[slot].x, Island.y(h.cell) - settlers[slot].y) < 2.5 && (best == null || h.queued() < best.queued())) best = h;
         return best;
     }
 
-    /** Soldaten samt denen in Ausbildung. */
-    int troop(int slot) {
+    /** Alle Soldaten dieser Art samt denen in Ausbildung. */
+    int troop(int slot, int kind) {
         int n = 0;
-        for (Soldier m : soldiers) if (m.owner == slot) n++;
-        for (House h : houses) if (h.owner == slot && h.type == BARRACKS && h.clock > 0) n++;
+        for (Soldier m : soldiers) if (m.owner == slot && m.kind == kind) n++;
+        for (House h : houses) if (h.owner == slot && h.type == BARRACKS) for (int i = 0; i < h.queued(); i++) if (h.order(i) == kind) n++;
+        return n;
+    }
+
+    int troop(int slot) { return troop(slot, SWORDSMAN) + troop(slot, ARCHER); }
+
+    /** Wie viele dieser Art mitlaufen (with) oder in der Kaserne bleiben. */
+    int squad(int slot, int kind, boolean with) {
+        int n = 0;
+        for (Soldier m : soldiers) if (m.owner == slot && m.kind == kind && m.with == with) n++;
         return n;
     }
 
@@ -383,9 +405,13 @@ final class Treasure extends Game {
             house(n, slot, cell);
         } else if (what == TRAIN >> 7) {
             House h = barracks(slot);
-            if (h == null || h.clock > 0 || p.coins < SOLDIER || troop(slot) >= TROOP) return;
-            p.coins -= SOLDIER;
-            h.clock = 1;
+            if (h == null) return;
+            if (n < MORE) {
+                if (p.coins < SOLDIER || troop(slot, n) >= TROOP) return;
+                p.coins -= SOLDIER;
+                h.queue = h.queue << 1 | n;
+            } else if (n < HEAL) swap(slot, p, n - MORE);
+            else if (n == HEAL) for (Soldier m : soldiers) if (m.owner == slot && m.hp < BRAVE) m.with = false;
         } else if (what == SELL >> 7 && n < 4 && (atHome(p) || atMarket(slot))) {
             int have = n < 2 ? p.wood : p.stone, sold = n % 2 == 0 ? Math.min(10, have) : have;
             if (n < 2) p.wood -= sold;
@@ -439,11 +465,15 @@ final class Treasure extends Game {
 
     private void army() {
         for (House h : houses) {
-            if (h.type == BARRACKS && h.clock > 0 && clock % 3 == 0 && ++h.clock > DRILL) {
+            if (h.type == BARRACKS && h.queued() > 0 && clock % 3 == 0 && ++h.clock > DRILL) {
                 h.clock = 0;
                 Soldier m = new Soldier();
-                m.id = recruits++ & 127;
+                m.id = number();
                 m.owner = h.owner;
+                m.kind = h.order(0);
+                m.with = false; // wer mitkommt, entscheidet call()
+                int rest = h.queued() - 1;
+                h.queue = h.queue & (1 << rest) - 1 | 1 << rest;
                 m.x = Island.x(h.cell);
                 m.y = Island.y(h.cell);
                 soldiers.add(m);
@@ -461,9 +491,71 @@ final class Treasure extends Game {
         }
         if (soldiers.isEmpty()) return;
         if (clock % 10 == 0) Arrays.fill(fields, null);
+        for (Soldier m : soldiers) m.housed = !m.with && inside(m);
+        if (clock % 10 == 0) for (int s = 0; s < SLOTS; s++) if (settlers[s] != null) call(s, settlers[s]);
         // Auch wer eben fiel, schlaegt noch zu, und die Reihenfolge wechselt: Sie soll nichts entscheiden
         for (int i = 0, n = soldiers.size(); i < n; i++) march(soldiers.get(clock % 2 == 0 ? i : n - 1 - i));
         soldiers.removeIf(m -> m.hp <= 0);
+    }
+
+    /** Freie Nummer fuer einen neuen Soldaten. */
+    private int number() {
+        while (true) {
+            int id = recruits++ & 127;
+            boolean taken = false;
+            for (Soldier m : soldiers) taken |= m.id == id;
+            if (!taken) return id;
+        }
+    }
+
+    /** Naechste eigene Kaserne dieses Soldaten. */
+    private House quarters(Soldier m) {
+        House best = null;
+        double near = 1e9;
+        for (House h : houses) {
+            double far = Math.hypot(Island.x(h.cell) - m.x, Island.y(h.cell) - m.y);
+            if (h.type != BARRACKS || h.owner != m.owner || h.hp <= 0 || far >= near) continue;
+            near = far;
+            best = h;
+        }
+        return best;
+    }
+
+    private boolean inside(Soldier m) {
+        House h = m.fighting ? null : quarters(m);
+        return h != null && Math.hypot(Island.x(h.cell) - m.x, Island.y(h.cell) - m.y) < 0.4;
+    }
+
+    /** Fuehrt trockenen Fusses ein Weg zum Anfuehrer? */
+    private boolean linked(Soldier m, Settler p) {
+        if (fields[m.owner] == null) fields[m.owner] = field(Island.cell(p.x, p.y));
+        return fields[m.owner][Island.cell(m.x, m.y)] >= 0;
+    }
+
+    /** Laufen weniger als fuenf mit, rueckt der naechste Gesunde aus der Kaserne nach, wenn der Weg frei ist. Wer fehlt, sagt die gewaehlte Mischung. */
+    private void call(int slot, Settler p) {
+        int swords = squad(slot, SWORDSMAN, true);
+        if (swords + squad(slot, ARCHER, true) >= TROOP) return;
+        int want = p.mix < 0 ? -1 : swords < p.mix ? SWORDSMAN : ARCHER;
+        Soldier best = null;
+        for (Soldier m : soldiers)
+            if (m.owner == slot && !m.with && m.hp >= BRAVE && (best == null || m.kind == want && best.kind != want) && linked(m, p)) best = m;
+        if (best != null) best.with = true;
+    }
+
+    /** Nimmt einen mehr dieser Art mit; sind es schon fuenf, geht dafuer der Schwaechste der anderen Art zurueck. */
+    private void swap(int slot, Settler p, int kind) {
+        Soldier in = null, out = null;
+        for (Soldier m : soldiers) {
+            if (m.owner != slot) continue;
+            if (!m.with && m.kind == kind && (in == null || m.hp > in.hp) && linked(m, p)) in = m;
+            if (m.with && m.kind != kind && (out == null || m.hp < out.hp)) out = m;
+        }
+        int swords = squad(slot, SWORDSMAN, true), all = swords + squad(slot, ARCHER, true);
+        if (in == null || all >= TROOP && out == null) return;
+        in.with = true;
+        if (all >= TROOP) out.with = false;
+        p.mix = kind == SWORDSMAN ? swords + 1 : TROOP - squad(slot, ARCHER, true);
     }
 
     /** Auf wen der Turm schiesst; die Anzeige zeichnet damit den Pfeil. */
@@ -472,48 +564,80 @@ final class Treasure extends Game {
         double near = 5;
         for (Soldier m : soldiers) {
             double far = Math.hypot(m.x - Island.x(tower.cell), m.y - Island.y(tower.cell));
-            if (m.owner == tower.owner || m.hp <= 0 || far >= near) continue;
+            if (m.owner == tower.owner || m.hp <= 0 || m.housed || far >= near) continue;
             near = far;
             best = m;
         }
         return best;
     }
 
+    /** Naechster fremder Soldat in Schussweite, auch ueber Wasser; die Anzeige zeichnet damit den Pfeil. */
+    Soldier aim(Soldier m) {
+        Soldier best = null;
+        double near = RANGE;
+        for (Soldier o : soldiers) {
+            double far = Math.hypot(o.x - m.x, o.y - m.y);
+            if (o.owner == m.owner || o.hp <= 0 || far >= near) continue;
+            near = far;
+            best = o;
+        }
+        return best;
+    }
+
+    /** Naechstes fremdes Haus, zu dem es geradeaus trocken hingeht. */
+    House prey(Soldier m) {
+        House best = null;
+        double near = 5.5;
+        for (House h : houses) {
+            double far = Math.hypot(Island.x(h.cell) - m.x, Island.y(h.cell) - m.y);
+            if (h.owner == m.owner || h.hp <= 0 || far >= near || !clear(m.x, m.y, Island.x(h.cell), Island.y(h.cell))) continue;
+            near = far;
+            best = h;
+        }
+        return best;
+    }
+
     private void march(Soldier m) {
         Settler lead = settlers[m.owner];
+        House home = m.with ? null : quarters(m);
+        boolean bow = m.kind == ARCHER;
+        // Wer mitlaeuft, bleibt beim Anfuehrer; die anderen verteidigen die Kaserne
+        float ax = m.with ? lead.x : home != null ? Island.x(home.cell) : m.x, ay = m.with ? lead.y : home != null ? Island.y(home.cell) : m.y;
         m.fighting = false;
         if (m.rest > 0) m.rest--;
-        double away = Math.hypot(lead.x - m.x, lead.y - m.y), near = SIGHT;
-        Soldier foe = null;
-        House prey = null;
-        if (away < SIGHT + 4) {
-            for (Soldier o : soldiers) {
+        double away = Math.hypot(ax - m.x, ay - m.y);
+        if (away < (m.with ? SIGHT + 4 : 6)) {
+            Soldier foe = bow ? aim(m) : null;
+            double near = m.with ? SIGHT : 5;
+            if (foe == null) for (Soldier o : soldiers) {
                 double far = Math.hypot(o.x - m.x, o.y - m.y);
                 if (o.owner == m.owner || o.hp <= 0 || far >= near || !clear(m.x, m.y, o.x, o.y)) continue;
                 near = far;
                 foe = o;
             }
-            if (foe == null && detour(m)) return;
-            if (foe == null) {
-                near = 5.5;
-                for (House h : houses) {
-                    double far = Math.hypot(Island.x(h.cell) - m.x, Island.y(h.cell) - m.y);
-                    if (h.owner == m.owner || h.hp <= 0 || far >= near || !clear(m.x, m.y, Island.x(h.cell), Island.y(h.cell))) continue;
-                    near = far;
-                    prey = h;
-                }
+            if (foe != null) {
+                if (Math.hypot(foe.x - m.x, foe.y - m.y) > (bow ? RANGE : 0.75)) step(m, foe.x, foe.y);
+                else if (strike(m, foe.x, foe.y, bow ? 20 : 15)) foe.hp -= bow && foe.kind == SWORDSMAN ? 3 : 1;
+                return;
+            }
+            if (m.with && detour(m)) return;
+            House prey = m.with ? prey(m) : null;
+            if (prey != null) {
+                float x = Island.x(prey.cell), y = Island.y(prey.cell);
+                if (Math.hypot(x - m.x, y - m.y) > (bow ? HOUSE_RANGE : 0.95)) step(m, x, y);
+                else if (strike(m, x, y, bow ? 90 : 15) && --prey.hp <= 0) loot(prey, m.owner);
+                return;
             }
         }
-        if (foe != null || prey != null) {
-            float tx = foe != null ? foe.x : Island.x(prey.cell), ty = foe != null ? foe.y : Island.y(prey.cell);
-            if (near > (foe != null ? 0.75 : 0.95)) step(m, tx, ty);
+        if (!m.with) {
+            if (away < 0.25) { // in der Kaserne erholt er sich
+                if (home != null && m.hp < BRAVE && (clock + m.id) % (2 * RATE) == 0) m.hp++;
+                return;
+            }
+            if (away < 6 && clear(m.x, m.y, ax, ay)) step(m, ax, ay);
             else {
-                turn(m, tx, ty);
-                m.fighting = true;
-                if (m.rest > 0) return;
-                m.rest = 15;
-                if (foe != null) foe.hp--;
-                else if (--prey.hp <= 0) loot(prey, m.owner);
+                if (m.way == null || (clock + m.id) % 30 == 0) m.way = field(home.cell);
+                descend(m, m.way);
             }
             return;
         }
@@ -525,8 +649,17 @@ final class Treasure extends Game {
             step(m, lead.x, lead.y);
             return;
         }
-        if (fields[m.owner] == null) fields[m.owner] = field(Island.cell(lead.x, lead.y));
+        linked(m, lead);
         descend(m, fields[m.owner]);
+    }
+
+    /** Schlaegt zu oder schiesst; liefert, ob jetzt ein Treffer faellt. */
+    private static boolean strike(Soldier m, float x, float y, int pause) {
+        turn(m, x, y);
+        m.fighting = true;
+        if (m.rest > 0) return false;
+        m.rest = pause;
+        return true;
     }
 
     /** Kein Gegner auf geradem Weg: Vielleicht fuehrt eine Bruecke in der Naehe hin. Liefert, ob er unterwegs ist. */
@@ -593,6 +726,7 @@ final class Treasure extends Game {
             dy *= Math.min(1, pace / far);
         }
         for (Soldier o : soldiers) {
+            if (o.housed || !m.with && !m.fighting) continue; // zurueck in die Kaserne draengelt niemand
             float ox = m.x - o.x, oy = m.y - o.y, apart = (float) Math.hypot(ox, oy);
             if (o == m || apart > 0.6f) continue;
             if (apart < 0.02f) { // genau aufeinander: verschieden weit weg
@@ -724,13 +858,16 @@ final class Treasure extends Game {
             b.putShort((short) p.wood).putShort((short) p.stone).putShort((short) p.coins);
             int levels = 0;
             for (int i = 0; i < TOOLS; i++) levels |= p.level[i] << 2 * i;
-            b.putShort((short) (levels | p.keys << 2 * TOOLS));
+            b.putShort((short) (levels | p.keys << 2 * TOOLS)).put((byte) p.mix);
         }
         b.put((byte) houses.size());
-        for (House h : houses) b.putInt(h.type | h.owner << 3 | Math.max(0, h.hp) << 6 | h.cell << 12 | h.clock << 24);
+        for (House h : houses) {
+            b.putInt(h.type | h.owner << 3 | Math.max(0, h.hp) << 6 | h.cell << 12 | h.clock << 24);
+            if (h.type == BARRACKS) b.putShort((short) h.queue);
+        }
         b.put((byte) soldiers.size());
         for (Soldier m : soldiers)
-            b.put((byte) m.id).put((byte) (m.owner | m.hp << 3)).put((byte) (m.face | (m.fighting ? 32 : 0))).putShort((short) Math.round(m.x * 512)).putShort((short) Math.round(m.y * 512));
+            b.put((byte) m.id).put((byte) (m.owner | m.hp << 3)).put((byte) (m.face | (m.fighting ? 32 : 0) | m.kind << 6 | (m.with ? 128 : 0))).putShort((short) Math.round(m.x * 512)).putShort((short) Math.round(m.y * 512));
     }
 
     @Override protected boolean read(ByteBuffer b) {
@@ -769,7 +906,8 @@ final class Treasure extends Game {
             int levels = b.getShort();
             for (int i = 0; i < TOOLS; i++) p.level[i] = levels >> 2 * i & 3;
             p.keys = levels >> 2 * TOOLS & 15;
-            if (p.keys > KEYS || p.sector >= many || p.x < 0 || p.y < 0 || p.x >= Island.N || p.y >= Island.N || p.target < -1 || p.target >= cells) return false;
+            p.mix = b.get();
+            if (p.mix < -1 || p.mix > TROOP || p.keys > KEYS || p.sector >= many || p.x < 0 || p.y < 0 || p.x >= Island.N || p.y >= Island.N || p.target < -1 || p.target >= cells) return false;
         }
         for (int i = b.get() & 0xFF; i > 0; i--) {
             House h = new House();
@@ -780,6 +918,8 @@ final class Treasure extends Game {
             h.cell = what >> 12 & 4095;
             h.clock = what >>> 24;
             if (h.type >= HOUSES || h.owner >= SLOTS || h.cell >= cells) return false;
+            if (h.type == BARRACKS) h.queue = b.getShort();
+            if (h.queue < 1 || h.queued() > 2 * TROOP) return false;
             houses.add(h);
         }
         for (int i = b.get(); i > 0; i--) {
@@ -791,12 +931,15 @@ final class Treasure extends Game {
             what = b.get();
             q.face = what & 31;
             q.fighting = (what & 32) != 0;
+            q.kind = what >> 6 & 1;
+            q.with = (what & 128) != 0;
             q.x = b.getShort() / 512f;
             q.y = b.getShort() / 512f;
             if (q.id < 0 || q.owner >= SLOTS || q.x < 0 || q.y < 0 || q.x >= Island.N || q.y >= Island.N) return false;
             recruits = Math.max(recruits, q.id + 1);
             soldiers.add(q);
         }
+        for (Soldier q : soldiers) q.housed = !q.with && inside(q);
         return winner < SLOTS && (winner < 0 || settlers[winner] != null);
     }
 }

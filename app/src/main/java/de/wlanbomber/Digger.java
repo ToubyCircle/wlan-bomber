@@ -53,7 +53,7 @@ final class Digger {
     private static void defend(Treasure t, int slot, Treasure.Settler p) {
         boolean thief = false, armed = false;
         for (Treasure.Settler q : t.settlers) thief |= q != null && q != p && q.target == t.land.chest;
-        for (Treasure.Soldier m : t.soldiers) armed |= m.owner == slot;
+        for (Treasure.Soldier m : t.soldiers) armed |= m.owner == slot && m.with;
         if (!thief || !armed || Island.far(t.land.chest, Island.cell(p.x, p.y)) < 2) return;
         int[] way = path(t, p, t.land.chest, -1, FOOT);
         if (way == null) return;
@@ -111,11 +111,11 @@ final class Digger {
 
     private static int marching(Treasure t, int slot) {
         int n = 0;
-        for (Treasure.Soldier m : t.soldiers) if (m.owner == slot) n++;
+        for (Treasure.Soldier m : t.soldiers) if (m.owner == slot && m.with) n++;
         return n;
     }
 
-    /** Bildet Soldaten aus, bis drei mitlaufen; dann ist er bereit. */
+    /** Bildet Soldaten aus, auf zwei Schwertkaempfer einen Bogenschuetzen, bis drei mitlaufen; dann ist er bereit. */
     private static int muster(Treasure t, int slot, Treasure.Settler p) {
         if (marching(t, slot) >= 3) p.ready = true;
         else if (t.troop(slot) >= 3) p.rest = 30; // wartet auf die Ausbildung
@@ -123,7 +123,7 @@ final class Digger {
             Treasure.House h = t.barracks(slot);
             if (h == null) for (Treasure.House o : t.houses) if (o.owner == slot && o.type == Treasure.BARRACKS) return go(t, p, o.cell);
             if (h == null) p.raided = true;
-            else if (h.clock == 0) return Treasure.TRAIN;
+            else if (h.queued() == 0) return Treasure.TRAIN | (2 * t.troop(slot, Treasure.ARCHER) < t.troop(slot, Treasure.SWORDSMAN) - 1 ? Treasure.ARCHER : Treasure.SWORDSMAN) << Treasure.NUMBER;
             else p.rest = 30;
         } else if (p.stone < 15) return fetch(t, p, Island.ROCK);
         else return t.atHome(p) ? Treasure.SELL | 3 << Treasure.NUMBER : go(t, p, t.home(p));
