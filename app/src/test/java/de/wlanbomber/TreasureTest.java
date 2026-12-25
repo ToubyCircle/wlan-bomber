@@ -81,7 +81,8 @@ public final class TreasureTest {
         float x = p.x;
         for (int i = 0; i < 60; i++) t.apply(0, 1);
         assertTrue("und kein Weg ueber das Wasser", p.x < x + 0.3f);
-        p.wood = p.stone = 10;
+        p.wood = 16;
+        p.stone = 14;
         work(t, 30);
         assertTrue(t.open(water));
         assertEquals(4, p.wood);
@@ -120,6 +121,82 @@ public final class TreasureTest {
         assertTrue(p.wood >= 17 && p.stone >= 17);
     }
 
+    /** Zwei freie Felder nebeneinander, vom Wasser weg und fern der Basen. */
+    private int meadow(Treasure t) {
+        for (int c = 0; c < t.land.kind.length; c++) if (t.at(c) == Island.GRASS && t.at(c + 1) == Island.GRASS && t.at(c + 2) == Island.GRASS && t.buildable(c + 2) && t.buildable(c)) return c;
+        throw new AssertionError();
+    }
+
+    private Treasure.House put(Treasure t, int type, int owner, int cell) {
+        Treasure.House h = new Treasure.House();
+        h.type = type;
+        h.owner = owner;
+        h.cell = cell;
+        t.houses.add(h);
+        return h;
+    }
+
+    @Test public void soldiersFollowAndRazeForeignHouses() {
+        Treasure t = running(2, 2);
+        Treasure.Settler p = t.settlers[0];
+        int c = meadow(t);
+        put(t, Treasure.BARRACKS, 0, c);
+        p.x = Island.x(c) + 1;
+        p.y = Island.y(c);
+        t.apply(0, Treasure.TRAIN);
+        assertEquals("ohne Geld keiner", 0, t.troop(0));
+        p.coins = 60;
+        t.apply(0, Treasure.TRAIN);
+        t.apply(0, Treasure.TRAIN);
+        assertEquals("einer nach dem anderen", 35, p.coins);
+        for (int i = 0; i < 6 * Game.RATE; i++) t.advance(random);
+        assertEquals(1, t.soldiers.size());
+        // Folgt ueber Land bis nach Hause
+        Treasure.Soldier m = t.soldiers.get(0);
+        p.x = Island.x(t.home(p));
+        p.y = Island.y(t.home(p)) + 1;
+        for (int i = 0; i < 20 * Game.RATE; i++) t.advance(random);
+        assertTrue(t.land.kind[Island.cell(m.x, m.y)] >= Island.GRASS);
+        // Fremdes Haus neben ihm: greift an, nimmt Beute; eigene Haeuser bleiben stehen
+        p.x = m.x;
+        p.y = m.y;
+        int foe = -1;
+        for (int d : new int[] {1, -1, Island.N, -Island.N}) if (t.land.kind[Island.cell(m.x, m.y) + d] >= Island.GRASS) foe = Island.cell(m.x, m.y) + d;
+        put(t, Treasure.STORE, 1, foe);
+        p.wood = p.stone = 0;
+        for (int i = 0; i < 25 * Game.RATE; i++) t.advance(random);
+        assertEquals(0, t.count(1, -1));
+        assertEquals(1, t.count(0, -1));
+        assertEquals(10, p.wood);
+        assertEquals(5, p.stone);
+        // Der Turm wehrt sich
+        put(t, Treasure.TOWER, 1, foe).hp = 100;
+        for (int i = 0; i < 10 * Game.RATE; i++) t.advance(random);
+        assertEquals(0, t.soldiers.size());
+    }
+
+    @Test public void soldiersCrossBridgesButNotWater() {
+        for (int g = 0; g < 20; g++) {
+            Treasure t = running(1, 2);
+            Treasure.Settler p = t.settlers[0];
+            Treasure.Soldier m = new Treasure.Soldier();
+            m.x = Island.x(t.home(p));
+            m.y = Island.y(t.home(p));
+            t.soldiers.add(m);
+            t.settlers[1].left = true;
+            p.x = Island.x(t.home(t.settlers[1]));
+            p.y = Island.y(t.home(t.settlers[1]));
+            for (int i = 0; i < 300; i++) {
+                t.advance(random);
+                assertTrue(t.land.kind[Island.cell(m.x, m.y)] >= Island.GRASS);
+            }
+            assertTrue("kommt nicht hinueber", Math.hypot(m.x - p.x, m.y - p.y) > 8);
+            for (int c = 0; c < t.land.kind.length; c++) if (t.land.kind[c] == Island.WATER) t.changed[t.land.index[c] >> 3] |= (byte) (1 << (t.land.index[c] & 7));
+            for (int i = 0; i < 40 * Game.RATE; i++) t.advance(random);
+            assertTrue("ueber die Bruecken schon", Math.hypot(m.x - p.x, m.y - p.y) < 3);
+        }
+    }
+
     @Test public void sellAndBuyAtTheBaseOnly() {
         Treasure t = running(1, 2);
         Treasure.Settler p = t.settlers[0];
@@ -148,10 +225,13 @@ public final class TreasureTest {
         p.x = Island.x(granite - 1);
         p.y = Island.y(granite);
         p.face = 0;
-        work(t, 400);
+        work(t, 299);
         assertFalse(t.open(granite));
+        work(t, 1);
+        assertTrue("auch ohne Hacke, nur langsam", t.open(granite));
+        t.changed = new byte[t.changed.length];
         p.level[Treasure.PICK] = 2;
-        work(t, 120);
+        work(t, 100);
         assertTrue(t.open(granite));
         p.x = Island.x(t.land.chest) + 1.2f;
         p.y = Island.y(t.land.chest);
@@ -176,7 +256,7 @@ public final class TreasureTest {
                 t.advance(random);
                 if (i % 100 != 0) continue;
                 byte[] data = t.encode();
-                assertTrue("" + data.length, data.length < 1000);
+                assertTrue("" + data.length, data.length < 1200);
                 Game u = Game.decode(data);
                 assertNotNull(u);
                 assertArrayEquals(data, u.encode());
@@ -194,11 +274,18 @@ public final class TreasureTest {
             h.cell = 100 + i;
             t.houses.add(h);
         }
-        assertTrue(t.encode().length < 1000);
+        for (int i = 0; i < 6 * Treasure.TROOP; i++) {
+            Treasure.Soldier m = new Treasure.Soldier();
+            m.id = i;
+            m.owner = i % 6;
+            t.soldiers.add(m);
+        }
+        assertNotNull(Game.decode(t.encode()));
+        assertTrue("" + t.encode().length, t.encode().length < 1200);
     }
 
     @Test public void computersFindTheTreasureInReasonableTime() {
-        int total = 0, longest = 0, none = 0;
+        int total = 0, longest = 0, none = 0, razed = 0;
         int[] wins = new int[6];
         for (int g = 0; g < 40; g++) {
             Treasure t = game(1, 2 + g % 5);
@@ -208,8 +295,9 @@ public final class TreasureTest {
             longest = Math.max(longest, t.clock);
             if (t.winner < 0) none++;
             else wins[t.winner]++;
+            razed += t.razed;
         }
-        System.out.println("Schatz: im Schnitt " + total / 40 / Game.RATE + " s, laengste " + longest / Game.RATE + " s, ohne Sieger " + none + ", Siege " + java.util.Arrays.toString(wins));
+        System.out.println("Schatz: im Schnitt " + total / 40 / Game.RATE + " s, laengste " + longest / Game.RATE + " s, ohne Sieger " + none + ", zerstörte Häuser " + razed + ", Siege " + java.util.Arrays.toString(wins));
         assertTrue(none <= 2 && total / 40 > 200 * Game.RATE);
     }
 

@@ -20,12 +20,12 @@ import android.view.WindowInsets;
 @SuppressLint("ViewConstructor")
 final class TreasureView extends View {
     private static final int N = Island.N;
-    static final String[] HOUSES = {"Holzfäller", "Steinbruch", "Markt", "Lager", "Turm"};
-    private static final String[] DOES = {"holt Holz", "holt Steine", "verkauft selbst", "Platz +40", "deckt Karte auf"};
+    static final String[] HOUSES = {"Holzfäller", "Steinbruch", "Markt", "Lager", "Turm", "Kaserne"};
+    private static final String[] DOES = {"holt Holz", "holt Steine", "verkauft selbst", "Platz +40", "Ausblick, Schutz", "für Soldaten"};
     static final String[] TOOLS = {"Axt", "Hacke", "Schuhe", "Arbeiter", "Fernrohr"};
     private static final int[] TOOL_ICONS = {Treasure.GOOD_AXE, Treasure.GOOD_PICK, Treasure.GOOD_BOOTS, 8, 9};
     /** Weitere Zeichen neben den Startitems. */
-    static final int CREW = 8, SCOPE = 9, HOUSE = 10, BRIDGE = 16, CHEST = 17, GRANITE = 18, TREE = 19, ROCK = 20, FOG = 21, BASE = 22;
+    static final int CREW = 8, SCOPE = 9, HOUSE = 10, BRIDGE = 16, CHEST = 17, GRANITE = 18, TREE = 19, ROCK = 20, FOG = 21, BASE = 22, SWORD = 23;
     private static final int TEXT = 0xFFE8EDF1, DIM = 0xFFA9B5BF, ACCENT = 0xFFF2A33A, DARK = 0xFF14181C;
     private static final int NOTHING = 0, BUILDING = 1, TRADING = 2;
 
@@ -41,11 +41,12 @@ final class TreasureView extends View {
     private boolean pad = true;
 
     private int stick = -1, worker = -1, dir;
-    private boolean working, near;
+    private boolean working, near, drill;
     private float originX, originY, fingerX, fingerY;
     private int keys, panel;
     private long sent;
 
+    private final android.util.SparseArray<int[]> workplaces = new android.util.SparseArray<>();
     /** Erkundetes dieser Runde. */
     private final boolean[] seen = new boolean[N * N];
     private String explored = "";
@@ -55,8 +56,9 @@ final class TreasureView extends View {
 
     private final float[] shownX = new float[Game.SLOTS], shownY = new float[Game.SLOTS];
     private final int[] shownId = new int[Game.SLOTS];
+    private final float[] troopX = new float[128], troopY = new float[128];
     private float eyeX, eyeY, u;
-    private long lastFrame, knocked;
+    private long lastFrame, knocked, alarmed;
     private Session.View before;
     private String tip = "", described = "";
     private long tipUntil;
@@ -109,8 +111,12 @@ final class TreasureView extends View {
     private float tradeX() { return getWidth() - insetRight - 130 * dp; }
     private float tradeY() { return getHeight() - 112 * dp; }
 
+    private float drillX() { return getWidth() - insetRight - 208 * dp; }
+    private float drillY() { return getHeight() - 42 * dp; }
+    private int cards() { return panel == BUILDING ? Treasure.HOUSES : Treasure.TOOLS; }
+
     /** Karten: Bauen eine Reihe, an der Basis Verkaufen und darunter Verbessern. */
-    private float cardW() { return Math.min(98 * dp, (getWidth() - insetLeft - insetRight - 40 * dp) / 5); }
+    private float cardW() { return Math.min(98 * dp, (getWidth() - insetLeft - insetRight - 40 * dp) / cards()); }
     private float cardLeft(int i, int many) { return getWidth() / 2f + (i - many / 2f) * cardW() + 3 * dp; }
     private float rowTop(int row) { return 50 * dp + (row == 0 ? 0 : 46 * dp); }
     private float rowHeight(int row) { return panel == TRADING && row == 0 ? 40 * dp : 84 * dp; }
@@ -118,7 +124,7 @@ final class TreasureView extends View {
     /** Tippt der Finger auf eine Karte? Liefert, ob die Beruehrung verbraucht ist. */
     private boolean tapCard(float px, float py) {
         for (int row = 0; row < (panel == TRADING ? 2 : 1); row++) {
-            int many = panel == TRADING && row == 0 ? 4 : 5;
+            int many = panel == TRADING && row == 0 ? 4 : cards();
             if (py < rowTop(row) || py > rowTop(row) + rowHeight(row)) continue;
             for (int i = 0; i < many; i++)
                 if (px > cardLeft(i, many) && px < cardLeft(i, many) + cardW() - 6 * dp) {
@@ -140,9 +146,22 @@ final class TreasureView extends View {
         else if (p.wood < t.woodFor(v.slot, type) || p.stone < t.stoneFor(v.slot, type)) tell("Dafür fehlt noch Material", 1500);
         else if (t.spot(p) < 0) tell("Hier ist kein Platz. Geh auf eine freie Wiese", 1800);
         else {
-            if (type == Treasure.LUMBER && !t.trees(t.spot(p))) tell("Achtung: Hier sind keine Bäume in der Nähe", 2500);
+            if (type == Treasure.LUMBER && t.workplace(type, t.spot(p)) < 0) tell("Achtung: Hier sind keine Bäume in der Nähe", 2500);
+            if (type == Treasure.QUARRY && t.workplace(type, t.spot(p)) < 0) tell("Achtung: Hier sind keine Felsen in der Nähe", 2500);
             command(Treasure.BUILD | type << Treasure.NUMBER);
         }
+    }
+
+    private void train() {
+        Session.View v = session.view;
+        if (v == null || v.slot < 0 || !(v.world instanceof Treasure)) return;
+        Treasure t = (Treasure) v.world;
+        Treasure.House h = t.barracks(v.slot);
+        if (h == null) return;
+        if (t.troop(v.slot) >= Treasure.TROOP) tell("Mehr als " + Treasure.TROOP + " Soldaten folgen dir nicht", 1800);
+        else if (h.clock > 0) tell("Hier wird gerade einer ausgebildet", 1500);
+        else if (t.settlers[v.slot].coins < Treasure.SOLDIER) tell("Ein Soldat kostet " + Treasure.SOLDIER + " Münzen", 1800);
+        else command(Treasure.TRAIN);
     }
 
     private void buy(int tool) {
@@ -167,6 +186,7 @@ final class TreasureView extends View {
                 if (panel != NOTHING && tapCard(px, py)) break;
                 if (Math.hypot(px - buildX(), py - buildY()) < 34 * dp) panel = panel == BUILDING ? NOTHING : BUILDING;
                 else if (near && Math.hypot(px - tradeX(), py - tradeY()) < 34 * dp) panel = panel == TRADING ? NOTHING : TRADING;
+                else if (drill && Math.hypot(px - drillX(), py - drillY()) < 33 * dp) train();
                 else if (px >= getWidth() / 2f) {
                     if (worker >= 0) break;
                     worker = e.getPointerId(i);
@@ -245,9 +265,10 @@ final class TreasureView extends View {
             send();
         } else if ((code == KeyEvent.KEYCODE_B || code == KeyEvent.KEYCODE_BUTTON_B) && e.getRepeatCount() == 0) panel = panel == BUILDING ? NOTHING : BUILDING;
         else if ((code == KeyEvent.KEYCODE_E || code == KeyEvent.KEYCODE_BUTTON_X) && e.getRepeatCount() == 0 && near) panel = panel == TRADING ? NOTHING : TRADING;
+        else if (code == KeyEvent.KEYCODE_R && e.getRepeatCount() == 0 && drill) train();
         else if (code >= KeyEvent.KEYCODE_1 && code <= KeyEvent.KEYCODE_9 && panel != NOTHING && e.getRepeatCount() == 0) { // Karten der Reihe nach
             int n = code - KeyEvent.KEYCODE_1;
-            if (panel == BUILDING && n < 5) build(n);
+            if (panel == BUILDING && n < Treasure.HOUSES) build(n);
             else if (panel == TRADING && n < 4) command(Treasure.SELL | n << Treasure.NUMBER);
             else if (panel == TRADING) buy(n - 4);
         } else return super.onKeyDown(code, e);
@@ -304,6 +325,12 @@ final class TreasureView extends View {
             shownX[s] += jump ? dx : dx * follow;
             shownY[s] += jump ? dy : dy * follow;
         }
+        for (Treasure.Soldier m : t.soldiers) {
+            float dx = m.x - troopX[m.id], dy = m.y - troopY[m.id];
+            boolean jump = Math.abs(dx) + Math.abs(dy) > 2;
+            troopX[m.id] += jump ? dx : dx * follow;
+            troopY[m.id] += jump ? dy : dy * follow;
+        }
         boolean over = t.phase == Game.END;
         int looked = over && t.winner >= 0 ? t.winner : v.slot;
         eyeX = looked >= 0 ? shownX[looked] : N / 2f;
@@ -321,7 +348,9 @@ final class TreasureView extends View {
             for (Treasure.House h : t.houses) if (h.cell / N == y && seen(h.cell % N, y)) {
                 house(c, h.type, sx(Island.x(h.cell)), sy(Island.y(h.cell)), u * 0.62f, Figures.COLORS[h.owner]);
                 worker(c, t, h, now);
+                damage(c, t, h, now);
             }
+            for (Treasure.Soldier m : t.soldiers) if ((int) troopY[m.id] == y && (m.owner == v.slot || seen((int) troopX[m.id], y))) soldier(c, m, now);
             for (int s = 0; s < Game.SLOTS; s++) {
                 Treasure.Settler p = t.settlers[s];
                 if (p != null && !p.left && (int) shownY[s] == y && (s == v.slot || seen((int) shownX[s], y))) settler(c, v, t, p, s, now);
@@ -352,6 +381,7 @@ final class TreasureView extends View {
         if (!key.equals(explored)) {
             explored = key;
             java.util.Arrays.fill(seen, false);
+            workplaces.clear();
         }
         if (me == null || t.phase == Game.END) {
             java.util.Arrays.fill(seen, true);
@@ -591,6 +621,23 @@ final class TreasureView extends View {
             roof(c, x, y - r * 1.02f, r * 0.6f, r * 0.5f, color);
             return;
         }
+        if (type == Treasure.BARRACKS) { // kleine Burg mit Fahne
+            paint.setColor(0xFF8D97A1);
+            c.drawRect(x - r * 0.85f, y - r * 0.35f, x + r * 0.85f, y + r * 0.7f, paint);
+            for (int i = 0; i < 4; i++) c.drawRect(x + r * (i * 0.48f - 0.85f), y - r * 0.6f, x + r * (i * 0.48f - 0.59f), y - r * 0.33f, paint);
+            paint.setColor(0xFF737D87);
+            c.drawRect(x - r * 0.85f, y + r * 0.52f, x + r * 0.85f, y + r * 0.7f, paint);
+            paint.setColor(0xFF4A3420);
+            c.drawRoundRect(x - r * 0.24f, y + r * 0.08f, x + r * 0.24f, y + r * 0.7f, r * 0.2f, r * 0.2f, paint);
+            sword(c, x - r * 0.52f, y + r * 0.12f, r * 0.26f, 0.7f);
+            sword(c, x + r * 0.52f, y + r * 0.12f, r * 0.26f, -0.7f);
+            stroke(0xFF5B4630, r * 0.08f);
+            c.drawLine(x, y - r * 0.4f, x, y - r * 1.15f, paint);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(color);
+            c.drawRect(x, y - r * 1.15f, x + r * 0.6f, y - r * 0.78f, paint);
+            return;
+        }
         if (type == Treasure.MARKET) { // Marktstand
             paint.setColor(0xFF7A5230);
             c.drawRect(x - r * 0.8f, y - r * 0.4f, x - r * 0.68f, y + r * 0.7f, paint);
@@ -621,31 +668,95 @@ final class TreasureView extends View {
         else pick(c, x, y + r * 0.3f, r * 0.42f, 0xFF4F5A64, 0xFF7A5230);
     }
 
-    /** Der Holzfaeller pendelt zwischen Huette und naechstem Baum, der Steinbrecher klopft vor der Tuer. */
+    private void sword(Canvas c, float x, float y, float r, float lean) {
+        c.save();
+        c.rotate((float) Math.toDegrees(lean), x, y);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0xFFE8EDF1);
+        c.drawRect(x - r * 0.13f, y - r * 1.2f, x + r * 0.13f, y + r * 0.35f, paint);
+        paint.setColor(0xFFE8B93A);
+        c.drawRect(x - r * 0.4f, y + r * 0.3f, x + r * 0.4f, y + r * 0.5f, paint);
+        paint.setColor(0xFF7A5230);
+        c.drawRect(x - r * 0.1f, y + r * 0.5f, x + r * 0.1f, y + r * 0.9f, paint);
+        c.restore();
+    }
+
+    private void bar(Canvas c, float x, float y, float half, float part, int color) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0xB014181C);
+        c.drawRoundRect(x - half - dp, y - dp, x + half + dp, y + 5 * dp, 3 * dp, 3 * dp, paint);
+        paint.setColor(color);
+        c.drawRoundRect(x - half, y, x - half + 2 * half * Math.min(1, part), y + 4 * dp, 2 * dp, 2 * dp, paint);
+    }
+
+    /** Schaden, Ausbildung in der Kaserne und Schuesse vom Turm. */
+    private void damage(Canvas c, Treasure t, Treasure.House h, long now) {
+        float x = sx(Island.x(h.cell)), y = sy(Island.y(h.cell));
+        if (h.hp < Treasure.WALLS) {
+            bar(c, x, y - u * 0.85f, u * 0.4f, h.hp / (float) Treasure.WALLS, h.hp < Treasure.WALLS / 3 ? 0xFFFF6A50 : 0xFF7ED36B);
+            if (h.hp < Treasure.WALLS * 2 / 3) for (int i = 0; i < 3; i++) { // Rauch
+                float rise = (now / 900f + i / 3f) % 1;
+                paint.setColor((int) (110 * (1 - rise)) << 24 | 0x2A2A2A);
+                c.drawCircle(x + u * (0.15f + 0.12f * i - 0.2f), y - u * (0.4f + rise * 0.8f), u * (0.1f + rise * 0.14f), paint);
+            }
+        }
+        if (h.type == Treasure.BARRACKS && h.clock > 0) bar(c, x, y + u * 0.5f, u * 0.4f, h.clock / (float) Treasure.DRILL, 0xFFFFE08A);
+        Treasure.Soldier foe = h.type == Treasure.TOWER && h.clock > 13 ? t.target(h) : null;
+        if (foe == null) return;
+        float part = (20 - h.clock) / 7f, ax = x, ay = y - u * 0.6f, bx = sx(foe.x), by = sy(foe.y);
+        stroke(0xFFFFE9C0, 2.5f * dp);
+        c.drawLine(ax + (bx - ax) * part * 0.8f, ay + (by - ay) * part * 0.8f, ax + (bx - ax) * Math.min(1, part * 0.8f + 0.2f), ay + (by - ay) * Math.min(1, part * 0.8f + 0.2f), paint);
+        paint.setStyle(Paint.Style.FILL);
+    }
+
+    private void soldier(Canvas c, Treasure.Soldier m, long now) {
+        boolean walking = Math.abs(m.x - troopX[m.id]) + Math.abs(m.y - troopY[m.id]) > 0.02f;
+        trooper(c, sx(troopX[m.id]), sy(troopY[m.id]) - (walking ? (float) Math.abs(Math.sin(now / 90.0 + m.id)) * u * 0.05f : 0), u * 0.2f, Figures.COLORS[m.owner], m.face > 8 && m.face < 24,
+                m.fighting ? (float) Math.sin(now / 70.0) * 0.9f : 0.25f);
+        if (m.hp < Treasure.BRAVE) bar(c, sx(troopX[m.id]), sy(troopY[m.id]) - u * 0.52f, u * 0.2f, m.hp / (float) Treasure.BRAVE, 0xFF7ED36B);
+    }
+
+    private void trooper(Canvas c, float x, float y, float r, int color, boolean left, float swing) {
+        int way = left ? -1 : 1;
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0x40000000);
+        c.drawOval(x - r * 0.9f, y + r * 1.2f, x + r * 0.9f, y + r * 1.65f, paint);
+        paint.setColor(Figures.dull(color));
+        c.drawRoundRect(x - r * 0.7f, y - r * 0.1f, x + r * 0.7f, y + r * 1.4f, r * 0.4f, r * 0.4f, paint);
+        paint.setColor(0xFFF0C9A0);
+        c.drawCircle(x, y - r * 0.55f, r * 0.66f, paint);
+        paint.setColor(0xFFC3CCD4); // Helm mit Busch in der Farbe des Anfuehrers
+        area.set(x - r * 0.8f, y - r * 1.4f, x + r * 0.8f, y + r * 0.2f);
+        c.drawArc(area, 180, 180, true, paint);
+        paint.setColor(color);
+        c.drawRoundRect(x - r * 0.18f, y - r * 1.8f, x + r * 0.18f, y - r * 0.9f, r * 0.15f, r * 0.15f, paint);
+        sword(c, x + way * r * 0.95f, y + r * 0.2f, r * 0.85f, way * swing);
+        paint.setColor(color);
+        c.drawCircle(x - way * r * 0.6f, y + r * 0.6f, r * 0.48f, paint);
+        paint.setColor(0xFFE8EDF1);
+        c.drawCircle(x - way * r * 0.6f, y + r * 0.6f, r * 0.2f, paint);
+    }
+
+    /** Welcher Baum oder Fels fuer dieses Haus der naechste ist; nur ab und zu neu gesucht. */
+    private int workplace(Treasure t, Treasure.House h, long now) {
+        int[] known = workplaces.get(h.cell);
+        if (known == null || now - known[1] > 700 || known[0] >= 0 && t.at(known[0]) < Island.TREE) workplaces.put(h.cell, known = new int[] {t.workplace(h.type, h.cell), (int) now});
+        return known[0];
+    }
+
+    /** Holzfaeller und Steinbrecher pendeln zwischen ihrem Haus und dem naechsten Baum oder Fels. */
     private void worker(Canvas c, Treasure t, Treasure.House h, long now) {
         if (h.type > Treasure.QUARRY || t.settlers[h.owner] == null) return;
         float part = h.clock / (float) Treasure.period(h.type, t.settlers[h.owner].level[Treasure.CREW]), hx = Island.x(h.cell), hy = Island.y(h.cell) + 0.45f, x, y;
-        if (h.type == Treasure.LUMBER) {
-            int best = -1;
-            double near = 6;
-            for (int cy = Math.max(0, h.cell / N - 6); cy < Math.min(N, h.cell / N + 7); cy++)
-                for (int cx = Math.max(0, h.cell % N - 6); cx < Math.min(N, h.cell % N + 7); cx++) {
-                    double far = Island.far(cy * N + cx, h.cell);
-                    if (t.land.kind[cy * N + cx] != Island.TREE || t.changed(cy * N + cx) || far >= near) continue;
-                    near = far;
-                    best = cy * N + cx;
-                }
-            if (best < 0) {
-                write(c, "keine Bäume", sx(hx), sy(hy - 1.4f), Math.max(9 * dp, u * 0.24f), 0xFFFFB454, Paint.Align.CENTER);
-                return;
-            }
-            float way = part < 0.35f ? part / 0.35f : part < 0.65f ? 1 : (1 - part) / 0.35f;
-            x = hx + (Island.x(best) - hx) * way * 0.8f;
-            y = hy + (Island.y(best) + 0.3f - hy) * way * 0.8f;
-        } else {
-            x = hx + 0.55f;
-            y = hy + 0.15f;
+        int goal = workplace(t, h, now);
+        if (goal < 0) {
+            write(c, h.type == Treasure.LUMBER ? "keine Bäume" : "keine Felsen", sx(hx), sy(hy - 1.4f), Math.max(9 * dp, u * 0.24f), 0xFFFFB454, Paint.Align.CENTER);
+            return;
         }
+        float way = part < 0.35f ? part / 0.35f : part < 0.65f ? 1 : (1 - part) / 0.35f, gx = Island.x(goal), gy = Island.y(goal) + 0.3f;
+        double gap = Math.max(1, Math.hypot(gx - hx, gy - hy)); // bleibt davor stehen
+        x = hx + (gx - hx) * way * (float) (1 - 0.6 / gap);
+        y = hy + (gy - hy) * way * (float) (1 - 0.6 / gap);
         float bob = (float) Math.abs(Math.sin(now / 120.0)) * u * 0.05f, px = sx(x), py = sy(y) - bob, r = u * 0.15f;
         paint.setColor(0xFF4A5661);
         c.drawRoundRect(px - r * 0.8f, py - r * 0.2f, px + r * 0.8f, py + r * 1.5f, r * 0.5f, r * 0.5f, paint);
@@ -654,7 +765,14 @@ final class TreasureView extends View {
         paint.setColor(Figures.COLORS[h.owner]);
         area.set(px - r * 0.85f, py - r * 1.6f, px + r * 0.85f, py);
         c.drawArc(area, 180, 180, true, paint);
-        if (part > 0.65f) {
+        if (part >= 0.35f && part <= 0.65f) { // schwingt das Werkzeug
+            float side = gx < x ? -1 : 1;
+            c.save();
+            c.rotate((float) Math.sin(now / 110.0) * 40 * side, px + side * r * 1.2f, py + r * 0.6f);
+            if (h.type == Treasure.LUMBER) axe(c, px + side * r * 1.2f, py + r * 0.2f, r * 0.9f, 0xFFDCE4EA, 0xFF7A5230);
+            else pick(c, px + side * r * 1.2f, py + r * 0.2f, r * 0.9f, 0xFFDCE4EA, 0xFF7A5230);
+            c.restore();
+        } else if (part > 0.65f) {
             if (h.type == Treasure.LUMBER) log(c, px, py + r * 0.4f, r * 1.1f);
             else stone(c, px + r, py + r * 0.6f, r * 0.8f);
         }
@@ -890,6 +1008,7 @@ final class TreasureView extends View {
                 c.drawCircle(x + r * 0.5f, y + r * 0.4f, r * 0.5f, paint);
                 c.drawCircle(x - r * 0.2f, y - r * 0.6f, r * 0.4f, paint);
                 break;
+            case SWORD: trooper(c, x - r * 0.1f, y + r * 0.1f, r * 0.52f, 0xFFE2503F, false, 0.3f); break;
             case BASE: camp(c, x, y + r * 0.35f, r * 0.72f, 0xFF4FA8F0); break;
             default: house(c, kind - HOUSE, x, y + (kind == HOUSE + Treasure.TOWER ? r * 0.35f : 0), r * (kind == HOUSE + Treasure.TOWER ? 0.8f : 0.95f), 0xFFE2503F);
         }
@@ -931,6 +1050,8 @@ final class TreasureView extends View {
         // Vorraete oben in der Mitte
         near = me != null && t.phase == Game.PLAY && (t.atHome(me) || t.atMarket(v.slot));
         if (!near && panel == TRADING) panel = NOTHING;
+        Treasure.House quarters = me != null && t.phase == Game.PLAY ? t.barracks(v.slot) : null;
+        drill = quarters != null;
         float right = getWidth() - insetRight - 10 * dp;
         if (me != null && t.phase != Game.END) {
             int room = t.room(v.slot);
@@ -959,15 +1080,19 @@ final class TreasureView extends View {
         int cell = t.reach(me), at = cell < 0 ? -1 : t.at(cell);
         boolean can = t.effort(me, cell) > 0;
         String what = cell < 0 ? "Arbeiten" : cell == t.land.chest ? "Öffnen" : at == Island.TREE ? "Fällen" : at == Island.ROCK ? "Abbauen"
-                : at == Island.GRANITE ? can ? "Abbauen" : "Hacke Stufe 2" : at == Island.WATER ? "Brücke" : "Arbeiten";
+                : at == Island.GRANITE ? me.level[Treasure.PICK] < 2 ? "Granit, zäh" : "Granit" : at == Island.WATER ? "Brücke" : "Arbeiten";
         int sign = cell < 0 ? Treasure.GOOD_AXE : cell == t.land.chest ? CHEST : at == Island.TREE ? Treasure.GOOD_AXE : at == Island.WATER ? BRIDGE : Treasure.GOOD_PICK;
         button(c, workX(), workY(), 42 * dp, working ? 0xFFFFC46B : can ? ACCENT : 0xFF56606A, sign, what);
         if (cell >= 0 && at == Island.WATER) write(c, Treasure.BRIDGE_WOOD + " Holz, " + Treasure.BRIDGE_STONE + " Stein", workX(), workY() - 49 * dp, 12 * dp, can ? TEXT : 0xFFFFB454, Paint.Align.CENTER);
         button(c, buildX(), buildY(), 29 * dp, panel == BUILDING ? 0xFFFFC46B : 0xFF3FA34D, HOUSE, "Bauen");
         if (near) button(c, tradeX(), tradeY(), 29 * dp, panel == TRADING ? 0xFFFFC46B : 0xFF4FA8F0, Treasure.COINS, t.atHome(me) ? "Basis" : "Markt");
-        if (panel == BUILDING) for (int i = 0; i < 5; i++) {
+        if (drill) {
+            button(c, drillX(), drillY(), 29 * dp, t.troop(v.slot) < Treasure.TROOP && quarters.clock == 0 && me.coins >= Treasure.SOLDIER ? 0xFFE2503F : 0xFF56606A, SWORD, "Soldat");
+            write(c, t.troop(v.slot) + "/" + Treasure.TROOP + " für " + Treasure.SOLDIER, drillX(), drillY() - 34 * dp, 11 * dp, TEXT, Paint.Align.CENTER);
+        }
+        if (panel == BUILDING) for (int i = 0; i < Treasure.HOUSES; i++) {
             int wood = t.woodFor(v.slot, i), stone = t.stoneFor(v.slot, i), have = t.count(v.slot, i);
-            card(c, i, 5, 0, HOUSE + i, HOUSES[i] + (have > 0 ? " " + (have + 1) : ""), DOES[i], wood, stone, 0, me.wood >= wood && me.stone >= stone && t.spot(me) >= 0);
+            card(c, i, Treasure.HOUSES, 0, HOUSE + i, HOUSES[i] + (have > 0 ? " " + (have + 1) : ""), DOES[i], wood, stone, 0, me.wood >= wood && me.stone >= stone && t.spot(me) >= 0);
         }
         if (panel == TRADING) {
             String[] sell = {"10 Holz", "Alles Holz", "10 Steine", "Alle Steine"};
@@ -982,7 +1107,7 @@ final class TreasureView extends View {
             }
             for (int i = 0; i < 5; i++) {
                 int price = t.price(me, i);
-                String does = i == Treasure.PICK && me.level[i] == 1 ? "schafft Granit" : new String[] {"schneller fällen", "schneller abbauen", "schneller laufen", "Häuser schneller", "weiter sehen"}[i];
+                String does = new String[] {"schneller fällen", "schneller abbauen", "schneller laufen", "Häuser schneller", "weiter sehen"}[i];
                 card(c, i, 5, 1, TOOL_ICONS[i], TOOLS[i] + " " + (price == 0 ? me.level[i] : me.level[i] + 1), price == 0 ? "ganz oben" : does, 0, 0, price, price > 0 && me.coins >= price && t.atHome(me));
             }
         }
@@ -1119,7 +1244,7 @@ final class TreasureView extends View {
         }
         String s = "Schatzinsel, " + (t.party ? "Party, " : "") + (v.absent != null ? "Pause, warte auf " + v.absent + ", " : "") + "Insel " + t.round + ", "
                 + (t.phase == Game.COUNTDOWN ? "gleich geht es los" : t.phase == Game.END ? big : me == null ? "zuschauen"
-                : "Holz " + me.wood + ", Stein " + me.stone + ", Münzen " + me.coins + ", Häuser " + t.count(v.slot, -1) + (t.atHome(me) ? ", an der Basis" : ""));
+                : "Holz " + me.wood + ", Stein " + me.stone + ", Münzen " + me.coins + ", Häuser " + t.count(v.slot, -1) + (t.troop(v.slot) > 0 ? ", Soldaten " + t.troop(v.slot) : "") + (t.atHome(me) ? ", an der Basis" : ""));
         if (!s.equals(described)) setContentDescription(described = s);
     }
 
@@ -1149,10 +1274,27 @@ final class TreasureView extends View {
         }
         for (int i = 0; i < Treasure.TOOLS; i++) if (me.level[i] > q.level[i]) {
             sounds.play(Sounds.BOOST);
-            tell(i == Treasure.PICK && me.level[i] == 2 ? "Diese Hacke schafft Granit!" : TOOLS[i] + " verbessert", 2200);
+            tell(i == Treasure.PICK && me.level[i] == 2 ? "Diese Hacke bricht Granit dreimal so schnell!" : TOOLS[i] + " verbessert", 2200);
         }
         int room = t.room(v.slot);
         if (me.wood >= room && q.wood < room || me.stone >= room && q.stone < room) tell("Lager voll: verkaufen, bauen oder ein Lager errichten", 2500);
+        int mine = 0, had = 0, walls = 0, stood = 0;
+        for (Treasure.Soldier m : t.soldiers) if (m.owner == v.slot) mine++;
+        for (Treasure.Soldier m : o.soldiers) if (m.owner == v.slot) had++;
+        for (Treasure.House h : t.houses) if (h.owner == v.slot) walls += h.hp;
+        for (Treasure.House h : o.houses) if (h.owner == v.slot) stood += h.hp;
+        if (mine > had) {
+            sounds.play(Sounds.PICKUP);
+            tell("Ein Soldat folgt dir. Er greift fremde Häuser in der Nähe an", 3000);
+        }
+        if (t.count(v.slot, -1) < o.count(v.slot, -1)) {
+            sounds.play(Sounds.CONFUSED);
+            tell("Eines deiner Häuser wurde zerstört!", 3500);
+        } else if (walls < stood && now - alarmed > 6000) {
+            alarmed = now;
+            sounds.play(Sounds.CONFUSED);
+            tell("Deine Häuser werden angegriffen!", 3000);
+        } else if (t.count(v.slot, -1) == o.count(v.slot, -1) && t.houses.size() < o.houses.size() && me.wood > q.wood) tell("Haus zerstört, Beute mitgenommen", 2500);
         for (int s = 0; s < Game.SLOTS; s++) { // Alarm: jemand macht sich an der Truhe zu schaffen
             Treasure.Settler p = t.settlers[s], w = o.settlers[s];
             if (s == v.slot || p == null || w == null || p.target != t.land.chest || w.target == t.land.chest) continue;

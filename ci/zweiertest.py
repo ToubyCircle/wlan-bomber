@@ -325,7 +325,7 @@ if meet('', 90):
     ben.shell('input', 'tap', str(int(w - 142 * unit)), str(int(h - 42 * unit))) # Bauen
     time.sleep(1)
     ben.photo('schatz-bauen')
-    ben.shell('input', 'tap', str(int(w / 2 - min(98, (w / unit - 40) / 5) * 2 * unit)), str(int(92 * unit))) # erste Karte: Holzfaeller
+    ben.shell('input', 'tap', str(int(w / 2 - min(98, (w / unit - 40) / 6) * 2.5 * unit)), str(int(92 * unit))) # erste Karte: Holzfaeller
     check(ben.shows('Häuser 1', 6), 'Schatz: Haus gebaut')
     ben.shell('input', 'tap', str(int(w - 142 * unit)), str(int(h - 42 * unit)))
     check(any(re.search('Holz [1-9]', ben.text()) for _ in range(15)), 'Schatz: Holzfaeller arbeitet von selbst')

@@ -51,7 +51,9 @@ final class Digger {
     private static int plan(Treasure t, int slot, Treasure.Settler p, Random random) {
         p.path = null;
         p.rest = 4 + random.nextInt(8);
-        int[] houses = {Treasure.LUMBER, Treasure.QUARRY, Treasure.LUMBER, Treasure.QUARRY, Treasure.STORE};
+        // Jeder hat seine Art: Einer von dreien rueckt mit Soldaten aus, einer schuetzt sich mit einem Turm
+        int mood = Math.floorMod(t.number + slot, 3);
+        int[] houses = {Treasure.LUMBER, Treasure.QUARRY, Treasure.LUMBER, Treasure.QUARRY, mood == 0 ? Treasure.BARRACKS : mood == 1 ? Treasure.TOWER : Treasure.STORE};
         int[] have = new int[Treasure.HOUSES];
         for (int type : houses) {
             if (t.count(slot, type) > have[type]++) continue;
@@ -72,11 +74,48 @@ final class Digger {
             }
             return fetch(t, p, Island.ROCK);
         }
-        int[] way = path(t, p, t.land.chest, -1, ANY);
+        if (mood == 0 && !p.raided) {
+            int troop = t.troop(slot), marching = 0, victim = victim(t, slot);
+            for (Treasure.Soldier m : t.soldiers) if (m.owner == slot) marching++;
+            if (victim < 0 || t.clock > 6 * 60 * Game.RATE) p.raided = true;
+            else if (!p.ready) {
+                if (marching >= 3) p.ready = true;
+                else if (troop >= 3) p.rest = 30; // wartet auf die Ausbildung
+                else if (p.coins >= Treasure.SOLDIER) {
+                    Treasure.House h = t.barracks(slot);
+                    if (h == null) for (Treasure.House o : t.houses) if (o.owner == slot && o.type == Treasure.BARRACKS) return go(t, p, o.cell, FOOT);
+                    if (h == null) p.raided = true;
+                    else if (h.clock == 0) return Treasure.TRAIN;
+                    else p.rest = 30;
+                } else if (p.stone < 15) return fetch(t, p, Island.ROCK);
+                else return t.atHome(p) ? Treasure.SELL | 3 << Treasure.NUMBER : go(t, p, home(t, p), FOOT);
+                return 0;
+            } else if (marching == 0) p.raided = true;
+            else {
+                if (Island.far(victim, Island.cell(p.x, p.y)) < 3) {
+                    p.rest = 45; // die Soldaten machen das
+                    return 0;
+                }
+                return cross(t, p, path(t, p, victim, -1, ANY));
+            }
+        }
+        return cross(t, p, path(t, p, t.land.chest, -1, ANY));
+    }
+
+    /** Naechstes fremdes Haus, -1 wenn es keines gibt. */
+    private static int victim(Treasure t, int slot) {
+        int best = -1;
+        for (Treasure.House h : t.houses)
+            if (h.owner != slot && (best < 0 || Island.far(h.cell, t.home(t.settlers[slot])) < Island.far(best, t.home(t.settlers[slot])))) best = h.cell;
+        return best;
+    }
+
+    /** Geht diesen Weg, holt aber zuerst das Material fuer die Bruecken darauf. */
+    private static int cross(Treasure t, Treasure.Settler p, int[] way) {
         int water = 0;
         if (way != null) for (int c : way) if (t.at(c) == Island.WATER && !t.open(c)) water++;
-        if (p.wood < Math.min(water * Treasure.BRIDGE_WOOD, 35)) return fetch(t, p, Island.TREE);
-        if (p.stone < Math.min(water * Treasure.BRIDGE_STONE, 35)) return fetch(t, p, Island.ROCK);
+        if (p.wood < Math.min(water * Treasure.BRIDGE_WOOD, 36)) return fetch(t, p, Island.TREE);
+        if (p.stone < Math.min(water * Treasure.BRIDGE_STONE, 32)) return fetch(t, p, Island.ROCK);
         p.path = way;
         p.step = 0;
         return 0;
@@ -130,7 +169,7 @@ final class Digger {
                 int e = c + d;
                 if (e < 0 || e >= cost.length) continue;
                 int at = t.at(e), price = t.open(e) || e == t.land.chest ? 10
-                        : at == Island.TREE || at == Island.ROCK ? 35 : how == FOOT ? -1 : at == Island.WATER ? 110 : at == Island.GRANITE && p.level[Treasure.PICK] > 1 ? 130 : -1;
+                        : at == Island.TREE || at == Island.ROCK ? 35 : how == FOOT ? -1 : at == Island.WATER ? 110 : at == Island.GRANITE ? 60 + t.effort(p, e) : -1;
                 if (price < 0 || cost[c] + price >= cost[e]) continue;
                 cost[e] = cost[c] + price;
                 back[e] = c;

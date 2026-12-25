@@ -366,7 +366,7 @@ final class Lobby {
                 : kind == Game.FLIGHT ? "Das Flugzeug fliegt dorthin, wohin der Joystick zeigt, je weiter, desto schneller. Zu steil oder zu langsam kippt es ab. Das MG wird heiß und muss abkühlen.\n"
                 + "In Wolken stecken Bomben: Wirf sie auf die Basen der anderen. Wessen Basis als letzte steht, gewinnt."
                 : kind == Game.TREASURE ? "Fäll Bäume, brich Steine und bau Häuser, die das für dich übernehmen. An der Basis verkaufst du und kaufst bessere Werkzeuge.\n"
-                + "Flüsse trennen die Spieler, nur Brücken führen hinüber. Wer den Schatz in der Mitte zuerst öffnet, gewinnt. Die Karte deckst du beim Erkunden auf."
+                + "Flüsse trennen die Spieler, nur Brücken führen hinüber. Soldaten aus der Kaserne reißen fremde Häuser ein. Wer den Schatz in der Mitte zuerst öffnet, gewinnt. Die Karte deckst du beim Erkunden auf."
                 : kind == Game.ARENA ? "Rechts ziehen spannt den Bogen, loslassen schießt. In der Luft geht ein zweiter Sprung. Bunte Köcher enthalten Spezialpfeile, Pfeile in der Wand sind Stufen.\n"
                 + "Fässer, Seile, Fackeln und Mauern lassen sich benutzen. Wer stirbt, kehrt als Geist mit 3 Lichtern zurück."
                 : kind == Game.RACE ? "Drei Runden, bis zu sechs Karts. Freie Plätze fährt der Computer, es geht also auch allein.\n"
