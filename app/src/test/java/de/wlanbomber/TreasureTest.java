@@ -435,6 +435,29 @@ public final class TreasureTest {
         }
     }
 
+    @Test public void fellingDoesNotRunOnIntoABridge() {
+        Treasure t = running(1, 4);
+        Treasure.Settler p = t.settlers[0];
+        int tried = 0;
+        for (int c = Island.N; c < t.land.kind.length - Island.N; c++) {
+            if (t.land.kind[c] != Island.TREE || !t.open(c - 1) || t.at(c + 1) != Island.WATER || t.at(c - 1 - Island.N) > Island.GRASS || t.at(c - 1 + Island.N) > Island.GRASS) continue;
+            p.x = Island.x(c) - 0.8f;
+            p.y = Island.y(c);
+            p.face = 0;
+            p.wood = p.stone = 30;
+            for (int i = 0; i < 40; i++) t.apply(0, Treasure.WORK);
+            assertEquals(Island.GRASS, t.at(c));
+            p.x = Island.x(c);
+            for (int i = 0; i < 60; i++) t.apply(0, Treasure.WORK);
+            assertFalse("Taste nie losgelassen", t.open(c + 1));
+            t.apply(0, 0);
+            for (int i = 0; i < 31; i++) t.apply(0, Treasure.WORK);
+            assertTrue("neu gedrueckt", t.open(c + 1));
+            tried++;
+        }
+        assertTrue("" + tried, tried > 0);
+    }
+
     /** Ueberall am Ufer, auch schraeg, in den Ecken und auf der Bruecke, muss die Bruecke angeboten werden. */
     @Test public void bridgeIsOfferedAllAlongTheBank() {
         Treasure t = running(1, 4);
@@ -446,7 +469,7 @@ public final class TreasureTest {
                 if (!t.open(c)) continue;
                 for (int d = 0; d < 4; d++) {
                     if (t.at(c + step[d]) != Island.WATER || t.open(c + step[d])) continue;
-                    for (float side = -0.45f; side < 0.5f; side += 0.15f) for (float back = -0.45f; back < 0.25f; back += 0.1f) for (int turn = -3; turn <= 3; turn++) {
+                    for (float side = -0.45f; side < 0.5f; side += 0.15f) for (float back = -0.45f; back < 0.25f; back += 0.1f) for (int turn = -15; turn <= 16; turn++) {
                         double a = d * Math.PI / 2;
                         p.x = Island.x(c) + (float) (Math.cos(a) * back - Math.sin(a) * side);
                         p.y = Island.y(c) + (float) (Math.sin(a) * back + Math.cos(a) * side);

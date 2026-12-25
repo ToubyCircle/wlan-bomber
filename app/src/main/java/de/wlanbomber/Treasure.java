@@ -45,6 +45,7 @@ final class Treasure extends Game {
         final int[] level = new int[TOOLS];
         // Nur fuer Computersiedler auf dem fuehrenden Geraet
         int[] path;
+        boolean held; // haelt seit dem letzten Baum oder Stein die Taste
         int step, rest, stuck;
         boolean ready, raided; // Ueberfall vorbereitet, erledigt
         float lastX, lastY;
@@ -198,7 +199,7 @@ final class Treasure extends Game {
         return -1;
     }
 
-    /** Woran die Figur hier arbeiten wuerde: Truhe, was vor ihr ist, sonst der naechste Baum oder Stein; -1 wenn nichts. */
+    /** Woran die Figur hier arbeiten wuerde: Truhe, was vor ihr ist, sonst der naechste Baum oder Stein, sonst das naechste Wasser; -1 wenn nichts. */
     int reach(Settler p) {
         if (Math.hypot(Island.x(land.chest) - p.x, Island.y(land.chest) - p.y) < 1.7) return land.chest;
         for (int turn : new int[] {0, 2, -2, 4, -4}) { // geradeaus, sonst leicht daneben, etwa schraeg am Ufer
@@ -215,6 +216,22 @@ final class Treasure extends Game {
                 near = far;
                 best = y * Island.N + x;
             }
+        return best >= 0 ? best : bank(p);
+    }
+
+    /** Naechstes Wasser gleich neben der Figur, egal wohin sie schaut, etwa wenn sie am Ufer entlanglaeuft; sonst -1. */
+    private int bank(Settler p) {
+        int own = Island.cell(p.x, p.y), best = -1;
+        double near = 1.6;
+        if (!open(own)) return -1;
+        for (int d : new int[] {1, -1, Island.N, -Island.N}) {
+            int c = own + d;
+            if (c < 0 || c >= land.kind.length || at(c) != Island.WATER || open(c)) continue;
+            double far = Math.hypot(Island.x(c) - p.x, Island.y(c) - p.y);
+            if (far >= near) continue;
+            near = far;
+            best = c;
+        }
         return best;
     }
 
@@ -311,7 +328,9 @@ final class Treasure extends Game {
 
     /** Liefert, ob gerade an etwas gearbeitet wird. */
     private boolean labour(Settler p, int input) {
+        if ((input & WORK) == 0) p.held = false;
         int cell = (input & WORK) == 0 ? -1 : reach(p);
+        if (cell >= 0 && p.held && !p.bot && at(cell) == Island.WATER) cell = -1; // nach dem Faellen nicht aus Versehen eine Bruecke
         if (effort(p, cell) == 0) cell = -1;
         if (cell != p.target) p.work = 0;
         p.target = cell;
@@ -322,6 +341,7 @@ final class Treasure extends Game {
 
     private void finish(int slot, Settler p) {
         int cell = p.target;
+        p.held = at(cell) != Island.WATER;
         p.work = 0;
         p.target = -1;
         if (cell == land.chest) {

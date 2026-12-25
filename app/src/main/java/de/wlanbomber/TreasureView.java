@@ -1147,7 +1147,8 @@ final class TreasureView extends View {
         // Arbeiten: zeigt, was hier zu tun ist
         int cell = t.reach(me), at = cell < 0 ? -1 : t.at(cell);
         boolean can = t.effort(me, cell) > 0;
-        String what = cell < 0 ? "Arbeiten" : cell == t.land.chest ? can ? "Öffnen" : t.guarded(me) ? "Gestört!" : me.keys + "/" + Treasure.KEYS + " Schlüssel" : at == Island.TREE ? "Fällen" : at == Island.ROCK ? "Abbauen"
+        boolean deep = cell < 0 && t.land.kind[t.front(me)] == Island.SEA;
+        String what = deep ? "Zu tief" : cell < 0 ? "Arbeiten" : cell == t.land.chest ? can ? "Öffnen" : t.guarded(me) ? "Gestört!" : me.keys + "/" + Treasure.KEYS + " Schlüssel" : at == Island.TREE ? "Fällen" : at == Island.ROCK ? "Abbauen"
                 : at == Island.GRANITE ? can ? "Granit" : "Hacke Stufe " + t.strength() : at == Island.WATER ? "Brücke" : "Arbeiten";
         int sign = cell < 0 ? Treasure.GOOD_AXE : cell == t.land.chest ? CHEST : at == Island.TREE ? Treasure.GOOD_AXE : at == Island.WATER ? BRIDGE : Treasure.GOOD_PICK;
         button(c, workX(), workY(), 42 * dp, working ? 0xFFFFC46B : can ? ACCENT : 0xFF56606A, sign, what);
