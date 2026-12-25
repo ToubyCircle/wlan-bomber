@@ -175,11 +175,26 @@ final class Treasure extends Game {
         return Island.cell(p.x + (float) Math.cos(a) * 0.95f, p.y + (float) Math.sin(a) * 0.95f);
     }
 
+    /** Erstes Hindernis in dieser Richtung, an dem man arbeiten kann: Baum, Stein oder Wasser gleich neben Begehbarem; sonst -1. */
+    private int ahead(Settler p, double angle) {
+        for (float far = 0.3f; far < 1.2f; far += 0.1f) {
+            int c = Island.cell(p.x + (float) Math.cos(angle) * far, p.y + (float) Math.sin(angle) * far);
+            if (open(c)) continue;
+            if (at(c) > Island.GRASS) return c;
+            if (at(c) != Island.WATER) return -1;
+            for (int d : new int[] {1, -1, Island.N, -Island.N}) if (c + d >= 0 && c + d < land.kind.length && open(c + d)) return c;
+            return -1;
+        }
+        return -1;
+    }
+
     /** Woran die Figur hier arbeiten wuerde: Truhe, was vor ihr ist, sonst der naechste Baum oder Stein; -1 wenn nichts. */
     int reach(Settler p) {
         if (Math.hypot(Island.x(land.chest) - p.x, Island.y(land.chest) - p.y) < 1.7) return land.chest;
-        int front = front(p);
-        if (at(front) > Island.GRASS || at(front) == Island.WATER && !changed(front)) return front;
+        for (int turn : new int[] {0, 2, -2, 4, -4}) { // geradeaus, sonst leicht daneben, etwa schraeg am Ufer
+            int cell = ahead(p, (p.face + turn) * Math.PI / 16);
+            if (cell >= 0) return cell;
+        }
         int best = -1;
         double near = 1.4;
         int cx = (int) p.x, cy = (int) p.y;

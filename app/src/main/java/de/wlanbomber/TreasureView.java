@@ -826,7 +826,10 @@ final class TreasureView extends View {
     /** Hebt hervor, woran gearbeitet oder wo gebaut wuerde. */
     private void hints(Canvas c, Session.View v, Treasure t, Treasure.Settler me, long now) {
         int cell = panel == BUILDING ? t.spot(me) : t.reach(me);
-        if (cell < 0) return;
+        if (cell < 0) {
+            if (working && panel != BUILDING && t.land.kind[t.front(me)] == Island.SEA) tell("Das offene Meer ist zu tief für eine Brücke", 2000);
+            return;
+        }
         boolean can = panel == BUILDING || t.effort(me, cell) > 0;
         if (!can && working) { // sagt, was fehlt
             if (t.at(cell) == Island.GRANITE) tell("Granit! Dafür brauchst du eine Hacke der Stufe 2. Die gibt es an deiner Basis", 3000);

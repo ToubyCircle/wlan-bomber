@@ -197,6 +197,35 @@ public final class TreasureTest {
         }
     }
 
+    /** Ueberall am Ufer, auch schraeg, in den Ecken und auf der Bruecke, muss die Bruecke angeboten werden. */
+    @Test public void bridgeIsOfferedAllAlongTheBank() {
+        Treasure t = running(1, 4);
+        Treasure.Settler p = t.settlers[0];
+        int tried = 0, old = 0;
+        int[] step = {1, Island.N, -1, -Island.N};
+        for (int bridges = 0; bridges < 2; bridges++) {
+            for (int c = 0; c < t.land.kind.length; c++) {
+                if (!t.open(c)) continue;
+                for (int d = 0; d < 4; d++) {
+                    if (t.at(c + step[d]) != Island.WATER || t.open(c + step[d])) continue;
+                    for (float side = -0.45f; side < 0.5f; side += 0.15f) for (float back = -0.45f; back < 0.25f; back += 0.1f) for (int turn = -3; turn <= 3; turn++) {
+                        double a = d * Math.PI / 2;
+                        p.x = Island.x(c) + (float) (Math.cos(a) * back - Math.sin(a) * side);
+                        p.y = Island.y(c) + (float) (Math.sin(a) * back + Math.cos(a) * side);
+                        p.face = Math.floorMod(d * 8 + turn, 32);
+                        int cell = t.reach(p);
+                        assertTrue("nichts angeboten", cell >= 0);
+                        if (turn == 0) assertEquals(c + step[d], cell);
+                        tried++;
+                        if (t.open(t.front(p))) old++; // hier zeigte die fruehere Fassung keine Bruecke
+                    }
+                }
+            }
+            for (int c = 0; c < t.land.kind.length; c++) if (t.land.kind[c] == Island.WATER && (c % Island.N + c / Island.N) % 2 == 0) t.changed[t.land.index[c] >> 3] |= (byte) (1 << (t.land.index[c] & 7));
+        }
+        System.out.println("Ufer: " + tried + " Stellungen, frueher ohne Vorschau " + old);
+    }
+
     @Test public void sellAndBuyAtTheBaseOnly() {
         Treasure t = running(1, 2);
         Treasure.Settler p = t.settlers[0];
