@@ -828,6 +828,10 @@ final class TreasureView extends View {
         int cell = panel == BUILDING ? t.spot(me) : t.reach(me);
         if (cell < 0) return;
         boolean can = panel == BUILDING || t.effort(me, cell) > 0;
+        if (!can && working) { // sagt, was fehlt
+            if (t.at(cell) == Island.GRANITE) tell("Granit! Dafür brauchst du eine Hacke der Stufe 2. Die gibt es an deiner Basis", 3000);
+            else if (t.at(cell) == Island.WATER) tell("Eine Brücke kostet " + Treasure.BRIDGE_WOOD + " Holz und " + Treasure.BRIDGE_STONE + " Steine", 2000);
+        }
         float left = sx(cell % N), top = sy(cell / N), in = u * (0.04f + 0.03f * (float) Math.sin(now / 200.0));
         stroke(panel == BUILDING ? 0xFFFFE08A : can ? 0xD0FFFFFF : 0x90FF8A70, 2.2f * dp);
         c.drawRoundRect(left + in, top + in, left + u - in, top + u - in, u * 0.15f, u * 0.15f, paint);
@@ -1080,7 +1084,7 @@ final class TreasureView extends View {
         int cell = t.reach(me), at = cell < 0 ? -1 : t.at(cell);
         boolean can = t.effort(me, cell) > 0;
         String what = cell < 0 ? "Arbeiten" : cell == t.land.chest ? "Öffnen" : at == Island.TREE ? "Fällen" : at == Island.ROCK ? "Abbauen"
-                : at == Island.GRANITE ? me.level[Treasure.PICK] < 2 ? "Granit, zäh" : "Granit" : at == Island.WATER ? "Brücke" : "Arbeiten";
+                : at == Island.GRANITE ? can ? "Granit" : "Hacke Stufe 2" : at == Island.WATER ? "Brücke" : "Arbeiten";
         int sign = cell < 0 ? Treasure.GOOD_AXE : cell == t.land.chest ? CHEST : at == Island.TREE ? Treasure.GOOD_AXE : at == Island.WATER ? BRIDGE : Treasure.GOOD_PICK;
         button(c, workX(), workY(), 42 * dp, working ? 0xFFFFC46B : can ? ACCENT : 0xFF56606A, sign, what);
         if (cell >= 0 && at == Island.WATER) write(c, Treasure.BRIDGE_WOOD + " Holz, " + Treasure.BRIDGE_STONE + " Stein", workX(), workY() - 49 * dp, 12 * dp, can ? TEXT : 0xFFFFB454, Paint.Align.CENTER);
@@ -1108,7 +1112,7 @@ final class TreasureView extends View {
             for (int i = 0; i < 5; i++) {
                 int price = t.price(me, i);
                 String does = new String[] {"schneller fällen", "schneller abbauen", "schneller laufen", "Häuser schneller", "weiter sehen"}[i];
-                card(c, i, 5, 1, TOOL_ICONS[i], TOOLS[i] + " " + (price == 0 ? me.level[i] : me.level[i] + 1), price == 0 ? "ganz oben" : does, 0, 0, price, price > 0 && me.coins >= price && t.atHome(me));
+                card(c, i, 5, 1, TOOL_ICONS[i], TOOLS[i] + " " + (price == 0 ? me.level[i] : me.level[i] + 1), price == 0 ? "ganz oben" : i == Treasure.PICK && me.level[i] == 1 ? "schafft Granit" : does, 0, 0, price, price > 0 && me.coins >= price && t.atHome(me));
             }
         }
     }
@@ -1274,7 +1278,7 @@ final class TreasureView extends View {
         }
         for (int i = 0; i < Treasure.TOOLS; i++) if (me.level[i] > q.level[i]) {
             sounds.play(Sounds.BOOST);
-            tell(i == Treasure.PICK && me.level[i] == 2 ? "Diese Hacke bricht Granit dreimal so schnell!" : TOOLS[i] + " verbessert", 2200);
+            tell(i == Treasure.PICK && me.level[i] == 2 ? "Diese Hacke schafft Granit!" : TOOLS[i] + " verbessert", 2200);
         }
         int room = t.room(v.slot);
         if (me.wood >= room && q.wood < room || me.stone >= room && q.stone < room) tell("Lager voll: verkaufen, bauen oder ein Lager errichten", 2500);

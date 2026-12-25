@@ -200,7 +200,7 @@ final class Treasure extends Game {
         switch (at(cell)) {
             case Island.TREE: return 36 - 8 * p.level[AXE];
             case Island.ROCK: return 48 - 10 * p.level[PICK];
-            case Island.GRANITE: return new int[] {300, 180, 100, 60}[p.level[PICK]];
+            case Island.GRANITE: return p.level[PICK] < 2 ? 0 : p.level[PICK] == 2 ? 100 : 60;
             case Island.WATER: return !changed(cell) && p.wood >= BRIDGE_WOOD && p.stone >= BRIDGE_STONE ? 30 : 0;
             default: return 0;
         }

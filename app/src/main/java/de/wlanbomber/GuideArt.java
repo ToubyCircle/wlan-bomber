@@ -138,7 +138,7 @@ final class GuideArt {
             new Entry(TreasureView.HOUSE + 5, "Kaserne", "Bildet in deiner Nähe Soldaten aus, je 25 Münzen und höchstens 5."),
             new Entry(TreasureView.SWORD, "Soldaten", "Laufen dir nach und greifen fremde Häuser und Soldaten in der Nähe an. Ein zerstörtes Haus bringt 10 Holz und 5 Steine. Basen und Spielern tun sie nichts."),
             new Entry(TreasureView.FOG, "Nebel", "Die Karte wird erst sichtbar, wenn du sie erkundest. Der Pfeil am Rand zeigt immer zur Mitte."),
-            new Entry(TreasureView.GRANITE, "Granit", "Umschließt den Schatz. Mit bloßer Hand dauert ein Block 10 Sekunden, mit jeder Stufe der Hacke weniger."),
+            new Entry(TreasureView.GRANITE, "Granit", "Umschließt den Schatz. Nur eine Hacke ab Stufe 2 schafft ihn, die gibt es an deiner Basis."),
             new Entry(TreasureView.CHEST, "Schatz", "Liegt in der Mitte hinter Fluss, Wildnis, See und Granit. Öffnen dauert 5 Sekunden, und alle anderen werden gewarnt."),
             new Entry(Treasure.GOOD_AXE, "Axt", "Fällt schneller. Als Startitem beginnst du mit Stufe 1."),
             new Entry(Treasure.GOOD_PICK, "Hacke", "Baut schneller ab. Als Startitem beginnst du mit Stufe 1."),

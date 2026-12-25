@@ -121,7 +121,7 @@ Aufbauspiel von oben. Jeder beginnt mit einer Basis auf einem eigenen Stück Lan
 - **Verkaufen:** 1 Münze je Holz, 2 je Stein, an der Basis oder am eigenen Markt. Verbesserungen gibt es an der Basis: Axt, Hacke, Schuhe, Arbeiter, Fernrohr.
 - **Brücken** kosten je Feld 12 Holz und 8 Steine. Benutzen dürfen sie alle.
 - **Kaserne** (20/16): bildet Soldaten für je 25 Münzen aus, höchstens 5. Sie laufen mit und greifen fremde Häuser und Soldaten in der Nähe an; ein zerstörtes Haus bringt 10 Holz und 5 Steine. Taste R bildet aus. Basen und Spieler sind sicher.
-- **Der Schatz** liegt hinter dem Ringfluss, der Wildnis, einem breiten See und Granit. Ein Block dauert ohne Hacke 10 Sekunden, mit Stufe 1 bis 3 noch 6, 3 und 2. Öffnen dauert 5 Sekunden, die anderen werden gewarnt.
+- **Der Schatz** liegt hinter dem Ringfluss, der Wildnis, einem breiten See und Granit, den erst eine Hacke der Stufe 2 schafft; wer es ohne versucht, bekommt einen Hinweis. Öffnen dauert 5 Sekunden, die anderen werden gewarnt.
 - Eine Runde dauert etwa 4 bis 7 Minuten, nach 10 Minuten endet sie ohne Sieger.
 - Startitems: Holz, Steine, Münzen, Axt, Hacke, Schuhe, Holzfällerhütte.
 

@@ -169,7 +169,7 @@ final class Digger {
                 int e = c + d;
                 if (e < 0 || e >= cost.length) continue;
                 int at = t.at(e), price = t.open(e) || e == t.land.chest ? 10
-                        : at == Island.TREE || at == Island.ROCK ? 35 : how == FOOT ? -1 : at == Island.WATER ? 110 : at == Island.GRANITE ? 60 + t.effort(p, e) : -1;
+                        : at == Island.TREE || at == Island.ROCK ? 35 : how == FOOT ? -1 : at == Island.WATER ? 110 : at == Island.GRANITE && p.level[Treasure.PICK] > 1 ? 130 : -1;
                 if (price < 0 || cost[c] + price >= cost[e]) continue;
                 cost[e] = cost[c] + price;
                 back[e] = c;

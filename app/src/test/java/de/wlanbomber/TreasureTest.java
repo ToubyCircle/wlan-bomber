@@ -225,11 +225,9 @@ public final class TreasureTest {
         p.x = Island.x(granite - 1);
         p.y = Island.y(granite);
         p.face = 0;
-        work(t, 299);
+        p.level[Treasure.PICK] = 1;
+        work(t, 400);
         assertFalse(t.open(granite));
-        work(t, 1);
-        assertTrue("auch ohne Hacke, nur langsam", t.open(granite));
-        t.changed = new byte[t.changed.length];
         p.level[Treasure.PICK] = 2;
         work(t, 100);
         assertTrue(t.open(granite));
