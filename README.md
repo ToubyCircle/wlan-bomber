@@ -117,16 +117,16 @@ Aufbauspiel von oben. Jeder beginnt mit einer Basis auf einem eigenen Stück Lan
 **Steuerung:** links laufen, rechts „Arbeiten“ halten: fällt, baut ab, schlägt Brücken und öffnet die Truhe, je nachdem, was vor der Figur ist. „Bauen“ zeigt die Häuser, an der Basis erscheint „Basis“ zum Verkaufen und Verbessern. Tasten: Pfeile oder WASD, Leertaste arbeitet, B baut, E öffnet die Basis, Ziffern wählen eine Karte.
 
 - **Nebel:** Die Karte wird erst sichtbar, wo man war. Ein Pfeil am Rand zeigt zur Mitte. Türme und das Fernrohr zeigen mehr.
-- **Holz und Steine** gibt es von Hand (je 3) oder von selbst: Holzfäller (10 Holz) und Steinbruch (14 Holz, 4 Steine) arbeiten weiter, während man unterwegs ist. Der Markt (20/12) verkauft Überschüsse selbst, das Lager (16/10) bringt Platz, der Turm (10/10) deckt auf und schießt auf fremde Soldaten. Holzfäller und Steinbruch brauchen Bäume oder Felsen in der Nähe. Jedes weitere Haus derselben Art kostet die Hälfte mehr, höchstens 40 Häuser je Spieler.
+- **Holz und Steine** gibt es von Hand (je 3) oder von selbst: Holzfäller (10 Holz) und Steinbruch (14 Holz, 4 Steine) arbeiten weiter, während man unterwegs ist. Der Markt (20/12, nur einer je Spieler) verkauft sofort alles, was nicht mehr ins Lager passt, das Lager (16/10) bringt Platz, der Turm (10/10) deckt auf und schießt auf fremde Soldaten. Holzfäller und Steinbruch brauchen Bäume oder Felsen in der Nähe. Jedes weitere Haus derselben Art kostet die Hälfte mehr, höchstens 40 Häuser je Spieler.
 - **Wege** sind gratis: unter „Bauen“ auf „Weg“ tippen und loslaufen, „Weg fertig“ beendet es. Auf Wegen wachsen Bäume und Felsen nicht nach; Häuser lassen sich trotzdem darauf bauen.
 - **Verkaufen:** 1 Münze je Holz, 2 je Stein, an der Basis oder am eigenen Markt. Verbesserungen gibt es an der Basis: Axt, Hacke, Schuhe, Arbeiter, Fernrohr.
 - **Brücken** kosten je Feld 12 Holz und 8 Steine. Benutzen dürfen sie alle.
 - **Kaserne** (20/16): bildet Soldaten für je 25 Münzen aus, höchstens 5. Sie laufen mit und greifen zuerst fremde Soldaten im Umkreis von 8 Feldern an, auch über Brücken, dann fremde Häuser; ein zerstörtes Haus bringt 10 Holz und 5 Steine. Taste R bildet aus. Basen und Spieler sind sicher.
-- **Der Schatz** liegt hinter dem Ringfluss, der Wildnis, einem breiten See und Granit, den erst eine Hacke der Stufe 2 schafft; wer es ohne versucht, bekommt einen Hinweis. Öffnen dauert 5 Sekunden, die anderen werden gewarnt.
+- **Der Schatz** liegt hinter dem Ringfluss, der Wildnis, einem breiten See und Granit, den erst eine Hacke der Stufe 2 schafft; wer es ohne versucht, bekommt einen Hinweis. Öffnen dauert 5 Sekunden, die anderen werden gewarnt. Fremde Soldaten im Umkreis von 5 Feldern unterbrechen es; erst wenn sie besiegt oder weg sind, geht es von vorn los. Computergegner mit Soldaten kommen dafür, wenn schon ein Weg hinführt.
 - Eine Runde dauert etwa 4 bis 7 Minuten, nach 10 Minuten endet sie ohne Sieger.
-- **Langzeitmodus:** im Menü umschaltbar, für alle Geräte gemeinsam und auch in der Party. Bis zu 30 Minuten.
-  - Die Truhe hat 5 Schlösser. Jedes zerstörte fremde Haus bringt einen Schlüssel, 40 Münzen, 30 Holz und 20 Steine; sein Besitzer verliert einen Schlüssel, falls er einen hat.
-  - An der Basis gibt es Schlüssel für je 150 Münzen, also geht es auch friedlich, nur langsamer.
+- **Langzeitmodus:** im Menü umschaltbar, für alle Geräte gemeinsam und auch in der Party. Bis zu einer Stunde; ist sie um, gewinnt, wer die meisten Schlüssel hat.
+  - Die Truhe hat 10 Schlösser. Jedes zerstörte fremde Haus bringt einen Schlüssel, 40 Münzen, 30 Holz und 20 Steine; sein Besitzer verliert einen Schlüssel, falls er einen hat.
+  - An der Basis gibt es Schlüssel für je 500 Münzen. Überfälle lohnen sich deshalb viel mehr.
   - Granit braucht eine Hacke der Stufe 3, und das Öffnen dauert 15 Sekunden. Die Computergegner überfallen einander und dich deutlich öfter.
 - Startitems: Holz, Steine, Münzen, Axt, Hacke, Schuhe, Holzfällerhütte.
 

@@ -11,6 +11,7 @@ final class Digger {
 
     static int think(Treasure t, int slot, Random random) {
         Treasure.Settler p = t.settlers[slot];
+        if ((t.clock + slot * 5) % 30 == 0) defend(t, slot, p);
         if (p.rest > 0) {
             p.rest--;
             return 0;
@@ -46,6 +47,18 @@ final class Digger {
         return direction(Island.x(next) - p.x, Island.y(next) - p.y) | Treasure.WORK;
     }
 
+    /** Oeffnet jemand die Truhe und fuehrt schon ein Weg hin, rueckt er mit seinen Soldaten aus, um zu stoeren. */
+    private static void defend(Treasure t, int slot, Treasure.Settler p) {
+        boolean thief = false, armed = false;
+        for (Treasure.Settler q : t.settlers) thief |= q != null && q != p && q.target == t.land.chest;
+        for (Treasure.Soldier m : t.soldiers) armed |= m.owner == slot;
+        if (!thief || !armed || Island.far(t.land.chest, Island.cell(p.x, p.y)) < 2) return;
+        int[] way = path(t, p, t.land.chest, -1, FOOT);
+        if (way == null) return;
+        p.path = way;
+        p.step = p.rest = 0;
+    }
+
     private static int direction(float dx, float dy) { return 1 + Math.floorMod(Math.round((float) (Math.atan2(dy, dx) * 16 / Math.PI)), 32); }
 
     private static int plan(Treasure t, int slot, Treasure.Settler p, Random random) {
@@ -53,8 +66,10 @@ final class Digger {
         p.rest = 4 + random.nextInt(8);
         // Jeder hat seine Art: Einer von dreien rueckt mit Soldaten aus, einer schuetzt sich mit einem Turm
         int mood = Math.floorMod(t.number + slot, 3);
-        boolean raider = mood == 0 || t.lasting() && mood == 2;
-        int[] houses = {Treasure.LUMBER, Treasure.QUARRY, Treasure.LUMBER, Treasure.QUARRY, raider ? Treasure.BARRACKS : mood == 1 ? Treasure.TOWER : Treasure.STORE};
+        boolean raider = mood == 0 || t.lasting(); // im Langzeitmodus gibt es Schluessel fast nur im Kampf
+        int special = raider ? Treasure.BARRACKS : mood == 1 ? Treasure.TOWER : Treasure.STORE;
+        int[] houses = t.lasting() ? new int[] {Treasure.LUMBER, Treasure.QUARRY, Treasure.LUMBER, Treasure.QUARRY, special, Treasure.TOWER, Treasure.STORE}
+                : new int[] {Treasure.LUMBER, Treasure.QUARRY, Treasure.LUMBER, Treasure.QUARRY, special};
         int[] have = new int[Treasure.HOUSES];
         for (int type : houses) {
             if (t.count(slot, type) > have[type]++) continue;
@@ -71,27 +86,13 @@ final class Digger {
         boolean keyless = t.lasting() && p.keys < Treasure.KEYS;
         if (keyless && (!raider || victim < 0)) return save(t, slot, p, Treasure.KEY);
         if (raider && !p.raided && (keyless || !t.lasting())) {
-            int troop = t.troop(slot), marching = 0;
-            for (Treasure.Soldier m : t.soldiers) if (m.owner == slot) marching++;
             if (victim < 0 || !t.lasting() && t.clock > 6 * 60 * Game.RATE) p.raided = true;
-            else if (!p.ready) {
-                if (marching >= 3) p.ready = true;
-                else if (troop >= 3) p.rest = 30; // wartet auf die Ausbildung
-                else if (p.coins >= Treasure.SOLDIER) {
-                    Treasure.House h = t.barracks(slot);
-                    if (h == null) for (Treasure.House o : t.houses) if (o.owner == slot && o.type == Treasure.BARRACKS) return go(t, p, o.cell);
-                    if (h == null) p.raided = true;
-                    else if (h.clock == 0) return Treasure.TRAIN;
-                    else p.rest = 30;
-                } else if (p.stone < 15) return fetch(t, p, Island.ROCK);
-                else return t.atHome(p) ? Treasure.SELL | 3 << Treasure.NUMBER : go(t, p, t.home(p));
-                return 0;
-            } else if (marching == 0) {
+            else if (!p.ready) return muster(t, slot, p);
+            else if (marching(t, slot) == 0) {
                 p.ready = false;
                 p.raided = !t.lasting(); // sonst gleich noch einmal, es fehlen noch Schluessel
                 return 0;
-            }
-            else {
+            } else {
                 if (Island.far(victim, Island.cell(p.x, p.y)) < 3) {
                     p.rest = 45; // die Soldaten machen das
                     return 0;
@@ -99,7 +100,32 @@ final class Digger {
                 return cross(t, p, path(t, p, victim, -1, ANY));
             }
         }
+        if (t.lasting()) { // zur Truhe nur mit Begleitung, sonst stoert dort jeder
+            if (marching(t, slot) == 0) p.ready = false;
+            if (!p.ready) return muster(t, slot, p);
+        }
         return cross(t, p, path(t, p, t.land.chest, -1, ANY));
+    }
+
+    private static int marching(Treasure t, int slot) {
+        int n = 0;
+        for (Treasure.Soldier m : t.soldiers) if (m.owner == slot) n++;
+        return n;
+    }
+
+    /** Bildet Soldaten aus, bis drei mitlaufen; dann ist er bereit. */
+    private static int muster(Treasure t, int slot, Treasure.Settler p) {
+        if (marching(t, slot) >= 3) p.ready = true;
+        else if (t.troop(slot) >= 3) p.rest = 30; // wartet auf die Ausbildung
+        else if (p.coins >= Treasure.SOLDIER) {
+            Treasure.House h = t.barracks(slot);
+            if (h == null) for (Treasure.House o : t.houses) if (o.owner == slot && o.type == Treasure.BARRACKS) return go(t, p, o.cell);
+            if (h == null) p.raided = true;
+            else if (h.clock == 0) return Treasure.TRAIN;
+            else p.rest = 30;
+        } else if (p.stone < 15) return fetch(t, p, Island.ROCK);
+        else return t.atHome(p) ? Treasure.SELL | 3 << Treasure.NUMBER : go(t, p, t.home(p));
+        return 0;
     }
 
     /** Spart auf eine Verbesserung oder einen Schluessel und kauft, sobald es reicht. */

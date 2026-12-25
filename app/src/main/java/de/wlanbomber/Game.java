@@ -215,7 +215,7 @@ abstract class Game {
 
     final byte[] encode() {
         ByteBuffer b = ByteBuffer.allocate(4096);
-        b.put((byte) (kind() | (party ? 64 : 0) | next << 3)).putInt(game).putInt(epoch).putInt(tick).putShort((short) round).put((byte) phase).putShort((short) timer)
+        b.put((byte) (kind() | (party ? 64 : 0) | next << 3)).putInt(game).putInt(epoch).putInt(tick).putShort((short) round).put((byte) phase).putInt(timer)
                 .put((byte) waiting).put((byte) hold).put((byte) size).putInt(sizes);
         write(b);
         byte[] out = new byte[b.position()];
@@ -237,12 +237,12 @@ abstract class Game {
             g.tick = b.getInt();
             g.round = b.getShort();
             g.phase = b.get();
-            g.timer = b.getShort() & 0xFFFF;
+            g.timer = b.getInt();
             g.waiting = b.get();
             g.hold = b.get();
             g.size = b.get();
             g.sizes = b.getInt();
-            boolean fine = g.size >= 0 && g.size <= SLOTS && g.waiting < SLOTS && g.phase >= COUNTDOWN && g.phase <= END && g.round >= 0;
+            boolean fine = g.timer >= 0 && g.size >= 0 && g.size <= SLOTS && g.waiting < SLOTS && g.phase >= COUNTDOWN && g.phase <= END && g.round >= 0;
             return fine && g.read(b) ? g : null;
         } catch (BufferUnderflowException | IndexOutOfBoundsException ignored) {
             return null;

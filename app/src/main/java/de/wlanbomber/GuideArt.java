@@ -132,7 +132,7 @@ final class GuideArt {
             new Entry(TreasureView.BASE, "Basis", "Holz bringt 1 Münze, Stein 2. Mit Münzen kaufst du Verbesserungen."),
             new Entry(TreasureView.HOUSE, "Holzfäller", "Holt von selbst Holz, solange Bäume in der Nähe stehen. Kostet 10 Holz. Jedes weitere Haus derselben Art kostet mehr."),
             new Entry(TreasureView.HOUSE + 1, "Steinbruch", "Der Arbeiter läuft zum nächsten Felsen und bringt Steine, ohne ihn aufzubrauchen. Bau ihn also in die Nähe von Felsen."),
-            new Entry(TreasureView.HOUSE + 2, "Markt", "Verkauft von selbst, was über die Hälfte des Lagers hinausgeht. Du kannst dort auch selbst verkaufen."),
+            new Entry(TreasureView.HOUSE + 2, "Markt", "Ist dein Lager voll, verkauft er sofort alles, was nicht mehr hineinpasst. Einer genügt, mehr gehen nicht. Du kannst dort auch selbst verkaufen."),
             new Entry(TreasureView.HOUSE + 3, "Lager", "Ohne Lager passen 40 Holz und 40 Steine hinein, jedes Lager bringt Platz für 40 mehr."),
             new Entry(TreasureView.HOUSE + 4, "Turm", "Deckt die Karte weit um sich herum auf und schießt auf fremde Soldaten."),
             new Entry(TreasureView.PATH, "Weg", "Kostet nichts. Tippe bei „Bauen“ auf „Weg“ und lauf los: Unter dir entsteht ein Weg, auf dem keine Bäume und Felsen nachwachsen. „Weg fertig“ beendet das."),
@@ -140,8 +140,8 @@ final class GuideArt {
             new Entry(TreasureView.SWORD, "Soldaten", "Laufen dir nach und greifen fremde Soldaten im Umkreis von 8 Feldern an, danach fremde Häuser. Ein zerstörtes Haus bringt 10 Holz und 5 Steine. Basen und Spielern tun sie nichts."),
             new Entry(TreasureView.FOG, "Nebel", "Die Karte wird erst sichtbar, wenn du sie erkundest. Der Pfeil am Rand zeigt immer zur Mitte."),
             new Entry(TreasureView.GRANITE, "Granit", "Umschließt den Schatz. Nur eine Hacke ab Stufe 2 schafft ihn, die gibt es an deiner Basis."),
-            new Entry(TreasureView.CHEST, "Schatz", "Liegt in der Mitte hinter Fluss, Wildnis, See und Granit. Öffnen dauert 5 Sekunden, und alle anderen werden gewarnt."),
-            new Entry(TreasureView.KEY, "Langzeitmodus", "Im Menü umschaltbar, bis 30 Minuten. Die Truhe hat 5 Schlösser, und der Granit braucht eine Hacke der Stufe 3. Jedes fremde Haus, das deine Soldaten einreißen, bringt einen Schlüssel, 40 Münzen, 30 Holz und 20 Steine. Sein Besitzer verliert einen Schlüssel, falls er einen hat. An der Basis kostet ein Schlüssel 150 Münzen. Öffnen dauert 15 Sekunden."),
+            new Entry(TreasureView.CHEST, "Schatz", "Liegt in der Mitte hinter Fluss, Wildnis, See und Granit. Öffnen dauert 5 Sekunden, und alle anderen werden gewarnt. Stehen fremde Soldaten im Umkreis von 5 Feldern, geht es nicht: Wer gerade öffnet, wird unterbrochen und fängt von vorn an."),
+            new Entry(TreasureView.KEY, "Langzeitmodus", "Im Menü umschaltbar, bis zu einer Stunde. Die Truhe hat 10 Schlösser, und der Granit braucht eine Hacke der Stufe 3. Jedes fremde Haus, das deine Soldaten einreißen, bringt einen Schlüssel, 40 Münzen, 30 Holz und 20 Steine. Sein Besitzer verliert einen Schlüssel, falls er einen hat. An der Basis kostet ein Schlüssel 500 Münzen. Öffnen dauert 15 Sekunden. Ist die Stunde um, gewinnt, wer die meisten Schlüssel hat."),
             new Entry(Treasure.GOOD_AXE, "Axt", "Fällt schneller. Als Startitem beginnst du mit Stufe 1."),
             new Entry(Treasure.GOOD_PICK, "Hacke", "Baut schneller ab. Als Startitem beginnst du mit Stufe 1."),
             new Entry(Treasure.GOOD_BOOTS, "Schuhe", "Damit läufst du schneller. Auch als Startitem."),
@@ -153,7 +153,7 @@ final class GuideArt {
             new Entry(Treasure.HUT, "Holzfällerhütte", "Startitem: Sie steht schon neben deiner Basis."),
             new Entry(CROWN, "Krone", "Trägt, wer zuletzt gewonnen hat, auch in einem anderen Spiel."),
             new Entry(LOSER, "Startitem", "Der Sieger sucht sich eins für die nächste Insel aus. Nach drei Niederlagen in Folge gibt es zwei, aber auch eine Regenwolke."),
-            new Entry(FLOOD, "Schluss", "Nach 10 Minuten endet die Runde ohne Sieger.")
+            new Entry(FLOOD, "Schluss", "Nach 10 Minuten endet die Runde ohne Sieger, im Langzeitmodus nach einer Stunde.")
     }, {
             new Entry(DICE, "Zufall", "Nie zweimal hintereinander dasselbe Spiel. Am Ende jeder Runde steht unten, was als Nächstes kommt. Mit „Dabei“ im Menü lässt du Spiele weg, mindestens zwei bleiben."),
             new Entry(CROWN, "Krone und Siege", "Der Sieger trägt die Krone im nächsten Spiel, und alle Siege zählen zusammen. Beim Kart gewinnt der beste Mitspieler, auch wenn der Computer vorneweg fährt."),

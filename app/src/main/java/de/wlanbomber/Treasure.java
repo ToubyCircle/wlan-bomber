@@ -27,13 +27,14 @@ final class Treasure extends Game {
     /** Soldaten: Preis in Muenzen, Hoechstzahl je Spieler, Ausbildung in Zehntelsekunden, was sie und Haeuser aushalten. */
     static final int SOLDIER = 25, TROOP = 5, DRILL = 50, BRAVE = 10, WALLS = 40;
     static final int SIGHT = 8; // so weit sehen Soldaten fremde Soldaten
+    static final int GUARD = 5; // so nahe bei der Truhe stoeren fremde Soldaten
     static final int REACH = 8; // so weit laufen Arbeiter
     /** Startitems, zugleich Nummern der Zeichen. */
     static final int WOOD = 1, STONE = 2, COINS = 3, GOOD_AXE = 4, GOOD_PICK = 5, GOOD_BOOTS = 6, HUT = 7;
     static final int[] GIFTS = {WOOD, STONE, COINS, GOOD_AXE, GOOD_PICK, GOOD_BOOTS, HUT};
-    static final int LIMIT = 10 * 60 * RATE, LONG_LIMIT = 30 * 60 * RATE;
+    static final int LIMIT = 10 * 60 * RATE, LONG_LIMIT = 60 * 60 * RATE;
     /** Langzeitmodus: So viele Schloesser hat die Truhe. Einen Schluessel gibt es fuer jedes zerstoerte fremde Haus oder fuer viel Geld. */
-    static final int KEYS = 5, KEY = TOOLS, KEY_PRICE = 150;
+    static final int KEYS = 10, KEY = TOOLS, KEY_PRICE = 500;
     private static final float BODY = 0.3f;
 
     static final class Settler extends Seat {
@@ -220,7 +221,7 @@ final class Treasure extends Game {
     /** So viele Schritte dauert die Arbeit an diesem Feld, 0 wenn sie noch nicht geht. */
     int effort(Settler p, int cell) {
         if (cell < 0) return 0;
-        if (cell == land.chest) return !lasting() ? 5 * RATE : p.keys < KEYS ? 0 : 15 * RATE;
+        if (cell == land.chest) return guarded(p) ? 0 : !lasting() ? 5 * RATE : p.keys < KEYS ? 0 : 15 * RATE;
         switch (at(cell)) {
             case Island.TREE: return 36 - 8 * p.level[AXE];
             case Island.ROCK: return 48 - 10 * p.level[PICK];
@@ -228,6 +229,13 @@ final class Treasure extends Game {
             case Island.WATER: return !changed(cell) && p.wood >= BRIDGE_WOOD && p.stone >= BRIDGE_STONE ? 30 : 0;
             default: return 0;
         }
+    }
+
+    /** Stehen fremde Soldaten bei der Truhe? Dann laesst sie sich nicht oeffnen, und wer dabei war, faengt danach von vorn an. */
+    boolean guarded(Settler p) {
+        for (Soldier m : soldiers)
+            if (m.hp > 0 && settlers[m.owner] != p && Math.hypot(m.x - Island.x(land.chest), m.y - Island.y(land.chest)) < GUARD) return true;
+        return false;
     }
 
     /** Welche Hacke der Granit braucht. */
@@ -313,7 +321,7 @@ final class Treasure extends Game {
     }
 
     private void finish(int slot, Settler p) {
-        int cell = p.target, room = room(slot);
+        int cell = p.target;
         p.work = 0;
         p.target = -1;
         if (cell == land.chest) {
@@ -321,9 +329,9 @@ final class Treasure extends Game {
             return;
         }
         switch (at(cell)) {
-            case Island.TREE: p.wood = Math.max(p.wood, Math.min(room, p.wood + 3)); break;
-            case Island.ROCK: p.stone = Math.max(p.stone, Math.min(room, p.stone + 3)); break;
-            case Island.GRANITE: p.stone = Math.max(p.stone, Math.min(room, p.stone + 5)); break;
+            case Island.TREE: gain(slot, 3, 0); break;
+            case Island.ROCK: gain(slot, 0, 3); break;
+            case Island.GRANITE: gain(slot, 0, 5); break;
             default:
                 p.wood -= BRIDGE_WOOD;
                 p.stone -= BRIDGE_STONE;
@@ -337,7 +345,7 @@ final class Treasure extends Game {
             if (pavable(cell)) paths[cell] = true;
         } else if (what == BUILD >> 7 && n < HOUSES) {
             int cell = spot(p), wood = woodFor(slot, n), stone = stoneFor(slot, n);
-            if (cell < 0 || p.wood < wood || p.stone < stone || count(slot, -1) >= MOST) return;
+            if (cell < 0 || p.wood < wood || p.stone < stone || count(slot, -1) >= MOST || n == MARKET && count(slot, MARKET) > 0) return; // ein Markt verkauft schon alles
             p.wood -= wood;
             p.stone -= stone;
             house(n, slot, cell);
@@ -367,7 +375,7 @@ final class Treasure extends Game {
     }
 
     /** Dauer eines Arbeitsgangs in Zehntelsekunden. */
-    static int period(int type, int crew) { return type == LUMBER ? 60 - 11 * crew : type == QUARRY ? 80 - 15 * crew : 40 - 7 * crew; }
+    static int period(int type, int crew) { return type == LUMBER ? 60 - 11 * crew : 80 - 15 * crew; }
 
     /** Wohin der Arbeiter dieses Hauses laeuft: naechster Baum oder Fels, zu dem kein Wasser den Weg versperrt; -1 wenn es keinen gibt. */
     int workplace(int type, int cell) {
@@ -570,8 +578,7 @@ final class Treasure extends Game {
     /** Haus eingerissen: Die Sieger nehmen etwas mit, im Langzeitmodus viel mehr und einen Schluessel, notfalls den des Besitzers. */
     private void loot(House h, int by) {
         Settler p = settlers[by], q = settlers[h.owner];
-        p.wood = Math.max(p.wood, Math.min(room(by), p.wood + (lasting() ? 30 : 10)));
-        p.stone = Math.max(p.stone, Math.min(room(by), p.stone + (lasting() ? 20 : 5)));
+        gain(by, lasting() ? 30 : 10, lasting() ? 20 : 5);
         if (!lasting()) return;
         p.coins = Math.min(9999, p.coins + 40);
         p.keys = Math.min(KEYS, p.keys + 1);
@@ -580,23 +587,16 @@ final class Treasure extends Game {
 
     /** Ein Arbeitsgang ist fertig. */
     private void produce(House h) {
-        Settler p = settlers[h.owner];
-        int room = room(h.owner);
-        if (h.type == LUMBER) {
-            if (workplace(LUMBER, h.cell) >= 0) p.wood = Math.max(p.wood, Math.min(room, p.wood + 2));
-        } else if (h.type == QUARRY) {
-            if (workplace(QUARRY, h.cell) >= 0) p.stone = Math.max(p.stone, Math.min(room, p.stone + 2));
-        } else { // Markt: verkauft, was reichlich da ist
-            int spare = room / 2;
-            if (Math.max(p.wood, p.stone) <= spare) return;
-            if (p.stone >= p.wood) {
-                p.stone -= 2;
-                p.coins = Math.min(9999, p.coins + 4);
-            } else {
-                p.wood -= 3;
-                p.coins = Math.min(9999, p.coins + 3);
-            }
-        }
+        if (workplace(h.type, h.cell) >= 0) gain(h.owner, h.type == LUMBER ? 2 : 0, h.type == QUARRY ? 2 : 0);
+    }
+
+    /** Legt ins Lager, was hineinpasst. Den Rest verkauft der Markt sofort, ohne Markt geht er verloren. */
+    private void gain(int slot, int wood, int stone) {
+        Settler p = settlers[slot];
+        int room = room(slot), w = Math.min(wood, Math.max(0, room - p.wood)), s = Math.min(stone, Math.max(0, room - p.stone));
+        p.wood += w;
+        p.stone += s;
+        if (count(slot, MARKET) > 0) p.coins = Math.min(9999, p.coins + wood - w + 2 * (stone - s));
     }
 
     @Override void advance(Random random) {
@@ -614,7 +614,7 @@ final class Treasure extends Game {
         for (int s = 0; s < SLOTS; s++) if (settlers[s] != null && settlers[s].bot) apply(s, Digger.think(this, s, random));
         if (clock % 3 == 0) for (House h : houses) {
             Settler p = settlers[h.owner];
-            if (h.type > MARKET || p == null || p.left || ++h.clock < period(h.type, p.level[CREW])) continue;
+            if (h.type > QUARRY || p == null || p.left || ++h.clock < period(h.type, p.level[CREW])) continue;
             h.clock = 0;
             produce(h);
         }
@@ -622,11 +622,27 @@ final class Treasure extends Game {
         houses.removeIf(h -> h.hp <= 0);
         grow(random);
         if (winner < 0 && timer > 0) return;
+        if (winner < 0 && lasting()) winner = richest();
         phase = END;
         timer = 10 * RATE;
         if (winner >= 0) settlers[winner].wins++;
         settle(random);
     }
+
+    /** Zeit um im Langzeitmodus: wer die meisten Schluessel hat, bei Gleichstand -1. */
+    private int richest() {
+        int best = -1, most = 0;
+        for (int s = 0; s < SLOTS; s++) {
+            Settler p = settlers[s];
+            if (p == null || p.left || p.keys < most) continue;
+            best = p.keys > most ? s : -1;
+            most = p.keys;
+        }
+        return best;
+    }
+
+    /** Hat der Sieger die Truhe geoeffnet, statt nur nach Ablauf der Zeit vorn zu liegen? */
+    boolean opened() { return winner >= 0 && !(lasting() && clock >= LONG_LIMIT - 2); }
 
     /** Gefaelltes waechst nach, Stein seltener; nie auf Wegen, unter Haeusern oder jemandem vor der Nase. */
     private void grow(Random random) {
@@ -663,7 +679,7 @@ final class Treasure extends Game {
     }
 
     @Override protected void write(ByteBuffer b) {
-        b.putShort((short) number).put((byte) many).put((byte) winner).putShort((short) clock).put(changed);
+        b.putShort((short) number).put((byte) many).put((byte) winner).putInt(clock).put(changed);
         writePaths(b);
         for (Settler p : settlers) {
             if (p == null) {
@@ -690,7 +706,7 @@ final class Treasure extends Game {
         if (n < 0 || m < 2 || m > SLOTS) return false;
         prepare(n, m);
         winner = b.get();
-        clock = b.getShort() & 0xFFFF;
+        clock = b.getInt();
         b.get(changed);
         readPaths(b);
         int cells = Island.N * Island.N;
@@ -720,7 +736,7 @@ final class Treasure extends Game {
             p.coins = b.getShort();
             int levels = b.getShort();
             for (int i = 0; i < TOOLS; i++) p.level[i] = levels >> 2 * i & 3;
-            p.keys = levels >> 2 * TOOLS & 7;
+            p.keys = levels >> 2 * TOOLS & 15;
             if (p.keys > KEYS || p.sector >= many || p.x < 0 || p.y < 0 || p.x >= Island.N || p.y >= Island.N || p.target < -1 || p.target >= cells) return false;
         }
         for (int i = b.get() & 0xFF; i > 0; i--) {

@@ -260,16 +260,31 @@ public final class TreasureTest {
         assertEquals(0, t.effort(p, t.land.chest));
         p.x = Island.x(t.home(p));
         p.y = Island.y(t.home(p)) + 1;
-        p.coins = 700;
-        for (int i = 0; i < 6; i++) t.apply(0, Treasure.BUY | Treasure.KEY << Treasure.NUMBER);
+        p.coins = Treasure.KEYS * Treasure.KEY_PRICE;
+        for (int i = 0; i < Treasure.KEYS + 1; i++) t.apply(0, Treasure.BUY | Treasure.KEY << Treasure.NUMBER);
         assertEquals(Treasure.KEYS, p.keys);
-        assertEquals(700 - 4 * Treasure.KEY_PRICE, p.coins);
+        assertEquals("einen hatte er schon", Treasure.KEY_PRICE, p.coins);
         assertEquals(Treasure.KEYS, ((Treasure) Game.decode(t.encode())).settlers[0].keys);
         assertEquals(15 * Game.RATE, t.effort(p, t.land.chest));
         Treasure n = running(2, 2); // im normalen Modus gibt es keine
         n.settlers[0].coins = 500;
         n.apply(0, Treasure.BUY | Treasure.KEY << Treasure.NUMBER);
         assertEquals(500, n.settlers[0].coins);
+    }
+
+    @Test public void afterAnHourTheMostKeysWin() {
+        for (int more = 0; more < 2; more++) {
+            Treasure t = lasting(2, 2);
+            t.settlers[0].keys = 3;
+            t.settlers[1].keys = 3 + more;
+            int steps = 0;
+            for (; t.phase != Game.END; steps++) t.advance(random);
+            assertTrue(steps >= Treasure.LONG_LIMIT);
+            assertEquals(more == 0 ? -1 : 1, t.winner);
+            Treasure u = (Treasure) Game.decode(t.encode());
+            assertEquals(t.clock, u.clock);
+            assertFalse(u.opened());
+        }
     }
 
     @Test public void theLongGameLastsAndHasRaids() {
@@ -286,7 +301,57 @@ public final class TreasureTest {
             if (t.winner < 0) none++;
         }
         System.out.println("Langzeit: im Schnitt " + total / 20 / Game.RATE + " s, ohne Sieger " + none + ", zerstörte Häuser " + fallen);
-        assertTrue(none <= 5 && total / 20 > 9 * 60 * Game.RATE && fallen > 20);
+        assertTrue(none <= 4 && total / 20 > 15 * 60 * Game.RATE && fallen > 20);
+    }
+
+    @Test public void oneMarketSellsAllThatDoesNotFit() {
+        Treasure t = running(2, 2);
+        Treasure.Settler p = t.settlers[0];
+        int c = meadow(t);
+        put(t, Treasure.LUMBER, 0, c); // so liegt gleich nebenan Wiese
+        p.wood = 39;
+        p.coins = 0;
+        for (int i = 0; i < 2; i++) { // ohne Markt geht der Rest verloren, mit ihm wird er zu Geld
+            int cell = face(t, p, Island.TREE);
+            for (int k = 0; k < 40 && t.at(cell) == Island.TREE; k++) t.apply(0, Treasure.WORK);
+            assertEquals(40, p.wood);
+            assertEquals(3 * i, p.coins);
+            put(t, Treasure.MARKET, 0, c);
+        }
+        t.houses.remove(t.houses.size() - 1);
+        int before = t.houses.size();
+        p.x = Island.x(t.home(p)) + 3;
+        p.y = Island.y(t.home(p));
+        for (int i = 0; i < 32 && t.spot(p) < 0; i++) p.face = i;
+        assertTrue(t.spot(p) >= 0);
+        p.wood = p.stone = 40;
+        t.apply(0, Treasure.BUILD | Treasure.MARKET << Treasure.NUMBER);
+        assertEquals("nur einer", before, t.houses.size());
+        assertEquals(40, p.wood);
+    }
+
+    @Test public void foreignSoldiersInterruptTheOpening() {
+        Treasure t = running(2, 2);
+        Treasure.Settler p = t.settlers[0];
+        p.x = Island.x(t.land.chest) + 1.2f;
+        p.y = Island.y(t.land.chest);
+        for (int i = 0; i < 4 * Game.RATE; i++) t.apply(0, Treasure.WORK);
+        assertTrue(p.work > 100);
+        Treasure.Soldier m = new Treasure.Soldier();
+        m.x = p.x + 2;
+        m.y = p.y;
+        t.soldiers.add(m); // der eigene stoert nicht
+        t.apply(0, Treasure.WORK);
+        assertTrue(p.work > 100);
+        m.owner = 1;
+        for (int i = 0; i < 6 * Game.RATE; i++) t.apply(0, Treasure.WORK);
+        assertEquals(0, p.work);
+        assertEquals(-1, t.winner);
+        t.soldiers.clear();
+        for (int i = 0; i < 4 * Game.RATE; i++) t.apply(0, Treasure.WORK);
+        assertEquals("von vorn", -1, t.winner);
+        for (int i = 0; i < Game.RATE + 1; i++) t.apply(0, Treasure.WORK);
+        assertEquals(0, t.winner);
     }
 
     @Test public void soldiersFightSoldiers() {
