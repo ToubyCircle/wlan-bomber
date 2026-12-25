@@ -116,7 +116,7 @@ final class TreasureView extends View {
     private float drillY() { return getHeight() - 42 * dp; }
     private int tools = Treasure.TOOLS; // im Langzeitmodus gibt es dazu Schluessel
     private boolean paving; // legt gerade einen Weg an
-    private long paved;
+    private long paved, warned;
     private int cards() { return panel == BUILDING ? Treasure.HOUSES + 1 : tools; } // Haeuser und der Weg
 
     /** Karten: Bauen eine Reihe, an der Basis Verkaufen und darunter Verbessern. */
@@ -385,6 +385,7 @@ final class TreasureView extends View {
         fog(c, wx0, wy0, wx1, wy1);
         pointers(c, v, t, me);
         sides(c, v, t, me);
+        alarm(c, v, t, now);
         message(c, v, t, me, now);
         postInvalidateOnAnimation();
     }
@@ -1273,6 +1274,36 @@ final class TreasureView extends View {
         tipUntil = SystemClock.uptimeMillis() + millis;
     }
 
+    /** Solange ein anderer die Truhe oeffnet: roter Balken mit Restzeit, roter Rand und ein Warnton jede Sekunde. */
+    private void alarm(Canvas c, Session.View v, Treasure t, long now) {
+        int thief = -1;
+        for (int s = 0; s < Game.SLOTS; s++) {
+            Treasure.Settler p = t.settlers[s];
+            if (s != v.slot && p != null && !p.left && p.target == t.land.chest && (thief < 0 || p.work > t.settlers[thief].work)) thief = s;
+        }
+        if (thief < 0 || t.phase != Game.PLAY || v.absent != null) return;
+        if (now - warned >= 1000) {
+            warned = now;
+            sounds.play(Sounds.BEEP);
+        }
+        Treasure.Settler p = t.settlers[thief];
+        int all = Math.max(1, t.effort(p, t.land.chest)), rest = Math.max(0, all - p.work);
+        String what = v.name(thief) + " öffnet den Schatz! Noch " + (rest + Game.RATE - 1) / Game.RATE + " s";
+        stroke((int) (110 + 90 * Math.sin(now / 130.0)) << 24 | 0xFF3B30, 10 * dp);
+        c.drawRect(0, 0, getWidth(), getHeight(), paint);
+        paint.setStyle(Paint.Style.FILL);
+        text.setTextSize(18 * dp);
+        float x = getWidth() / 2f, top = panel == NOTHING ? 48 * dp : getHeight() - 56 * dp;
+        float half = Math.min(panel == NOTHING ? x - 104 * dp : buildX() - 40 * dp - x, text.measureText(what) / 2 + 18 * dp);
+        paint.setColor(0xF0B3261E);
+        c.drawRoundRect(x - half, top, x + half, top + 44 * dp, 12 * dp, 12 * dp, paint);
+        fit(c, what, x, top + 22 * dp, 18 * dp, 2 * half - 20 * dp, 0xFFFFFFFF);
+        paint.setColor(0x60000000);
+        c.drawRoundRect(x - half + 12 * dp, top + 31 * dp, x + half - 12 * dp, top + 37 * dp, 3 * dp, 3 * dp, paint);
+        paint.setColor(0xFFFFE08A);
+        c.drawRoundRect(x - half + 12 * dp, top + 31 * dp, x - half + 12 * dp + (2 * half - 24 * dp) * Math.min(1, p.work / (float) all), top + 37 * dp, 3 * dp, 3 * dp, paint);
+    }
+
     private void message(Canvas c, Session.View v, Treasure t, Treasure.Settler me, long now) {
         String big = "", small = "";
         if (v.absent != null) {
@@ -1375,8 +1406,7 @@ final class TreasureView extends View {
         for (int s = 0; s < Game.SLOTS; s++) { // Alarm: jemand macht sich an der Truhe zu schaffen
             Treasure.Settler p = t.settlers[s], w = o.settlers[s];
             if (s == v.slot || p == null || w == null || p.target != t.land.chest || w.target == t.land.chest) continue;
-            sounds.play(Sounds.CONFUSED);
-            tell(v.name(s) + " öffnet die Truhe! Soldaten in der Nähe stören dabei", 4000);
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); // den Rest zeigt alarm()
         }
     }
 }
