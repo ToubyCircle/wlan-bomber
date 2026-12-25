@@ -27,7 +27,10 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /** Verbindet das Mesh mit allen Wegen (WLAN, Hotspot, Wi-Fi Direct, Bluetooth) und taktet das Spiel. */
@@ -80,6 +83,12 @@ final class Net {
     private volatile List<Subnet> subnets = Collections.emptyList();
     /** wifiSocket ist fest an das WLAN gebunden, localSocket erreicht Hotspot und Wi-Fi Direct. */
     private volatile DatagramSocket wifiSocket, localSocket;
+    /**
+     * Gesendet wird in eigenen Threads: Klemmt der Funktreiber, wartet nur der, und das Spiel laeuft ueber die anderen Wege weiter.
+     * Vorher stand dann alles still, denn Mesh haelt beim Senden seine Sperre.
+     */
+    private final BlockingQueue<DatagramPacket> wifiOut = new ArrayBlockingQueue<>(256), localOut = new ArrayBlockingQueue<>(256);
+    private volatile boolean closed;
     private final AtomicInteger sent = new AtomicInteger(), wifiIn = new AtomicInteger(), localIn = new AtomicInteger();
     private volatile String lastError = "keiner";
 
@@ -206,6 +215,8 @@ final class Net {
                 .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(), networkCallback);
         launch(() -> receiveLoop(true), "empfang-wlan");
         launch(() -> receiveLoop(false), "empfang-direkt");
+        launch(() -> sendLoop(true), "senden-wlan");
+        launch(() -> sendLoop(false), "senden-direkt");
         launch(this::beaconLoop, "suche");
         launch(this::gameLoop, "spiel");
         launch(() -> {
@@ -362,6 +373,7 @@ final class Net {
             mesh.bye(announceLinks());
             pause(30);
         }
+        closed = true;
         closeSocket(wifiSocket);
         closeSocket(localSocket);
     }
@@ -402,14 +414,29 @@ final class Net {
                 viaWifi = s.wifi;
                 break;
             }
-        DatagramSocket socket = viaWifi ? wifiSocket : localSocket;
-        if (socket == null) return;
-        try {
-            socket.send(new DatagramPacket(data, data.length, to, PORT));
-            sent.incrementAndGet();
-        } catch (IOException e) {
-            // Kein erneuter Versuch: das naechste Paket enthaelt wieder alles
-            lastError = "Senden an " + to.getHostAddress() + ": " + e.getMessage();
+        if ((viaWifi ? wifiSocket : localSocket) == null) return;
+        BlockingQueue<DatagramPacket> out = viaWifi ? wifiOut : localOut;
+        DatagramPacket d = new DatagramPacket(data, data.length, to, PORT);
+        while (!out.offer(d)) out.poll(); // Stau: das Aelteste faellt weg, das naechste Paket enthaelt wieder alles
+    }
+
+    private void sendLoop(boolean viaWifi) {
+        Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY);
+        BlockingQueue<DatagramPacket> out = viaWifi ? wifiOut : localOut;
+        while (!closed) { // laeuft bis nach dem Abmelden
+            DatagramPacket d = null;
+            try {
+                d = out.poll(500, TimeUnit.MILLISECONDS);
+                DatagramSocket socket = viaWifi ? wifiSocket : localSocket;
+                if (d == null || socket == null) continue;
+                socket.send(d);
+                sent.incrementAndGet();
+            } catch (InterruptedException ignored) {
+                // stop() weckt den Thread; die Schleife prueft closed
+            } catch (IOException e) {
+                // Kein erneuter Versuch
+                if (!closed) lastError = "Senden an " + d.getAddress().getHostAddress() + ": " + e.getMessage();
+            }
         }
     }
 
