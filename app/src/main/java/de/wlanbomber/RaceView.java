@@ -833,8 +833,8 @@ final class RaceView extends View {
         float x = insetLeft + 12 * dp;
         if (k != null && r.phase != Game.END) {
             shadowed(c, k.place + ".", x, 100 * dp, 46 * dp, k.place == 1 ? 0xFFFFD24A : 0xFFFFFFFF, Paint.Align.LEFT);
-            shadowed(c, "Runde " + Math.max(1, Math.min(Race.LAPS, k.lap)) + "/" + Race.LAPS, insetLeft + 96 * dp, 34 * dp, 18 * dp, 0xFFFFFFFF, Paint.Align.LEFT);
-            shadowed(c, time(k.finish > 0 ? k.time : r.clock), insetLeft + 206 * dp, 34 * dp, 18 * dp, 0xFFFFFFFF, Paint.Align.LEFT);
+            shadowed(c, "Runde " + Math.max(1, Math.min(Race.LAPS, k.lap)) + "/" + Race.LAPS, insetLeft + 114 * dp, 34 * dp, 18 * dp, 0xFFFFFFFF, Paint.Align.LEFT);
+            shadowed(c, time(k.finish > 0 ? k.time : r.clock), insetLeft + 224 * dp, 34 * dp, 18 * dp, 0xFFFFFFFF, Paint.Align.LEFT);
         }
         if (s != null) { // Streckenkarte
             float side = 92 * dp, left = w - insetRight - side - 10 * dp, top = 8 * dp;

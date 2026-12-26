@@ -20,6 +20,8 @@ final class Sounds {
     private long shot;
     private final Random random = new Random();
     private boolean released;
+    /** Leiser, solange jemand spricht. */
+    volatile float loudness = 1;
 
     Sounds() {
         tracks[LAY] = track(tones(0.07, 0.5, 190, 140));
@@ -137,7 +139,7 @@ final class Sounds {
         try {
             t.stop();
             t.reloadStaticData();
-            t.setVolume(volume);
+            t.setVolume(volume * loudness);
             t.setPlaybackRate(Math.round(RATE * speed));
             t.play();
         } catch (IllegalStateException e) {

@@ -1,9 +1,11 @@
 package de.wlanbomber;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.drawable.GradientDrawable;
 import android.media.AudioManager;
 import android.net.Uri;
@@ -43,7 +45,10 @@ public final class MainActivity extends Activity {
     private List<Chat.Line> talked = new ArrayList<>(); // Verlauf ueber kurze Pausen hinweg
     private Sounds sounds;
     private Net net;
+    private Voice voice;
+    private TalkKey talk;
     private boolean asked, permitted;
+    private int cutout; // Kameraaussparung links
 
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
@@ -73,6 +78,7 @@ public final class MainActivity extends Activity {
                 flight.setVisibility(wanted == flight ? View.VISIBLE : View.GONE);
                 treasure.setVisibility(wanted == treasure ? View.VISIBLE : View.GONE);
                 menu.setVisibility(playing ? View.VISIBLE : View.GONE);
+                placeTalk(playing);
                 lobby.view.setVisibility(playing ? View.GONE : View.VISIBLE);
                 if (playing) wanted.requestFocus();
             }
@@ -81,7 +87,10 @@ public final class MainActivity extends Activity {
             if (offer) goOn.setText("Ohne " + v.absent + " weiter");
             goOn.setVisibility(offer ? View.VISIBLE : View.GONE);
             if (!playing) lobby.update(net, permitted);
-            showNews();
+            List<String> speaking = voice.speech.talking();
+            talk.update(!speaking.isEmpty());
+            sounds.loudness = voice.wanted() ? 0.1f : speaking.isEmpty() ? 1 : 0.4f;
+            showNews(speaking);
         }
     };
 
@@ -111,6 +120,7 @@ public final class MainActivity extends Activity {
         sounds = new Sounds();
         net = new Net(this);
         net.start();
+        voice = new Voice(net.mesh);
         game = new GameView(this, net.session, sounds);
         game.setVisibility(View.GONE);
         lobby.view.setVisibility(View.VISIBLE);
@@ -134,10 +144,13 @@ public final class MainActivity extends Activity {
         menu = lobby.menuButton();
         menu.setVisibility(View.GONE);
         menu.setOnClickListener(v -> askToLeave());
-        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(Math.round(76 * dp), Math.round(40 * dp), Gravity.TOP | Gravity.START);
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(Math.round(44 * dp), Math.round(40 * dp), Gravity.TOP | Gravity.START);
         p.topMargin = Math.round(8 * dp);
         p.leftMargin = Math.round(8 * dp);
         root.addView(menu, p);
+        talk = new TalkKey(this, voice);
+        root.addView(talk);
+        placeTalk(false);
         goOn = lobby.menuButton();
         goOn.setVisibility(View.GONE);
         goOn.setOnClickListener(v -> net.session.goOn());
@@ -158,14 +171,15 @@ public final class MainActivity extends Activity {
         news.setVisibility(View.GONE);
         news.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         FrameLayout.LayoutParams n = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
-        n.topMargin = Math.round(54 * dp);
+        n.topMargin = Math.round(60 * dp);
         n.leftMargin = Math.round(8 * dp);
         root.addView(news, n);
         net.chat.restore(talked);
         root.setOnApplyWindowInsetsListener((v, insets) -> { // neben die Kameraaussparung
-            int cutout = Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null ? insets.getDisplayCutout().getSafeInsetLeft() : 0;
+            cutout = Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null ? insets.getDisplayCutout().getSafeInsetLeft() : 0;
             p.leftMargin = cutout + Math.round(8 * dp);
             menu.setLayoutParams(p);
+            placeTalk(menu.getVisibility() == View.VISIBLE);
             n.leftMargin = p.leftMargin;
             news.setLayoutParams(n);
             return v.onApplyWindowInsets(insets);
@@ -181,18 +195,19 @@ public final class MainActivity extends Activity {
     }
 
     /** Neue Nachrichten stehen kurz links oben; die Einblendung nimmt keine Beruehrung an, darunter geht das Spiel weiter. */
-    private void showNews() {
+    private void showNews(List<String> speaking) {
         List<Chat.Line> fresh = chatting != null && chatting.isShowing() ? new ArrayList<>() : net.chat.fresh(5000);
-        if (fresh.isEmpty()) {
+        if (fresh.isEmpty() && speaking.isEmpty()) {
             news.setVisibility(View.GONE);
             news.setTag(null);
             return;
         }
-        Chat.Line newest = fresh.get(fresh.size() - 1);
-        String key = fresh.size() + "/" + newest.time + newest.text;
+        Chat.Line newest = fresh.isEmpty() ? null : fresh.get(fresh.size() - 1);
+        String key = speaking + "/" + (newest == null ? "" : fresh.size() + "/" + newest.time + newest.text);
         if (key.equals(news.getTag())) return;
         news.setTag(key);
         SpannableStringBuilder b = new SpannableStringBuilder();
+        if (!speaking.isEmpty()) b.append(String.join(", ", speaking)).append(speaking.size() == 1 ? " spricht …" : " sprechen …");
         for (Chat.Line l : fresh) {
             if (b.length() > 0) b.append("\n");
             ChatDialog.append(b, l);
@@ -204,6 +219,29 @@ public final class MainActivity extends Activity {
     void openChat() {
         if (chatting != null && chatting.isShowing()) return;
         chatting = ChatDialog.show(this, net.chat);
+    }
+
+    /** Im Spiel neben der Menuetaste, im Menue unten in der Ecke, wo sie nichts verdeckt. */
+    private void placeTalk(boolean playing) {
+        float dp = getResources().getDisplayMetrics().density;
+        int side = Math.round((playing ? 52 : 56) * dp);
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(side, side, (playing ? Gravity.TOP : Gravity.BOTTOM) | Gravity.START);
+        p.topMargin = Math.round(4 * dp);
+        p.bottomMargin = Math.round(12 * dp);
+        p.leftMargin = playing ? cutout + Math.round(56 * dp) : Math.round(10 * dp);
+        talk.setLayoutParams(p);
+    }
+
+    /** Darf das Mikrofon benutzt werden? Fragt sonst danach. */
+    boolean mayTalk() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) return true;
+        requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, 3);
+        return false;
+    }
+
+    @Override protected void onPause() {
+        talk.release();
+        super.onPause();
     }
 
     /** Im Hintergrund wird nicht gespielt. */
@@ -219,6 +257,8 @@ public final class MainActivity extends Activity {
         root.removeView(treasure);
         root.removeView(picker);
         root.removeView(menu);
+        root.removeView(talk);
+        voice.close();
         root.removeView(goOn);
         root.removeView(news);
         talked = net.chat.lines();
@@ -297,6 +337,14 @@ public final class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
         if (results.length == 0) return; // Abfrage abgebrochen
+        if (code == 3) {
+            boolean granted = results[0] == PackageManager.PERMISSION_GRANTED;
+            Toast.makeText(this, granted ? "Halte die Taste gedrückt und sprich" : "Zum Sprechen braucht die App das Mikrofon", Toast.LENGTH_LONG).show();
+            // Nach endgueltiger Ablehnung fragt Android nicht mehr
+            if (!granted && !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO))
+                startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null)));
+            return;
+        }
         String[] missing = Permissions.missing(this);
         permitted = missing.length == 0;
         if (permitted) net.openLinks();

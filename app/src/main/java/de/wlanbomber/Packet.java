@@ -8,7 +8,7 @@ import java.util.zip.Inflater;
 
 /** Ein Paket im Mesh. origin hat es erzeugt, via hat es zuletzt weitergereicht. */
 final class Packet {
-    static final int BEACON = 1, BYE = 2, STATE = 3, INPUT = 4, CHAT = 5;
+    static final int BEACON = 1, BYE = 2, STATE = 3, INPUT = 4, CHAT = 5, VOICE = 6;
     static final int MAX_TTL = 6, HEADER = 18, MAX_STATE = 4096;
     /** "WBM" und die Nummer des Spielformats. Bei jeder unvertraeglichen Aenderung erhoehen; "WBMU" gehoert den Updates. */
     static final int MAGIC = 0x57424D59; // "WBMY"
@@ -34,7 +34,7 @@ final class Packet {
         p.seq = b.getInt();
         p.payload = new byte[b.remaining()];
         b.get(p.payload);
-        return p.ttl < 1 || p.ttl > MAX_TTL || p.type < BEACON || p.type > CHAT ? null : p;
+        return p.ttl < 1 || p.ttl > MAX_TTL || p.type < BEACON || p.type > VOICE ? null : p;
     }
 
     /** Verkleinert einen Spielstand um etwa ein Drittel bis die Haelfte: Das entlastet Bluetooth, und grosse Staende passen in ein Funkpaket. */

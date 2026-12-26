@@ -209,7 +209,7 @@ final class GameView extends View {
 
         // Das Feld macht einem grossen Steuerkreuz Platz, notfalls wird es etwas kleiner
         float radius = Math.min(controls.radius(pad, size), (getHeight() - 28 * dp) / 2);
-        float sideLeft = insetLeft + Math.max(104 * dp, 2 * radius + 10 * dp), sideRight = insetRight + 104 * dp;
+        float sideLeft = insetLeft + Math.max(112 * dp, 2 * radius + 10 * dp), sideRight = insetRight + 104 * dp;
         tile = Math.min(getHeight() / (float) World.H, (getWidth() - sideLeft - sideRight) / World.W);
         float board = tile * World.W;
         left = Math.min(Math.max((getWidth() - board) / 2, sideLeft), getWidth() - sideRight - board);
@@ -478,7 +478,7 @@ final class GameView extends View {
 
     private void drawSides(Canvas c, Session.View v, long now) {
         World w = (World) v.world;
-        float x = insetLeft + 12 * dp, y = 78 * dp; // darueber liegt die Menuetaste
+        float x = insetLeft + 12 * dp, y = 78 * dp; // darueber liegen Menue- und Sprechtaste
         int seconds = (w.timer + World.RATE - 1) / World.RATE;
         boolean closing = w.phase == World.PLAY && w.timer == 0;
         String clock = w.phase == World.COUNTDOWN ? "2:00" : w.phase == World.END ? "" : closing ? "Eng!" : seconds / 60 + ":" + (seconds % 60 < 10 ? "0" : "") + seconds % 60;

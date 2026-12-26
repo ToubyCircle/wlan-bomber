@@ -280,7 +280,7 @@ final class FlightView extends View {
     }
 
     /** Fuer die Erklaerseite. */
-    float[] spots() { return new float[] {padX, padY, fireX + 16 * dp, fireY - 34 * dp, dropX - 24 * dp, dropY - 20 * dp, insetLeft + 80 * dp, 30 * dp, getWidth() / 2f + 116 * dp, 56 * dp}; }
+    float[] spots() { return new float[] {padX, padY, fireX + 16 * dp, fireY - 34 * dp, dropX - 24 * dp, dropY - 20 * dp, insetLeft + 96 * dp, 30 * dp, getWidth() / 2f + 116 * dp, 56 * dp}; }
 
     // ---- Bild ----
 
@@ -990,7 +990,7 @@ final class FlightView extends View {
         }
         if (v.slot < 0) return;
         Flight.Plane p = f.planes[v.slot];
-        float lx = insetLeft + 98 * dp;
+        float lx = insetLeft + 114 * dp;
         if (p.base > 0) {
             shadowed(c, "Flugzeug", lx, 19 * dp, 11 * dp, 0xFFE8EDF1, Paint.Align.LEFT);
             bar(c, lx + 54 * dp, 10 * dp, 74 * dp, p.hp / (float) p.health(), p.hp * 3 <= p.health() ? 0xFFFF6A50 : 0xFF7ED36B);

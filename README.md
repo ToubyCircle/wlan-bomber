@@ -137,6 +137,10 @@ Aufbauspiel von oben. Jeder beginnt mit einer Basis auf einem eigenen Stück Lan
 
 Im Menü über „Chat“, im Spiel über „Menü“ und dann „Chat öffnen“. Nachrichten gehen an alle in der Nähe, auch über Relais. Bei den anderen stehen sie fünf Sekunden links oben; die Einblendung nimmt keine Berührungen an, das Spiel läuft ungestört weiter. Für unterwegs gibt es fertige Sätze zum Antippen. Der Verlauf (60 Nachrichten) bleibt nur, solange die App läuft.
 
+## Sprechen
+
+Die runde Taste mit dem Mikrofon funktioniert jederzeit: im Menü links unten, in jedem Spiel oben links neben „Menü“. Gedrückt halten und sprechen; wird sie rot und vibriert das Handy kurz, ist das Mikrofon offen. Alle in der Nähe hören mit, auch über Relais, und sehen, wer spricht. Das Spiel läuft weiter, seine Klänge werden solange leiser. Wer selbst spricht, hört die anderen in dieser Zeit nicht; so pfeift nichts, wenn die Handys im selben Raum liegen. Beim ersten Mal fragt Android nach dem Mikrofon. Es ist nur offen, solange die Taste gedrückt ist.
+
 ## Verbindung
 
 Reißt die Verbindung ab oder wechselt jemand kurz die App, pausiert das Spiel, bis alle wieder da sind. Ab drei Spielern geht es auf Wunsch mit „Ohne … weiter“ ohne den Fehlenden weiter.
@@ -163,6 +167,7 @@ Reißt die Verbindung ab oder wechselt jemand kurz die App, pausiert das Spiel, 
 - `Treasure.java`, `Island.java`, `Digger.java`, `TreasureView.java`: Schatzinsel (Regeln, Insel, Computergegner, Ansicht)
 - `Sounds.java`, `Tunes.java`, `Hits.java`: Klänge, alle selbst berechnet
 - `Chat.java`, `ChatDialog.java`: Nachrichten, jede geht fünfmal hinaus, weil Funk Pakete verliert
+- `Voice.java`, `Speech.java`, `TalkKey.java`, `Adpcm.java`, `JitterBuffer.java`: Sprechfunk, aus WLAN-Funk übernommen (etwa 8 kB/s je Sprecher)
 - `Guide.java`, `GuideArt.java`: Erklärseiten
 - `Updates.java`, `Installer.java`: Versionsvergleich und Weitergabe der App. Dieses Format darf sich nie ändern.
 - Jeder Push auf `main` prüft den Code, baut die APK und lässt zwei Emulatoren gegeneinander spielen (`ci/`). Nur wenn alles besteht, erscheint sie unter **Releases**.

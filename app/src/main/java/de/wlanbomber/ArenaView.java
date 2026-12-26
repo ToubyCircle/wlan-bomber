@@ -244,7 +244,7 @@ final class ArenaView extends View {
     }
 
     float[] spots() {
-        return new float[] {padX, padY, jumpX + 30 * dp, jumpY - 26 * dp, hitX - 22 * dp, hitY - 22 * dp, swapX - 26 * dp, swapY - 12 * dp, pullX, pullY, insetLeft + 76 * dp, 28 * dp};
+        return new float[] {padX, padY, jumpX + 30 * dp, jumpY - 26 * dp, hitX - 22 * dp, hitY - 22 * dp, swapX - 26 * dp, swapY - 12 * dp, pullX, pullY, insetLeft + 92 * dp, 28 * dp};
     }
 
     // ---- Bild ----
@@ -795,7 +795,7 @@ final class ArenaView extends View {
         }
         if (v.slot < 0) return;
         Arena.Fighter me = a.fighters[v.slot];
-        float lx = insetLeft + 98 * dp;
+        float lx = insetLeft + 114 * dp;
         if (me.alive) {
             for (int i = 0; i < Math.max(me.most(), me.hearts); i++) heart(c, lx + i * 24 * dp, 28 * dp, 9 * dp, i < me.hearts ? 0xFFE23B4E : 0x66000000);
             float ax = lx + (12 + 24 * me.most()) * dp;

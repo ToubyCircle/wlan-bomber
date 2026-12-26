@@ -78,7 +78,7 @@ final class Lobby {
         view.setBackgroundColor(0xFF14181C);
         view.setGravity(Gravity.CENTER);
         view.setFocusableInTouchMode(true); // sonst springt die Tastatur beim Start auf
-        view.setPadding(px(48), px(16), px(48), px(16));
+        view.setPadding(px(74), px(16), px(40), px(16)); // links unten sitzt die Sprechtaste
 
         LinearLayout one = column(a), two = column(a), low = column(a);
         ScrollView scroll = new ScrollView(a); // bei grosser Schrift
@@ -439,6 +439,7 @@ final class Lobby {
     Button menuButton() {
         Button b = button(activity, 0xFF2B3640, TEXT);
         b.setText("Menü");
+        b.setSingleLine(true);
         b.setTextSize(15);
         b.setMinHeight(0);
         b.setMinimumHeight(0);
