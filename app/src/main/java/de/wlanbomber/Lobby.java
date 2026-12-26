@@ -32,7 +32,7 @@ final class Lobby {
     private final MainActivity activity;
     private final float dp;
     private final TextView hint, players;
-    private final Button start, allow, load, chat, mode;
+    private final Button start, allow, load, faster, chat, mode;
     private final TextView versions, help;
     private final TextView crowd;
     private final Button[] steps = new Button[2]; // weniger, mehr
@@ -172,6 +172,12 @@ final class Lobby {
         load = button(a, 0xFF3FA34D, 0xFFFFFFFF);
         load.setOnClickListener(v -> a.loadUpdate());
         low.addView(load, margins(6));
+        faster = button(a, 0xFF2B3640, ACCENT);
+        faster.setTextSize(15);
+        faster.setText("Langsam verbunden: Quick Share ausschalten");
+        faster.setVisibility(View.GONE);
+        faster.setOnClickListener(v -> askFaster());
+        low.addView(faster, margins(6));
         LinearLayout choice = new LinearLayout(a);
         int high = a.getResources().getConfiguration().screenHeightDp, tall = high < 350 ? 54 : high < 480 ? 64 : 92;
         Bitmap[] pictures = Tile.load(a.getResources());
@@ -465,6 +471,15 @@ final class Lobby {
         load.setVisibility(can ? View.VISIBLE : View.GONE);
     }
 
+    private void askFaster() {
+        finishTyping();
+        new AlertDialog.Builder(activity).setTitle("Schneller verbinden")
+                .setMessage("Quick Share („Freigabe“) belegt den Funk für Wi-Fi Direct. Deshalb seid ihr nur über Bluetooth verbunden, und das ist träger.\n\n"
+                        + "Tippe auf „Weiter“. Fragt das Handy dann „Freigabe ausschalten?“, wähle „Ausschalten“. Passiert nichts, schalte Quick Share in den Schnelleinstellungen aus und versuch es noch einmal.")
+                .setNegativeButton("Abbrechen", null)
+                .setPositiveButton("Weiter", (d, w) -> { if (shown != null) shown.retryDirect(); }).show();
+    }
+
     void update(Net net, boolean permitted) {
         this.permitted = permitted;
         if (shown != net) {
@@ -515,5 +530,6 @@ final class Lobby {
         allow.setVisibility(permitted ? View.GONE : View.VISIBLE);
         showCrowd();
         showVersions(net.updates);
+        faster.setVisibility(net.blocked() ? View.VISIBLE : View.GONE);
     }
 }

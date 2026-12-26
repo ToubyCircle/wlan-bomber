@@ -266,6 +266,17 @@ final class Net {
         return n == null ? null : n.hint();
     }
 
+    /** Belegt Quick Share den Funk fuer Wi-Fi Direct? */
+    boolean blocked() {
+        Direct d = direct;
+        return d != null && d.blocked();
+    }
+
+    void retryDirect() {
+        Direct d = direct;
+        if (d != null) d.retry();
+    }
+
     /** WLAN steht auch fuer einen Hotspot. */
     private String kind(Mesh.Link l) {
         if (!(l instanceof UdpLink)) return "Bluetooth";

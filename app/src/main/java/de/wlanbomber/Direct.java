@@ -27,16 +27,16 @@ import java.util.function.BooleanSupplier;
  * Bleibt sie leer, schliesst es sie nach zufaelliger Zeit und sucht erneut, bis sich zwei treffen.
  *
  * Belegt eine andere App den Funk, etwa Quick Share von Samsung, fragt das System bei jedem Versuch nach. Deshalb wird es nur
- * versucht, wenn jemand in der Naehe ist, und nach einem Nein einen Tag lang gar nicht mehr.
+ * versucht, wenn jemand in der Naehe ist, und nach einem Nein erst wieder, wenn der Nutzer es im Menue verlangt.
  */
 @TargetApi(29)
 @SuppressLint("MissingPermission") // fehlt sie, melden die Aufrufe einen Fehler
 final class Direct {
     private static final String GROUP = "DIRECT-WB-Bomber", KEY = "wlanbomber-direkt";
 
-    private static final String ASKED = "direkt-gefragt", REFUSED = "direkt-abgelehnt";
-    private static final long DAY = 24 * 3600_000L;
+    private static final String ASKED = "direkt-gefragt";
     private static int asks; // Rueckfragen des Systems seit dem Start der App
+    private static boolean refused;
 
     enum State { IDLE, JOINING, OPENING, HOST, GUEST }
 
@@ -186,7 +186,7 @@ final class Direct {
     }
 
     private void refuse() {
-        settings.edit().putLong(REFUSED, System.currentTimeMillis()).apply();
+        refused = true;
         asking = false;
         Log.i("wlanbomber", "Direct abgelehnt");
         rest(5000);
@@ -194,9 +194,7 @@ final class Direct {
 
     /** Warum es gerade nicht versucht wird, sonst null. */
     private String idle() {
-        long since = System.currentTimeMillis() - settings.getLong(REFUSED, 0);
-        if (since >= 0 && since < DAY) return "abgelehnt, erst morgen wieder";
-        if (asks >= 2) return "zu oft nachgefragt, erst nach einem Neustart der App wieder";
+        if (refused || asks >= 2) return "von Quick Share belegt, siehe Knopf im Menü";
         // Allein sucht Bluetooth. Fand es lange niemanden, hilft Wi-Fi Direct mit, ausser hier kam schon einmal eine Rueckfrage
         if (mesh.all().isEmpty() && !useful.getAsBoolean() && (settings.getBoolean(ASKED, false) || now() - started < 45_000)) return "niemand in der Nähe";
         return null;
@@ -278,6 +276,16 @@ final class Direct {
         } catch (SecurityException ignored) {
             last = "Berechtigung fehlt";
         }
+    }
+
+    /** Fehlt Wi-Fi Direct nur, weil eine andere App den Funk belegt? Dann laeuft es mit jemandem bloss ueber Bluetooth. */
+    boolean blocked() { return state == State.IDLE && (refused || asks >= 2) && !mesh.all().isEmpty() && !lan.getAsBoolean() && !mesh.hasAnyFastLink(); }
+
+    /** Der Nutzer will es noch einmal versuchen. */
+    void retry() {
+        refused = false;
+        asks = 0;
+        rest(0);
     }
 
     String diagnosis() {
