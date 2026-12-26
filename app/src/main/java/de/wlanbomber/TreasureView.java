@@ -58,7 +58,7 @@ final class TreasureView extends View {
 
     private final float[] shownX = new float[Game.SLOTS], shownY = new float[Game.SLOTS];
     private final int[] shownId = new int[Game.SLOTS];
-    private final float[] troopX = new float[128], troopY = new float[128];
+    private final float[] troopX = new float[256], troopY = new float[256];
     private float eyeX, eyeY, u;
     private long lastFrame, knocked, alarmed;
     private Session.View before;
@@ -155,7 +155,7 @@ final class TreasureView extends View {
             performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
             tell(type == Treasure.PATH ? "Lauf los: Hinter dir entsteht ein Weg" : "Lauf über den Weg: Er verschwindet hinter dir", 3000);
         } else if (t.count(v.slot, -1) >= Treasure.MOST) tell("Mehr als " + Treasure.MOST + " Häuser gehen nicht", 1800);
-        else if (type == Treasure.MARKET && t.count(v.slot, type) > 0) tell("Ein Markt genügt, er verkauft schon allen Überschuss", 2000);
+        else if (t.enough(v.slot, type)) tell(type == Treasure.MARKET ? "Ein Markt genügt, er verkauft schon allen Überschuss" : "Mehr als " + Treasure.CAMPS + " Kasernen gehen nicht", 2000);
         else if (Math.max(t.woodFor(v.slot, type), t.stoneFor(v.slot, type)) > t.room(v.slot)) tell("So viel passt nicht in dein Lager. Bau zuerst ein Lager", 2500);
         else if (p.wood < t.woodFor(v.slot, type) || p.stone < t.stoneFor(v.slot, type)) tell("Dafür fehlt noch Material", 1500);
         else if (t.spot(p) < 0) tell("Hier ist kein Platz. Geh auf eine freie Wiese", 1800);
@@ -190,11 +190,12 @@ final class TreasureView extends View {
         if (t.barracks(v.slot) == null) return;
         int kind = n % 2;
         if (n < Treasure.MORE) {
-            if (t.troop(v.slot, kind) >= Treasure.TROOP) tell("Mehr als " + Treasure.TROOP + " " + SQUADS[kind] + " gehen nicht", 1800);
+            if (t.troop(v.slot, kind) >= t.most(v.slot)) tell("Mehr als " + t.most(v.slot) + " " + SQUADS[kind] + " gehen nicht" + (t.enough(v.slot, Treasure.BARRACKS) ? "" : ". Bau noch eine Kaserne"), 2200);
+            else if (t.barracks(v.slot).queued() >= 2 * Treasure.TROOP) tell("Die Warteschlange dieser Kaserne ist voll", 1800);
             else if (t.settlers[v.slot].coins < Treasure.SOLDIER) tell("Das kostet " + Treasure.SOLDIER + " Münzen", 1800);
             else command(Treasure.TRAIN | n << Treasure.NUMBER);
         } else if (n < Treasure.HEAL) {
-            if (t.squad(v.slot, kind, false) == 0) tell("In der Kaserne warten keine " + SQUADS[kind], 1800);
+            if (t.squad(v.slot, kind, false) == 0) tell("In den Kasernen warten keine " + SQUADS[kind], 1800);
             else command(Treasure.TRAIN | n << Treasure.NUMBER);
         } else if (hurt(t, v.slot) == 0) tell("Niemand ist verletzt", 1500);
         else {
@@ -1246,15 +1247,15 @@ final class TreasureView extends View {
             int swords = t.squad(v.slot, Treasure.SWORDSMAN, true), bows = t.squad(v.slot, Treasure.ARCHER, true);
             for (int k = 0; k < 2; k++) {
                 int have = t.troop(v.slot, k), spare = t.squad(v.slot, k, false);
-                card(c, k, 5, 0, SWORD + k * (BOW - SWORD), (k == 0 ? "Schwertk. " : "Bogensch. ") + have + "/" + Treasure.TROOP, k == 0 ? "stark gegen Häuser" : "stark gegen Schwert", 0, 0, Treasure.SOLDIER, have < Treasure.TROOP && me.coins >= Treasure.SOLDIER);
-                card(c, Treasure.MORE + k, 5, 0, SWORD + k * (BOW - SWORD), k == 0 ? "Schwert +1" : "Bogen +1", (k == 0 ? swords : bows) + " laufen mit", 0, 0, 0, spare > 0 && (k == 0 ? swords : bows) < Treasure.TROOP);
+                card(c, k, 5, 0, SWORD + k * (BOW - SWORD), (k == 0 ? "Schwertk. " : "Bogensch. ") + have + "/" + t.most(v.slot), k == 0 ? "stark gegen Häuser" : "stark gegen Schwert", 0, 0, Treasure.SOLDIER, have < t.most(v.slot) && me.coins >= Treasure.SOLDIER);
+                card(c, Treasure.MORE + k, 5, 0, SWORD + k * (BOW - SWORD), k == 0 ? "Schwert +1" : "Bogen +1", (k == 0 ? swords : bows) + " laufen mit", 0, 0, 0, spare > 0 && (k == 0 ? swords : bows) < t.escort(v.slot));
             }
             card(c, Treasure.HEAL, 5, 0, HEAL, "Heilen", hurt(t, v.slot) + " Verletzte", 0, 0, 0, hurt(t, v.slot) > 0);
             garrison(c, t, quarters, v.slot);
         }
         if (panel == BUILDING) for (int i = 0; i < Treasure.HOUSES; i++) {
             int wood = t.woodFor(v.slot, i), stone = t.stoneFor(v.slot, i), have = t.count(v.slot, i);
-            boolean enough = i == Treasure.MARKET && have > 0;
+            boolean enough = t.enough(v.slot, i);
             card(c, i, cards(), 0, HOUSE + i, HOUSES[i] + (have > 0 && !enough ? " " + (have + 1) : ""), enough ? "schon gebaut" : DOES[i], enough ? 0 : wood, enough ? 0 : stone, 0, !enough && me.wood >= wood && me.stone >= stone && t.spot(me) >= 0);
         }
         if (panel == BUILDING) card(c, Treasure.PATH, cards(), 0, PATH, "Weg, gratis", "nichts wächst nach", 0, 0, 0, true);
@@ -1401,7 +1402,7 @@ final class TreasureView extends View {
         float left = cardLeft(0, 5), right = cardLeft(4, 5) + cardW() - 6 * dp, top = rowTop(0) + rowHeight(0) + 6 * dp, third = (right - left) / 3;
         paint.setColor(0xE014181C);
         c.drawRoundRect(left, top, right, top + 46 * dp, 10 * dp, 10 * dp, paint);
-        String[] titles = {"Mit dir", "In der Kaserne", "Warteschlange"};
+        String[] titles = {"Mit dir (höchstens " + t.escort(slot) + ")", "In den Kasernen", "Warteschlange hier"};
         for (int part = 0; part < 3; part++) {
             float x = left + part * third + 10 * dp, y = top + 31 * dp;
             write(c, titles[part], x, top + 13 * dp, 10 * dp, DIM, Paint.Align.LEFT);
@@ -1507,7 +1508,7 @@ final class TreasureView extends View {
         for (Treasure.House h : o.houses) if (h.owner == v.slot) stood += h.hp;
         if (mine > had) {
             sounds.play(Sounds.PICKUP);
-            tell(with < Treasure.TROOP ? "Ausgebildet! Er folgt dir, sobald der Weg frei ist" : "Ausgebildet! Er wartet in der Kaserne, bis einer fehlt", 3000);
+            tell(with < t.escort(v.slot) ? "Ausgebildet! Er folgt dir, sobald der Weg frei ist" : "Ausgebildet! Er wartet in der Kaserne, bis einer fehlt", 3000);
         }
         if (t.count(v.slot, -1) < o.count(v.slot, -1)) {
             sounds.play(Sounds.CONFUSED);

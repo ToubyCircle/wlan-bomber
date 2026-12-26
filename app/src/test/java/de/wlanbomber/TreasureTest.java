@@ -447,6 +447,44 @@ public final class TreasureTest {
         assertEquals(5, t.squad(0, 0, true) + t.squad(0, 1, true));
     }
 
+    @Test public void everyBarracksAddsSoldiersAndSharesTheReserve() {
+        Treasure t = garrison();
+        Treasure.Settler p = t.settlers[0];
+        int first = t.houses.get(0).cell, second = -1;
+        for (int c = 0; c < t.land.kind.length && second < 0; c++)
+            if (Island.far(c, first) > 3 && Island.far(c, first) < 7 && t.buildable(c) && t.clear(Island.x(c), Island.y(c), Island.x(first), Island.y(first))) second = c;
+        assertTrue(second >= 0);
+        assertEquals(5, t.most(0));
+        assertEquals(5, t.escort(0));
+        put(t, Treasure.BARRACKS, 0, second);
+        assertEquals(10, t.most(0));
+        assertEquals(7, t.escort(0));
+        for (int i = 0; i < 25; i++) t.apply(0, Treasure.TRAIN | i % 2 << Treasure.NUMBER); // steht nur bei der ersten
+        assertEquals("ihre Warteschlange ist voll", 10, t.troop(0));
+        seconds(t, 60);
+        p.coins = 1000;
+        for (int i = 0; i < 25; i++) t.apply(0, Treasure.TRAIN | i % 2 << Treasure.NUMBER);
+        seconds(t, 80);
+        assertEquals(20, t.troop(0));
+        assertEquals("sieben laufen mit", 7, t.squad(0, 0, true) + t.squad(0, 1, true));
+        int[] crew = new int[2];
+        for (Treasure.Soldier m : t.soldiers) if (!m.with) {
+            assertTrue(m.housed);
+            crew[Math.hypot(m.x - Island.x(first), m.y - Island.y(first)) < 1 ? 0 : 1]++;
+        }
+        assertEquals("gleichmaessig verteilt", 1, Math.abs(crew[0] - crew[1]));
+        // Faellt eine Kaserne, gehen zwei zurueck, und alle Wartenden sammeln sich in der anderen
+        t.houses.removeIf(h -> h.type == Treasure.BARRACKS && h.cell != first);
+        seconds(t, 15);
+        assertEquals(5, t.squad(0, 0, true) + t.squad(0, 1, true));
+        for (Treasure.Soldier m : t.soldiers) if (!m.with) assertTrue(Math.hypot(m.x - Island.x(first), m.y - Island.y(first)) < 1);
+        for (int i = 0; i < Treasure.CAMPS; i++) assertFalse(t.enough(1, Treasure.BARRACKS));
+        while (t.count(0, Treasure.BARRACKS) < Treasure.CAMPS) put(t, Treasure.BARRACKS, 0, second);
+        assertTrue(t.enough(0, Treasure.BARRACKS));
+        assertEquals(11, t.escort(0));
+        assertEquals(20, t.most(0));
+    }
+
     @Test public void reservesComeOnlyWhenTheWayIsClear() {
         Treasure t = garrison();
         Treasure.Settler p = t.settlers[0];
@@ -720,7 +758,7 @@ public final class TreasureTest {
             if (i == 3 * Treasure.MOST) assertTrue("" + t.encode().length, t.encode().length + Packet.HEADER + 28 <= 1500); // mit IP- und UDP-Kopf
         }
         java.util.Arrays.fill(t.paths, true);
-        for (int i = 0; i < 12 * Treasure.TROOP; i++) {
+        for (int i = 0; i < 240; i++) {
             Treasure.Soldier m = new Treasure.Soldier();
             m.id = i;
             m.owner = i % 6;
@@ -742,7 +780,7 @@ public final class TreasureTest {
             assertEquals(t.soldiers.get(i).kind, u.soldiers.get(i).kind);
             assertEquals(t.soldiers.get(i).with, u.soldiers.get(i).with);
         }
-        assertTrue("" + t.encode().length, t.encode().length < 2600);
+        assertTrue("" + t.encode().length, t.encode().length < 4096 - Packet.HEADER);
     }
 
     @Test public void computersFindTheTreasureInReasonableTime() {
