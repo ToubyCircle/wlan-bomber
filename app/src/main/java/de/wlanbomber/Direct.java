@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.wifi.p2p.WifiP2pConfig;
 import android.net.wifi.p2p.WifiP2pManager;
@@ -14,6 +15,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
+import android.view.View;
+import android.view.inspector.WindowInspector;
 
 import java.util.Random;
 import java.util.function.BooleanSupplier;
@@ -22,24 +25,34 @@ import java.util.function.BooleanSupplier;
  * Wi-Fi Direct ohne Zutun des Nutzers. Ein Handy kann dabei nur Gastgeber oder Gast sein, nicht beides.
  * Deshalb wechselt jedes ab: erst einer vorhandenen Gruppe beitreten, sonst selbst eine oeffnen.
  * Bleibt sie leer, schliesst es sie nach zufaelliger Zeit und sucht erneut, bis sich zwei treffen.
+ *
+ * Belegt eine andere App den Funk, etwa Quick Share von Samsung, fragt das System bei jedem Versuch nach. Deshalb wird es nur
+ * versucht, wenn jemand in der Naehe ist, und nach einem Nein einen Tag lang gar nicht mehr.
  */
 @TargetApi(29)
 @SuppressLint("MissingPermission") // fehlt sie, melden die Aufrufe einen Fehler
 final class Direct {
     private static final String GROUP = "DIRECT-WB-Bomber", KEY = "wlanbomber-direkt";
 
+    private static final String ASKED = "direkt-gefragt", REFUSED = "direkt-abgelehnt";
+    private static final long DAY = 24 * 3600_000L;
+    private static int asks; // Rueckfragen des Systems seit dem Start der App
+
     enum State { IDLE, JOINING, OPENING, HOST, GUEST }
 
     private final Context context;
     private final Mesh mesh;
-    private final BooleanSupplier lan;
+    private final SharedPreferences settings;
+    private final BooleanSupplier lan, useful;
+    private final long started = now();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Random random = new Random();
     private final WifiP2pManager manager;
     private final WifiP2pManager.Channel channel;
     private State state = State.IDLE;
     private boolean closed, openNext = random.nextBoolean();
-    private long until;
+    private long until, requested;
+    private boolean asking, granted;
     private int guests;
     private String last = "";
 
@@ -51,8 +64,10 @@ final class Direct {
         return Build.VERSION.SDK_INT >= 29 && c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WIFI_DIRECT);
     }
 
-    /** lan: Sind alle bekannten Geraete schon im selben WLAN oder Hotspot? */
-    Direct(Context c, Mesh mesh, BooleanSupplier lan) {
+    /** useful: Ist jemand in der Naehe oder laeuft die Suche ueber Bluetooth nicht? lan: Sind alle bekannten Geraete schon im selben WLAN oder Hotspot? */
+    Direct(Context c, Mesh mesh, SharedPreferences settings, BooleanSupplier useful, BooleanSupplier lan) {
+        this.settings = settings;
+        this.useful = useful;
         this.lan = lan;
         context = c.getApplicationContext();
         this.mesh = mesh;
@@ -82,6 +97,7 @@ final class Direct {
         handler.postDelayed(this::step, 1000);
         try {
             if (state == State.HOST || state == State.GUEST) check();
+            watch();
             // Neben einem WLAN kostet Wi-Fi Direct Tempo: Das Handy muss dann staendig zwischen zwei Funkkanaelen wechseln
             if (lan.getAsBoolean()) {
                 if (state == State.JOINING) manager.cancelConnect(channel, null);
@@ -108,12 +124,20 @@ final class Direct {
                     break;
                 case JOINING:
                     manager.cancelConnect(channel, null);
+                    if (asking && !granted) {
+                        refuse();
+                        break;
+                    }
                     openNext = true;
                     rest(1500);
                     break;
                 case OPENING:
-                    last = "Öffnen dauerte zu lange";
                     manager.removeGroup(channel, null);
+                    if (asking && !granted) {
+                        refuse();
+                        break;
+                    }
+                    last = "Öffnen dauerte zu lange";
                     rest(5000);
                     break;
                 case HOST:
@@ -139,7 +163,55 @@ final class Direct {
         }
     }
 
+    /** Liegt nach einem Versuch ein fremdes Fenster ueber der App, ist es die Rueckfrage des Systems. Solange sie offen ist, wird gewartet. */
+    private void watch() {
+        if (state != State.JOINING && state != State.OPENING || !asking && now() - requested > 4000 || !covered()) return;
+        if (!asking) {
+            asking = true;
+            asks++;
+            settings.edit().putBoolean(ASKED, true).apply();
+            Log.i("wlanbomber", "Direct: Rückfrage des Systems");
+        }
+        if (!granted) until = Math.max(until, now() + 3000);
+    }
+
+    /** Sichtbar, aber kein eigenes Fenster hat den Fokus, auch kein eigener Dialog? */
+    private static boolean covered() {
+        boolean visible = false;
+        for (View v : WindowInspector.getGlobalWindowViews()) {
+            if (v.hasWindowFocus()) return false;
+            visible |= v.getWindowVisibility() == View.VISIBLE;
+        }
+        return visible;
+    }
+
+    private void refuse() {
+        settings.edit().putLong(REFUSED, System.currentTimeMillis()).apply();
+        asking = false;
+        Log.i("wlanbomber", "Direct abgelehnt");
+        rest(5000);
+    }
+
+    /** Warum es gerade nicht versucht wird, sonst null. */
+    private String idle() {
+        long since = System.currentTimeMillis() - settings.getLong(REFUSED, 0);
+        if (since >= 0 && since < DAY) return "abgelehnt, erst morgen wieder";
+        if (asks >= 2) return "zu oft nachgefragt, erst nach einem Neustart der App wieder";
+        // Allein sucht Bluetooth. Fand es lange niemanden, hilft Wi-Fi Direct mit, ausser hier kam schon einmal eine Rueckfrage
+        if (mesh.all().isEmpty() && !useful.getAsBoolean() && (settings.getBoolean(ASKED, false) || now() - started < 45_000)) return "niemand in der Nähe";
+        return null;
+    }
+
     private void next() {
+        String why = idle();
+        if (why != null) {
+            last = why;
+            rest(2000);
+            return;
+        }
+        last = "";
+        requested = now();
+        asking = granted = false;
         boolean onWifi = mesh.hasAnyFastLink();
         // In einem gemeinsamen WLAN genuegt ein Gastgeber fuer alle, die ausserhalb sind
         if (onWifi && !mesh.isFirstOfFastGroup()) {
@@ -163,9 +235,13 @@ final class Direct {
     private WifiP2pManager.ActionListener listen(String what) {
         State started = state;
         return new WifiP2pManager.ActionListener() {
-            @Override public void onSuccess() { /* das Ergebnis meldet der Receiver */ }
+            @Override public void onSuccess() { if (state == started) granted = true; } // das Ergebnis meldet der Receiver
             @Override public void onFailure(int reason) {
                 if (closed || state != started) return;
+                if (asking) {
+                    refuse();
+                    return;
+                }
                 last = what + ": Fehler " + reason;
                 Log.w("wlanbomber", "Direct " + last);
                 openNext = !openNext;

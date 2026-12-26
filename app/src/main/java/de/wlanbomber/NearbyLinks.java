@@ -98,7 +98,7 @@ final class NearbyLinks {
     private final List<String> history = new ArrayList<>();
     private boolean advertising, discovering, closed;
     private String hint;
-    private long retryAt;
+    private long retryAt, seen, searched = SystemClock.elapsedRealtime();
 
     NearbyLinks(Context c, Mesh mesh) {
         this.mesh = mesh;
@@ -111,6 +111,15 @@ final class NearbyLinks {
     List<Link> links() { return new ArrayList<>(links.values()); }
 
     String hint() { return hint; }
+
+    /** Hat die Suche ueber Bluetooth vor kurzem jemanden gefunden? */
+    boolean someoneNear() {
+        if (!found.isEmpty() || !links.isEmpty()) seen = SystemClock.elapsedRealtime();
+        return seen > 0 && SystemClock.elapsedRealtime() - seen < 120_000;
+    }
+
+    /** Laeuft die Suche ueber Bluetooth, sodass man sich auf sie verlassen kann? Kurze Unterbrechungen, etwa nach einer Partie, zaehlen nicht. */
+    boolean searching() { return SystemClock.elapsedRealtime() - searched < 30_000; }
 
     void close() {
         closed = true;
@@ -140,6 +149,7 @@ final class NearbyLinks {
             boolean search = !mesh.calm && pending.isEmpty() && connected.size() < WANTED && (connected.isEmpty() || now / 1000 % 60 < 20);
             if (search && !discovering && now >= retryAt) discover();
             else if (!search && discovering) stopDiscovery();
+            if (advertising && discovering && hint == null || mesh.calm) searched = now;
             connectNext(now);
         } catch (RuntimeException e) {
             report("Start", e);

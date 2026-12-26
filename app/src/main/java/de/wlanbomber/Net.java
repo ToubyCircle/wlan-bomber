@@ -249,7 +249,8 @@ final class Net {
     void openLinks() {
         closeLinks();
         nearby = new NearbyLinks(context, mesh);
-        if (Direct.supported(context)) direct = new Direct(context, mesh, () -> mesh.all().isEmpty() ? updates.apartBy(l -> kind(l).equals("WLAN")) : mesh.allReachedBy(l -> kind(l).equals("WLAN")));
+        NearbyLinks n = nearby;
+        if (Direct.supported(context)) direct = new Direct(context, mesh, settings(context), () -> n.someoneNear() || !n.searching(), () -> mesh.all().isEmpty() ? updates.apartBy(l -> kind(l).equals("WLAN")) : mesh.allReachedBy(l -> kind(l).equals("WLAN")));
     }
 
     private void closeLinks() {
