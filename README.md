@@ -141,7 +141,7 @@ Im Menü über „Chat“, im Spiel über „Menü“ und dann „Chat öffnen�
 
 Reißt die Verbindung ab oder wechselt jemand kurz die App, pausiert das Spiel, bis alle wieder da sind. Ab drei Spielern geht es auf Wunsch mit „Ohne … weiter“ ohne den Fehlenden weiter.
 
-Übernommen aus WLAN-Funk: gemeinsames WLAN oder Hotspot, Wi-Fi Direct und Bluetooth (Google Nearby) gleichzeitig, jedes Gerät ist Relais. Während einer Partie ruht die Suche, damit nichts stockt; fehlt jemand länger als 2,5 Sekunden, wird sofort neu gesucht. Sind alle im selben WLAN oder Hotspot, bleibt Wi-Fi Direct aus, weil es das WLAN bremst.
+Übernommen aus WLAN-Funk: gemeinsames WLAN oder Hotspot, Wi-Fi Direct und Bluetooth (Google Nearby) gleichzeitig, jedes Gerät ist Relais. Auch im gemeinsamen WLAN bauen die Geräte im Menü zusätzlich eine Bluetooth-Verbindung auf: Setzt das WLAN im Spiel aus, läuft es darüber weiter. Während einer Partie ruht die Suche, damit nichts stockt; fehlt jemand länger als 2,5 Sekunden, wird sofort neu gesucht. Sind alle im selben WLAN oder Hotspot, bleibt Wi-Fi Direct aus, weil es das WLAN bremst.
 
 - Am flüssigsten läuft es im selben WLAN oder über einen Hotspot, über Bluetooth reagieren die Mitspieler etwas später.
 - **Verschiedene Versionen:** Ab 5.11 zeigt das Menü, wenn jemand eine neuere oder ältere Version hat. Mit „Update holen“ kommt die neuere App direkt vom anderen Gerät, ohne Internet. Android fragt vor der Installation nach. Angenommen wird nur dieselbe App mit demselben Schlüssel und höherer Nummer. Ausgaben vor 18.40 tragen den alten Schlüssel: Dort die App einmal deinstallieren und die neue APK von Hand installieren, das Menü weist darauf hin.

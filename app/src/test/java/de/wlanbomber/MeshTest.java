@@ -51,4 +51,17 @@ public class MeshTest {
         atB.receive(atA.take());
         assertNull(b.find(1));
     }
+
+    @Test public void squeezedStatesSurviveAndDamagedOnesAreDropped() {
+        byte[] data = new byte[3600];
+        java.util.Random r = new java.util.Random(4);
+        for (int i = 0; i < data.length; i++) data[i] = (byte) (r.nextInt(4) == 0 ? r.nextInt() : i / 50);
+        byte[] small = Packet.squeeze(data);
+        assertTrue(small.length < data.length);
+        org.junit.Assert.assertArrayEquals(data, Packet.expand(small));
+        r.nextBytes(data); // nicht zu verkleinern
+        org.junit.Assert.assertArrayEquals(data, Packet.expand(Packet.squeeze(data)));
+        org.junit.Assert.assertNull(Packet.expand(java.util.Arrays.copyOf(small, small.length / 2)));
+        org.junit.Assert.assertNull(Packet.expand(new byte[0]));
+    }
 }

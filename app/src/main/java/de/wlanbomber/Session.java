@@ -455,7 +455,7 @@ final class Session {
             if (world == null) return;
         }
         if (waits(now)) {
-            if (world != null) mesh.broadcast(Packet.STATE, world.encode());
+            if (world != null) mesh.broadcast(Packet.STATE, Packet.squeeze(world.encode()));
             return;
         }
         for (int s = 0; s < Game.SLOTS; s++) {
@@ -480,7 +480,7 @@ final class Session {
             }
         }
         world.advance(random);
-        mesh.broadcast(Packet.STATE, world.encode());
+        mesh.broadcast(Packet.STATE, Packet.squeeze(world.encode()));
     }
 
     /** Haelt das Spiel an, bis alle wieder da sind, und laesst es dann nach kurzem Vorlauf weitergehen. */
@@ -547,7 +547,8 @@ final class Session {
     // ---- Alle anderen ----
 
     private void state(int origin, byte[] payload, long now) {
-        Game w = Game.decode(payload);
+        byte[] raw = Packet.expand(payload);
+        Game w = raw == null ? null : Game.decode(raw);
         if (w == null || w.game == 0) return;
         if (world != null) {
             // Zwei gleichzeitig gestartete Spiele: alle einigen sich auf eines, solange noch nichts passiert ist

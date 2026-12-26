@@ -1,13 +1,17 @@
 package de.wlanbomber;
 
 import java.nio.ByteBuffer;
+import java.util.Arrays;
+import java.util.zip.DataFormatException;
+import java.util.zip.Deflater;
+import java.util.zip.Inflater;
 
 /** Ein Paket im Mesh. origin hat es erzeugt, via hat es zuletzt weitergereicht. */
 final class Packet {
     static final int BEACON = 1, BYE = 2, STATE = 3, INPUT = 4, CHAT = 5;
-    static final int MAX_TTL = 6, HEADER = 18;
+    static final int MAX_TTL = 6, HEADER = 18, MAX_STATE = 4096;
     /** "WBM" und die Nummer des Spielformats. Bei jeder unvertraeglichen Aenderung erhoehen; "WBMU" gehoert den Updates. */
-    static final int MAGIC = 0x57424D58; // "WBMX"
+    static final int MAGIC = 0x57424D59; // "WBMY"
 
     int type, ttl, origin, via, seq;
     byte[] payload = new byte[0];
@@ -31,6 +35,34 @@ final class Packet {
         p.payload = new byte[b.remaining()];
         b.get(p.payload);
         return p.ttl < 1 || p.ttl > MAX_TTL || p.type < BEACON || p.type > CHAT ? null : p;
+    }
+
+    /** Verkleinert einen Spielstand um etwa ein Drittel bis die Haelfte: Das entlastet Bluetooth, und grosse Staende passen in ein Funkpaket. */
+    static byte[] squeeze(byte[] data) {
+        Deflater d = new Deflater(Deflater.BEST_SPEED, true);
+        try {
+            d.setInput(data);
+            d.finish();
+            byte[] out = new byte[data.length + 64];
+            return Arrays.copyOf(out, d.deflate(out));
+        } finally {
+            d.end();
+        }
+    }
+
+    /** Umkehrung von squeeze, null bei beschaedigten Daten. */
+    static byte[] expand(byte[] data) {
+        Inflater i = new Inflater(true);
+        try {
+            i.setInput(data);
+            byte[] out = new byte[MAX_STATE];
+            int n = i.inflate(out);
+            return i.finished() ? Arrays.copyOf(out, n) : null;
+        } catch (DataFormatException e) {
+            return null;
+        } finally {
+            i.end();
+        }
     }
 
     /** Pakete mit gleichem Schluessel ersetzen einander: Vom Spielstand zaehlt nur der neueste. 0 = nicht ersetzbar. */

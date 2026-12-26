@@ -191,10 +191,16 @@ final class NearbyLinks {
 
     private void connectNext(long now) {
         if (mesh.calm || !pending.isEmpty() || connected.size() >= WANTED) return;
+        // Zuerst die, die sonst nicht zu erreichen sind. Im Menue bekommt danach auch das gemeinsame WLAN eine Verbindung als Ersatz:
+        // Setzt es im Spiel aus, geht es darueber ohne Pause weiter, siehe Mesh.reply
+        if (!connectNext(now, false) && !mesh.playing) connectNext(now, true);
+    }
+
+    private boolean connectNext(long now, boolean spare) {
         for (Map.Entry<String, Found> f : found.entrySet()) {
             Found d = f.getValue();
             String endpoint = f.getKey();
-            if (now < d.retryAt || connected.containsValue(d.node) || mesh.hasFastLink(d.node)) continue;
+            if (now < d.retryAt || connected.containsValue(d.node) || mesh.hasFastLink(d.node) != spare) continue;
             // Nur eine Seite fragt an, sonst kollidieren die Anfragen; die andere hilft spaeter aus
             if (mesh.id > d.node && now - d.since < (mesh.playing ? 6000 : 15_000)) continue;
             d.retryAt = now + 6000 + (mesh.id & 0xFFF);
@@ -207,8 +213,9 @@ final class NearbyLinks {
                 pending.remove(endpoint);
                 report("Anfrage", e);
             });
-            return;
+            return true;
         }
+        return false;
     }
 
     private boolean bluetoothOn() {
