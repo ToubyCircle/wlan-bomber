@@ -311,6 +311,7 @@ final class Net {
         NearbyLinks n = nearby;
         String slow = null;
         for (Mesh.Node m : mesh.all()) if (m.joined() && !mesh.reaches(m.id)) slow = m.name;
+        if (shielded && (slow != null || mesh.all().isEmpty())) return "Auf diesem Gerät läuft ein VPN. Es kann die Verbindung zu den anderen blockieren: Schalte es aus oder nimm WLAN-Games davon aus.";
         boolean wifiOn = context.getSystemService(WifiManager.class).isWifiEnabled();
         if (!wifiOn && (slow != null || mesh.all().isEmpty()) && subnets.isEmpty()) return "Schalte WLAN ein, auch wenn kein Netz da ist: Gespielt wird über WLAN oder Wi-Fi Direct.";
         if (slow != null && direct == null) return "Dieses Gerät kann kein Wi-Fi Direct. Verbindet alle mit demselben WLAN oder mit einem Hotspot.";
@@ -421,6 +422,7 @@ final class Net {
     private void beaconLoop() {
         for (int round = 0; running; round++) {
             scanInterfaces();
+            if (round % 3 == 0) shielded = vpn();
             List<Mesh.Link> to = announceLinks();
             // Manche Router verschlucken Rundrufe: dann jede Adresse des Netzes einzeln ansprechen
             if (round % 10 == 3 && !mesh.playing && !mesh.hasAnyFastLink()) for (Subnet s : subnets) to.addAll(everyone(s));
@@ -528,7 +530,8 @@ final class Net {
         }
     }
 
-    /** Laeuft auf diesem Geraet ein VPN? */
+    /** Laeuft auf diesem Geraet ein VPN? Die meisten lassen Apps nichts mehr empfangen, was nicht durch sie hindurch kam, auch nicht aus dem WLAN oder ueber Wi-Fi Direct. */
+    private volatile boolean shielded;
     @SuppressWarnings("deprecation") // einen Ersatz ohne staendiges Mithoeren gibt es nicht
     private boolean vpn() {
         for (Network n : connectivity.getAllNetworks()) {
@@ -552,7 +555,7 @@ final class Net {
         b.append("App ").append(BuildInfo.version(context)).append(", Android ").append(Build.VERSION.RELEASE)
                 .append(", ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append('\n');
         b.append("WLAN: ").append(wifi == null ? "nicht verbunden" : wifiName).append('\n');
-        if (vpn()) b.append("VPN: an\n");
+        if (shielded) b.append("VPN: an\n");
         for (Subnet s : subnets) b.append("Netz ").append(s.name).append(": ").append(s.text).append('\n');
         b.append("Gesendet ").append(sent).append(", empfangen WLAN ").append(wifiIn).append(", direkt ").append(localIn)
                 .append("\nLetzter Fehler: ").append(lastError).append('\n');
