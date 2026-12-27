@@ -51,7 +51,7 @@ final class Direct {
     private final WifiP2pManager.Channel channel;
     private State state = State.IDLE;
     private boolean closed, openNext = random.nextBoolean();
-    private long until, requested;
+    private long until, requested, apart = now();
     private boolean asking, granted;
     private int guests;
     private String last = "";
@@ -99,6 +99,17 @@ final class Direct {
             if (state == State.HOST || state == State.GUEST) check();
             watch();
             // Neben einem WLAN kostet Wi-Fi Direct Tempo: Das Handy muss dann staendig zwischen zwei Funkkanaelen wechseln
+            // Zwei Gruppen nebeneinander koennen nicht zusammen spielen: Eine loest sich auf und tritt der anderen bei
+            if (!mesh.shouldMove() || mesh.calm || !connected()) apart = now();
+            else if (now() - apart > 8000) {
+                Log.i("wlanbomber", "Direct: zur anderen Gruppe");
+                manager.removeGroup(channel, null);
+                guests = 0;
+                openNext = false;
+                apart = now();
+                rest(1500);
+                return;
+            }
             if (lan.getAsBoolean()) {
                 if (state == State.JOINING) manager.cancelConnect(channel, null);
                 else if (state != State.IDLE) manager.removeGroup(channel, null);
@@ -256,7 +267,7 @@ final class Direct {
             if (formed && info.isGroupOwner) {
                 // Waehrend des Schliessens treffen noch Meldungen ueber die alte Gruppe ein
                 if (state != State.OPENING && state != State.HOST) return;
-                if (state != State.HOST) enter(State.HOST, 20_000 + random.nextInt(25_000));
+                if (state != State.HOST) enter(State.HOST, mesh.isFirstOfSlowGroup() != null ? 60_000 : 20_000 + random.nextInt(25_000)); // wartet schon jemand, laenger offen bleiben
                 last = "";
                 countGuests();
             } else if (formed) {
@@ -264,7 +275,7 @@ final class Direct {
                 last = "";
             } else if (state == State.HOST || state == State.GUEST) {
                 guests = 0;
-                openNext = state == State.HOST && random.nextBoolean(); // ein Gast versucht, zurueckzukehren
+                openNext = state == State.HOST; // Rollen behalten, so finden sich beide am schnellsten wieder
                 rest(1000 + random.nextInt(3000));
             }
         });

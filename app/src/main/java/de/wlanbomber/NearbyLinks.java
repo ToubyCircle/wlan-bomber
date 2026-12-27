@@ -98,10 +98,12 @@ final class NearbyLinks {
     private final Map<String, Found> found = new HashMap<>();
     private final Map<String, Attempt> pending = new HashMap<>();
     private final Map<String, Integer> connected = new HashMap<>();
+    /** Seit wann ein verbundenes Geraet auch ueber WLAN zu erreichen ist. */
+    private final Map<String, Long> spare = new HashMap<>();
     private final List<String> history = new ArrayList<>();
     private boolean advertising, discovering, closed;
     private String hint;
-    /** Steht Wi-Fi Direct, wird nichts Neues gesucht oder aufgebaut; bestehende Verbindungen bleiben als Ersatz. */
+    /** Steht Wi-Fi Direct, wird nur noch ab und zu kurz gesucht, ob jemand dazugekommen ist. */
     volatile BooleanSupplier paused = () -> false;
     private long retryAt, seen, searched = SystemClock.elapsedRealtime();
 
@@ -151,11 +153,13 @@ final class NearbyLinks {
         try {
             if (!advertising && now >= retryAt) advertise();
             // Waehrend eines Verbindungsaufbaus pausiert die Suche, sonst scheitert er oft
-            boolean rest = mesh.calm || paused.getAsBoolean(), search = !rest && pending.isEmpty() && connected.size() < WANTED && (connected.isEmpty() || now / 1000 % 60 < 20);
+            boolean rest = mesh.calm, direct = paused.getAsBoolean();
+            boolean search = !rest && pending.isEmpty() && connected.size() < WANTED && (connected.isEmpty() && !direct || now / 1000 % 60 < (direct ? 8 : 20));
             if (search && !discovering && now >= retryAt) discover();
             else if (!search && discovering) stopDiscovery();
-            if (advertising && discovering && hint == null || rest) searched = now;
+            if (advertising && discovering && hint == null || rest || direct) searched = now;
             if (!rest) connectNext(now);
+            release(now);
         } catch (RuntimeException e) {
             report("Start", e);
         }
@@ -196,16 +200,10 @@ final class NearbyLinks {
 
     private void connectNext(long now) {
         if (!pending.isEmpty() || connected.size() >= WANTED) return;
-        // Zuerst die, die sonst nicht zu erreichen sind. Im Menue bekommt danach auch das gemeinsame WLAN eine Verbindung als Ersatz:
-        // Setzt es im Spiel aus, geht es darueber ohne Pause weiter, siehe Mesh.reply
-        if (!connectNext(now, false) && !mesh.playing) connectNext(now, true);
-    }
-
-    private boolean connectNext(long now, boolean spare) {
         for (Map.Entry<String, Found> f : found.entrySet()) {
             Found d = f.getValue();
             String endpoint = f.getKey();
-            if (now < d.retryAt || connected.containsValue(d.node) || mesh.hasFastLink(d.node) != spare) continue;
+            if (now < d.retryAt || connected.containsValue(d.node) || mesh.hasFastLink(d.node)) continue;
             // Nur eine Seite fragt an, sonst kollidieren die Anfragen; die andere hilft spaeter aus
             if (mesh.id > d.node && now - d.since < (mesh.playing ? 6000 : 15_000)) continue;
             d.retryAt = now + 6000 + (mesh.id & 0xFFF);
@@ -218,9 +216,26 @@ final class NearbyLinks {
                 pending.remove(endpoint);
                 report("Anfrage", e);
             });
-            return true;
+            return;
         }
-        return false;
+    }
+
+    /** Bluetooth dient nur dazu, sich zu finden: Steht das WLAN eine Weile, wird die Verbindung getrennt, denn beide funken auf 2,4 GHz. */
+    private void release(long now) {
+        for (Map.Entry<String, Integer> c : new ArrayList<>(connected.entrySet())) {
+            String endpoint = c.getKey();
+            if (!mesh.hasFastLink(c.getValue())) {
+                spare.remove(endpoint);
+                continue;
+            }
+            Long since = spare.putIfAbsent(endpoint, now);
+            if (since == null || now - since < 10_000) continue;
+            spare.remove(endpoint);
+            connected.remove(endpoint);
+            links.remove(endpoint);
+            client.disconnectFromEndpoint(endpoint);
+            note("getrennt, WLAN steht");
+        }
     }
 
     private boolean bluetoothOn() {

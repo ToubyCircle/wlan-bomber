@@ -249,17 +249,134 @@ public class SessionTest {
         assertTrue(phones.get(1).session.outages(), phones.get(1).session.outages().contains("N0 "));
     }
 
-    @Test public void deadWifiFallsBackToBluetoothWithoutSplit() {
+    /** Setzt das WLAN aus, pausiert das Spiel, obwohl Bluetooth noch steht: Darueber wuerde es nur stocken. */
+    @Test public void deadWifiPausesInsteadOfPlayingOverBluetooth() {
         bluetooth = true;
         build(2);
         phones.get(1).session.start(Game.BOMBER);
         run(6);
         fastCut.add("0-1");
-        shift(phones.get(1), 5, 75, "Wegwechsel");
+        shift(phones.get(1), 8, 75, "getrennt");
         assertEquals(1, phones.get(1).world().epoch);
-        assertEquals(-1, phones.get(0).world().waiting);
+        assertEquals("wartet", 1, phones.get(0).world().waiting);
+        assertNotNull(phones.get(1).session.view.absent);
+        assertTrue("sucht wieder", !phones.get(1).mesh.calm);
         fastCut.clear();
+        run(4);
+        assertEquals(-1, phones.get(0).world().waiting);
+        assertNull(phones.get(1).session.view.absent);
         shift(phones.get(1), 3, 75, "zurueck");
+        assertEquals(1, phones.get(1).world().epoch);
+    }
+
+    /** Kurz aus der App und zurueck: dasselbe Geraet mit neuer Kennung. */
+    private Phone reopen(int nr) {
+        phones.get(nr).on = false; // ohne Abmeldung
+        Phone p = new Phone(phones.size());
+        p.mesh.device = phones.get(nr).mesh.device;
+        p.mesh.setName("Anders"); // am Namen darf es nicht haengen
+        phones.add(p);
+        return p;
+    }
+
+    @Test public void whoReopensTheAppNeverSitsTwice() {
+        for (int when = 0; when < 3; when++) { // mitten in der Runde, in der Pause zwischen zweien und nach laengerer Abwesenheit
+            phones.clear();
+            links.clear();
+            air.clear();
+            build(3);
+            phones.get(0).session.start(Game.PARTY, everywhere(4));
+            run(1);
+            untilNext();
+            int slot = game(1).slotOf(101);
+            if (when > 0) win(slot);
+            if (when == 2) {
+                phones.get(1).on = false;
+                run(12);
+            }
+            Phone back = reopen(1);
+            run(4);
+            assertNull(phones.get(0).mesh.find(101));
+            assertEquals(slot, game(0).slotOf(back.id()));
+            if (when == 0) win(slot);
+            untilNext();
+            assertEquals("alter Platz", slot, game(0).slotOf(back.id()));
+            assertEquals("Siege bleiben", 1, game(0).seats()[slot].wins);
+            assertEquals("3 4", crowd(game(0))[0] + " " + Math.min(4, crowd(game(0))[1]));
+            assertNull(phones.get(0).session.view.absent);
+        }
+    }
+
+    @Test public void overBluetoothTheyMeetButDoNotStart() {
+        bluetooth = true;
+        fastCut.add("0-1");
+        build(2);
+        assertEquals("gefunden", 2, phones.get(0).session.ready());
+        assertTrue(!phones.get(0).mesh.reaches(101));
+        phones.get(1).session.select(Game.BOMBER, everywhere(2));
+        run(2);
+        assertEquals("die Auswahl kommt trotzdem an", everywhere(2), phones.get(0).session.sizes());
+        for (Phone p : phones) p.session.setReady(true);
+        run(5);
+        for (Phone p : phones) {
+            assertNull(p.session.view);
+            assertEquals("N" + (1 - p.nr), p.session.held());
+        }
+        int before = bytes;
+        run(5);
+        assertTrue("nur Kennungen", bytes - before < 3000);
+        fastCut.clear();
+        run(3);
+        for (Phone p : phones) {
+            assertEquals(2, crowd(p.session.view.world)[0]);
+            assertNull(p.session.held());
+        }
+    }
+
+    @Test public void threeCanStartWithoutTheOneOnBluetooth() {
+        bluetooth = true;
+        fastCut.add("0-2");
+        fastCut.add("1-2");
+        build(3);
+        for (Phone p : phones) p.session.setReady(true);
+        run(5);
+        assertNull(phones.get(0).session.view);
+        phones.get(1).session.startWithout(); // nicht das fuehrende Geraet
+        run(3);
+        assertEquals(2, crowd(game(0))[0]);
+        assertEquals(2, crowd(game(1))[0]);
+        assertNull(phones.get(2).session.view);
+        fastCut.clear();
+        run(3);
+        assertNotNull("schaut zu, sobald das WLAN steht", phones.get(2).session.view);
+    }
+
+    @Test public void oneWifiHopInBetweenIsEnough() {
+        bluetooth = true;
+        fastCut.add("0-2");
+        build(3);
+        assertTrue(phones.get(0).mesh.reaches(102) && phones.get(2).mesh.reaches(100));
+        phones.get(2).session.start(Game.BOMBER);
+        run(6);
+        for (Phone p : phones) {
+            assertEquals(3, crowd(p.session.view.world)[0]);
+            assertNull(p.session.view.absent);
+        }
+        shift(phones.get(2), 4, 75, "ueber das mittlere");
+    }
+
+    @Test public void twoGroupsBecomeOne() {
+        bluetooth = true;
+        for (String c : new String[] {"0-2", "0-3", "1-2", "1-3"}) fastCut.add(c);
+        build(4);
+        for (Phone p : phones) {
+            assertEquals("Gruppe mit der kleinsten Kennung bleibt", p.nr > 1, p.mesh.shouldMove());
+        }
+        fastCut.add("2-3"); // die zweite hat sich aufgeloest
+        run(8);
+        for (Phone p : phones) if (p.nr > 1) {
+            assertEquals("tritt bei, statt selbst zu oeffnen", Boolean.FALSE, p.mesh.isFirstOfSlowGroup());
+        }
     }
 
     @Test public void leaderLeavingEndsQuickly() {

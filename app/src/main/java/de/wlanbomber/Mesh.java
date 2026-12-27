@@ -17,6 +17,7 @@ import java.util.function.Predicate;
 /**
  * Mesh aus WLAN-Funk: Jedes Geraet ist zugleich Relais. Pakete werden an direkte Nachbarn weitergereicht,
  * die der vorige Absender nicht selbst erreicht; doppelt eintreffende werden verworfen.
+ * Langsame Wege (Bluetooth) dienen nur dazu, sich zu finden und abzusprechen; Spiel und Sprache nehmen nur schnelle.
  */
 final class Mesh {
     /** Weg zu einem direkten Nachbarn oder ein Rundruf. */
@@ -27,7 +28,7 @@ final class Mesh {
 
     interface Listener { void received(int type, int origin, byte[] payload); }
 
-    static final int JOINED = 1, WISH = 2; // Zustand: spielt mit / ist bereit
+    static final int JOINED = 1, WISH = 2, WITHOUT = 1 << 11; // Zustand: spielt mit / ist bereit / will nicht auf die warten, die nur per Bluetooth da sind
     static final int CHOICE = 2; // ab diesem Bit: gewaehlte Startitems, siehe Session.choose
     static final int KIND = 8; // ab diesem Bit: das gemeinsam gewaehlte Spiel
     private static final int MAX_NODES = 32;
@@ -45,11 +46,14 @@ final class Mesh {
         /** Gewuenschtes Aussehen, siehe Looks, und seit wann das Geraet nach unserer Uhr online ist. */
         volatile int look;
         volatile long since = Long.MAX_VALUE;
+        private volatile int device;
         private volatile int relays;
-        private volatile Set<Integer> neighbours = Collections.emptySet();
+        /** Direkte Nachbarn, und welche davon ueber WLAN oder Wi-Fi Direct. */
+        private volatile Set<Integer> neighbours = Collections.emptySet(), fast = Collections.emptySet();
         /** Alle Wege zu diesem Nachbarn und wann zuletzt etwas darueber kam. */
         private final Map<Link, Long> links = new ConcurrentHashMap<>();
-        private volatile long seen;
+        /** Zuletzt ueberhaupt gehoert, und zuletzt auf einem Weg, der zum Spielen taugt. */
+        private volatile long seen, live;
         Node(int id) { this.id = id; }
         boolean joined() { return (status & JOINED) != 0; }
         int kind() { return status >> KIND & 7; }
@@ -81,6 +85,8 @@ final class Mesh {
     /** Eigenes gewuenschtes Aussehen und seit wann die App offen ist. */
     volatile int look;
     volatile long since;
+    /** Bleibt gleich, auch wenn die App neu geoeffnet wird und damit eine neue Kennung bekommt. */
+    volatile int device;
     volatile Listener listener;
     /** Erhaelt Nachrichten, getrennt vom Spiel. */
     volatile Listener talk;
@@ -99,6 +105,10 @@ final class Mesh {
     private final Map<Integer, Node> nodes = new ConcurrentHashMap<>();
     /** Abgemeldete Geraete: verspaetete Pakete duerfen sie nicht wieder auftauchen lassen. Kennungen gelten nur einmal. */
     private final Set<Integer> departed = ConcurrentHashMap.newKeySet();
+    /** Kennungen, die dasselbe Geraet inzwischen durch eine neue ersetzt hat. */
+    private final Map<Integer, Integer> successors = new ConcurrentHashMap<>();
+    /** Zuletzt gesehene Kennung je Geraet. */
+    private final Map<Integer, Integer> known = new ConcurrentHashMap<>();
     private int beaconSeq, stateSeq, inputSeq, chatSeq, voiceSeq;
 
     Mesh(int id, String name, LongSupplier clock) {
@@ -106,6 +116,7 @@ final class Mesh {
         setName(name);
         this.clock = clock;
         since = clock.getAsLong();
+        device = id;
     }
 
     void setName(String n) { name = n.substring(0, Math.min(MAX_NAME, n.length())).trim(); }
@@ -127,13 +138,19 @@ final class Mesh {
 
     Node find(int nodeId) { return nodes.get(nodeId); }
 
+    /** Heutige Kennung dieses Geraets, falls es die App inzwischen neu geoeffnet hat, sonst dieselbe. */
+    int successor(int nodeId) {
+        for (int i = 0; i < 50 && successors.containsKey(nodeId); i++) nodeId = successors.get(nodeId);
+        return nodeId;
+    }
+
     /** Hat sich das Geraet abgemeldet, ist also nicht bloss gerade unerreichbar? */
     boolean departed(int nodeId) { return departed.contains(nodeId); }
 
-    /** Wie lange kam von diesem Geraet nichts mehr an? */
+    /** Wie lange kam von diesem Geraet nichts mehr auf einem Weg an, der zum Spielen taugt? */
     long silence(int nodeId) {
         Node n = nodes.get(nodeId);
-        return n == null ? Long.MAX_VALUE : clock.getAsLong() - n.seen;
+        return n == null || n.live == 0 ? Long.MAX_VALUE : clock.getAsLong() - n.live;
     }
 
     /** Zahl der Geraete dazwischen, 0 bei direkter Verbindung. */
@@ -144,6 +161,35 @@ final class Mesh {
         Node n = nodes.get(nodeId);
         Link l = n == null ? null : link(n);
         return l != null && !l.slow();
+    }
+
+    /** Alle, die ab diesem Geraet ohne Bluetooth zu erreichen sind, notfalls ueber andere; auch es selbst. */
+    private Set<Integer> group(int from) {
+        Set<Integer> out = new HashSet<>();
+        List<Integer> open = new ArrayList<>();
+        out.add(from);
+        open.add(from);
+        while (!open.isEmpty()) {
+            int at = open.remove(open.size() - 1);
+            Node n = nodes.get(at);
+            for (Node o : nodes.values()) {
+                boolean linked = at == id ? hasFastLink(o.id) : n != null && n.fast.contains(o.id) && o.fast.contains(at);
+                if (linked && out.add(o.id)) open.add(o.id);
+            }
+            if (at != id && hasFastLink(at) && out.add(id)) open.add(id);
+        }
+        return out;
+    }
+
+    /** Laesst sich mit diesem Geraet spielen, also ohne Bluetooth? */
+    boolean reaches(int nodeId) { return nodeId == id || group(id).contains(nodeId); }
+
+    /** Gibt es daneben eine zweite Gruppe, der sich unsere anschliessen soll? Die mit der kleinsten Kennung bleibt. */
+    boolean shouldMove() {
+        Set<Integer> own = group(id);
+        int least = Collections.min(own);
+        for (Node n : nodes.values()) if (!own.contains(n.id) && n.joined() && !n.fast.isEmpty() && Collections.min(group(n.id)) < least) return true;
+        return false;
     }
 
     boolean hasAnyFastLink() {
@@ -176,14 +222,15 @@ final class Mesh {
         return true;
     }
 
-    /** Dasselbe fuer Bluetooth-Nachbarn; null, wenn es keine gibt. */
+    /** Hat es, wenn Bluetooth-Nachbarn da sind, die kleinste Kennung aller bekannten? Null ohne solche. Wer schon eine Gruppe hat, geht vor. */
     Boolean isFirstOfSlowGroup() {
-        Boolean first = null;
+        boolean any = false, first = true;
         for (Node n : nodes.values()) {
             Link l = link(n);
-            if (l != null && l.slow()) first = !Boolean.FALSE.equals(first) && id < n.id;
+            any |= l != null && l.slow();
+            first &= id < n.id && n.fast.isEmpty();
         }
-        return first;
+        return any ? first : null;
     }
 
     private Link link(Node n) {
@@ -218,11 +265,17 @@ final class Mesh {
         nodes.values().removeIf(n -> now - n.seen > NODE_TIMEOUT);
         for (Node n : nodes.values()) n.links.values().removeIf(t -> now - t >= LINK_TIMEOUT);
         List<Integer> ids = new ArrayList<>();
-        for (Node n : nodes.values()) if (link(n) != null) ids.add(n.id);
+        int fast = 0;
+        for (Node n : nodes.values()) {
+            Link l = link(n);
+            if (l == null) continue;
+            if (l.slow()) ids.add(n.id);
+            else ids.add(fast++, n.id); // die schnellen zuerst
+        }
         byte[] n = name.getBytes(StandardCharsets.UTF_8);
-        ByteBuffer b = ByteBuffer.allocate(29 + ids.size() * 4 + n.length).put((byte) ids.size());
+        ByteBuffer b = ByteBuffer.allocate(34 + ids.size() * 4 + n.length).put((byte) ids.size()).put((byte) fast);
         for (int i : ids) b.putInt(i);
-        emit(Packet.BEACON, b.putInt(status).putInt(game).putInt(revision).putInt(author).putInt(sizes).putInt(look).putInt((int) (now - since)).put(n).array(), announce);
+        emit(Packet.BEACON, b.putInt(status).putInt(game).putInt(revision).putInt(author).putInt(sizes).putInt(look).putInt((int) (now - since)).putInt(device).put(n).array(), announce);
     }
 
     synchronized void bye(Collection<? extends Link> announce) { emit(Packet.BYE, new byte[0], announce); }
@@ -235,13 +288,13 @@ final class Mesh {
 
     private void reply(Packet p, Node n) {
         Link l = link(n);
-        if (l == null) return;
+        if (l == null || Packet.live(p.type) && l.slow()) return;
         l.send(p.encode());
         // Im Spiel kommt staendig etwas an. Bleibt es auf dem besten Weg still, alle Wege zugleich nutzen,
         // statt auf einem toten zu warten; doppelt Eintreffendes wird ohnehin verworfen
         Long heard = n.links.get(l);
         if (playing && heard != null && clock.getAsLong() - heard > QUIET)
-            for (Link other : n.links.keySet()) if (other != l) other.send(p.encode());
+            for (Link other : n.links.keySet()) if (other != l && !(Packet.live(p.type) && other.slow())) other.send(p.encode());
     }
 
     private Packet own(int type, int seq, byte[] payload) {
@@ -286,12 +339,14 @@ final class Mesh {
         if (via == null) return;
         via.links.put(from, now);
         via.seen = now;
+        if (!from.slow()) via.live = now;
         if (p.origin == id || departed.contains(p.origin)) return;
         Node origin = node(p.origin);
         if (origin == null) return;
         Window w = p.type == Packet.STATE ? origin.states : p.type == Packet.INPUT ? origin.inputs : p.type == Packet.CHAT ? origin.chats : p.type == Packet.VOICE ? origin.voices : origin.beacons;
         if (!w.accept(p.seq)) return;
         origin.seen = now;
+        if (Packet.live(p.type) || !playing && reaches(origin.id)) origin.live = now;
         origin.relays = Packet.MAX_TTL - p.ttl;
         if (p.type == Packet.BEACON) readBeacon(origin, p.payload);
         else if (p.type == Packet.CHAT || p.type == Packet.VOICE) {
@@ -300,21 +355,25 @@ final class Mesh {
         } else if (p.type != Packet.BYE && listener != null) listener.received(p.type, p.origin, p.payload);
         if (p.ttl > 1) forward(p, via);
         if (p.type == Packet.BYE) {
-            nodes.remove(p.origin);
-            if (departed.size() > 500) departed.clear();
-            departed.add(p.origin);
+            depart(p.origin);
         }
+    }
+
+    private void depart(int nodeId) {
+        nodes.remove(nodeId);
+        if (departed.size() > 500) departed.clear();
+        departed.add(nodeId);
     }
 
     private void forward(Packet p, Node via) {
         p.ttl--;
         p.via = id;
-        for (Node n : nodes.values()) if (n.id != p.origin && !covered(n, via)) reply(p, n);
+        for (Node n : nodes.values()) if (n.id != p.origin && !covered(n, via, Packet.live(p.type))) reply(p, n);
     }
 
     /** Hat n ein Paket von via schon selbst bekommen? */
-    private static boolean covered(Node n, Node via) {
-        return n == via || via.neighbours.contains(n.id) && n.neighbours.contains(via.id);
+    private static boolean covered(Node n, Node via, boolean live) {
+        return n == via || (live ? via.fast : via.neighbours).contains(n.id) && (live ? n.fast : n.neighbours).contains(via.id);
     }
 
     private Node node(int nodeId) {
@@ -328,11 +387,17 @@ final class Mesh {
     }
 
     private void readBeacon(Node n, byte[] payload) {
-        if (payload.length == 0 || payload[0] < 0 || payload.length < 29 + payload[0] * 4) return;
+        if (payload.length == 0 || payload[0] < 0 || payload.length < 34 + payload[0] * 4) return;
         ByteBuffer b = ByteBuffer.wrap(payload);
-        Set<Integer> ids = new HashSet<>();
-        for (int i = b.get(); i > 0; i--) ids.add(b.getInt());
+        Set<Integer> ids = new HashSet<>(), fast = new HashSet<>();
+        int all = b.get(), quick = b.get();
+        for (int i = 0; i < all; i++) {
+            int other = b.getInt();
+            ids.add(other);
+            if (i < quick) fast.add(other);
+        }
         n.neighbours = ids;
+        n.fast = fast;
         n.status = b.getInt();
         n.game = b.getInt();
         n.revision = b.getInt();
@@ -342,7 +407,14 @@ final class Mesh {
         // Laufzeiten schwanken; die Reihenfolge soll deshalb nicht hin und her springen
         long since = clock.getAsLong() - Math.max(0, b.getInt());
         if (Math.abs(since - n.since) > 5000) n.since = since;
+        n.device = b.getInt();
         String s = new String(payload, b.position(), Math.min(96, b.remaining()), StandardCharsets.UTF_8);
         if (!s.isEmpty()) n.name = s;
+        // Dasselbe Geraet mit neuer Kennung: Die alte verschwindet sofort, auch wenn sie schon eine Weile verstummt war, sonst waere es doppelt da
+        Integer old = known.put(n.device, n.id);
+        if (old == null || old == n.id) return;
+        if (successors.size() > 500) successors.clear();
+        successors.put(old, n.id);
+        depart(old);
     }
 }

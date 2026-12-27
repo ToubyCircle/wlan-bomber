@@ -17,7 +17,7 @@ public class MeshTest {
         Slow(Mesh m) { super(m); }
     }
 
-    @Test public void waitingStateIsReplacedByNewerOne() {
+    @Test public void bluetoothCarriesMessagesButNoGame() {
         Mesh a = new Mesh(1, "A", () -> now), b = new Mesh(2, "B", () -> now);
         Slow atA = new Slow(a), atB = new Slow(b);
         a.tick(Collections.singletonList(atA));
@@ -25,13 +25,16 @@ public class MeshTest {
         b.tick(Collections.singletonList(atB));
         atA.receive(atB.take());
         List<String> got = new ArrayList<>();
-        b.listener = (type, origin, payload) -> got.add(type + ":" + payload[0]);
+        b.listener = b.talk = (type, origin, payload) -> got.add(type + ":" + payload[0]);
         for (int i = 0; i < 9; i++) a.broadcast(Packet.STATE, new byte[] {(byte) i});
         a.broadcast(Packet.INPUT, new byte[] {42});
+        a.broadcast(Packet.VOICE, new byte[] {43});
+        assertNull(atA.take());
+        a.broadcast(Packet.CHAT, new byte[] {44});
         byte[] bundle = atA.take();
         atB.receive(bundle);
         atB.receive(bundle);
-        assertEquals("[3:8, 4:42]", got.toString());
+        assertEquals("[5:44]", got.toString());
         assertNull(atA.take());
     }
 

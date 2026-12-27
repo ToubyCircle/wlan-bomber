@@ -123,6 +123,7 @@ final class Net {
         mesh = new Mesh(random.nextInt(), savedName(c), SystemClock::elapsedRealtime);
         mesh.since = OPENED;
         mesh.look = look(c);
+        mesh.device = device(c, random);
         session = new Session(mesh, SystemClock::elapsedRealtime, random);
         session.setup(kind(c), sizes(c));
         updates = new Updates(mesh, BuildInfo.code(c), BuildInfo.version(c), SystemClock::elapsedRealtime);
@@ -211,6 +212,13 @@ final class Net {
         return device == null || device.trim().isEmpty() ? Build.MODEL : device.trim();
     }
 
+    /** Feste Kennung dieses Geraets, einmal ausgewuerfelt. */
+    private static int device(Context c, Random random) {
+        int d = settings(c).getInt("geraet", 0);
+        if (d == 0) settings(c).edit().putInt("geraet", d = random.nextInt() | 1).apply();
+        return d;
+    }
+
     /** Gewuenschte Farben und Kopf, siehe Looks. */
     static int look(Context c) { return settings(c).getInt("aussehen", 0); }
     void dress(int wish) {
@@ -287,6 +295,12 @@ final class Net {
     /** Was der Nutzer noch einschalten muss, sonst null. */
     String hint() {
         NearbyLinks n = nearby;
+        String slow = null;
+        for (Mesh.Node m : mesh.all()) if (m.joined() && !mesh.reaches(m.id)) slow = m.name;
+        boolean wifiOn = context.getSystemService(WifiManager.class).isWifiEnabled();
+        if (!wifiOn && (slow != null || mesh.all().isEmpty()) && subnets.isEmpty()) return "Schalte WLAN ein, auch wenn kein Netz da ist: Gespielt wird über WLAN oder Wi-Fi Direct.";
+        if (slow != null && direct == null) return "Dieses Gerät kann kein Wi-Fi Direct. Verbindet alle mit demselben WLAN oder mit einem Hotspot.";
+        if (slow != null) return slow + " ist gefunden, die Verbindung über Wi-Fi Direct wird aufgebaut. Am schnellsten geht es im selben WLAN.";
         return n == null ? null : n.hint();
     }
 
@@ -311,7 +325,7 @@ final class Net {
     /** Wie ein Geraet erreicht wird. */
     String way(Mesh.Node n) {
         int relays = mesh.relays(n);
-        return relays > 0 ? "über Relais" : mesh.hasFastLink(n.id) ? "WLAN" : "Bluetooth";
+        return !mesh.reaches(n.id) ? "verbindet …" : relays > 0 && !mesh.hasFastLink(n.id) ? "über Relais" : "WLAN";
     }
 
     // ---- Spieltakt ----

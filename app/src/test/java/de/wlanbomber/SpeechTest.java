@@ -84,14 +84,14 @@ public class SpeechTest {
         assertTrue(speak(sa, sb, 500) >= 440);
     }
 
-    @Test public void slowLinkStillWorks() {
+    @Test public void bluetoothCarriesNoVoice() {
         connect(a, b, true);
-        assertTrue(speak(sa, sb, 100) >= 95);
+        assertEquals(0, speak(sa, sb, 100));
     }
 
     @Test public void relayPassesItOn() {
         connect(a, b, false);
-        connect(b, c, true);
+        connect(b, c, false);
         assertTrue(speak(sa, sc, 100) >= 95);
         assertEquals(1, sc.busy(2000) ? 1 : 0);
     }

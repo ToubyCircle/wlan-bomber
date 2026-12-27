@@ -75,7 +75,9 @@ final class Session {
     long patience = 10_000;
     /** Gemeinsame Auswahl aller Geraete im Menue: Spiel, Spielerzahlen, laufende Nummer und wer sie zuletzt geaendert hat. */
     private volatile int kind, sizes, revision, author;
-    private volatile boolean ready;
+    private volatile boolean ready, without;
+    /** Auf wessen WLAN-Verbindung der Start wartet, sonst null. */
+    private volatile String held;
     private volatile long readySince = -1;
 
     private final Map<Integer, Long> gaps = new HashMap<>();
@@ -162,9 +164,16 @@ final class Session {
     void setReady(boolean r) {
         if (r) notice = "";
         ready = r;
+        without = false;
     }
 
     boolean isReady() { return ready; }
+
+    /** Alle waeren bereit, aber dieses Geraet ist bisher nur ueber Bluetooth zu erreichen; sonst null. */
+    String held() { return held; }
+
+    /** Ohne die starten, die nur ueber Bluetooth da sind. */
+    void startWithout() { without = true; }
 
     boolean isReady(Mesh.Node n) { return n.joined() && n.game == 0 && n.wishes() && n.revision == revision && n.author == author; }
 
@@ -220,7 +229,8 @@ final class Session {
         adopt();
         if (world == null) maybeStart(now);
         if (world != null) {
-            ready = false;
+            ready = without = false;
+            held = null;
             readySince = -1;
             notice = "";
             int held = direction, input;
@@ -239,7 +249,7 @@ final class Session {
         boolean wish = joined && (world == null ? ready : goOn);
         if (world == null || world.phase != Game.END) choice = 0;
         synchronized (this) {
-            return mesh.setStatus((joined ? Mesh.JOINED : 0) | choice << Mesh.CHOICE | (wish ? Mesh.WISH : 0) | kind << Mesh.KIND, world == null ? 0 : world.game,
+            return mesh.setStatus((joined ? Mesh.JOINED : 0) | choice << Mesh.CHOICE | (wish ? Mesh.WISH : 0) | (without ? Mesh.WITHOUT : 0) | kind << Mesh.KIND, world == null ? 0 : world.game,
                     revision, author == 0 ? mesh.id : author, sizes);
         }
     }
@@ -293,20 +303,37 @@ final class Session {
     private void maybeStart(long now) {
         List<Integer> here = candidates(0);
         int waiting = 0; // auf wen wir noch warten
-        boolean anyone = ready, running = false;
+        boolean anyone = ready, running = false, skip = without;
+        String slow = null;
         if (!ready) waiting++;
         for (Mesh.Node n : mesh.all()) {
             running |= n.joined() && n.game != 0; // dann kommt gleich dessen Stand an
             if (!here.contains(n.id)) continue;
-            if (isReady(n)) anyone = true;
-            else waiting++;
+            boolean fit = mesh.reaches(n.id);
+            if (isReady(n)) {
+                anyone = true;
+                if (fit) skip |= (n.status & Mesh.WITHOUT) != 0;
+            } else waiting++;
+            if (fit) continue;
+            slow = n.name;
+            here.remove((Integer) n.id);
         }
         if (!joined || running || !anyone) {
+            held = null;
             readySince = -1;
             return;
         }
         if (readySince < 0) readySince = now;
-        if (waiting > 0 && now - readySince < patience) return;
+        if (waiting > 0 && now - readySince < patience) {
+            held = null;
+            return;
+        }
+        // Gespielt wird nur ueber WLAN oder Wi-Fi Direct. Auf wen das noch nicht zutrifft, auf den wird gewartet
+        if (slow != null && !skip) {
+            held = slow;
+            return;
+        }
+        held = null;
         // Nur das Geraet mit der kleinsten Kennung legt los, sonst entstuenden zwei Spiele
         if (here.get(0) != mesh.id) return;
         world = Game.create(kind == Game.PARTY ? Game.draw(sizes, -1, random) : kind);
@@ -337,7 +364,9 @@ final class Session {
 
     /** Wer weg ist, verliert den Platz; wer dazugekommen ist, bekommt einen. */
     private void nextRound() {
+        reseat();
         List<Integer> ready = candidates(world.game);
+        ready.removeIf(id -> world.slotOf(id) < 0 && !mesh.reaches(id)); // dazu kommt nur, wer nicht bloss ueber Bluetooth da ist
         int kings = world.winners();
         for (int s = 0; s < Game.SLOTS; s++)
             if (world.seats()[s] != null && !ready.remove((Integer) world.seats()[s].id)) {
@@ -468,7 +497,20 @@ final class Session {
 
     // ---- Fuehrendes Geraet ----
 
+    /** Wer die App neu geoeffnet hat, bekommt seinen alten Platz zurueck, statt auf einem zweiten zu sitzen. */
+    private void reseat() {
+        for (int s = 0; s < Game.SLOTS; s++) {
+            Game.Seat p = world.seats()[s];
+            int now = p == null || p.left ? 0 : mesh.successor(p.id);
+            if (p == null || p.left || now == p.id || world.slotOf(now) >= 0) continue;
+            p.id = now;
+            p.ack = queued[s] = 0;
+            queues[s].clear();
+        }
+    }
+
     private void lead(int input, long now) {
+        reseat();
         if (world.phase == Game.END) {
             int staying = 0;
             for (int i = 0; i < Game.SLOTS; i++) {

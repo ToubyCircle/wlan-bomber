@@ -9,9 +9,11 @@ import java.util.zip.Inflater;
 /** Ein Paket im Mesh. origin hat es erzeugt, via hat es zuletzt weitergereicht. */
 final class Packet {
     static final int BEACON = 1, BYE = 2, STATE = 3, INPUT = 4, CHAT = 5, VOICE = 6;
+    /** Nur ueber WLAN und Wi-Fi Direct: Bluetooth ist dafuer zu langsam und stockt. */
+    static boolean live(int type) { return type == STATE || type == INPUT || type == VOICE; }
     static final int MAX_TTL = 6, HEADER = 18, MAX_STATE = 4096;
     /** "WBM" und die Nummer des Spielformats. Bei jeder unvertraeglichen Aenderung erhoehen; "WBMU" gehoert den Updates. */
-    static final int MAGIC = 0x57424D61; // "WBMa"
+    static final int MAGIC = 0x57424D62; // "WBMb"
 
     int type, ttl, origin, via, seq;
     byte[] payload = new byte[0];

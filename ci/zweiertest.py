@@ -37,7 +37,7 @@ def meet(way, seconds):
     while time.time() - start < seconds:
         calm()
         a, b = anna.text(), ben.text()
-        if f'{ben_name} ({way}' in a and f'Anna ({way}' in b and all('Bereit' in t for t in (a, b)):
+        if f'{ben_name} ({way}' in a and f'Anna ({way}' in b and all('Bereit' in t and 'verbindet' not in t for t in (a, b)):
             print('ZWEI verbunden ueber', way, 'nach', int(time.time() - start), 's', flush=True)
             return True
         time.sleep(3)

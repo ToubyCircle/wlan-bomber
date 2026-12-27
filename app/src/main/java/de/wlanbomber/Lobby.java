@@ -36,7 +36,7 @@ final class Lobby {
     private final MainActivity activity;
     private final float dp;
     private final TextView hint, players;
-    private final Button start, allow, load, faster, chat, mode;
+    private final Button start, allow, load, faster, without, chat, mode;
     private final TextView versions, help;
     private final TextView crowd;
     private final Button[] steps = new Button[2]; // weniger, mehr
@@ -192,10 +192,15 @@ final class Lobby {
         low.addView(load, margins(6));
         faster = button(a, 0xFF2B3640, ACCENT);
         faster.setTextSize(15);
-        faster.setText("Langsam verbunden: Wi-Fi Direct starten");
+        faster.setText("Wi-Fi Direct starten");
         faster.setVisibility(View.GONE);
         faster.setOnClickListener(v -> askFaster());
         low.addView(faster, margins(6));
+        without = button(a, 0xFF2B3640, TEXT);
+        without.setTextSize(15);
+        without.setVisibility(View.GONE);
+        without.setOnClickListener(v -> { if (shown != null) shown.session.startWithout(); });
+        low.addView(without, margins(6));
         // Auf schmalen Bildschirmen zwei Reihen, sonst waeren die Tasten zu schmal fuer die Namen
         int perRow = (a.getResources().getConfiguration().screenWidthDp - 114) / 2 > 340 ? Game.ALL : Game.ALL / 2;
         LinearLayout[] choice = {new LinearLayout(a), new LinearLayout(a)};
@@ -498,8 +503,8 @@ final class Lobby {
 
     private void askFaster() {
         finishTyping();
-        new AlertDialog.Builder(activity).setTitle("Schneller verbinden")
-                .setMessage("Etwas anderes belegt den Funk für Wi-Fi Direct, etwa Quick Share oder ein Hotspot. Deshalb seid ihr nur über Bluetooth verbunden, und das ist träger.\n\n"
+        new AlertDialog.Builder(activity).setTitle("Wi-Fi Direct starten")
+                .setMessage("Etwas anderes belegt den Funk für Wi-Fi Direct, etwa Quick Share oder ein Hotspot. Ohne Wi-Fi Direct könnt ihr nur im selben WLAN oder über einen Hotspot spielen.\n\n"
                         + "Tippe auf „Weiter“. Fragt das Handy dann, ob es etwas ausschalten soll, wähle „Ausschalten“.")
                 .setNegativeButton("Abbrechen", null)
                 .setPositiveButton("Weiter", (d, w) -> { if (shown != null) shown.retryDirect(); }).show();
@@ -551,6 +556,7 @@ final class Lobby {
         boolean set = in && !running && ready > 1 && session.isReady();
         set(start, !in ? "Wieder mitspielen" : running ? "Spiel läuft, verbinde …"
                 : ready == 1 ? "Gegen Computer starten"
+                : set && session.held() != null ? "Warte auf Verbindung zu " + session.held()
                 : set ? "✓ Bereit" + (left < 0 ? "" : ", Start in " + left + " s")
                 : left < 0 ? "Bereit" : "Bereit? Start in " + left + " s");
         if (set != start.isSelected()) {
@@ -569,6 +575,8 @@ final class Lobby {
         allow.setVisibility(permitted ? View.GONE : View.VISIBLE);
         showCrowd();
         showVersions(net.updates);
+        without.setVisibility(session.held() != null ? View.VISIBLE : View.GONE);
+        if (session.held() != null) set(without, "Ohne " + session.held() + " starten");
         faster.setVisibility(net.blocked() ? View.VISIBLE : View.GONE);
     }
 }
