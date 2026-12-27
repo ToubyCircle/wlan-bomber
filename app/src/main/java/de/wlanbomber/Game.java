@@ -102,6 +102,9 @@ abstract class Game {
     static final int LASTING = 8 << 4 * TREASURE;
     final boolean lasting() { return kind() == TREASURE && (sizes & LASTING) != 0; }
 
+    /** In sizes neben der Zahl des Kanonen-Duells: ohne Grundwasser. */
+    static final int DRY = 8 << 4 * CANNON;
+
     /** In sizes ab diesem Bit: Spiele, die in der Party nicht drankommen. */
     static final int OUT = 4 * ALL;
     static boolean takesPart(int sizes, int kind) { return (sizes >> OUT + kind & 1) == 0; }

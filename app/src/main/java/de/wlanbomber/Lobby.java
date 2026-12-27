@@ -254,6 +254,7 @@ final class Lobby {
                 return;
             }
             if (Net.kind(a) == Game.TREASURE) Net.setLasting(a, !Net.lasting(a));
+            else if (Net.kind(a) == Game.CANNON) Net.setDry(a, !Net.dry(a));
             else Net.setTeams(a, !Net.teams(a));
             select();
             if (shown != null) update(shown, permitted);
@@ -405,14 +406,14 @@ final class Lobby {
         }
         showPicks();
         boolean party = kind == Game.PARTY;
-        mode.setVisibility(kind == Game.FLIGHT || kind == Game.TREASURE || party ? View.VISIBLE : View.GONE);
-        boolean island = kind == Game.TREASURE, special = party ? Net.out(activity) != 0 : island ? Net.lasting(activity) : Net.teams(activity);
-        set(mode, party ? party() : island ? special ? "Modus: Langzeit" : "Modus: Normal" : special ? "Modus: Zwei Teams" : "Modus: Jeder gegen jeden");
+        mode.setVisibility(kind == Game.FLIGHT || kind == Game.TREASURE || kind == Game.CANNON || party ? View.VISIBLE : View.GONE);
+        boolean island = kind == Game.TREASURE, special = party ? Net.out(activity) != 0 : island ? Net.lasting(activity) : kind == Game.CANNON ? Net.dry(activity) : Net.teams(activity);
+        set(mode, party ? party() : island ? special ? "Modus: Langzeit" : "Modus: Normal" : kind == Game.CANNON ? special ? "Grundwasser: Aus" : "Grundwasser: An" : special ? "Modus: Zwei Teams" : "Modus: Jeder gegen jeden");
         mode.setTextColor(special ? ACCENT : TEXT);
         help.setText(kind == Game.PARTY ? "Alle Spiele im Wechsel: Der Zufall sucht das erste aus, und nach jeder Runde kommt ein anderes. Mit „Dabei“ bestimmst du, welche mitmachen.\n"
                 + "Siege, Krone, Pechsträhne und Startitems wandern von Spiel zu Spiel mit. Jedes Spiel nutzt seine eigene Spielerzahl."
                 : kind == Game.CANNON ? "Zwei Teams schießen abwechselnd mit Kanonen über den Hügel. Zieh irgendwo, um zu zielen: Richtung und Länge des Pfeils bestimmen Winkel und Kraft. Achte auf den Wind.\n"
-                + "Explosionen sprengen die Landschaft weg. Schieß durch Wolken, um Spezialgeschosse zu bekommen."
+                + "Explosionen sprengen die Landschaft weg. Schieß durch Wolken, um Spezialgeschosse zu bekommen." + (special ? "" : " Wer im Grundwasser versinkt, ertrinkt.")
                 : teams(kind) ? "Team Blau gegen Team Rot, jedes hat eine gemeinsame Basis. Die Teams werden vor jeder Runde neu ausgelost.\n"
                 + "In Wolken stecken Bomben: Zerstört damit die Basis der anderen. Der Joystick bestimmt Richtung und Tempo; zu steil oder zu langsam kippt das Flugzeug ab."
                 : kind == Game.FLIGHT ? "Das Flugzeug fliegt dorthin, wohin der Joystick zeigt, je weiter, desto schneller. Zu steil oder zu langsam kippt es ab. Das MG wird heiß und muss abkühlen.\n"

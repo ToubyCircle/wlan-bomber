@@ -376,6 +376,10 @@ anna.tap('Menü'); anna.tap('ZUM MENÜ')
 if meet('', 90):
     ben.tap('Kanonen, ')
     ben.photo('auswahl6')
+    ben.tap('Grundwasser: An')
+    check(anna.shows('Grundwasser: Aus', 8), 'Kanonen: Grundwasser auf beiden Geraeten aus')
+    ben.tap('Grundwasser: Aus')
+    check(anna.shows('Grundwasser: An', 8), 'Kanonen: Grundwasser wieder an')
     ben.tap('Bereit'); anna.tap('Bereit')
     check(anna.shows('Kanonen 1', 20) and ben.shows('Kanonen 1', 20), 'Kanonen: beide im Duell')
     shots = 0

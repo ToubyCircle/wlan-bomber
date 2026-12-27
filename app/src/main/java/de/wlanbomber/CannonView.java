@@ -419,9 +419,10 @@ final class CannonView extends View {
     /** Boden als eine Flaeche; Gras waechst nur, wo noch nichts weggesprengt wurde, die Raender der Krater sind verbrannt. */
     private void drawGround(Canvas c, Cannon w, int[] theme) {
         float h = getHeight() + 9 * dp;
+        boolean wet = w.water() > 0;
         paint.setColor(0xFF3F8FD0); // Grundwasser, offen nur in tiefen Kratern
         paint.setStyle(Paint.Style.FILL);
-        c.drawRect(-9 * dp, sy(Cannon.WATER), getWidth() + 9 * dp, h, paint);
+        if (wet) c.drawRect(-9 * dp, sy(Cannon.WATER), getWidth() + 9 * dp, h, paint);
         paint.setStyle(Paint.Style.FILL);
         for (int layer = 0; layer < 2; layer++) {
             path.rewind();
@@ -435,7 +436,7 @@ final class CannonView extends View {
             c.drawPath(path, paint);
         }
         paint.setColor(0x702F86D0); // nasse Erde
-        c.drawRect(-9 * dp, sy(Cannon.WATER), getWidth() + 9 * dp, h, paint);
+        if (wet) c.drawRect(-9 * dp, sy(Cannon.WATER), getWidth() + 9 * dp, h, paint);
         stroke(0x907CC4F5, 1.5f * dp);
         path.rewind();
         for (int i = 0; i <= 60; i++) {
@@ -443,7 +444,7 @@ final class CannonView extends View {
             if (i == 0) path.moveTo(sx(x), y);
             else path.lineTo(sx(x), y);
         }
-        c.drawPath(path, paint);
+        if (wet) c.drawPath(path, paint);
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(0x26000000);
         for (int i = 0; i < 46; i++) { // Steine in der Erde
@@ -1185,7 +1186,7 @@ final class CannonView extends View {
                     particle(at.x, at.y + Cannon.HIGH, (float) Math.cos(a) * 7, (float) Math.sin(a) * 7, i % 3 == 0 ? 0xFFE9D4FF : 0xFFB77BFF, 0.7f, 0.5f, 0);
                 }
             }
-            if (!g.alive() && g.y < Cannon.DEEP) dust(g.x, Cannon.WATER, 22, 0xFF9AD4FA, 9); // platsch
+            if (!g.alive() && w.drowned(g)) dust(g.x, Cannon.WATER, 22, 0xFF9AD4FA, 9); // platsch
         }
         if (w.phase == Game.COUNTDOWN && w.timer < 3 * Game.RATE && w.timer / Game.RATE != o.timer / Game.RATE) sounds.play(Sounds.BEEP);
         if (w.phase == Game.END && o.phase != Game.END && w.winner >= 0) sounds.play(Sounds.WIN);
@@ -1206,6 +1207,6 @@ final class CannonView extends View {
             tell(GuideArt.name(Game.CANNON, k) + " gefunden!", 2200);
         }
         if (me.hp < q.hp) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-        if (me.hp == 0 && q.hp > 0) tell((me.y < Cannon.DEEP ? "Ertrunken! " : "") + "Du bist jetzt ein Geist: Zieh irgendwo, um zu fliegen. „Wind“ bläst Geschosse weg.", 6000);
+        if (me.hp == 0 && q.hp > 0) tell((w.drowned(me) ? "Ertrunken! " : "") + "Du bist jetzt ein Geist: Zieh irgendwo, um zu fliegen. „Wind“ bläst Geschosse weg.", 6000);
     }
 }

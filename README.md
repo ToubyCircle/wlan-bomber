@@ -146,7 +146,7 @@ Von der Seite: Zwei Teams stehen links und rechts eines Hügels und schießen ab
 - **Teams** sind immer gleich groß, der Computer füllt auf, und vor jeder Runde wird neu ausgelost, möglichst nie zweimal hintereinander gleich. Ist ein Team dran, zielen alle darin gleichzeitig; jeder hat 20 Sekunden und einen Schuss. Wer einen Zug auslässt, bekommt beim nächsten nur 8 Sekunden, bis er wieder schießt.
 - **Landschaft:** Explosionen sprengen Krater, was darüber lag, rutscht nach. Auch der Hügel lässt sich abtragen. Tiefe Stürze schaden Kanonen.
 - **Wind** dreht mit jedem Zug.
-- **Grundwasser:** Wird der Boden unter einer Kanone so weit weggesprengt, dass sie im Wasser versinkt, ertrinkt sie.
+- **Grundwasser:** Wird der Boden unter einer Kanone so weit weggesprengt, dass sie im Wasser versinkt, ertrinkt sie. Im Menü lässt es sich für alle Geräte gemeinsam abschalten.
 - **Luftschlag:** Einen hat jeder von Anfang an, weitere bringen Wolken. Ziel antippen, „Feuer“: Eine A-10 fliegt darüber und beschießt den markierten Streifen.
 - **Teleporter:** Hat jeder immer dabei. Wo er landet, steht danach die eigene Kanone.
 - **Geist:** Wessen Kanone zerstört ist, der fliegt als Geist weiter (irgendwo ziehen) und kann alle drei Sekunden mit einem Windstoß die Geschosse in seiner Nähe ablenken.

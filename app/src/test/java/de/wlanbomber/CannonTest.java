@@ -279,6 +279,20 @@ public class CannonTest {
         }
     }
 
+    @Test public void groundWaterCanBeSwitchedOff() {
+        for (int dry = 0; dry < 2; dry++) {
+            Cannon c = running(2, 2);
+            c.count(0x222222 | dry * Game.DRY);
+            assertEquals(2, c.size);
+            Cannon.Gun g = c.guns[0];
+            java.util.Arrays.fill(c.ground, (short) (Cannon.FLOOR * 4));
+            for (int i = 0; i < 60; i++) c.advance(random);
+            assertEquals(Cannon.FLOOR, g.y, 0.1);
+            assertEquals(dry == 1, g.alive());
+            assertEquals(dry == 1, Game.decode(c.encode()).sizes >> 23 == 1);
+        }
+    }
+
     @Test public void theTeleporterMovesTheGun() {
         int moved = 0;
         for (int n = 0; n < 40; n++) {

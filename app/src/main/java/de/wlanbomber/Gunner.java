@@ -50,7 +50,7 @@ final class Gunner {
         if (foes.isEmpty()) return;
         Cannon.Gun foe = foes.get(random.nextInt(foes.size()));
         float best = 1e9f, goal = foe.x;
-        if (g.y < Cannon.WATER + 2.5f && random.nextBoolean()) { // gleich nasse Fuesse: lieber auf trockenen Boden
+        if (g.y < w.water() + 2.5f && random.nextBoolean()) { // gleich nasse Fuesse: lieber auf trockenen Boden
             float x = g.side == 0 ? 8 + random.nextInt(34) : Cannon.W - 8 - random.nextInt(34);
             if (Math.abs(x - g.x) > 8 && w.height(x) > g.y + 2) {
                 goal = x;

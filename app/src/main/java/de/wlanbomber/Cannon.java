@@ -134,6 +134,10 @@ final class Cannon extends Game {
         return (ground[i] + (ground[i + 1] - ground[i]) * (at - i)) / 4f;
     }
 
+    /** So hoch steht das Wasser in dieser Runde; ohne Grundwasser weit unter allem. */
+    float water() { return (sizes & DRY) != 0 ? -99 : WATER; }
+    boolean drowned(Gun g) { return g.y < DEEP && (sizes & DRY) == 0; }
+
     private static boolean inside(float x) { return x >= 0 && x <= W; }
 
     /** Sprengt einen Kreis weg; was darueber liegt, rutscht nach. */
@@ -258,7 +262,7 @@ final class Cannon extends Game {
             float up = 0;
             for (int i = 0; i <= 6; i++) up = Math.max(up, height(g.x + way * i));
             g.x = Math.max(3, Math.min(W - 3, g.x + way * GLIDE));
-            g.y = Math.max(Math.max(WATER, height(g.x)), g.y + Math.max(-0.5f, Math.min(0.5f, up + ABOVE - g.y)));
+            g.y = Math.max(Math.max(water(), height(g.x)), g.y + Math.max(-0.5f, Math.min(0.5f, up + ABOVE - g.y)));
             g.fuel -= WHEELS / 2;
             return;
         }
@@ -488,13 +492,13 @@ final class Cannon extends Game {
                 for (Gun o : guns) if (o != null && o != g && o.alive() && Math.abs(o.x - g.x) < 3.4f) g.x = Math.max(3, Math.min(W - 3, g.x + (g.x < o.x ? -0.2f : 0.2f))); // nicht auf jemandem landen
                 g.y -= 0.3f;
             }
-            low = Math.max(WATER, height(g.x)); // schwimmt nicht, er schwebt darueber
+            low = Math.max(water(), height(g.x)); // schwimmt nicht, er schwebt darueber
             g.y = Math.max(g.y, low);
             return g.y > low + 0.02f && !turn(slot);
         }
         if (g.y <= low + 0.02f) {
             g.y = low;
-            if (g.y < DEEP && g.alive()) hurt(slot, g.hp, -1); // ertrunken
+            if (drowned(g) && g.alive()) hurt(slot, g.hp, -1); // ertrunken
             if (g.drop > 30 && g.alive()) hurt(slot, (g.drop - 20) / 5, -1);
             g.drop = 0;
             g.sink = 0;
