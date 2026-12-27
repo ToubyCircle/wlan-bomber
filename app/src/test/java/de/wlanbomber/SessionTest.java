@@ -368,10 +368,15 @@ public class SessionTest {
     @Test public void twoGroupsBecomeOne() {
         bluetooth = true;
         for (String c : new String[] {"0-2", "0-3", "1-2", "1-3"}) fastCut.add(c);
-        build(4);
+        for (int i = 0; i < 4; i++) {
+            phones.add(new Phone(i));
+            phones.get(i).mesh.host = i < 2 ? 100 : 102;
+        }
+        run(3);
         for (Phone p : phones) {
             assertEquals("Gruppe mit der kleinsten Kennung bleibt", p.nr > 1, p.mesh.shouldMove());
         }
+        for (int i = 2; i < 4; i++) phones.get(i).mesh.host = 0;
         fastCut.add("2-3"); // die zweite hat sich aufgeloest
         run(8);
         for (Phone p : phones) if (p.nr > 1) {
@@ -405,6 +410,20 @@ public class SessionTest {
         a.host = 101;
         run(4);
         assertTrue(a.hasFastLink(101) && b.hasFastLink(100));
+    }
+
+    @Test public void phonesThatCannotOpenAreSkipped() {
+        bluetooth = true;
+        for (String c : new String[] {"0-1", "0-2", "1-2"}) fastCut.add(c);
+        build(3);
+        for (Phone p : phones) assertEquals(100, p.mesh.groupTag());
+        phones.get(0).mesh.ready = false; // etwa weil eine andere App Wi-Fi Direct belegt
+        run(3);
+        for (Phone p : phones) assertEquals(101, p.mesh.groupTag());
+        fastCut.remove("0-1"); // gemeinsames WLAN: Auch dort oeffnet, wer kann
+        run(4);
+        for (Phone p : phones) assertEquals(101, p.mesh.groupTag());
+        assertTrue(phones.get(0).mesh.served() && !phones.get(1).mesh.served() && !phones.get(2).mesh.served());
     }
 
     @Test public void newcomersJoinTheGroupThatIsAlive() {

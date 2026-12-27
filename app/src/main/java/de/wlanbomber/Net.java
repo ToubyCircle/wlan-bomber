@@ -54,7 +54,7 @@ final class Net {
         final int address, mask, own, index;
         final String name, text;
         final InetAddress broadcast;
-        final boolean wifi;
+        final boolean wifi, direct;
         Subnet(InterfaceAddress a, String name, int index, boolean wifi) {
             this.index = index;
             mask = a.getNetworkPrefixLength() == 0 ? 0 : -1 << (32 - a.getNetworkPrefixLength());
@@ -64,6 +64,8 @@ final class Net {
             text = a.getAddress().getHostAddress() + "/" + a.getNetworkPrefixLength();
             broadcast = a.getBroadcast();
             this.wifi = wifi;
+            // Android gibt Wi-Fi Direct immer dieses Netz; die Schnittstelle heisst nicht auf jedem Handy p2p
+            direct = !wifi && (name.startsWith("p2p") || address >>> 8 == 0xC0A831); // 192.168.49.x
         }
         boolean contains(InetAddress a) { return a instanceof Inet4Address && (number(a) & mask) == address; }
         static int number(InetAddress a) { return ByteBuffer.wrap(a.getAddress()).getInt(); }
@@ -300,7 +302,8 @@ final class Net {
             Direct d = direct;
             return d != null && d.connected();
         };
-        if (Direct.supported(context)) direct = new Direct(context, mesh, settings(context), () -> n.someoneNear() || !n.searching(), () -> mesh.all().isEmpty() ? updates.apartBy(l -> kind(l).equals("WLAN")) : mesh.allReachedBy(l -> kind(l).equals("WLAN")));
+        mesh.ready = Direct.supported(context);
+        if (mesh.ready) direct = new Direct(context, mesh, settings(context), () -> n.someoneNear() || !n.searching(), () -> mesh.all().isEmpty() ? updates.apartBy(l -> kind(l).equals("WLAN")) : mesh.allReachedBy(l -> kind(l).equals("WLAN")), () -> context.getSystemService(WifiManager.class).isWifiEnabled());
     }
 
     private void closeLinks() {
@@ -321,7 +324,7 @@ final class Net {
         if (slow != null && direct == null) return "Dieses Gerät kann kein Wi-Fi Direct. Verbindet alle mit demselben WLAN oder mit einem Hotspot.";
         Direct d = direct;
         String other = d == null ? null : d.foreign();
-        if (other != null) return other + " belegt gerade Wi-Fi Direct. Beende sie ganz, dann klappt die Verbindung.";
+        if (other != null) return other + " belegt gerade Wi-Fi Direct. Beende sie ganz oder tippe auf „Wi-Fi Direct starten“.";
         if (slow != null) return slow + " ist gefunden, die Verbindung über Wi-Fi Direct wird aufgebaut. Am schnellsten geht es im selben WLAN.";
         return n == null ? null : n.hint();
     }
@@ -340,7 +343,7 @@ final class Net {
     /** WLAN steht auch fuer einen Hotspot. */
     private String kind(Mesh.Link l) {
         if (!(l instanceof UdpLink)) return "Bluetooth";
-        for (Subnet s : subnets) if (s.contains(((UdpLink) l).to)) return s.name.startsWith("p2p") ? "Wi-Fi Direct" : "WLAN";
+        for (Subnet s : subnets) if (s.contains(((UdpLink) l).to)) return s.direct ? "Wi-Fi Direct" : "WLAN";
         return "altes Netz";
     }
 
@@ -552,7 +555,7 @@ final class Net {
     private void steer(DatagramSocket socket, InetAddress to) {
         int index = 0;
         for (Subnet s : subnets) if (s.contains(to)) {
-            index = s.index;
+            if (s.direct || shielded) index = s.index; // sonst waehlt Android selbst richtig
             break;
         }
         if (socket == steered && index == steeredTo) return;

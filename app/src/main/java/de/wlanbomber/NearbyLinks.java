@@ -312,6 +312,7 @@ final class NearbyLinks {
             links.put(endpoint, new Link(endpoint));
         }
         @Override public void onDisconnected(String endpoint) {
+            spare.remove(endpoint);
             connected.remove(endpoint);
             links.remove(endpoint);
             note("getrennt");

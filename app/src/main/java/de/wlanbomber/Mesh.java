@@ -49,6 +49,8 @@ final class Mesh {
         private volatile int device;
         /** Wi-Fi-Direct-Gruppe, in der es ist, und die, in der es niemanden hoert; siehe groupTag. */
         private volatile int host, bad;
+        /** Kann es gerade eine Gruppe oeffnen? */
+        private volatile boolean ready;
         private volatile int relays;
         /** Direkte Nachbarn, und welche davon ueber WLAN oder Wi-Fi Direct. */
         private volatile Set<Integer> neighbours = Collections.emptySet(), fast = Collections.emptySet();
@@ -115,6 +117,8 @@ final class Mesh {
 
     /** Gruppe von Wi-Fi Direct, in der dieses Geraet ist: Kennung dessen, der sie geoeffnet hat, COMMON ohne solche Absprache, 0 keine. */
     volatile int host;
+    /** Kann dieses Geraet gerade eine Gruppe oeffnen? */
+    volatile boolean ready = true;
     static final int COMMON = 1;
     /** Gastgeber, von dem hier nichts ankommt, obwohl die Gruppe steht; den Platz uebernimmt dann ein anderer. */
     private volatile int bad;
@@ -203,11 +207,42 @@ final class Mesh {
     /** Laesst sich mit diesem Geraet spielen, also ohne Bluetooth? */
     boolean reaches(int nodeId) { return nodeId == id || group(id).contains(nodeId); }
 
+    /** Hat jemand in seiner Runde Wi-Fi Direct offen, sodass man dazukommen kann? */
+    private boolean joinable(Node n) {
+        for (int i : group(n.id)) {
+            Node o = nodes.get(i);
+            if (o != null && o.host != 0 && o.host != bad) return true;
+        }
+        return false;
+    }
+
+    /** Oeffnet ein anderes Geraet, das ohnehin schon ueber WLAN erreichbar ist, die Gruppe fuer alle ausserhalb? */
+    boolean served() {
+        int tag = groupTag();
+        if (tag == id) return false;
+        for (int i : group(id)) {
+            Node n = nodes.get(i);
+            if (n != null && (i == tag || n.host == tag)) return true;
+        }
+        return false;
+    }
+
+    /** Kleinste Kennung darunter, die eine Gruppe oeffnen kann und nicht gemieden wird; 0 ohne. */
+    private int least(Collection<Integer> ids, Set<Integer> without) {
+        int best = 0;
+        for (int i : ids) {
+            Node n = nodes.get(i);
+            if (without.contains(i) || !(i == id ? ready : n != null && n.ready)) continue;
+            if (best == 0 || i < best) best = i;
+        }
+        return best;
+    }
+
     /** Gibt es daneben eine zweite Gruppe, der sich unsere anschliessen soll? Die mit der kleinsten Kennung bleibt. */
     boolean shouldMove() {
         Set<Integer> own = group(id);
         int least = Collections.min(own);
-        for (Node n : nodes.values()) if (!own.contains(n.id) && n.joined() && group(n.id).size() > 1 && Collections.min(group(n.id)) < least) return true;
+        for (Node n : nodes.values()) if (!own.contains(n.id) && n.joined() && joinable(n) && group(n.id).size() > 1 && Collections.min(group(n.id)) < least) return true;
         return false;
     }
 
@@ -236,12 +271,6 @@ final class Mesh {
         return b.length() == 0 ? "nur über Relais" : b.toString();
     }
 
-    /** Hat dieses Geraet unter allen direkt ueber WLAN verbundenen die kleinste Kennung? */
-    boolean isFirstOfFastGroup() {
-        for (Node n : nodes.values()) if (hasFastLink(n.id) && n.id < id) return false;
-        return true;
-    }
-
     /** Hat es, wenn Bluetooth-Nachbarn da sind, die kleinste Kennung aller bekannten? Null ohne solche. Wer schon eine Gruppe hat, geht vor. */
     Boolean isFirstOfSlowGroup() {
         boolean any = false;
@@ -259,42 +288,26 @@ final class Mesh {
         Set<Integer> out = new HashSet<>();
         if (bad != 0) out.add(bad);
         for (Node n : nodes.values()) if (n.bad != 0) out.add(n.bad);
-        boolean found = false, own = hasAnyFastLink();
         int key = 0, tag = 0;
-        if (own) {
-            key = Collections.min(group(id));
-            tag = host;
-            found = true;
-        }
-        for (Node n : nodes.values()) {
-            Set<Integer> group = group(n.id);
-            if (group.size() < 2 || out.contains(n.host)) continue;
-            int k = Collections.min(group);
-            if (found && (k > key || k == key && tag != 0)) continue;
-            found = true;
-            key = k;
-            tag = n.host;
-        }
-        if (found) return tag != 0 ? tag : key;
-        if (host == id && !out.contains(id)) {
-            found = true;
-            tag = id;
-        }
-        for (Node n : nodes.values()) if (n.host == n.id && !out.contains(n.id) && (!found || n.id < tag)) {
-            found = true;
-            tag = n.id;
-        }
-        if (found) return tag;
-        int least = id;
-        boolean ok = !out.contains(id);
-        for (Node n : nodes.values()) {
-            boolean fine = !out.contains(n.id);
-            if (fine == ok ? n.id < least : fine) {
-                least = n.id;
-                ok = fine;
+        List<Integer> all = new ArrayList<>(nodes.keySet()), empty = new ArrayList<>();
+        all.add(id);
+        for (int i : all) {
+            Set<Integer> group = group(i);
+            if (group.size() < 2) continue;
+            int k = Collections.min(group), t = 0;
+            for (int m : group) {
+                int h = m == id ? host : nodes.containsKey(m) ? nodes.get(m).host : 0;
+                if (h != 0 && !out.contains(h)) t = h;
             }
+            if (t == 0) t = least(group, out);
+            if (t == 0 || tag != 0 && k >= key) continue;
+            key = k;
+            tag = t;
         }
-        return least;
+        if (tag != 0) return tag;
+        for (int i : all) if (i == id ? host == id : nodes.containsKey(i) && nodes.get(i).host == i) empty.add(i);
+        if ((tag = least(empty, out)) == 0 && (tag = least(all, out)) == 0) tag = least(all, Collections.emptySet());
+        return tag == 0 ? Collections.min(all) : tag;
     }
 
     private Link link(Node n) {
@@ -337,9 +350,9 @@ final class Mesh {
             else ids.add(fast++, n.id); // die schnellen zuerst
         }
         byte[] n = name.getBytes(StandardCharsets.UTF_8);
-        ByteBuffer b = ByteBuffer.allocate(42 + ids.size() * 4 + n.length).put((byte) ids.size()).put((byte) fast);
+        ByteBuffer b = ByteBuffer.allocate(43 + ids.size() * 4 + n.length).put((byte) ids.size()).put((byte) fast);
         for (int i : ids) b.putInt(i);
-        emit(Packet.BEACON, b.putInt(status).putInt(game).putInt(revision).putInt(author).putInt(sizes).putInt(look).putInt((int) (now - since)).putInt(device).putInt(host).putInt(bad).put(n).array(), announce);
+        emit(Packet.BEACON, b.putInt(status).putInt(game).putInt(revision).putInt(author).putInt(sizes).putInt(look).putInt((int) (now - since)).putInt(device).putInt(host).putInt(bad).put((byte) (ready ? 1 : 0)).put(n).array(), announce);
     }
 
     synchronized void bye(Collection<? extends Link> announce) { emit(Packet.BYE, new byte[0], announce); }
@@ -453,7 +466,7 @@ final class Mesh {
     }
 
     private void readBeacon(Node n, byte[] payload) {
-        if (payload.length == 0 || payload[0] < 0 || payload.length < 42 + payload[0] * 4) return;
+        if (payload.length == 0 || payload[0] < 0 || payload.length < 43 + payload[0] * 4) return;
         ByteBuffer b = ByteBuffer.wrap(payload);
         Set<Integer> ids = new HashSet<>(), fast = new HashSet<>();
         int all = b.get(), quick = b.get();
@@ -476,6 +489,7 @@ final class Mesh {
         n.device = b.getInt();
         n.host = b.getInt();
         n.bad = b.getInt();
+        n.ready = b.get() != 0;
         String s = new String(payload, b.position(), Math.min(96, b.remaining()), StandardCharsets.UTF_8);
         if (!s.isEmpty()) n.name = s;
         // Dasselbe Geraet mit neuer Kennung: Die alte verschwindet sofort, auch wenn sie schon eine Weile verstummt war, sonst waere es doppelt da
