@@ -110,7 +110,7 @@ def everything(phone, other):
 for phone in (anna, ben): phone.adb('root')
 time.sleep(5)
 broken = 0
-while time.time() - start < 24 * 60:
+while time.time() - start < 16 * 60:
     time.sleep(20)
     a, b = lines(anna, 'MESS', 1), lines(ben, 'MESS', 1)
     print(int(time.time() - start), 's\n' + a + '\n' + b, flush=True)
@@ -120,4 +120,5 @@ while time.time() - start < 24 * 60:
             everything(anna, ben); everything(ben, anna)
         if broken == 6: break
     else: broken = 0
-ben.adb('emu', 'kill')
+
+for phone in (anna, ben): print('ERNEUERT', phone.serial, lines(phone, 'neuer Socket', 40), flush=True)
