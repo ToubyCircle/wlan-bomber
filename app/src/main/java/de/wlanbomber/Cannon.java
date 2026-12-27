@@ -18,11 +18,11 @@ final class Cannon extends Game {
     static final int CALM = 3 * RATE, BLOW = 8; // so lange dauert es bis zum naechsten Windstoss, so lange blaest er
     static final float GUST = 10, HIGHEST = 50;
     static final int HALF_TURN = 1024, FULL = 255;
-    /** Geschosse; SHELL gibt es unbegrenzt, STRIKE ist der Luftschlag (als Startitem gaebe es dafuer keinen Platz in den drei Bit). BIT, SKY und ROUND entstehen nur aus anderen, BAT und ARROW hat nur je eine Figur; der Pfeil ruft den Luftschlag dorthin, wo er steckt. PORT versetzt die Kanone und ist immer dabei. */
-    static final int SHELL = 0, BIG = 1, CLUSTER = 2, DRILL = 3, BOUNCE = 4, EARTH = 5, SEEK = 6, HAIL = 7, STRIKE = 8, KINDS = 9, BIT = 9, SKY = 10, BAT = 11, PORT = 12, ROUND = 13, ARROW = 14;
+    /** Geschosse; SHELL gibt es unbegrenzt, STRIKE ist der Luftschlag, ROLL rollt den Hang hinab (als Startitem gaebe es fuer beide keinen Platz in den drei Bit). BIT, SKY und ROUND entstehen nur aus anderen, BAT und ARROW hat nur je eine Figur; der Pfeil ruft den Luftschlag dorthin, wo er steckt. PORT versetzt die Kanone und ist immer dabei. */
+    static final int SHELL = 0, BIG = 1, CLUSTER = 2, DRILL = 3, BOUNCE = 4, EARTH = 5, SEEK = 6, HAIL = 7, STRIKE = 8, ROLL = 9, KINDS = 10, BIT = 10, SKY = 11, BAT = 12, PORT = 13, ROUND = 14, ARROW = 15;
     static final int[] GIFTS = {BIG, CLUSTER, DRILL, BOUNCE, EARTH, SEEK, HAIL};
-    private static final float[] RADIUS = {4, 7, 2.6f, 5, 4.5f, 6, 3.4f, 1, 0, 2.6f, 3, 0, 0, 1.3f, 0};
-    private static final int[] DAMAGE = {36, 55, 16, 48, 42, 8, 34, 2, 0, 16, 20, 0, 0, 8, 0};
+    private static final float[] RADIUS = {4, 7, 2.6f, 5, 4.5f, 6, 3.4f, 1, 0, 4.6f, 2.6f, 3, 0, 0, 1.3f, 0};
+    private static final int[] DAMAGE = {36, 55, 16, 48, 42, 8, 34, 2, 0, 42, 16, 20, 0, 0, 8, 0};
     /** Luftschlag: Anflugstrecke, Tempo, halbe Breite des Ziels, und wo das Flugzeug vor dem Ziel feuert. */
     static final float RUN = 75, JET = 1.3f, SWATH = 8;
     private static final float OPEN = -27, CEASE = -3;
@@ -40,7 +40,8 @@ final class Cannon extends Game {
         int gust; // Ticks bis zum naechsten Windstoss
         float x, y, fuel, sink; // sink: Fallgeschwindigkeit
         int side, skips, hp = HEALTH, angle = HALF_TURN / 4, power = 150, weapon, shots, downs, drop, tired, mark; // mark: Ziel des Luftschlags, 0 bis 1023, nur beim Gastgeber; tired: so viele Zuege ruht das Flattertier noch; drop: Fallhoehe in Zehnteln
-        boolean fired;
+        boolean fired, open; // open: haengt am Fallschirm
+        int chutes;
         // skips: so oft in Folge nicht geschossen, dann wird kuerzer gewartet
         final int[] stock = new int[KINDS]; // stock[SHELL] zaehlt nicht
         // Nur fuer den Computer, wird nicht uebertragen
@@ -69,7 +70,11 @@ final class Cannon extends Game {
     final Gun[] guns = new Gun[SLOTS];
     final List<Shell> shells = new ArrayList<>();
     final List<Boom> booms = new ArrayList<>();
-    final List<float[]> clouds = new ArrayList<>(); // x, y, Tempo, Geschoss darin (0: leer)
+    final List<float[]> clouds = new ArrayList<>(); // x, y, Tempo, Geschoss oder HEART darin (0: leer)
+    /** Keine Geschosse, sondern ein Herz oder ein Fallschirm in einer Wolke; das Herz gibt die Haelfte des vollen Lebens zurueck. */
+    static final int HEART = 16, CHUTE = 17, MEND = HEALTH / 2;
+    private static final int DEEP_FALL = 30; // ab so vielen Zehnteln schadet ein Sturz
+    private static final float GENTLE = 0.16f; // Sinken am Fallschirm
     /** Hoehe je Spalte in Vierteln. */
     final short[] ground = new short[COLS];
     int number, side, turn, wind, rest, winner = -1;
@@ -192,7 +197,7 @@ final class Cannon extends Game {
             g.x = g.side == 0 ? out : W - out;
             g.y = height(g.x);
             g.angle = g.side == 0 ? 320 : HALF_TURN - 320;
-            g.stock[BIG] = g.stock[STRIKE] = 1;
+            g.stock[BIG] = g.stock[STRIKE] = g.chutes = 1;
             g.stock[1 + random.nextInt(KINDS - 1)]++;
             if (g.gift > 0) g.stock[g.gift] += 2;
             if (g.gift2 > 0) g.stock[g.gift2] += 2;
@@ -203,12 +208,13 @@ final class Cannon extends Game {
 
     private void breeze(Random random) { wind = random.nextInt(11) + random.nextInt(11) - 10; }
 
-    /** Neue Wolke mit einem Spezialgeschoss darin. */
+    /** Neue Wolke mit einem Spezialgeschoss oder, sobald geschossen wurde, manchmal einem Herz oder Fallschirm darin. */
     private void cloud(Random random, float x) {
         if (clouds.size() >= MAX_CLOUDS) return;
         float speed = 0.02f + random.nextFloat() * 0.03f;
         boolean right = x < 0 || x <= W && random.nextBoolean();
-        clouds.add(new float[] {x, 33 + random.nextFloat() * 6, right ? speed : -speed, 1 + random.nextInt(KINDS - 1)});
+        int luck = turn == 0 ? 99 : random.nextInt(100);
+        clouds.add(new float[] {x, 33 + random.nextFloat() * 6, right ? speed : -speed, luck < 23 ? HEART : luck < 40 ? CHUTE : 1 + random.nextInt(KINDS - 1)});
     }
 
     private void next(Random random) {
@@ -235,11 +241,11 @@ final class Cannon extends Game {
     // ---- Bedienung ----
 
     /** Geschoss in der Eingabe; ab dem achten hilft WILD aus. */
-    static int bits(int kind) { return kind == BAT ? WILD : kind == PORT ? WILD | 1 << WEAPON : kind == STRIKE ? WILD | 2 << WEAPON : kind == ARROW ? WILD | 3 << WEAPON : kind << WEAPON; }
+    static int bits(int kind) { return kind == BAT ? WILD : kind == PORT ? WILD | 1 << WEAPON : kind == STRIKE ? WILD | 2 << WEAPON : kind == ARROW ? WILD | 3 << WEAPON : kind == ROLL ? WILD | 4 << WEAPON : kind << WEAPON; }
 
     private static int kind(int input) {
         int n = input >> WEAPON & 7;
-        return (input & WILD) == 0 ? n : n == 0 ? BAT : n == 1 ? PORT : n == 2 ? STRIKE : n == 3 ? ARROW : SHELL;
+        return (input & WILD) == 0 ? n : n == 0 ? BAT : n == 1 ? PORT : n == 2 ? STRIKE : n == 3 ? ARROW : n == 4 ? ROLL : SHELL;
     }
 
     /** Zielen geht immer, fahren nur, wenn man dran ist. */
@@ -286,7 +292,7 @@ final class Cannon extends Game {
     private void blow(Gun g) {
         for (Shell m : shells) {
             float dx = m.x - g.gx, dy = m.y - g.gy, d = (float) Math.sqrt(dx * dx + dy * dy);
-            if (m.under || m.kind == STRIKE || d >= GUST) continue;
+            if (m.under || m.kind == STRIKE || m.kind == ROLL && m.count > 0 || d >= GUST) continue;
             float push = 0.09f * (1 - 0.6f * d / GUST) / Math.max(0.1f, d);
             m.vx += dx * push;
             m.vy += dy * push;
@@ -499,10 +505,22 @@ final class Cannon extends Game {
         if (g.y <= low + 0.02f) {
             g.y = low;
             if (drowned(g) && g.alive()) hurt(slot, g.hp, -1); // ertrunken
-            if (g.drop > 30 && g.alive()) hurt(slot, (g.drop - 20) / 5, -1);
+            if (g.drop > DEEP_FALL && g.alive()) hurt(slot, (g.drop - 20) / 5, -1);
             g.drop = 0;
             g.sink = 0;
+            g.open = false;
             return false;
+        }
+        // Der Fallschirm geht von selbst auf, aber nur, wenn der Sturz sonst schaden wuerde
+        if (!g.open && g.chutes > 0 && g.alive() && g.drop + (g.y - low) * 10 > DEEP_FALL) {
+            g.open = true;
+            g.chutes--;
+        }
+        if (g.open) {
+            g.drop = 0;
+            g.sink = GENTLE;
+            g.y = Math.max(low, g.y - GENTLE);
+            return true;
         }
         float before = g.y;
         g.sink = Math.min(0.9f, g.sink + 0.035f);
@@ -516,6 +534,7 @@ final class Cannon extends Game {
         m.age++;
         if (m.kind == BAT) return flutter(m);
         if (m.kind == STRIKE) return attack(m);
+        if (m.kind == ROLL && m.count > 0) return roll(m);
         for (int step = 0; step < STEPS; step++) {
             if (m.under) {
                 float v = (float) Math.sqrt(m.vx * m.vx + m.vy * m.vy);
@@ -536,7 +555,13 @@ final class Cannon extends Game {
                 float dx = (m.x - c[0]) / 5, dy = (m.y - c[1]) / 2.5f;
                 if (c[3] == 0 || dx * dx + dy * dy > 1) continue;
                 Gun g = guns[m.owner];
-                if (g != null) g.stock[(int) c[3]] = Math.min(MOST, g.stock[(int) c[3]] + 1);
+                if (c[3] == HEART) {
+                    if (g == null || !g.alive() || g.hp >= HEALTH) continue; // bleibt fuer jemanden, der es braucht
+                    g.hp = Math.min(HEALTH, g.hp + MEND);
+                } else if (c[3] == CHUTE) {
+                    if (g == null || !g.alive()) continue;
+                    g.chutes = Math.min(MOST, g.chutes + 1);
+                } else if (g != null) g.stock[(int) c[3]] = Math.min(MOST, g.stock[(int) c[3]] + 1);
                 c[3] = 0;
             }
             if (m.x < -60 || m.x > W + 60 || m.y < -5) return true;
@@ -552,6 +577,13 @@ final class Cannon extends Game {
             if (m.kind == PORT) {
                 land(m);
                 return true;
+            }
+            if (m.kind == ROLL) {
+                float slope = slope(m.x), v = Math.abs(slope) > 0.06f ? -Math.signum(slope) * 0.2f : Math.signum(m.vx) * 0.25f;
+                m.vx = v == 0 ? 0.1f : v;
+                m.count = 1;
+                m.y = height(m.x) + BALL;
+                return false;
             }
             if (m.kind == DRILL && m.count <= DIG) {
                 m.under = true;
@@ -571,6 +603,33 @@ final class Cannon extends Game {
         return false;
     }
 
+    private static final float BALL = 0.7f; // Radius des Rollers
+
+    private float slope(float x) { return (height(x + 1.5f) - height(x - 1.5f)) / 3; }
+
+    /** Der Roller klebt am Boden und nimmt bergab Schwung auf. Bei jemandem, am Rand oder wenn er liegen bleibt, explodiert er. */
+    private boolean roll(Shell m) {
+        float slope = Math.max(-2, Math.min(2, slope(m.x))), before = m.y, way = Math.signum(m.vx);
+        float v = m.vx - slope * 0.02f - way * 0.0015f;
+        m.vx = Math.max(-0.75f, Math.min(0.75f, v));
+        boolean lies = m.vx * way <= 0.02f;
+        // An steilen Stellen geht es vor allem abwaerts
+        m.x += m.vx / (float) Math.sqrt(1 + slope * slope);
+        if (!inside(m.x)) {
+            m.x = Math.max(0, Math.min(W, m.x));
+            lies = true;
+        }
+        m.y = height(m.x) + BALL;
+        m.vy = Math.max(-2, Math.min(2, m.y - before));
+        for (int s = 0; s < SLOTS; s++) {
+            Gun g = guns[s];
+            if (g == null || !g.alive() || s == m.owner && m.age < 12) continue;
+            float dx = m.x - g.x, dy = m.y - g.y - HIGH;
+            if (dx * dx + dy * dy < 1.9f * 1.9f) return explode(m);
+        }
+        return (lies || m.age > 900) && explode(m);
+    }
+
     /** Versetzt die Kanone dorthin, wo ihr Geschoss gelandet ist, neben die, die dort schon stehen. */
     private void land(Shell m) {
         Gun g = guns[m.owner];
@@ -583,6 +642,7 @@ final class Cannon extends Game {
             g.x = x;
             g.y = height(x);
             g.sink = g.drop = 0;
+            g.open = false;
             return;
         }
     }
@@ -662,7 +722,7 @@ final class Cannon extends Game {
             if (g == null) continue;
             b.putInt(g.id).putInt(g.ack).putShort((short) g.wins).put((byte) g.talent).put((byte) g.losses).put((byte) g.gift).put((byte) g.gift2)
                     .putFloat(g.x).putFloat(g.y).putFloat(g.fuel).putFloat(g.sink).put((byte) g.drop).put((byte) g.hp).putShort((short) g.angle).put((byte) g.power)
-                    .put((byte) g.weapon).put((byte) Math.min(99, g.shots)).put((byte) Math.min(99, g.downs)).put((byte) g.skips).put((byte) g.tired);
+                    .put((byte) g.weapon).put((byte) Math.min(99, g.shots)).put((byte) Math.min(99, g.downs)).put((byte) g.skips).put((byte) g.tired).put((byte) (g.chutes | (g.open ? 64 : 0)));
             if (g.hp <= 0) b.putFloat(g.gx).putFloat(g.gy).put((byte) g.gust);
             for (int i = 1; i < KINDS; i++) b.put((byte) g.stock[i]);
         }
@@ -714,6 +774,9 @@ final class Cannon extends Game {
             g.downs = b.get();
             g.skips = b.get();
             g.tired = b.get();
+            int silk = b.get();
+            g.chutes = silk & 63;
+            g.open = (silk & 64) != 0;
             if (g.hp <= 0) {
                 g.gx = b.getFloat();
                 g.gy = b.getFloat();
@@ -752,7 +815,7 @@ final class Cannon extends Game {
         }
         for (int n = b.get(); n > 0; n--) {
             float[] c = {b.getFloat(), b.getFloat(), b.getFloat(), b.get()};
-            if (!sane(c[0], c[1]) || !(Math.abs(c[2]) < 1) || c[3] < 0 || c[3] >= KINDS) return false;
+            if (!sane(c[0], c[1]) || !(Math.abs(c[2]) < 1) || c[3] < 0 || c[3] >= KINDS && c[3] != HEART && c[3] != CHUTE) return false;
             clouds.add(c);
         }
         for (int i = 0; i < COLS; i++) ground[i] = (short) (b.get() & 0xFF);

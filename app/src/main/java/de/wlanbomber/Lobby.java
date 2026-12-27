@@ -413,7 +413,7 @@ final class Lobby {
         help.setText(kind == Game.PARTY ? "Alle Spiele im Wechsel: Der Zufall sucht das erste aus, und nach jeder Runde kommt ein anderes. Mit „Dabei“ bestimmst du, welche mitmachen.\n"
                 + "Siege, Krone, Pechsträhne und Startitems wandern von Spiel zu Spiel mit. Jedes Spiel nutzt seine eigene Spielerzahl."
                 : kind == Game.CANNON ? "Zwei Teams schießen abwechselnd mit Kanonen über den Hügel. Zieh irgendwo, um zu zielen: Richtung und Länge des Pfeils bestimmen Winkel und Kraft. Achte auf den Wind.\n"
-                + "Explosionen sprengen die Landschaft weg. Schieß durch Wolken, um Spezialgeschosse zu bekommen." + (special ? "" : " Wer im Grundwasser versinkt, ertrinkt.")
+                + "Explosionen sprengen die Landschaft weg. Schieß durch Wolken, um Spezialgeschosse oder Leben zu bekommen." + (special ? "" : " Wer im Grundwasser versinkt, ertrinkt.")
                 : teams(kind) ? "Team Blau gegen Team Rot, jedes hat eine gemeinsame Basis. Die Teams werden vor jeder Runde neu ausgelost.\n"
                 + "In Wolken stecken Bomben: Zerstört damit die Basis der anderen. Der Joystick bestimmt Richtung und Tempo; zu steil oder zu langsam kippt das Flugzeug ab."
                 : kind == Game.FLIGHT ? "Das Flugzeug fliegt dorthin, wohin der Joystick zeigt, je weiter, desto schneller. Zu steil oder zu langsam kippt es ab. Das MG wird heiß und muss abkühlen.\n"

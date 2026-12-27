@@ -25,7 +25,7 @@ final class CannonView extends View {
             {0xFF0C1230, 0xFF3C4882, 0xFF323D70, 0xFF252F58, 0xFF4B8867, 0xFF4C3E4E, 0xFF2E2633, 0xB9C4EA}};
     private static final String[] TEAM = {"Blau", "Rot"};
     private static final int[] PAINT = {0xFF4A90E8, 0xFFE8574A}, DARK = {0xFF2F66B0, 0xFFAD3A30}, LIGHT = {0xFFA9D0FF, 0xFFFFB9B0};
-    private static final int[] TINTS = {0xFF2B3036, 0xFF8E2F26, 0xFFF2A33A, 0xFF8A97A3, 0xFF58C06A, 0xFF9A6B3F, 0xFFD94FB0, 0xFF4FA8F0, 0xFF7C8A86};
+    private static final int[] TINTS = {0xFF2B3036, 0xFF8E2F26, 0xFFF2A33A, 0xFF8A97A3, 0xFF58C06A, 0xFF9A6B3F, 0xFFD94FB0, 0xFF4FA8F0, 0xFF7C8A86, 0xFF2FB5A5};
     private static final int BITS = 260;
     /** So lang ist der Zielpfeil bei voller Kraft, in dp. */
     private static final float REACH = 130;
@@ -511,6 +511,7 @@ final class CannonView extends View {
             paint.setColor(0x50FFFFFF);
             for (int i = 0; i < 3; i++) c.drawOval(x - (1.1f - i * 0.3f) * r, y + (0.25f + i * 0.4f) * r, x + (1.1f - i * 0.3f) * r, y + (0.45f + i * 0.4f) * r, paint);
         }
+        if (g.open) canopy(c, x + (float) Math.sin(now / 300.0) * r * 0.15f, y - r * 1.2f, r * 2.2f);
         gun(c, s, g, x, y, r, a, now);
         // Leben und Name darueber
         float wide = 17 * dp, top = y - r * 3.7f;
@@ -742,7 +743,7 @@ final class CannonView extends View {
             return;
         }
         if (puff) particle(x, y, 0, 0.6f, m.kind == Cannon.SEEK ? 0xFFFFA23A : 0x90D8DEE4, 0.5f, 0.35f, 0);
-        double way = Math.atan2(-m.vy, m.vx);
+        double way = m.kind == Cannon.ROLL ? (m.count > 0 ? m.x / 0.7 : m.age * 0.2) : Math.atan2(-m.vy, m.vx);
         c.save();
         c.rotate((float) Math.toDegrees(way), px, py);
         shell(c, m.kind, px, py, r);
@@ -814,8 +815,34 @@ final class CannonView extends View {
             c.drawCircle(x, y, r * 1.15f, paint);
             paint.setColor(tint);
             c.drawCircle(x, y, r * 0.92f, paint);
+            if (kind == Cannon.ROLL) { // Streifen, damit man es rollen sieht
+                stroke(0xFFF4F1E6, r * 0.3f);
+                c.drawLine(x - r * 0.65f, y, x + r * 0.65f, y, paint);
+                c.drawLine(x, y - r * 0.65f, x, y + r * 0.65f, paint);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(0xFF14181C);
+                c.drawCircle(x, y, r * 0.3f, paint);
+                return;
+            }
             paint.setColor(0x80FFFFFF);
             c.drawCircle(x - r * 0.3f, y - r * 0.35f, r * 0.25f, paint);
+        }
+    }
+
+    /** Offener Fallschirm; x und y sind der Punkt, an dem die Leinen zusammenlaufen. */
+    private void canopy(Canvas c, float x, float y, float r) {
+        stroke(0xFFD8DEE4, r * 0.07f);
+        for (int i = -1; i <= 1; i++) c.drawLine(x + i * r * 0.9f, y - r * 1.2f, x, y, paint);
+        paint.setStyle(Paint.Style.FILL);
+        for (int i = 0; i < 4; i++) {
+            float from = x + (i * 0.5f - 1) * r;
+            paint.setColor(i % 2 == 0 ? 0xFFF2F2F2 : 0xFFE5533F);
+            path.rewind();
+            path.moveTo(from, y - r * 1.15f);
+            path.cubicTo(x + (from - x) * 0.95f, y - r * 1.8f, x + (from - x) * 0.5f, y - r * 2.1f, x, y - r * 2.15f);
+            path.cubicTo(x + (from + r * 0.5f - x) * 0.5f, y - r * 2.1f, x + (from + r * 0.5f - x) * 0.95f, y - r * 1.8f, from + r * 0.5f, y - r * 1.15f);
+            path.close();
+            c.drawPath(path, paint);
         }
     }
 
@@ -825,6 +852,23 @@ final class CannonView extends View {
         paint.setColor(0xFFF4F1E6);
         c.drawRoundRect(x - r, y - r, x + r, y + r, r * 0.3f, r * 0.3f, paint);
         switch (kind) {
+            case Cannon.HEART:
+                path.rewind();
+                path.moveTo(x, y + r * 0.68f);
+                path.cubicTo(x - r * 1.2f, y - r * 0.05f, x - r * 0.55f, y - r * 1.05f, x, y - r * 0.32f);
+                path.cubicTo(x + r * 0.55f, y - r * 1.05f, x + r * 1.2f, y - r * 0.05f, x, y + r * 0.68f);
+                path.close();
+                paint.setColor(0xFFE23B4E);
+                c.drawPath(path, paint);
+                break;
+            case Cannon.CHUTE:
+                canopy(c, x, y + r * 0.8f, r * 0.75f);
+                break;
+            case Cannon.ROLL:
+                stroke(0xFF7A8691, r * 0.14f);
+                c.drawLine(x - r * 0.8f, y - r * 0.05f, x + r * 0.8f, y + r * 0.8f, paint);
+                shell(c, kind, x + r * 0.05f, y - r * 0.18f, r * 0.42f);
+                break;
             case Cannon.ARROW:
                 c.save();
                 c.rotate(-35, x, y);
@@ -1023,6 +1067,10 @@ final class CannonView extends View {
         if (weapon == Cannon.STRIKE) shadowed(c, "Tipp aufs Ziel", lx, 39 * dp, 13 * dp, 0xFFFFFFFF, Paint.Align.LEFT);
         else shadowed(c, "Kraft " + Math.round(power() / 2.55f) + " %", lx, 39 * dp, 13 * dp, 0xFFFFFFFF, Paint.Align.LEFT);
         if (!me.alive()) return;
+        if (me.chutes > 0) {
+            canopy(c, lx + 9 * dp, 63 * dp, 8.5f * dp);
+            shadowed(c, "× " + me.chutes, lx + 23 * dp, 60 * dp, 13 * dp, 0xFFFFFFFF, Paint.Align.LEFT);
+        }
         boolean on = w.turn(v.slot);
         // Fahren, der Balken zeigt den Rest
         for (int e = -1; e <= 1; e += 2) {
@@ -1176,6 +1224,15 @@ final class CannonView extends View {
         for (int s = 0; s < Game.SLOTS; s++) {
             Cannon.Gun g = w.guns[s], q = o.guns[s];
             if (g == null || q == null || !q.alive()) continue;
+            if (w.phase == Game.PLAY && g.hp > q.hp) { // Herz eingesammelt
+                if (s == v.slot) tell("+" + (g.hp - q.hp) + " Leben", 1500);
+                sounds.play(Sounds.PICKUP);
+                for (int i = 0; i < 14; i++) particle(g.x + (float) Math.random() * 4 - 2, g.y + 1, 0, 3 + (float) Math.random() * 4, i % 2 == 0 ? 0xFF7ED36B : 0xFFE23B4E, 0.8f, 0.4f, 0);
+            }
+            if (g.open && !q.open) {
+                sounds.play(Sounds.HISS);
+                if (s == v.slot) tell("Fallschirm!", 1500);
+            }
             if (g.alive() && Math.abs(g.x - q.x) > 2.5f) { // versetzt
                 sounds.play(Sounds.BOOST);
                 shownX[s] = g.x;
@@ -1205,6 +1262,10 @@ final class CannonView extends View {
         for (int k = 1; k < Cannon.KINDS; k++) if (me.stock[k] > q.stock[k]) {
             sounds.play(Sounds.PICKUP);
             tell(GuideArt.name(Game.CANNON, k) + " gefunden!", 2200);
+        }
+        if (w.phase == Game.PLAY && me.chutes > q.chutes) {
+            sounds.play(Sounds.PICKUP);
+            tell("Fallschirm gefunden!", 2200);
         }
         if (me.hp < q.hp) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         if (me.hp == 0 && q.hp > 0) tell((w.drowned(me) ? "Ertrunken! " : "") + "Du bist jetzt ein Geist: Zieh irgendwo, um zu fliegen. „Wind“ bläst Geschosse weg.", 6000);

@@ -115,6 +115,108 @@ public class CannonTest {
         assertEquals(0, c.clouds.get(0)[3], 0);
     }
 
+    @Test public void parachuteSavesOnceFromADeepFall() {
+        Cannon c = running(2, 2);
+        Cannon.Gun g = c.guns[0];
+        assertEquals(1, g.chutes);
+        int left = (int) (g.x * Cannon.FINE) - 8;
+        for (int fall = 0; fall < 4; fall++) {
+            int deep = fall == 0 ? 2 : 10; // erst nur ein kleiner Absatz
+            g.y = c.height(g.x);
+            for (int i = left; i < left + 17; i++) c.ground[i] = (short) (c.ground[i] + deep * 4);
+            g.y = c.height(g.x);
+            for (int i = left; i < left + 17; i++) c.ground[i] = (short) (c.ground[i] - deep * 4);
+            if (fall == 3) g.chutes = 2;
+            boolean opened = false;
+            int hp = g.hp;
+            for (int i = 0; i < 120; i++) {
+                c.advance(random);
+                opened |= g.open;
+                byte[] data = c.encode();
+                assertArrayEquals(data, Game.decode(data).encode());
+            }
+            assertEquals(c.height(g.x), g.y, 0.05);
+            assertTrue(!g.open);
+            assertEquals("Sturz " + fall, fall == 1 || fall == 3, opened);
+            assertEquals("Schaden bei Sturz " + fall, fall == 2, g.hp < hp);
+        }
+        assertEquals(1, g.chutes);
+        int me = on(c);
+        g = c.guns[me];
+        g.chutes = 0;
+        c.clouds.clear();
+        c.clouds.add(new float[] {g.x, 36, 0, Cannon.CHUTE});
+        c.apply(me, aim(512, 200, 0) | Cannon.FIRE);
+        for (int i = 0; i < 60; i++) c.advance(random);
+        assertEquals(1, g.chutes);
+    }
+
+    @Test public void theRollerRunsDownhill() {
+        int long1 = 0;
+        for (int n = 0; n < 60; n++) {
+            Cannon c = running(2, 2);
+            int me = on(c);
+            Cannon.Gun g = c.guns[me], f = c.guns[1 - me];
+            boolean target = n % 3 == 0;
+            g.x = g.side == 0 ? 4 : 116;
+            f.x = target ? f.side == 0 ? 37 : 83 : f.side == 0 ? 4 : 116;
+            f.y = c.height(f.x);
+            g.y = c.height(g.x);
+            Cannon.Shell m = new Cannon.Shell();
+            m.kind = Cannon.ROLL;
+            m.owner = me;
+            m.x = f.side == 0 ? 46 : 74; // auf dem Hang zum Gegner hin
+            m.y = c.height(m.x) + 1;
+            m.vy = -0.3f;
+            c.shells.add(m);
+            float start = 0, high = c.height(m.x);
+            for (int i = 0; i < 1000 && !c.shells.isEmpty(); i++) {
+                c.advance(random);
+                if (m.count > 0 && start == 0) start = m.x;
+                byte[] data = c.encode();
+                assertArrayEquals(data, Game.decode(data).encode());
+            }
+            assertTrue("explodiert", c.shells.isEmpty());
+            assertTrue("bergab " + high + " " + m.y + " bei " + m.x, m.y - 0.7f < high + 1); // mit Schwung auch ueber eine kleine Kuppe
+            if (Math.abs(m.x - start) > 5) long1++;
+            if (target) assertTrue("trifft den im Weg, " + m.x + " statt " + f.x, f.hp < 80);
+        }
+        assertTrue("" + long1, long1 > 45);
+        Cannon c = running(2, 2);
+        int me = on(c);
+        c.guns[me].stock[Cannon.ROLL] = 1;
+        c.apply(me, Cannon.AIMED | 400 | 150 << Cannon.POWER | Cannon.bits(Cannon.ROLL) | Cannon.FIRE);
+        assertEquals(Cannon.ROLL, c.shells.get(0).kind);
+        assertEquals(0, c.guns[me].stock[Cannon.ROLL]);
+    }
+
+    @Test public void heartsInCloudsGiveHalfTheLifeBack() {
+        for (int[] hp : new int[][] {{20, 70}, {80, 100}, {100, 100}}) {
+            Cannon c = running(2, 2);
+            int me = on(c);
+            Cannon.Gun g = c.guns[me];
+            g.hp = hp[0];
+            c.clouds.add(new float[] {g.x, 36, 0, Cannon.HEART});
+            assertArrayEquals(c.encode(), Game.decode(c.encode()).encode());
+            c.apply(me, aim(512, 200, 0) | Cannon.FIRE);
+            for (int i = 0; i < 60; i++) c.advance(random);
+            assertEquals(hp[1], g.hp);
+            assertEquals("wer nichts braucht, laesst es drin", hp[0] == 100 ? Cannon.HEART : 0, c.clouds.get(0)[3], 0);
+        }
+        int hearts = 0, all = 0;
+        for (int n = 0; n < 60; n++) {
+            Cannon c = running(2, 2);
+            for (int i = 0; i < 6000 && c.phase == Game.PLAY; i++) {
+                int before = c.clouds.size();
+                c.advance(random);
+                if (c.clouds.size() <= before) continue;
+                all++;
+                if (c.clouds.get(c.clouds.size() - 1)[3] == Cannon.HEART) hearts++;
+            }
+        }
+        assertTrue(hearts + " von " + all, hearts * 100 > all * 15 && hearts * 100 < all * 35);
+    }
+
     @Test public void specialShellsAreLimitedAndAllDoSomething() {
         for (int kind = 1; kind < Cannon.STRIKE; kind++) {
             int hits = 0;
@@ -286,6 +388,7 @@ public class CannonTest {
             assertEquals(2, c.size);
             Cannon.Gun g = c.guns[0];
             java.util.Arrays.fill(c.ground, (short) (Cannon.FLOOR * 4));
+            g.chutes = 0;
             for (int i = 0; i < 60; i++) c.advance(random);
             assertEquals(Cannon.FLOOR, g.y, 0.1);
             assertEquals(dry == 1, g.alive());
