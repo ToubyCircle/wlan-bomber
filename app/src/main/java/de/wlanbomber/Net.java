@@ -423,6 +423,13 @@ final class Net {
         for (int round = 0; running; round++) {
             scanInterfaces();
             if (round % 3 == 0) shielded = vpn();
+            if (SystemClock.elapsedRealtime() - told > 5000) {
+                told = SystemClock.elapsedRealtime();
+                StringBuilder b = new StringBuilder("MESS out " + sent + " in " + wifiIn + "/" + localIn + " Fehler " + lastError + " wifi " + wifi + " schlange " + localOut.size());
+                for (Subnet s : subnets) b.append(" [" + s.name + "#" + s.index + " " + s.text + "]");
+                for (Mesh.Node m : mesh.all()) b.append(" {" + m.name + " " + mesh.ways(m, this::kind) + " schnell " + mesh.hasFastLink(m.id) + "}");
+                Log.i("wlanbomber", b.toString());
+            }
             List<Mesh.Link> to = announceLinks();
             // Manche Router verschlucken Rundrufe: dann jede Adresse des Netzes einzeln ansprechen
             if (round % 10 == 3 && !mesh.playing && !mesh.hasAnyFastLink()) for (Subnet s : subnets) to.addAll(everyone(s));
@@ -510,6 +517,7 @@ final class Net {
         }
     }
 
+    private long told;
     private DatagramSocket steered;
     private int steeredTo;
 

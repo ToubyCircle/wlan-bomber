@@ -1,7 +1,7 @@
 name: APK bauen
 on:
   push:
-    branches: [main]
+    branches: [dauertest]
   workflow_dispatch:
 # Ein neuer Build bricht den noch laufenden auf demselben Branch ab
 concurrency:
@@ -28,9 +28,7 @@ jobs:
           keytool -list -keystore "$RUNNER_TEMP/app.p12" -storepass "$pass" -alias app > /dev/null || { echo "::error::Das Secret SIGNATUR ist unvollstaendig"; exit 1; }
           echo "SIGN_STORE=$RUNNER_TEMP/app.p12" >> "$GITHUB_ENV"
           echo "SIGN_PASS=$pass" >> "$GITHUB_ENV"
-      - run: gradle --no-daemon testReleaseUnitTest lintRelease assembleRelease
-      - run: cat */build/reports/lint-results-release.txt
-        if: always()
+      - run: gradle --no-daemon assembleRelease
       - run: mv app/build/outputs/apk/release/app-release.apk wlan-games.apk
       - name: Neuere Ausgabe fuer den Update-Test
         run: |
@@ -45,7 +43,8 @@ jobs:
   emulator:
     needs: bauen
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { lauf: [1, 2, 3] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -58,20 +57,8 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android/sdk/ndk
       - uses: reactivecircus/android-emulator-runner@v2
-        with: { api-level: 34, target: google_apis, arch: x86_64, script: 'python3 -u ci/zweiertest.py' }
+        with: { api-level: 34, target: google_apis, arch: x86_64, script: 'python3 -u ci/dauer.py' }
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: bilder, path: 'bild-*.png', if-no-files-found: ignore }
+        with: { name: 'bilder-${{ matrix.lauf }}', path: 'bild-*.png', if-no-files-found: ignore }
 
-  veroeffentlichen:
-    needs: emulator
-    runs-on: ubuntu-latest
-    permissions: { contents: write }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: apk }
-      - env: { GH_TOKEN: '${{ github.token }}' }
-        run: |
-          v="$(sed -n 's/^app.major=//p' gradle.properties).${{ github.run_number }}"
-          gh release create "v$v" wlan-games.apk --target "$GITHUB_SHA" --title "WLAN-Games $v" --notes "wlan-games.apk auf allen Geräten installieren."
