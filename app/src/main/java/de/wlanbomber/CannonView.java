@@ -38,7 +38,7 @@ final class CannonView extends View {
     private final float dp;
 
     private float u, insetLeft, insetRight, fireX, fireY, leftX, rightX, driveY, boxY;
-    private final float[] boxX = new float[Cannon.KINDS];
+    private final float[] boxX = new float[Cannon.KINDS + 1]; // an letzter Stelle das Flattertier
     private int drag = -1, drive = -1, driving, keys;
     private float fingerX, fingerY, aimX, aimY; // aimX, aimY: Spitze des Pfeils ab der Kanone in dp, y nach oben
     private int weapon;
@@ -94,7 +94,7 @@ final class CannonView extends View {
     private void send() {
         if (!synced) return;
         int way = driving != 0 ? driving : (keys & 1) != 0 ? 1 : (keys & 2) != 0 ? -1 : 0;
-        session.hold(Cannon.AIMED | angle() | power() << Cannon.POWER | weapon << Cannon.WEAPON | (way > 0 ? Cannon.RIGHT : way < 0 ? Cannon.LEFT : 0));
+        session.hold(Cannon.AIMED | angle() | power() << Cannon.POWER | (weapon == Cannon.BAT ? Cannon.WILD : weapon << Cannon.WEAPON) | (way > 0 ? Cannon.RIGHT : way < 0 ? Cannon.LEFT : 0));
     }
 
     private void fire() {
@@ -108,12 +108,14 @@ final class CannonView extends View {
         session.press(Cannon.FIRE);
     }
 
+    private static int kind(int place) { return place == Cannon.KINDS ? Cannon.BAT : place; }
+
     private void choose(int kind) {
         Cannon.Gun g = mine(session.view);
         if (g == null || !g.can(kind)) return;
         weapon = kind;
         performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-        tell(GuideArt.name(Game.CANNON, kind), 1200);
+        tell(kind == Cannon.BAT ? "Fledermaus" : GuideArt.name(Game.CANNON, kind), 1200);
     }
 
     /** Verschiebt die Spitze des Pfeils; laenger als volle Kraft wird er nicht. */
@@ -142,7 +144,7 @@ final class CannonView extends View {
                 } else {
                     int box = -1;
                     for (int k = 0; k < boxX.length; k++) if (boxX[k] > 0 && Math.abs(px - boxX[k]) < 21 * dp && Math.abs(py - boxY) < 26 * dp) box = k;
-                    if (box >= 0) choose(box);
+                    if (box >= 0) choose(kind(box));
                     else if (drag < 0) {
                         drag = id;
                         fingerX = px;
@@ -208,11 +210,12 @@ final class CannonView extends View {
             if (e.getRepeatCount() == 0) fire();
         } else if (code == KeyEvent.KEYCODE_E || code == KeyEvent.KEYCODE_BUTTON_B) {
             Cannon.Gun g = mine(session.view);
-            for (int i = 1; g != null && i < Cannon.KINDS; i++)
-                if (g.can((weapon + i) % Cannon.KINDS)) {
-                    choose((weapon + i) % Cannon.KINDS);
-                    break;
-                }
+            for (int i = 1; g != null && i < boxX.length; i++) {
+                int next = kind((Math.min(weapon, Cannon.KINDS) + i) % boxX.length);
+                if (!g.can(next)) continue;
+                choose(next);
+                break;
+            }
         } else return super.onKeyDown(code, e);
         send();
         return true;
@@ -294,7 +297,7 @@ final class CannonView extends View {
         puffs += passed;
         boolean puff = puffs > 0.03f;
         if (puff) puffs = 0;
-        for (Cannon.Shell m : w.shells) drawShell(c, m, ahead, puff);
+        for (Cannon.Shell m : w.shells) if (m.kind == Cannon.BAT) drawBat(c, m, ahead, now); else drawShell(c, m, ahead, puff);
         for (Cannon.Boom b : w.booms) drawBoom(c, b, (b.age + ahead) / 15f);
         drawBits(c, passed);
         c.restore();
@@ -407,6 +410,11 @@ final class CannonView extends View {
             return;
         }
         double a = (own && synced ? angle() : g.angle) * Math.PI / Cannon.HALF_TURN;
+        if (g.talent == World.PHASER && g.y > w.height(g.x) + 0.3f) { // in der Luft
+            y += (float) Math.sin(now / 260.0) * 0.3f * u;
+            paint.setColor(0x50FFFFFF);
+            for (int i = 0; i < 3; i++) c.drawOval(x - (1.1f - i * 0.3f) * r, y + (0.25f + i * 0.4f) * r, x + (1.1f - i * 0.3f) * r, y + (0.45f + i * 0.4f) * r, paint);
+        }
         gun(c, s, g, x, y, r, a, now);
         // Leben und Name darueber
         float wide = 17 * dp, top = y - r * 3.7f;
@@ -485,6 +493,56 @@ final class CannonView extends View {
         c.drawPath(path, paint);
     }
 
+    private void drawBat(Canvas c, Cannon.Shell m, float ahead, long now) {
+        float x = sx(m.x + m.vx * ahead), y = sy(m.y + m.vy * ahead);
+        boolean bites = (m.count >> 3 & 3) == 1;
+        bat(c, x + (bites ? (float) Math.sin(now / 35.0) * 0.25f * u : 0), y, Math.max(1.5f * u, 9 * dp), (float) Math.sin(now / (bites ? 40.0 : 65.0)));
+    }
+
+    /** Fledermaus; flap von -1 (Fluegel unten) bis 1. */
+    private void bat(Canvas c, float x, float y, float r, float flap) {
+        for (int layer = 0; layer < 2; layer++) { // heller Rand, damit sie auch nachts zu sehen ist
+            int color = layer == 0 ? 0xB0E6DDF5 : 0xFF2A2233;
+            for (int e = -1; e <= 1; e += 2) {
+                float tip = y - flap * r * 0.9f;
+                path.rewind();
+                path.moveTo(x, y - r * 0.25f);
+                path.cubicTo(x + e * r * 0.5f, y - r * 0.6f, x + e * r * 1.2f, tip - r * 0.7f, x + e * r * 2f, tip);
+                path.cubicTo(x + e * r * 1.6f, tip, x + e * r * 1.4f, tip + r * 0.2f, x + e * r * 1.3f, (tip + y) / 2 + r * 0.45f);
+                path.cubicTo(x + e * r, (tip + y) / 2 + r * 0.1f, x + e * r * 0.7f, y + r * 0.1f, x + e * r * 0.6f, y + r * 0.45f);
+                path.lineTo(x, y + r * 0.35f);
+                path.close();
+                if (layer == 0) stroke(color, r * 0.22f);
+                else {
+                    paint.setStyle(Paint.Style.FILL);
+                    paint.setColor(0xFF4A3A5C);
+                }
+                c.drawPath(path, paint);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(color);
+                path.rewind(); // Ohr
+                path.moveTo(x + e * r * 0.08f, y - r * 0.4f);
+                path.lineTo(x + e * r * 0.42f, y - r * (layer == 0 ? 1.1f : 0.98f));
+                path.lineTo(x + e * r * 0.5f, y - r * 0.2f);
+                path.close();
+                c.drawPath(path, paint);
+            }
+            paint.setColor(color);
+            c.drawCircle(x, y, r * (layer == 0 ? 0.62f : 0.52f), paint);
+        }
+        for (int e = -1; e <= 1; e += 2) {
+            paint.setColor(0xFFFFD45A);
+            c.drawCircle(x + e * r * 0.2f, y - r * 0.12f, r * 0.13f, paint);
+            paint.setColor(0xFFFFFFFF);
+            path.rewind(); // Zahn
+            path.moveTo(x + e * r * 0.24f, y + r * 0.16f);
+            path.lineTo(x + e * r * 0.06f, y + r * 0.16f);
+            path.lineTo(x + e * r * 0.15f, y + r * 0.42f);
+            path.close();
+            c.drawPath(path, paint);
+        }
+    }
+
     private void drawShell(Canvas c, Cannon.Shell m, float ahead, boolean puff) {
         float x = m.x + (m.under ? 0 : m.vx * ahead), y = m.y + (m.under ? 0 : m.vy * ahead), px = sx(x), py = sy(y), r = Math.max(0.62f * u, 3.4f * dp) * (m.kind == Cannon.BIG ? 1.6f : m.kind >= Cannon.BIT ? 0.7f : 1);
         if (m.under) { // darueber broeckelt die Erde
@@ -549,6 +607,9 @@ final class CannonView extends View {
         paint.setColor(0xFFF4F1E6);
         c.drawRoundRect(x - r, y - r, x + r, y + r, r * 0.3f, r * 0.3f, paint);
         switch (kind) {
+            case Cannon.BAT:
+                bat(c, x, y + r * 0.1f, r * 0.45f, 0.5f);
+                break;
             case Cannon.BIG:
                 shell(c, kind, x, y, r * 0.68f);
                 break;
@@ -734,18 +795,19 @@ final class CannonView extends View {
         if (part > 0.02f) c.drawRoundRect(mid - 24 * dp, h - 7 * dp, mid + (-24 + 48 * part) * dp, h - 3 * dp, 2 * dp, 2 * dp, paint);
         // Geschosse
         int many = 0;
-        for (int k = 0; k < Cannon.KINDS; k++) if (me.can(k)) many++;
+        for (int k = 0; k < boxX.length; k++) if (me.can(kind(k))) many++;
         float gap = Math.min(46 * dp, (fireX - 42 * dp - rightX - 32 * dp) / many), x = (rightX + fireX - 10 * dp) / 2 - (many - 1) / 2f * gap, half = gap / 2 - 2.5f * dp;
-        for (int k = 0; k < Cannon.KINDS; k++) {
+        for (int i = 0; i < boxX.length; i++) {
+            int k = kind(i);
             if (!me.can(k)) continue;
-            boxX[k] = x;
+            boxX[i] = x;
             paint.setColor(k == weapon ? 0xFFF2A33A : 0xD02B3640);
             c.drawRoundRect(x - half, boxY - half, x + half, boxY + half, 9 * dp, 9 * dp, paint);
             icon(c, k, x, boxY, half * 0.74f);
-            if (k > 0) {
+            if (k > 0 && k != Cannon.BAT) {
                 paint.setColor(0xF014181C);
                 c.drawCircle(x + half * 0.72f, boxY - half * 0.72f, 7.5f * dp, paint);
-                write(c, String.valueOf(me.stock[k]), x + half * 0.72f, boxY - half * 0.72f + 4 * dp, 11 * dp, 0xFFFFFFFF, Paint.Align.CENTER);
+                write(c, me.endless(k) ? "∞" : String.valueOf(me.stock[k]), x + half * 0.72f, boxY - half * 0.72f + 4 * dp, 11 * dp, 0xFFFFFFFF, Paint.Align.CENTER);
             }
             x += gap;
         }
@@ -851,6 +913,10 @@ final class CannonView extends View {
             sounds.play(Sounds.SHOOT);
             double a = g.angle * Math.PI / Cannon.HALF_TURN;
             for (int i = 0; i < 9; i++) particle(g.x + (float) Math.cos(a) * Cannon.LONG, g.y + Cannon.HIGH + (float) Math.sin(a) * Cannon.LONG, (float) (Math.cos(a) * 6 + Math.random() * 4 - 2), (float) (Math.sin(a) * 6 + Math.random() * 4 - 2), i % 2 == 0 ? 0xFFFFC04A : 0xA0D0D4D8, 0.5f, 0.6f, 0);
+        }
+        for (Cannon.Shell m : w.shells) { // Biss
+            int s = m.count & 7;
+            if (m.kind == Cannon.BAT && s < Game.SLOTS && w.guns[s] != null && o.guns[s] != null && w.guns[s].hp < o.guns[s].hp && Math.abs(m.x - w.guns[s].x) < 3) dust(m.x, m.y, 7, 0xFFE2403A, 5);
         }
         if (w.phase == Game.COUNTDOWN && w.timer < 3 * Game.RATE && w.timer / Game.RATE != o.timer / Game.RATE) sounds.play(Sounds.BEEP);
         if (w.phase == Game.END && o.phase != Game.END && w.winner >= 0) sounds.play(Sounds.WIN);

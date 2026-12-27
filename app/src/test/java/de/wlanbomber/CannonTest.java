@@ -142,6 +142,78 @@ public class CannonTest {
         }
     }
 
+    private Cannon special(int talent) {
+        Cannon c = running(2, 2);
+        c.guns[on(c)].talent = talent;
+        return c;
+    }
+
+    @Test public void oneFigureNeverRunsOutOfSeekers() {
+        Cannon c = special(World.SEEKER);
+        int me = on(c);
+        c.guns[me].stock[Cannon.SEEK] = 0;
+        for (int n = 0; n < 4; n++) {
+            while (on(c) != me) c.advance(random);
+            c.guns[1 - me].hp = c.guns[me].hp = 100;
+            c.apply(me, aim(512, 120, Cannon.SEEK) | Cannon.FIRE);
+            assertEquals(Cannon.SEEK, c.shells.get(0).kind);
+            settle(c);
+        }
+        assertEquals(0, c.guns[me].stock[Cannon.SEEK]);
+    }
+
+    @Test public void oneFigureFliesOverTheHillAndLandsSoftly() {
+        for (int n = 0; n < 30; n++) {
+            Cannon c = special(World.PHASER);
+            int me = on(c);
+            Cannon.Gun g = c.guns[me];
+            g.x = g.side == 0 ? 40 : 80; // vor dem Huegel
+            g.y = c.height(g.x);
+            for (int i = 0; i < 200; i++) {
+                c.apply(me, aim(512, 100, 0) | (g.side == 0 ? Cannon.RIGHT : Cannon.LEFT));
+                c.advance(random);
+                assertTrue(g.y >= c.height(g.x) - 0.01f);
+            }
+            assertTrue("drueben " + g.x, g.side == 0 ? g.x > 75 : g.x < 45);
+            assertTrue("schwebt", g.y > c.height(g.x) + 4);
+            c.apply(me, aim(512, 255, 0) | Cannon.FIRE);
+            c.shells.clear();
+            for (int i = 0; i < 300 && c.rest == 0; i++) c.advance(random);
+            assertEquals("gelandet", c.height(g.x), g.y, 0.05);
+            assertEquals(100, g.hp);
+            assertTrue(Math.abs(g.x - c.guns[1 - me].x) > 3);
+        }
+    }
+
+    @Test public void theBatFindsAnEnemyBitesAndRests() {
+        for (int n = 0; n < 40; n++) {
+            Cannon c = special(World.TINKERER);
+            int me = on(c);
+            Cannon.Gun g = c.guns[me], f = c.guns[1 - me];
+            f.hp = n % 4 == 3 ? 15 : 100;
+            c.apply(me, aim(n * 25, 120, 0) | Cannon.WILD | Cannon.FIRE);
+            assertEquals(Cannon.BAT, c.shells.get(0).kind);
+            for (int i = 0; i < 900 && !c.shells.isEmpty(); i++) {
+                c.advance(random);
+                byte[] data = c.encode();
+                assertArrayEquals(data, Game.decode(data).encode());
+            }
+            assertTrue("fliegt wieder weg", c.shells.isEmpty());
+            assertEquals(n % 4 == 3 ? 0 : 73, f.hp);
+            if (n % 4 == 3) continue;
+            while (on(c) != me) c.advance(random);
+            assertTrue("ruht noch", !g.can(Cannon.BAT));
+            c.apply(me, aim(512, 255, 0) | Cannon.WILD);
+            assertEquals(0, g.weapon);
+            while (on(c) == me) c.advance(random);
+            while (on(c) != me) c.advance(random);
+            assertTrue("wieder wach", g.can(Cannon.BAT));
+        }
+        Cannon c = running(2, 2);
+        c.apply(on(c), aim(512, 200, 0) | Cannon.WILD | Cannon.FIRE);
+        assertEquals("alle anderen haben keins", 0, c.shells.get(0).kind);
+    }
+
     @Test public void drillGoesThroughTheHill() {
         Cannon c = running(2, 2);
         int me = on(c);

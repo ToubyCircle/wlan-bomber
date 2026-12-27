@@ -34,7 +34,7 @@ final class Gunner {
         Cannon.Gun foe = foes.get(random.nextInt(foes.size()));
         float best = 1e9f;
         for (int a = 240; a <= 460; a += 20) {
-            int angle = g.side == 0 ? a : Cannon.HALF_TURN - a;
+            int angle = foe.x > g.x ? a : Cannon.HALF_TURN - a; // meist drueben, Flieger landen aber auch einmal hinter ihm
             for (int power = 60; power <= Cannon.FULL; power += 5) {
                 float miss = Math.abs(lands(w, g, angle, power) - foe.x);
                 if (miss + random.nextFloat() * 1.5f >= best) continue; // unter guten Bahnen eine zufaellige
