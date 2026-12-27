@@ -333,6 +333,33 @@ public class CannonTest {
         assertTrue("" + sum / 20, sum / 20 >= 25 && sum / 20 <= 60);
     }
 
+    @Test public void arrowsCallTheStrikeWhereTheyLand() {
+        int hurt = 0;
+        for (int n = 0; n < 30; n++) {
+            Cannon c = special(World.ARCHER);
+            int me = on(c);
+            Cannon.Gun g = c.guns[me], f = c.guns[1 - me];
+            java.util.Arrays.fill(g.stock, 0);
+            int angle = g.side == 0 ? 340 : 684;
+            float land = 0;
+            c.apply(me, aim(angle, power(c, g, angle, f.x), 0) | Cannon.bits(Cannon.ARROW) | Cannon.FIRE);
+            assertEquals(Cannon.ARROW, c.shells.get(0).kind);
+            for (int i = 0; i < 900 && !c.shells.isEmpty(); i++) {
+                Cannon.Shell m = c.shells.get(0);
+                if (m.kind == Cannon.ARROW) land = m.x;
+                else if (m.kind == Cannon.STRIKE) assertEquals(land, Cannon.target(m), 2);
+                assertTrue("noch nicht der andere", on(c) != 1 - me);
+                c.advance(random);
+                byte[] data = c.encode();
+                assertArrayEquals(data, Game.decode(data).encode());
+            }
+            if (f.hp < 100) hurt++;
+            assertTrue("unbegrenzt", g.can(Cannon.ARROW));
+            assertTrue("nur fuer einen", !f.can(Cannon.ARROW));
+        }
+        assertTrue("" + hurt, hurt > 24);
+    }
+
     @Test public void teamsNeverStayTheSame() {
         for (int humans = 2; humans <= 6; humans++) {
             Cannon c = running(humans, humans == 2 ? 4 : 6);

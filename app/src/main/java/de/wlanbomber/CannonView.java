@@ -38,7 +38,7 @@ final class CannonView extends View {
     private final float dp;
 
     private float u, insetLeft, insetRight, fireX, fireY, leftX, rightX, driveY, boxY;
-    private final float[] boxX = new float[Cannon.KINDS + 2]; // siehe kind()
+    private final float[] boxX = new float[Cannon.KINDS + 3]; // siehe kind()
     private int drag = -1, drive = -1, driving, keys;
     private float stickX, stickY; // Geist: Auslenkung, y nach oben, 1 ist volles Tempo
     private boolean ghostly;
@@ -125,8 +125,8 @@ final class CannonView extends View {
         session.press(Cannon.FIRE);
     }
 
-    /** Reihenfolge der Felder: Kugel, Teleporter, Spezialgeschosse, Flattertier. */
-    private static int kind(int place) { return place == 0 ? Cannon.SHELL : place == 1 ? Cannon.PORT : place > Cannon.KINDS ? Cannon.BAT : place - 1; }
+    /** Reihenfolge der Felder: Kugel, Teleporter, Spezialgeschosse, Flattertier, Pfeil. */
+    private static int kind(int place) { return place == 0 ? Cannon.SHELL : place == 1 ? Cannon.PORT : place == Cannon.KINDS + 2 ? Cannon.ARROW : place > Cannon.KINDS ? Cannon.BAT : place - 1; }
 
     private void choose(int kind) {
         Cannon.Gun g = mine(session.view);
@@ -139,7 +139,7 @@ final class CannonView extends View {
         }
         weapon = kind;
         performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-        tell(kind == Cannon.BAT ? "Fledermaus" : GuideArt.name(Game.CANNON, kind) + (kind == Cannon.STRIKE ? ": Tipp auf das Ziel" : ""), kind == Cannon.STRIKE ? 2500 : 1200);
+        tell(kind == Cannon.BAT ? "Fledermaus" : kind == Cannon.ARROW ? "Pfeil" : GuideArt.name(Game.CANNON, kind) + (kind == Cannon.STRIKE ? ": Tipp auf das Ziel" : ""), kind == Cannon.STRIKE ? 2500 : 1200);
     }
 
     private void point(float px) { mark = Math.max(0, Math.min(Cannon.W, px / u)); }
@@ -761,10 +761,33 @@ final class CannonView extends View {
         paint.setStyle(Paint.Style.FILL);
     }
 
+    private void arrow(Canvas c, float x, float y, float r) {
+        stroke(0xFF14181C, r * 0.5f);
+        c.drawLine(x - r * 1.6f, y, x + r * 1.5f, y, paint);
+        stroke(0xFFB98A4E, r * 0.24f);
+        c.drawLine(x - r * 1.6f, y, x + r * 1.5f, y, paint);
+        for (int e = -1; e <= 1; e += 2) { // Federn
+            stroke(0xFF3FA35B, r * 0.24f);
+            for (int i = 0; i < 2; i++) c.drawLine(x - r * (1.05f + i * 0.4f), y, x - r * (1.45f + i * 0.4f), y + e * r * 0.5f, paint);
+        }
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0xFFE2403A); // Leuchtspitze
+        path.rewind();
+        path.moveTo(x + r * 2.1f, y);
+        path.lineTo(x + r * 1.1f, y - r * 0.55f);
+        path.lineTo(x + r * 1.1f, y + r * 0.55f);
+        path.close();
+        c.drawPath(path, paint);
+    }
+
     /** Geschoss, das nach rechts fliegt. */
     private void shell(Canvas c, int kind, float x, float y, float r) {
         paint.setStyle(Paint.Style.FILL);
         int tint = TINTS[kind < Cannon.KINDS ? kind : kind == Cannon.BIT ? Cannon.CLUSTER : Cannon.HAIL];
+        if (kind == Cannon.ARROW) {
+            arrow(c, x, y, r * 1.3f);
+            return;
+        }
         paint.setColor(0xFF14181C);
         if (kind == Cannon.DRILL) {
             c.drawRect(x - r * 1.3f, y - r * 0.85f, x + r * 0.2f, y + r * 0.85f, paint);
@@ -801,6 +824,12 @@ final class CannonView extends View {
         paint.setColor(0xFFF4F1E6);
         c.drawRoundRect(x - r, y - r, x + r, y + r, r * 0.3f, r * 0.3f, paint);
         switch (kind) {
+            case Cannon.ARROW:
+                c.save();
+                c.rotate(-35, x, y);
+                arrow(c, x, y, r * 0.42f);
+                c.restore();
+                break;
             case Cannon.STRIKE:
                 jet(c, x, y + r * 0.25f, r * 0.2f, false);
                 break;
@@ -1024,7 +1053,7 @@ final class CannonView extends View {
             paint.setColor(k == weapon ? 0xFFF2A33A : 0xD02B3640);
             c.drawRoundRect(x - half, boxY - half, x + half, boxY + half, 9 * dp, 9 * dp, paint);
             icon(c, k, x, boxY, half * 0.74f);
-            if (k > 0 && k < Cannon.KINDS) {
+            if (k > 0 && k < Cannon.KINDS || me.endless(k)) {
                 paint.setColor(0xF014181C);
                 c.drawCircle(x + half * 0.72f, boxY - half * 0.72f, 7.5f * dp, paint);
                 write(c, me.endless(k) ? "∞" : String.valueOf(me.stock[k]), x + half * 0.72f, boxY - half * 0.72f + 4 * dp, 11 * dp, 0xFFFFFFFF, Paint.Align.CENTER);
