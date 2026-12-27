@@ -146,6 +146,9 @@ Von der Seite: Zwei Teams stehen links und rechts eines Hügels und schießen ab
 - **Teams** sind immer gleich groß, der Computer füllt auf, und vor jeder Runde wird neu ausgelost. Ist ein Team dran, zielen alle darin gleichzeitig; jeder hat 20 Sekunden und einen Schuss. Wer einen Zug auslässt, bekommt beim nächsten nur 8 Sekunden, bis er wieder schießt.
 - **Landschaft:** Explosionen sprengen Krater, was darüber lag, rutscht nach. Auch der Hügel lässt sich abtragen. Tiefe Stürze schaden Kanonen.
 - **Wind** dreht mit jedem Zug.
+- **Grundwasser:** Wird der Boden unter einer Kanone so weit weggesprengt, dass sie im Wasser versinkt, ertrinkt sie.
+- **Teleporter:** Hat jeder immer dabei. Wo er landet, steht danach die eigene Kanone.
+- **Geist:** Wessen Kanone zerstört ist, der fliegt als Geist weiter (irgendwo ziehen) und kann alle drei Sekunden mit einem Windstoß die Geschosse in seiner Nähe ablenken.
 - **Geschosse:** Die Kugel ist unbegrenzt. Begrenzt sind Dicke Bombe, Streubombe, Bohrer (gräbt sich durch den Hügel), Hüpfer, Erdhaufen (Schutzwall), Suchrakete und Bombenregen. Jeder beginnt mit einer Dicken Bombe und einem zufälligen Spezialgeschoss.
 - **Wolken** ziehen manchmal vorbei und enthalten ein Spezialgeschoss: hindurchschießen, dann gehört es dir.
 - Nach sieben Zügen je Team richten Treffer doppelten Schaden an, nach fünfzehn gewinnt das Team mit mehr Leben. Eigene Treffer schaden dem Team halb.

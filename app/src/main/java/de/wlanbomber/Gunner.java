@@ -12,9 +12,25 @@ final class Gunner {
         Cannon.Gun g = w.guns[slot];
         if (g.goalAngle < 0) plan(w, g, slot, random);
         int angle = g.angle + step(g.goalAngle - g.angle, 9), power = g.power + step(g.goalPower - g.power, 4);
-        int input = Cannon.AIMED | angle | power << Cannon.POWER | g.goalWeapon << Cannon.WEAPON;
+        int input = Cannon.AIMED | angle | power << Cannon.POWER | (g.goalWeapon == Cannon.PORT ? Cannon.WILD | 1 << Cannon.WEAPON : g.goalWeapon << Cannon.WEAPON);
         if (g.delay > 0) g.delay--;
         return g.delay > 0 || angle != g.goalAngle || power != g.goalPower ? input : input | Cannon.FIRE;
+    }
+
+    /** Als Geist schwebt er gemuetlich zu gegnerischen Geschossen und blaest nicht immer rechtzeitig. */
+    static int haunt(Cannon w, int slot, Random random) {
+        Cannon.Gun g = w.guns[slot];
+        Cannon.Shell near = null;
+        float best = 1e9f;
+        for (Cannon.Shell m : w.shells) {
+            float d = (float) Math.hypot(m.x - g.gx, m.y - g.gy);
+            if (m.owner == slot || w.mates(m.owner, slot) || d >= best) continue;
+            best = d;
+            near = m;
+        }
+        if (near == null) return Cannon.SPIRIT;
+        int way = (int) Math.round(Math.atan2(near.y - g.gy, near.x - g.gx) * 512 / Math.PI) & 1023;
+        return Cannon.SPIRIT | way | 110 << Cannon.POWER | (best < 7 && random.nextInt(12) == 0 ? Cannon.FIRE : 0);
     }
 
     private static int step(int d, int most) { return Math.max(-most, Math.min(most, d)); }
@@ -32,11 +48,18 @@ final class Gunner {
         g.goalPower = g.power;
         if (foes.isEmpty()) return;
         Cannon.Gun foe = foes.get(random.nextInt(foes.size()));
-        float best = 1e9f;
+        float best = 1e9f, goal = foe.x;
+        if (g.y < Cannon.WATER + 2.5f && random.nextBoolean()) { // gleich nasse Fuesse: lieber auf trockenen Boden
+            float x = g.side == 0 ? 8 + random.nextInt(34) : Cannon.W - 8 - random.nextInt(34);
+            if (Math.abs(x - g.x) > 8 && w.height(x) > g.y + 2) {
+                goal = x;
+                g.goalWeapon = Cannon.PORT;
+            }
+        }
         for (int a = 240; a <= 460; a += 20) {
-            int angle = foe.x > g.x ? a : Cannon.HALF_TURN - a; // meist drueben, Flieger landen aber auch einmal hinter ihm
+            int angle = goal > g.x ? a : Cannon.HALF_TURN - a; // meist drueben, Flieger landen aber auch einmal hinter ihm
             for (int power = 60; power <= Cannon.FULL; power += 5) {
-                float miss = Math.abs(lands(w, g, angle, power) - foe.x);
+                float miss = Math.abs(lands(w, g, angle, power) - goal);
                 if (miss + random.nextFloat() * 1.5f >= best) continue; // unter guten Bahnen eine zufaellige
                 best = miss;
                 g.goalAngle = angle;

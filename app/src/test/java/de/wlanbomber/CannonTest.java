@@ -214,6 +214,92 @@ public class CannonTest {
         assertEquals("alle anderen haben keins", 0, c.shells.get(0).kind);
     }
 
+    @Test public void aGhostFliesAndBlowsShellsAway() {
+        for (int n = 0; n < 20; n++) {
+            Cannon c = running(4, 4);
+            int me = on(c), ghost = -1;
+            for (int s = 0; s < 4; s++) if (c.guns[s].side != c.guns[me].side) ghost = s;
+            Cannon.Gun g = c.guns[ghost];
+            g.hp = 0;
+            g.gx = g.x;
+            g.gy = g.y + 6;
+            int up = Cannon.SPIRIT | 256 | 255 << Cannon.POWER, left = Cannon.SPIRIT | 512 | 255 << Cannon.POWER;
+            float y = g.gy, x = g.gx;
+            for (int i = 0; i < 20; i++) c.apply(ghost, up);
+            assertEquals(y + 11, g.gy, 0.1);
+            for (int i = 0; i < 20; i++) c.apply(ghost, left);
+            assertEquals(Math.max(2, x - 11), g.gx, 0.1);
+            for (int i = 0; i < 400; i++) c.apply(ghost, up - 256 + 768);
+            assertTrue("nicht in die Erde", g.gy >= c.height(g.gx));
+            Cannon.Shell m = new Cannon.Shell();
+            m.owner = me;
+            m.age = 20;
+            m.x = 60;
+            m.y = 45;
+            m.vx = 0.8f;
+            c.shells.add(m);
+            g.gx = 66;
+            g.gy = 45;
+            c.apply(ghost, Cannon.SPIRIT | Cannon.FIRE);
+            assertTrue(g.blows());
+            c.apply(ghost, Cannon.SPIRIT | Cannon.FIRE);
+            assertEquals("Atem holen", Cannon.CALM, g.gust);
+            for (int i = 0; i < 10; i++) {
+                c.advance(random);
+                byte[] data = c.encode();
+                assertArrayEquals(data, Game.decode(data).encode());
+            }
+            assertTrue("abgelenkt " + m.vx, m.vx < 0.4f);
+            for (int i = 0; i < 90; i++) c.advance(random);
+            assertEquals(0, g.gust);
+            assertEquals(0, g.hp);
+        }
+    }
+
+    @Test public void gunsDrownInTheGroundWater() {
+        for (int n = 0; n < 40; n++) {
+            Cannon c = running(2, 2);
+            for (int i = 0; i < Cannon.COLS; i++) assertTrue("am Anfang trocken", c.ground[i] / 4f > Cannon.WATER + 3);
+            Cannon.Gun g = c.guns[n % 2];
+            int hits = 0;
+            while (g.hp > 0) { // immer genau darauf, aber vor jedem Schuss wieder heil
+                g.hp = 100;
+                Cannon.Shell m = new Cannon.Shell();
+                m.owner = 1 - n % 2;
+                m.x = g.x;
+                m.y = g.y + 8;
+                m.vy = -0.5f;
+                m.kind = n % 4 < 2 ? Cannon.SHELL : Cannon.BIG;
+                c.shells.add(m);
+                for (int i = 0; i < 60; i++) c.advance(random);
+                hits++;
+            }
+            assertTrue("nach " + hits, hits >= 2 && hits <= 6);
+            assertTrue(g.y < Cannon.DEEP);
+        }
+    }
+
+    @Test public void theTeleporterMovesTheGun() {
+        int moved = 0;
+        for (int n = 0; n < 40; n++) {
+            Cannon c = running(4, 4);
+            int me = on(c);
+            Cannon.Gun g = c.guns[me];
+            float x = g.x;
+            int all = c.strength(0) + c.strength(1);
+            c.apply(me, aim(g.side == 0 ? 330 : 694, 100 + n * 3, 1) | Cannon.WILD | Cannon.FIRE);
+            assertEquals(Cannon.PORT, c.shells.get(0).kind);
+            assertEquals("danach wieder die Kugel", Cannon.SHELL, g.weapon);
+            for (int i = 0; i < 900 && !c.shells.isEmpty(); i++) c.advance(random);
+            assertEquals(c.height(g.x), g.y, 0.3);
+            assertEquals("schadet niemandem", all, c.strength(0) + c.strength(1));
+            for (Cannon.Gun o : c.guns) assertTrue(o == null || o == g || Math.abs(o.x - g.x) >= 3.3f);
+            if (Math.abs(g.x - x) > 5) moved++;
+            assertTrue("immer dabei", g.can(Cannon.PORT));
+        }
+        assertTrue("" + moved, moved > 32);
+    }
+
     @Test public void drillGoesThroughTheHill() {
         Cannon c = running(2, 2);
         int me = on(c);

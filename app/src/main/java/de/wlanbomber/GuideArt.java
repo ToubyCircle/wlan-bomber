@@ -45,7 +45,7 @@ final class GuideArt {
                     "Welches Team dran ist und wie lange noch", "Wind: Je länger der Pfeil, desto stärker treibt er Geschosse ab. Er dreht mit jedem Zug"}};
 
     static final int CRATE = 100, SPIRIT = 101, BOX = 102, RAMP = 103, HOLE = 104, CUT = 105, PAD = 106, ROLLER = 107, ICE = 108, DRIFT = 109,
-            QUIVER = 110, STEPS = 111, BARREL = 112, WEIGHT = 113, TORCH = 114, TARGET = 115, SPRING = 116, LIGHT = 117, FLOOD = 118, POINTER = 119, LOSER = 120, HEART = 121, CROWN = 122, DICE = 123, CLOUD = 124, MIST = 125, GUN = 126, HOME = 127, CRASH = 128, CHUTE = 129, TYPE = 130, STALLED = 134, HILL = 135;
+            QUIVER = 110, STEPS = 111, BARREL = 112, WEIGHT = 113, TORCH = 114, TARGET = 115, SPRING = 116, LIGHT = 117, FLOOD = 118, POINTER = 119, LOSER = 120, HEART = 121, CROWN = 122, DICE = 123, CLOUD = 124, MIST = 125, GUN = 126, HOME = 127, CRASH = 128, CHUTE = 129, TYPE = 130, STALLED = 134, HILL = 135, POOL = 136;
 
     static final Entry[][] ENTRIES = {{
             new Entry(CRATE, "Kisten", "Sprengen macht den Weg frei. In manchen steckt etwas zum Aufsammeln."),
@@ -161,6 +161,7 @@ final class GuideArt {
             new Entry(FLOOD, "Schluss", "Nach 10 Minuten endet die Runde ohne Sieger, im Langzeitmodus nach einer Stunde.")
     }, {
             new Entry(Cannon.SHELL, "Kugel", "Das normale Geschoss, davon hast du unbegrenzt viele. Es reißt einen Krater."),
+            new Entry(Cannon.PORT, "Teleporter", "Hast du immer dabei. Er schadet niemandem: Wo er landet, steht danach deine Kanone. Kostet dich den Schuss."),
             new Entry(Cannon.BIG, "Dicke Bombe", "Riesiger Krater und viel Schaden. Eine hat jeder von Anfang an, dazu kommt ein zufälliges anderes Spezialgeschoss."),
             new Entry(Cannon.CLUSTER, "Streubombe", "Zerfällt am höchsten Punkt in fünf kleine."),
             new Entry(Cannon.DRILL, "Bohrer", "Gräbt sich durch die Erde, auch quer durch den Hügel, und explodiert dann."),
@@ -170,6 +171,8 @@ final class GuideArt {
             new Entry(Cannon.HAIL, "Bombenregen", "Wo sie einschlägt, fallen sechs Bomben vom Himmel."),
             new Entry(CLOUD, "Wolken", "Manchmal ziehen Wolken mit einem Spezialgeschoss vorbei. Schieß hindurch, dann gehört es dir. Dein Geschoss fliegt weiter."),
             new Entry(HILL, "Landschaft", "Jede Explosion sprengt Boden weg, was darüber lag, rutscht nach. So lässt sich auch der Hügel abtragen. Fällt eine Kanone tief, schadet ihr das."),
+            new Entry(POOL, "Grundwasser", "Unten im Boden steht Wasser. Wird die Erde unter einer Kanone so weit weggesprengt, dass sie darin versinkt, ertrinkt sie, egal wie viel Leben sie noch hat."),
+            new Entry(SPIRIT, "Geist", "Ist deine Kanone zerstört, fliegst du als Geist weiter: Zieh irgendwo, um zu fliegen. „Wind“ bläst alle Geschosse in deiner Nähe von dir weg, danach brauchst du drei Sekunden Luft."),
             new Entry(HOME, "Zwei Teams", "Beide sind gleich groß, der Computer füllt auf. Vor jeder Runde wird neu ausgelost. Ist dein Team dran, zielen alle darin gleichzeitig, jeder hat einen Schuss. Eigene Treffer schaden dem Team nur halb."),
             new Entry(CROWN, "Krone", "Tragen alle im Siegerteam, auch in einem anderen Spiel."),
             new Entry(LOSER, "Startitem", "Wer gewinnt, sucht sich eine Sorte aus und bekommt zwei davon. Nach drei Niederlagen in Folge gibt es zwei Sorten, aber auch eine Regenwolke."),
@@ -466,6 +469,15 @@ final class GuideArt {
                 area.set(x - r * 0.85f, y - r, x + r * 0.85f, y + r * 0.6f);
                 c.drawArc(area, 180, 180, true, paint);
                 flight.icon(c, Flight.TWIN, x, y + r * 0.65f, r * 0.35f);
+                break;
+            case POOL:
+                paint.setColor(0xFF8A6242);
+                c.drawRoundRect(x - r * 0.9f, y - r * 0.5f, x + r * 0.9f, y + r * 0.9f, r * 0.2f, r * 0.2f, paint);
+                paint.setColor(0xFF3F8FD0);
+                area.set(x - r * 0.65f, y - r * 0.8f, x + r * 0.65f, y + r * 0.7f);
+                c.drawArc(area, 0, 180, true, paint);
+                paint.setColor(0xFFCFEAFB);
+                c.drawRect(x - r * 0.65f, y - r * 0.1f, x + r * 0.65f, y + r * 0.03f, paint);
                 break;
             case HILL:
                 box(c, x, y, r, r, 0xFFA9D3EE);

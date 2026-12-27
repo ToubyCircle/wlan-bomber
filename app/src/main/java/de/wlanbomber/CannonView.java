@@ -38,8 +38,10 @@ final class CannonView extends View {
     private final float dp;
 
     private float u, insetLeft, insetRight, fireX, fireY, leftX, rightX, driveY, boxY;
-    private final float[] boxX = new float[Cannon.KINDS + 1]; // an letzter Stelle das Flattertier
+    private final float[] boxX = new float[Cannon.KINDS + 2]; // siehe kind()
     private int drag = -1, drive = -1, driving, keys;
+    private float stickX, stickY; // Geist: Auslenkung, y nach oben, 1 ist volles Tempo
+    private boolean ghostly;
     private float fingerX, fingerY, aimX, aimY; // aimX, aimY: Spitze des Pfeils ab der Kanone in dp, y nach oben
     private int weapon;
     private boolean synced;
@@ -91,15 +93,29 @@ final class CannonView extends View {
         aimY = (float) Math.sin(a) * far;
     }
 
+    private static final float STICK = 48;
+
     private void send() {
         if (!synced) return;
+        Cannon.Gun g = mine(session.view);
+        if (g != null && g.spirit()) {
+            float x = drag >= 0 ? stickX : (keys >> 3 & 1 | keys & 1) - (keys >> 2 & 1 | keys >> 1 & 1), y = drag >= 0 ? stickY : (keys >> 4 & 1) - (keys >> 5 & 1), far = (float) Math.hypot(x, y);
+            session.hold(Cannon.SPIRIT | (int) Math.round(Math.atan2(y, x) * 512 / Math.PI) & 1023 | (far < 0.12f ? 0 : Math.round(Math.min(1, far) * Cannon.FULL)) << Cannon.POWER);
+            return;
+        }
         int way = driving != 0 ? driving : (keys & 1) != 0 ? 1 : (keys & 2) != 0 ? -1 : 0;
-        session.hold(Cannon.AIMED | angle() | power() << Cannon.POWER | (weapon == Cannon.BAT ? Cannon.WILD : weapon << Cannon.WEAPON) | (way > 0 ? Cannon.RIGHT : way < 0 ? Cannon.LEFT : 0));
+        session.hold(Cannon.AIMED | angle() | power() << Cannon.POWER | (weapon == Cannon.BAT ? Cannon.WILD : weapon == Cannon.PORT ? Cannon.WILD | 1 << Cannon.WEAPON : weapon << Cannon.WEAPON) | (way > 0 ? Cannon.RIGHT : way < 0 ? Cannon.LEFT : 0));
     }
 
     private void fire() {
         Session.View v = session.view;
         if (mine(v) == null || !synced) return;
+        if (mine(v).spirit()) {
+            if (v.world.phase != Game.PLAY || mine(v).gust > 0) return;
+            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+            session.press(Cannon.FIRE);
+            return;
+        }
         if (!((Cannon) v.world).turn(v.slot)) {
             if (v.world.phase == Game.PLAY && mine(v).alive()) tell(mine(v).fired ? "Du hast schon geschossen" : "Das andere Team ist dran", 1200);
             return;
@@ -108,7 +124,8 @@ final class CannonView extends View {
         session.press(Cannon.FIRE);
     }
 
-    private static int kind(int place) { return place == Cannon.KINDS ? Cannon.BAT : place; }
+    /** Reihenfolge der Felder: Kugel, Teleporter, Spezialgeschosse, Flattertier. */
+    private static int kind(int place) { return place == 0 ? Cannon.SHELL : place == 1 ? Cannon.PORT : place > Cannon.KINDS ? Cannon.BAT : place - 1; }
 
     private void choose(int kind) {
         Cannon.Gun g = mine(session.view);
@@ -138,7 +155,14 @@ final class CannonView extends View {
             case MotionEvent.ACTION_DOWN:
             case MotionEvent.ACTION_POINTER_DOWN:
                 if (Math.hypot(px - fireX, py - fireY) < 40 * dp) fire();
-                else if (drive < 0 && Math.abs(py - driveY) < 34 * dp && px < rightX + 32 * dp) {
+                else if (ghostly) {
+                    if (drag < 0) {
+                        drag = id;
+                        fingerX = px;
+                        fingerY = py;
+                        stickX = stickY = 0;
+                    }
+                } else if (drive < 0 && Math.abs(py - driveY) < 34 * dp && px < rightX + 32 * dp) {
                     drive = id;
                     driving = px < (leftX + rightX) / 2 ? -1 : 1;
                 } else {
@@ -154,7 +178,17 @@ final class CannonView extends View {
                 break;
             case MotionEvent.ACTION_MOVE:
                 int s = e.findPointerIndex(drag);
-                if (drag >= 0 && s >= 0) {
+                if (drag >= 0 && s >= 0 && ghostly) {
+                    stickX = (e.getX(s) - fingerX) / STICK / dp;
+                    stickY = (fingerY - e.getY(s)) / STICK / dp;
+                    float far = (float) Math.hypot(stickX, stickY);
+                    if (far > 1) { // der Mittelpunkt kommt mit
+                        stickX /= far;
+                        stickY /= far;
+                        fingerX = e.getX(s) - stickX * STICK * dp;
+                        fingerY = e.getY(s) + stickY * STICK * dp;
+                    }
+                } else if (drag >= 0 && s >= 0) {
                     move((e.getX(s) - fingerX) / dp, (fingerY - e.getY(s)) / dp);
                     fingerX = e.getX(s);
                     fingerY = e.getY(s);
@@ -210,8 +244,10 @@ final class CannonView extends View {
             if (e.getRepeatCount() == 0) fire();
         } else if (code == KeyEvent.KEYCODE_E || code == KeyEvent.KEYCODE_BUTTON_B) {
             Cannon.Gun g = mine(session.view);
+            int at = 0;
+            while (kind(at) != weapon) at++;
             for (int i = 1; g != null && i < boxX.length; i++) {
-                int next = kind((Math.min(weapon, Cannon.KINDS) + i) % boxX.length);
+                int next = kind((at + i) % boxX.length);
                 if (!g.can(next)) continue;
                 choose(next);
                 break;
@@ -275,14 +311,22 @@ final class CannonView extends View {
             weapon = Cannon.SHELL;
             send();
         }
-        turnByKeys(now);
+        if (ghostly != (me != null && me.spirit())) { // gerade zum Geist geworden, oder neue Runde
+            ghostly = !ghostly;
+            drag = drive = -1;
+            driving = 0;
+            stickX = stickY = 0;
+            send();
+        }
+        if (!ghostly) turnByKeys(now);
         for (int s = 0; s < Game.SLOTS; s++) {
             Cannon.Gun g = w.guns[s];
             if (g == null) continue;
-            boolean jump = Math.abs(g.x - shownX[s]) + Math.abs(g.y - shownY[s]) > 12;
+            float gx = g.spirit() ? g.gx : g.x, gy = g.spirit() ? g.gy : g.y; // vom Geist aus gesehen
+            boolean jump = Math.abs(gx - shownX[s]) + Math.abs(gy - shownY[s]) > 12;
             float near = 1 - (float) Math.exp(-passed * 22);
-            shownX[s] = jump ? g.x : shownX[s] + (g.x - shownX[s]) * near;
-            shownY[s] = jump ? g.y : shownY[s] + (g.y - shownY[s]) * near;
+            shownX[s] = jump ? gx : shownX[s] + (gx - shownX[s]) * near;
+            shownY[s] = jump ? gy : shownY[s] + (gy - shownY[s]) * near;
         }
         int[] theme = THEMES[w.number % THEMES.length];
         shake = Math.max(0, shake - passed * 26);
@@ -356,6 +400,9 @@ final class CannonView extends View {
     /** Boden als eine Flaeche; Gras waechst nur, wo noch nichts weggesprengt wurde, die Raender der Krater sind verbrannt. */
     private void drawGround(Canvas c, Cannon w, int[] theme) {
         float h = getHeight() + 9 * dp;
+        paint.setColor(0xFF3F8FD0); // Grundwasser, offen nur in tiefen Kratern
+        paint.setStyle(Paint.Style.FILL);
+        c.drawRect(-9 * dp, sy(Cannon.WATER), getWidth() + 9 * dp, h, paint);
         paint.setStyle(Paint.Style.FILL);
         for (int layer = 0; layer < 2; layer++) {
             path.rewind();
@@ -368,6 +415,17 @@ final class CannonView extends View {
             paint.setColor(theme[5 + layer]);
             c.drawPath(path, paint);
         }
+        paint.setColor(0x702F86D0); // nasse Erde
+        c.drawRect(-9 * dp, sy(Cannon.WATER), getWidth() + 9 * dp, h, paint);
+        stroke(0x907CC4F5, 1.5f * dp);
+        path.rewind();
+        for (int i = 0; i <= 60; i++) {
+            float x = i * Cannon.W / 60f, y = sy(Cannon.WATER) + (float) Math.sin(i * 1.3 + SystemClock.uptimeMillis() / 500.0) * 0.12f * u;
+            if (i == 0) path.moveTo(sx(x), y);
+            else path.lineTo(sx(x), y);
+        }
+        c.drawPath(path, paint);
+        paint.setStyle(Paint.Style.FILL);
         paint.setColor(0x26000000);
         for (int i = 0; i < 46; i++) { // Steine in der Erde
             float x = i * 53 % 120 + 0.4f, y = 1 + i * 31 % 90 / 5f;
@@ -404,9 +462,27 @@ final class CannonView extends View {
         float x = sx(shownX[s]), y = sy(shownY[s]), r = Math.max(1.35f * u, 8 * dp);
         boolean own = s == v.slot;
         if (!g.alive()) { // Truemmer
+            float wx = sx(g.x), wy = sy(g.y);
             paint.setColor(0xFF3A4048);
-            for (int i = 0; i < 4; i++) c.drawRect(x + (i - 2.2f) * 0.6f * r, y - (0.25f + i * 7 % 3 * 0.18f) * r, x + (i - 1.5f) * 0.6f * r, y + 0.1f * r, paint);
-            figures.spirit(c, s, x, y - r * 2.4f + (float) Math.sin(now / 300.0 + s) * r * 0.2f, r * 0.8f, g.side == 0 ? World.RIGHT : World.LEFT, own ? 200 : 110);
+            for (int i = 0; i < 4; i++) c.drawRect(wx + (i - 2.2f) * 0.6f * r, wy - (0.25f + i * 7 % 3 * 0.18f) * r, wx + (i - 1.5f) * 0.6f * r, wy + 0.1f * r, paint);
+            if (g.blows()) { // Windstoss: Ring und Striche nach aussen
+                float t = Math.min(1, (Cannon.CALM - g.gust + 1f) / Cannon.BLOW), out = Cannon.GUST * u;
+                stroke(Math.round(230 * (1 - t * 0.7f)) << 24 | 0xFFFFFF, 2.5f * dp);
+                c.drawCircle(x, y, out * (0.25f + 0.75f * t), paint);
+                for (int i = 0; i < 12; i++) {
+                    double a = i * Math.PI / 6 + 0.2;
+                    float from = out * (0.15f + 0.6f * t), to = from + out * 0.2f;
+                    c.drawLine(x + (float) Math.cos(a) * from, y + (float) Math.sin(a) * from, x + (float) Math.cos(a) * to, y + (float) Math.sin(a) * to, paint);
+                }
+                paint.setStyle(Paint.Style.FILL);
+            } else if (own && g.gust == 0 && w.phase == Game.PLAY) { // so weit reicht er
+                stroke(0x38FFFFFF, 1.5f * dp);
+                c.drawCircle(x, y, Cannon.GUST * u, paint);
+                paint.setStyle(Paint.Style.FILL);
+            }
+            float bob = y + (float) Math.sin(now / 300.0 + s) * r * 0.2f;
+            figures.spirit(c, s, x, bob, r * 0.9f, g.side == 0 ? World.RIGHT : World.LEFT, own ? 230 : 140);
+            shadowed(c, own ? "Du" : v.name(s), x, bob - r * 1.4f, 10 * dp, own ? 0xFFFFD45A : LIGHT[g.side], Paint.Align.CENTER);
             return;
         }
         double a = (own && synced ? angle() : g.angle) * Math.PI / Cannon.HALF_TURN;
@@ -559,12 +635,30 @@ final class CannonView extends View {
             c.drawPath(path, paint);
             return;
         }
+        if (m.kind == Cannon.PORT) {
+            if (puff) particle(x, y, (float) Math.random() * 2 - 1, (float) Math.random() * 2 - 1, 0xC0B77BFF, 0.7f, 0.4f, 0);
+            portal(c, px, py, r * 1.2f);
+            return;
+        }
         if (puff) particle(x, y, 0, 0.6f, m.kind == Cannon.SEEK ? 0xFFFFA23A : 0x90D8DEE4, 0.5f, 0.35f, 0);
         double way = Math.atan2(-m.vy, m.vx);
         c.save();
         c.rotate((float) Math.toDegrees(way), px, py);
         shell(c, m.kind, px, py, r);
         c.restore();
+    }
+
+    private void portal(Canvas c, float x, float y, float r) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0xFF3B2163);
+        c.drawCircle(x, y, r, paint);
+        float turn = SystemClock.uptimeMillis() % 100000 / 3f;
+        for (int i = 0; i < 3; i++) {
+            stroke(i == 1 ? 0xFFE9D4FF : 0xFFB77BFF, r * 0.2f);
+            float in = r * (0.9f - i * 0.27f);
+            c.drawArc(x - in, y - in, x + in, y + in, turn + i * 100, 230, false, paint);
+        }
+        paint.setStyle(Paint.Style.FILL);
     }
 
     /** Geschoss, das nach rechts fliegt. */
@@ -607,6 +701,9 @@ final class CannonView extends View {
         paint.setColor(0xFFF4F1E6);
         c.drawRoundRect(x - r, y - r, x + r, y + r, r * 0.3f, r * 0.3f, paint);
         switch (kind) {
+            case Cannon.PORT:
+                portal(c, x, y, r * 0.66f);
+                break;
             case Cannon.BAT:
                 bat(c, x, y + r * 0.1f, r * 0.45f, 0.5f);
                 break;
@@ -768,6 +865,24 @@ final class CannonView extends View {
         driveY = h - 34 * dp;
         boxY = h - 29 * dp;
         if (me == null || w.phase == Game.END) return;
+        if (me.spirit()) {
+            float full = 1 - me.gust / (float) Cannon.CALM;
+            paint.setColor(full >= 1 ? 0xFF4FA8F0 : 0x902B3640);
+            c.drawCircle(fireX, fireY, 36 * dp, paint);
+            if (full < 1) {
+                stroke(0xFF4FA8F0, 3 * dp);
+                c.drawArc(fireX - 34 * dp, fireY - 34 * dp, fireX + 34 * dp, fireY + 34 * dp, -90, 360 * full, false, paint);
+                paint.setStyle(Paint.Style.FILL);
+            }
+            write(c, "Wind", fireX, fireY + 5.5f * dp, 16 * dp, full >= 1 ? 0xFFFFFFFF : 0x90E8EDF1, Paint.Align.CENTER);
+            if (drag >= 0) {
+                paint.setColor(0x40FFFFFF);
+                c.drawCircle(fingerX, fingerY, STICK * dp, paint);
+                paint.setColor(0xB0FFFFFF);
+                c.drawCircle(fingerX + stickX * STICK * dp, fingerY - stickY * STICK * dp, 18 * dp, paint);
+            }
+            return;
+        }
         float lx = insetLeft + 114 * dp;
         int degrees = Math.round(angle() * 180f / Cannon.HALF_TURN);
         shadowed(c, "Winkel " + (degrees > 90 ? 180 - degrees : degrees) + "°", lx, 21 * dp, 13 * dp, 0xFFFFFFFF, Paint.Align.LEFT);
@@ -804,7 +919,7 @@ final class CannonView extends View {
             paint.setColor(k == weapon ? 0xFFF2A33A : 0xD02B3640);
             c.drawRoundRect(x - half, boxY - half, x + half, boxY + half, 9 * dp, 9 * dp, paint);
             icon(c, k, x, boxY, half * 0.74f);
-            if (k > 0 && k != Cannon.BAT) {
+            if (k > 0 && k < Cannon.KINDS) {
                 paint.setColor(0xF014181C);
                 c.drawCircle(x + half * 0.72f, boxY - half * 0.72f, 7.5f * dp, paint);
                 write(c, me.endless(k) ? "∞" : String.valueOf(me.stock[k]), x + half * 0.72f, boxY - half * 0.72f + 4 * dp, 11 * dp, 0xFFFFFFFF, Paint.Align.CENTER);
@@ -884,14 +999,14 @@ final class CannonView extends View {
         Cannon.Gun me = mine(v);
         String d = (w.party ? "Party, " : "") + "Kanonen " + w.round + ", " + (v.absent != null ? "Pause, warte auf " + v.absent + ", " : "")
                 + (w.phase == Game.COUNTDOWN ? "gleich geht es los" + (me == null ? "" : ", " + team(v, w, v.slot)) : w.phase == Game.END ? result(v, w) : "Team " + TEAM[w.side] + " ist dran")
-                + (me == null ? ", du schaust zu" : !me.alive() ? ", deine Kanone ist zerstört" : ", Leben " + me.hp + (w.turn(v.slot) ? ", du kannst schießen" : ""));
+                + (me == null ? ", du schaust zu" : !me.alive() ? me.spirit() ? ", du fliegst als Geist" : ", deine Kanone ist zerstört" : ", Leben " + me.hp + (w.turn(v.slot) ? ", du kannst schießen" : ""));
         if (!d.equals(described)) setContentDescription(described = d);
         if (old == null || !(old.world instanceof Cannon) || old.world.game != w.game || old.world.round != w.round) {
             synced = false;
             for (float[] p : bits) p[4] = 0;
             for (int s = 0; s < Game.SLOTS; s++) if (w.guns[s] != null) {
-                shownX[s] = w.guns[s].x;
-                shownY[s] = w.guns[s].y;
+                shownX[s] = w.guns[s].spirit() ? w.guns[s].gx : w.guns[s].x;
+                shownY[s] = w.guns[s].spirit() ? w.guns[s].gy : w.guns[s].y;
             }
             return;
         }
@@ -908,6 +1023,7 @@ final class CannonView extends View {
             if (b.earth) sounds.play(Sounds.LAY);
         }
         if (boom) sounds.play(Sounds.BOOM);
+        for (int s = 0; s < Game.SLOTS; s++) if (w.guns[s] != null && o.guns[s] != null && w.guns[s].blows() && !o.guns[s].blows()) sounds.play(Sounds.HISS);
         for (int s = 0; s < Game.SLOTS; s++) if (w.guns[s] != null && o.guns[s] != null && w.guns[s].shots > o.guns[s].shots) {
             Cannon.Gun g = w.guns[s];
             sounds.play(Sounds.SHOOT);
@@ -918,10 +1034,29 @@ final class CannonView extends View {
             int s = m.count & 7;
             if (m.kind == Cannon.BAT && s < Game.SLOTS && w.guns[s] != null && o.guns[s] != null && w.guns[s].hp < o.guns[s].hp && Math.abs(m.x - w.guns[s].x) < 3) dust(m.x, m.y, 7, 0xFFE2403A, 5);
         }
+        for (int s = 0; s < Game.SLOTS; s++) {
+            Cannon.Gun g = w.guns[s], q = o.guns[s];
+            if (g == null || q == null || !q.alive()) continue;
+            if (g.alive() && Math.abs(g.x - q.x) > 2.5f) { // versetzt
+                sounds.play(Sounds.BOOST);
+                shownX[s] = g.x;
+                shownY[s] = g.y;
+                for (int i = 0; i < 24; i++) {
+                    Cannon.Gun at = i % 2 == 0 ? g : q;
+                    double a = Math.random() * Math.PI * 2;
+                    particle(at.x, at.y + Cannon.HIGH, (float) Math.cos(a) * 7, (float) Math.sin(a) * 7, i % 3 == 0 ? 0xFFE9D4FF : 0xFFB77BFF, 0.7f, 0.5f, 0);
+                }
+            }
+            if (!g.alive() && g.y < Cannon.DEEP) dust(g.x, Cannon.WATER, 22, 0xFF9AD4FA, 9); // platsch
+        }
         if (w.phase == Game.COUNTDOWN && w.timer < 3 * Game.RATE && w.timer / Game.RATE != o.timer / Game.RATE) sounds.play(Sounds.BEEP);
         if (w.phase == Game.END && o.phase != Game.END && w.winner >= 0) sounds.play(Sounds.WIN);
         if (me == null || old.slot != v.slot || o.guns[v.slot] == null) return;
         Cannon.Gun q = o.guns[v.slot];
+        if (weapon == Cannon.PORT && me.shots > q.shots) { // danach wieder die Kugel
+            weapon = Cannon.SHELL;
+            send();
+        }
         if (w.turn(v.slot) && !o.turn(v.slot)) {
             sounds.play(Sounds.PICKUP);
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
@@ -933,6 +1068,6 @@ final class CannonView extends View {
             tell(GuideArt.name(Game.CANNON, k) + " gefunden!", 2200);
         }
         if (me.hp < q.hp) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-        if (me.hp == 0 && q.hp > 0) tell("Deine Kanone ist zerstört. Drück deinem Team die Daumen!", 4000);
+        if (me.hp == 0 && q.hp > 0) tell((me.y < Cannon.DEEP ? "Ertrunken! " : "") + "Du bist jetzt ein Geist: Zieh irgendwo, um zu fliegen. „Wind“ bläst Geschosse weg.", 6000);
     }
 }
