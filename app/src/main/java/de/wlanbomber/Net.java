@@ -105,6 +105,10 @@ final class Net {
     private static final long STALE = 400;
     private final BlockingQueue<Outgoing> wifiOut = new ArrayBlockingQueue<>(256), localOut = new ArrayBlockingQueue<>(256);
     private volatile boolean closed;
+    /** Seit wann ein Sendeversuch laeuft (WLAN, direkt), 0 ohne. */
+    private volatile long wifiBusy, localBusy;
+    private static final long STUCK = 500;
+    private final AtomicInteger renewed = new AtomicInteger();
     private final AtomicInteger sent = new AtomicInteger(), wifiIn = new AtomicInteger(), localIn = new AtomicInteger();
     private volatile String lastError = "keiner";
 
@@ -355,6 +359,7 @@ final class Net {
             if (session.step()) announceSoon();
             updates.step();
             chat.step();
+            unblock();
             next += 1_000_000_000L / World.RATE;
             long wait = next - System.nanoTime();
             if (wait < -200_000_000L) next = System.nanoTime(); // nach einer Pause nicht im Zeitraffer aufholen
@@ -363,6 +368,28 @@ final class Net {
     }
 
     // ---- Netzwerk ----
+
+    /**
+     * Manchmal gibt der WLAN-Treiber Pakete nie frei. Ist der Puffer des Sockets damit voll, haengt das Senden fuer immer, auch in einer
+     * neuen Gruppe: Man hoert die anderen, wird aber nicht mehr gehoert. Ein neuer Socket hat wieder Platz; der Empfang oeffnet ihn.
+     */
+    private void unblock() {
+        long now = SystemClock.elapsedRealtime();
+        if (wifiBusy > 0 && now - wifiBusy > STUCK) {
+            wifiBusy = 0;
+            renew(wifiSocket);
+        }
+        if (localBusy > 0 && now - localBusy > STUCK) {
+            localBusy = 0;
+            renew(localSocket);
+        }
+    }
+
+    private void renew(DatagramSocket s) {
+        Log.w("wlanbomber", "Senden haengt, neuer Socket");
+        renewed.incrementAndGet();
+        closeSocket(s);
+    }
 
     private static void closeSocket(DatagramSocket s) { if (s != null) s.close(); }
 
@@ -394,7 +421,7 @@ final class Net {
                 }
             } catch (IOException e) {
                 if (running && !"Socket closed".equals(e.getMessage())) lastError = "Empfang: " + e.getMessage();
-                pause(300); // Netzwechsel oder Port belegt: neu versuchen
+                pause(e.getMessage() != null && e.getMessage().contains("closed") ? 30 : 300); // Netzwechsel oder Port belegt: neu versuchen
             }
         }
     }
@@ -504,15 +531,23 @@ final class Net {
             try {
                 d = out.poll(500, TimeUnit.MILLISECONDS);
                 DatagramSocket socket = viaWifi ? wifiSocket : localSocket;
-                if (d == null || socket == null || mesh.playing && SystemClock.elapsedRealtime() - d.since > STALE) continue;
+                if (d == null || socket == null || socket.isClosed() || mesh.playing && SystemClock.elapsedRealtime() - d.since > STALE) continue;
                 if (!viaWifi) steer(socket, d.packet.getAddress());
-                socket.send(d.packet);
+                long now = SystemClock.elapsedRealtime();
+                if (viaWifi) wifiBusy = now;
+                else localBusy = now;
+                try {
+                    socket.send(d.packet);
+                } finally {
+                    if (viaWifi) wifiBusy = 0;
+                    else localBusy = 0;
+                }
                 sent.incrementAndGet();
             } catch (InterruptedException ignored) {
                 // stop() weckt den Thread; die Schleife prueft closed
             } catch (IOException e) {
                 // Kein erneuter Versuch
-                if (!closed) lastError = "Senden an " + d.packet.getAddress().getHostAddress() + ": " + e.getMessage();
+                if (!closed && !String.valueOf(e.getMessage()).contains("closed")) lastError = "Senden an " + d.packet.getAddress().getHostAddress() + ": " + e.getMessage();
             }
         }
     }
@@ -566,7 +601,7 @@ final class Net {
         if (shielded) b.append("VPN: an\n");
         for (Subnet s : subnets) b.append("Netz ").append(s.name).append(": ").append(s.text).append('\n');
         b.append("Gesendet ").append(sent).append(", empfangen WLAN ").append(wifiIn).append(", direkt ").append(localIn)
-                .append("\nLetzter Fehler: ").append(lastError).append('\n');
+                .append(renewed.get() > 0 ? ", " + renewed + "-mal hing das Senden" : "").append("\nLetzter Fehler: ").append(lastError).append('\n');
         for (Mesh.Node m : mesh.all()) b.append(m.name).append(": ").append(mesh.ways(m, this::kind)).append('\n');
         b.append("Versionen in der Nähe: ").append(updates.describe()).append('\n');
         b.append("Aussetzer im Spiel: ").append(session.outages()).append('\n');
