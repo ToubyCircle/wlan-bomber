@@ -38,6 +38,7 @@ public final class MainActivity extends Activity {
     private ArenaView arena;
     private FlightView flight;
     private TreasureView treasure;
+    private CannonView cannon;
     private Picker picker;
     private Button menu, goOn;
     private TextView news;
@@ -56,7 +57,7 @@ public final class MainActivity extends Activity {
             Session.View v = net.session.view;
             boolean playing = v != null;
             Figures.wear(v == null ? Looks.plain() : v.world.looks);
-            View wanted = v == null ? lobby.view : v.world.kind() == Game.RACE ? race : v.world.kind() == Game.ARENA ? arena : v.world.kind() == Game.FLIGHT ? flight : v.world.kind() == Game.TREASURE ? treasure : game;
+            View wanted = v == null ? lobby.view : v.world.kind() == Game.RACE ? race : v.world.kind() == Game.ARENA ? arena : v.world.kind() == Game.FLIGHT ? flight : v.world.kind() == Game.TREASURE ? treasure : v.world.kind() == Game.CANNON ? cannon : game;
             if (wanted.getVisibility() != View.VISIBLE) {
                 // Ein noch aufliegender Finger wuerde sonst weiter die alte Ansicht bedienen, deren Eingaben im neuen Spiel etwas anderes heissen
                 MotionEvent cancel = MotionEvent.obtain(SystemClock.uptimeMillis(), SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, 0, 0, 0);
@@ -67,6 +68,7 @@ public final class MainActivity extends Activity {
                 arena.reset();
                 flight.reset();
                 treasure.reset();
+                cannon.reset();
                 treasure.setControls(Net.pad(MainActivity.this), Net.size(MainActivity.this));
                 flight.setControls(Net.pad(MainActivity.this), Net.size(MainActivity.this));
                 arena.setControls(Net.pad(MainActivity.this), Net.size(MainActivity.this));
@@ -78,6 +80,7 @@ public final class MainActivity extends Activity {
                 arena.setVisibility(wanted == arena ? View.VISIBLE : View.GONE);
                 flight.setVisibility(wanted == flight ? View.VISIBLE : View.GONE);
                 treasure.setVisibility(wanted == treasure ? View.VISIBLE : View.GONE);
+                cannon.setVisibility(wanted == cannon ? View.VISIBLE : View.GONE);
                 menu.setVisibility(playing ? View.VISIBLE : View.GONE);
                 placeTalk(playing);
                 lobby.view.setVisibility(playing ? View.GONE : View.VISIBLE);
@@ -138,6 +141,9 @@ public final class MainActivity extends Activity {
         treasure = new TreasureView(this, net.session, sounds);
         treasure.setVisibility(View.GONE);
         root.addView(treasure);
+        cannon = new CannonView(this, net.session, sounds);
+        cannon.setVisibility(View.GONE);
+        root.addView(cannon);
         float dp = getResources().getDisplayMetrics().density;
         picker = new Picker(this, net.session);
         picker.setVisibility(View.GONE);
@@ -256,6 +262,7 @@ public final class MainActivity extends Activity {
         root.removeView(arena);
         root.removeView(flight);
         root.removeView(treasure);
+        root.removeView(cannon);
         root.removeView(picker);
         root.removeView(menu);
         root.removeView(talk);

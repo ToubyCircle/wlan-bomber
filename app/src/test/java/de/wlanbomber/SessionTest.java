@@ -629,7 +629,7 @@ public class SessionTest {
     }
 
     /** Dieselbe Spielerzahl fuer alle Spiele. */
-    private static int everywhere(int size) { return size * 0x11111; }
+    private static int everywhere(int size) { return size * 0x111111; }
 
     @Test public void partyGoesOnWithoutAnyInput() { idleParty(everywhere(2)); }
     @Test public void partyWithTeamsGoesOnWithoutAnyInput() { idleParty(everywhere(4) | Game.TEAMS); }
@@ -676,7 +676,7 @@ public class SessionTest {
                 run(1.5);
                 for (int q = 0; q < 3; q++) {
                     int[] c = crowd(game(q));
-                    assertEquals("Spiel " + kind + " mit " + size, "3 " + Math.max(3, size), c[0] + " " + c[1]);
+                    assertEquals("Spiel " + kind + " mit " + size, "3 " + (kind == Game.CANNON ? Math.max(4, size + size % 2) : Math.max(3, size)), c[0] + " " + c[1]);
                 }
             }
     }
@@ -702,7 +702,7 @@ public class SessionTest {
 
     @Test public void partyLeavesOutWhatIsNotWanted() {
         build(2);
-        int out = 1 << Game.BOMBER | 1 << Game.TREASURE | 1 << Game.ARENA;
+        int out = 1 << Game.BOMBER | 1 << Game.TREASURE | 1 << Game.ARENA | 1 << Game.CANNON;
         phones.get(1).session.select(Game.PARTY, everywhere(2) | out << Game.OUT);
         run(3);
         assertEquals("beide wissen es", phones.get(1).session.sizes(), phones.get(0).session.sizes());
@@ -726,9 +726,9 @@ public class SessionTest {
 
     @Test public void partyUsesTheNumberOfEachGame() {
         build(2);
-        phones.get(1).session.start(Game.PARTY, 3 | 6 << 4 | 2 << 8 | 5 << 12 | 4 << 16); // Bomben 3, Kart 6, Bogen 2, Flug 5, Schatz 4
+        phones.get(1).session.start(Game.PARTY, 3 | 6 << 4 | 2 << 8 | 5 << 12 | 4 << 16 | 6 << 20); // Bomben 3, Kart 6, Bogen 2, Flug 5, Schatz 4, Kanonen 6
         run(1.5);
-        int[] want = {3, 6, 2, 5, 4};
+        int[] want = {3, 6, 2, 5, 4, 6};
         Set<Integer> seen = new HashSet<>();
         for (int round = 0; round < 24; round++) {
             untilNext();
@@ -794,6 +794,10 @@ public class SessionTest {
             if (g instanceof Arena && ((Arena) g).fighters[s] != null) ((Arena) g).fighters[s].alive = s == slot;
             if (g instanceof Flight && ((Flight) g).planes[s] != null) ((Flight) g).planes[s].base = s == slot ? 3 : 0;
             if (g instanceof Treasure) ((Treasure) g).winner = slot;
+            if (g instanceof Cannon && ((Cannon) g).guns[s] != null) { // allein gegen alle
+                ((Cannon) g).guns[s].side = s == slot ? 0 : 1;
+                ((Cannon) g).guns[s].hp = s == slot ? 50 : 0;
+            }
         }
         if (g instanceof Race) {
             Race r = (Race) g;

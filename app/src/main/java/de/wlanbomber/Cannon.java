@@ -1,0 +1,543 @@
+package de.wlanbomber;
+
+import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+/**
+ * Zwei Teams stehen links und rechts eines Huegels und schiessen abwechselnd mit Kanonen darueber. Ist ein Team dran, zielen alle
+ * darin gleichzeitig, jeder hat einen Schuss. Treffer schaden und sprengen die Landschaft weg; was darueber lag, rutscht nach.
+ * Wolken bringen Spezialgeschosse. x waechst nach rechts, y nach oben.
+ */
+final class Cannon extends Game {
+    /** Eingabe: Bit 0 bis 9 der Winkel (0 rechts, 512 oben, 1024 links), ab POWER die Kraft, ab WEAPON das Geschoss, dann Tasten. */
+    static final int POWER = 10, WEAPON = 18, LEFT = 1 << 21, RIGHT = 1 << 22, AIMED = 1 << 23, FIRE = 1 << 24;
+    static final int HALF_TURN = 1024, FULL = 255;
+    /** Geschosse; SHELL gibt es unbegrenzt, BIT und SKY entstehen nur aus anderen. */
+    static final int SHELL = 0, BIG = 1, CLUSTER = 2, DRILL = 3, BOUNCE = 4, EARTH = 5, SEEK = 6, HAIL = 7, KINDS = 8, BIT = 8, SKY = 9;
+    static final int[] GIFTS = {BIG, CLUSTER, DRILL, BOUNCE, EARTH, SEEK, HAIL};
+    private static final float[] RADIUS = {4, 7, 2.6f, 5, 4.5f, 6, 3.4f, 1, 2.6f, 3};
+    private static final int[] DAMAGE = {36, 55, 16, 48, 42, 8, 34, 2, 16, 20};
+
+    static final int W = 120, FINE = 2, COLS = W * FINE + 1, FLOOR = 8, HEALTH = 100, MOST = 9;
+    static final int AIM = 20 * RATE, REST = RATE, SHORT = 8 * RATE, LAST = 30, HOT = 14;
+    static final float GRAVITY = 0.0215f, WIND = 0.00035f, FUEL = 8, WHEELS = 0.13f, LONG = 2.8f, HIGH = 1.3f;
+    private static final int STEPS = 4, DIG = 44, MAX_SHELLS = 60, MAX_CLOUDS = 5, MAX_BOOMS = 24;
+
+    static final class Gun extends Seat {
+        float x, y, fuel, sink; // sink: Fallgeschwindigkeit
+        int side, skips, hp = HEALTH, angle = HALF_TURN / 4, power = 150, weapon, shots, downs, drop; // drop: Fallhoehe in Zehnteln
+        boolean fired;
+        // skips: so oft in Folge nicht geschossen, dann wird kuerzer gewartet
+        final int[] stock = new int[KINDS]; // stock[SHELL] zaehlt nicht
+        // Nur fuer den Computer, wird nicht uebertragen
+        int goalAngle = -1, goalPower, goalWeapon, delay;
+        boolean alive() { return hp > 0 && !left; }
+        boolean can(int kind) { return kind == SHELL || stock[kind] > 0; }
+    }
+
+    static final class Shell {
+        float x, y, vx, vy;
+        int kind, owner, age, count; // count: Aufpraller oder Schritte unter der Erde
+        boolean under; // graebt gerade
+    }
+
+    /** Fuer Anzeige und Klang. */
+    static final class Boom {
+        float x, y, r;
+        int age;
+        boolean earth;
+    }
+
+    final Gun[] guns = new Gun[SLOTS];
+    final List<Shell> shells = new ArrayList<>();
+    final List<Boom> booms = new ArrayList<>();
+    final List<float[]> clouds = new ArrayList<>(); // x, y, Tempo, Geschoss darin (0: leer)
+    /** Hoehe je Spalte in Vierteln. */
+    final short[] ground = new short[COLS];
+    int number, side, turn, wind, rest, winner = -1;
+
+    @Override int kind() { return CANNON; }
+    @Override Seat[] seats() {
+        Seat[] out = new Seat[SLOTS];
+        for (int s = 0; s < SLOTS; s++) if (guns[s] != null && !guns[s].bot) out[s] = guns[s];
+        return out;
+    }
+    @Override Seat join(int slot) { return guns[slot] = new Gun(); }
+    @Override void vacate(int slot) { guns[slot] = null; }
+    @Override int champion() { return winner; }
+    @Override int winners() {
+        int all = 0;
+        if (winner >= 0) for (int s = 0; s < SLOTS; s++) if (guns[s] != null && guns[s].side == guns[winner].side) all |= 1 << s;
+        return all;
+    }
+    @Override Seat figure(int slot) { return guns[slot]; }
+    @Override void drop(int slot) { guns[slot].hp = 0; }
+
+    boolean mates(int a, int b) { return a != b && guns[a] != null && guns[b] != null && guns[a].side == guns[b].side; }
+
+    /** Darf dieser Platz gerade fahren und schiessen? */
+    boolean turn(int slot) {
+        Gun g = slot < 0 ? null : guns[slot];
+        return g != null && phase == PLAY && rest == 0 && timer > 0 && g.side == side && g.alive() && !g.fired;
+    }
+
+    /** Lebenspunkte eines Teams zusammen. */
+    int strength(int team) {
+        int sum = 0;
+        for (Gun g : guns) if (g != null && g.side == team && g.alive()) sum += g.hp;
+        return sum;
+    }
+
+    // ---- Landschaft ----
+
+    /** Unberuehrte Landschaft zu dieser Nummer; so weiss die Anzeige, was schon weggesprengt ist. */
+    static short[] land(int number) {
+        Random r = new Random(number * 7919L + 13);
+        double middle = W / 2.0 + r.nextDouble() * 6 - 3, wide = 10 + r.nextDouble() * 4, high = 12 + r.nextDouble() * 3.5, base = 13.5;
+        int form = number % 3; // runder Huegel, zwei Gipfel, Tafelberg
+        double a = r.nextDouble() * 6, b = r.nextDouble() * 6, c = r.nextDouble() * 6;
+        short[] out = new short[COLS];
+        for (int i = 0; i < COLS; i++) {
+            double x = (double) i / FINE, d = (x - middle) / wide, hill = StrictMath.exp(-d * d);
+            if (form == 1) hill = 0.95 * StrictMath.exp(-(d - 0.62) * (d - 0.62) * 4) + 0.85 * StrictMath.exp(-(d + 0.62) * (d + 0.62) * 4);
+            else if (form == 2) hill = Math.min(0.92, 1.7 * StrictMath.exp(-d * d * 1.1));
+            double rough = StrictMath.sin(x * 0.13 + a) * 1.1 + StrictMath.sin(x * 0.29 + b) * 0.6 + StrictMath.sin(x * 0.71 + c) * 0.25;
+            out[i] = (short) Math.round(4 * (base + rough + high * hill));
+        }
+        return out;
+    }
+
+    float height(float x) {
+        float at = Math.max(0, Math.min(COLS - 1.001f, x * FINE));
+        int i = (int) at;
+        return (ground[i] + (ground[i + 1] - ground[i]) * (at - i)) / 4f;
+    }
+
+    private static boolean inside(float x) { return x >= 0 && x <= W; }
+
+    /** Sprengt einen Kreis weg; was darueber liegt, rutscht nach. */
+    private void carve(float x, float y, float r) {
+        for (int i = Math.max(0, (int) Math.ceil((x - r) * FINE)); i < COLS && i <= (x + r) * FINE; i++) {
+            float d = (float) i / FINE - x, half = (float) Math.sqrt(Math.max(0, r * r - d * d)), top = ground[i] / 4f;
+            float gone = Math.min(top, y + half) - Math.max(FLOOR, y - half);
+            if (gone > 0) ground[i] = (short) Math.max(FLOOR * 4, ground[i] - Math.round(gone * 4));
+        }
+    }
+
+    private void heap(float x, float r) {
+        for (int i = Math.max(0, (int) Math.ceil((x - r) * FINE)); i < COLS && i <= (x + r) * FINE; i++) {
+            float d = (float) i / FINE - x;
+            ground[i] = (short) Math.min(38 * 4, ground[i] + Math.round(4 * (float) Math.sqrt(Math.max(0, r * r - d * d))));
+        }
+    }
+
+    // ---- Runde ----
+
+    @Override void newRound(Random random) {
+        int king = crowned();
+        round++;
+        phase = COUNTDOWN;
+        timer = 5 * RATE;
+        winner = -1;
+        turn = rest = 0;
+        side = random.nextInt(2);
+        number = random.nextInt(30000);
+        System.arraycopy(land(number), 0, ground, 0, COLS);
+        shells.clear();
+        booms.clear();
+        clouds.clear();
+        breeze(random);
+        int humans = 0, bots = 0;
+        for (Gun g : guns) if (g != null && !g.bot) humans++;
+        int each = (humans + bots(humans, 1) + 1) / 2, want = 2 * each - humans; // beide Teams gleich gross
+        for (int s = 0; s < SLOTS; s++) if (guns[s] != null && guns[s].bot && ++bots > want) guns[s] = null;
+        for (int s = 0; s < SLOTS && bots < want; s++)
+            if (guns[s] == null) {
+                (guns[s] = new Gun()).bot = true;
+                bots++;
+            }
+        List<Integer> order = new ArrayList<>();
+        for (int s = 0; s < SLOTS; s++) if (guns[s] != null) order.add(random.nextInt(order.size() + 1), s);
+        for (int i = 0; i < order.size(); i++) {
+            int s = order.get(i);
+            Gun g = new Gun();
+            g.inherit(guns[s]);
+            g.crown = (king >> s & 1) != 0;
+            g.side = i % 2; // order ist gemischt, also jede Runde neue Teams
+            float out = 13 + (i / 2 + 0.25f + random.nextFloat() * 0.5f) * 27f / each;
+            g.x = g.side == 0 ? out : W - out;
+            g.y = height(g.x);
+            g.angle = g.side == 0 ? 320 : HALF_TURN - 320;
+            g.stock[BIG] = 1;
+            g.stock[1 + random.nextInt(KINDS - 1)]++;
+            if (g.gift > 0) g.stock[g.gift] += 2;
+            if (g.gift2 > 0) g.stock[g.gift2] += 2;
+            if (g.talent == World.TINKERER) g.stock[HAIL] += 2;
+            if (g.talent == World.PHASER) g.stock[DRILL] += 2;
+            if (g.talent == World.ARCHER) g.stock[CLUSTER] += 2;
+            if (g.talent == World.SEEKER) g.stock[SEEK] += 2;
+            guns[s] = g;
+        }
+        cloud(random, 20 + random.nextInt(80));
+    }
+
+    private void breeze(Random random) { wind = random.nextInt(11) + random.nextInt(11) - 10; }
+
+    /** Neue Wolke mit einem Spezialgeschoss darin. */
+    private void cloud(Random random, float x) {
+        if (clouds.size() >= MAX_CLOUDS) return;
+        float speed = 0.02f + random.nextFloat() * 0.03f;
+        boolean right = x < 0 || x <= W && random.nextBoolean();
+        clouds.add(new float[] {x, 33 + random.nextFloat() * 6, right ? speed : -speed, 1 + random.nextInt(KINDS - 1)});
+    }
+
+    private void next(Random random) {
+        for (Gun g : guns) if (g != null && g.side == side) g.skips = g.fired ? 0 : Math.min(9, g.skips + 1);
+        side ^= 1;
+        turn++;
+        rest = 0;
+        timer = SHORT;
+        for (Gun g : guns) if (g != null && g.side == side && g.alive() && g.skips == 0) timer = AIM;
+        breeze(random);
+        int full = 0;
+        for (float[] c : clouds) if (c[3] > 0) full++;
+        if (full < 3 && random.nextInt(100) < 45) cloud(random, random.nextBoolean() ? -6 : W + 6);
+        for (Gun g : guns) if (g != null) ready(g);
+    }
+
+    private void ready(Gun g) {
+        g.fired = false;
+        g.fuel = g.talent == World.RUNNER ? 2 * FUEL : FUEL;
+        g.goalAngle = -1;
+    }
+
+    // ---- Bedienung ----
+
+    /** Zielen geht immer, fahren nur, wenn man dran ist. */
+    private void handle(Gun g, int slot, int input) {
+        if ((input & AIMED) == 0 || !g.alive()) return;
+        g.angle = input & HALF_TURN - 1;
+        g.power = input >> POWER & FULL;
+        int kind = input >> WEAPON & KINDS - 1;
+        g.weapon = g.can(kind) ? kind : SHELL;
+        int way = (input & RIGHT) != 0 ? 1 : (input & LEFT) != 0 ? -1 : 0;
+        if (way == 0 || !turn(slot) || g.fuel <= 0 || g.y > height(g.x) + 0.1f) return;
+        float to = g.x + way * WHEELS, low = g.side == 0 ? 3 : W / 2f + 12, top = g.side == 0 ? W / 2f - 12 : W - 3;
+        if (to < low || to > top || height(to + way * 0.5f) - height(g.x) > 1.3f) return; // zu steil
+        for (int s = 0; s < SLOTS; s++) if (mates(s, slot) && guns[s].alive() && Math.abs(guns[s].x - to) < 3.4f && Math.abs(guns[s].x - to) < Math.abs(guns[s].x - g.x)) return;
+        g.x = to;
+        g.y = height(to);
+        g.fuel -= WHEELS;
+    }
+
+    @Override void predict(int slot, int input) { handle(guns[slot], slot, input); }
+
+    @Override void apply(int slot, int input) {
+        Gun g = guns[slot];
+        if (phase != PLAY || g.left) return;
+        handle(g, slot, input);
+        if ((input & FIRE) == 0 || !turn(slot) || shells.size() >= MAX_SHELLS) return;
+        g.fired = true;
+        g.shots++;
+        if (g.weapon != SHELL) g.stock[g.weapon]--;
+        Shell m = shot(g, g.angle, g.power);
+        m.kind = g.weapon;
+        m.owner = slot;
+        shells.add(m);
+        if (!g.can(g.weapon)) g.weapon = SHELL;
+    }
+
+    /** Geschoss an der Muendung. */
+    static Shell shot(Gun g, int angle, int power) {
+        Shell m = new Shell();
+        float a = (float) (angle * Math.PI / HALF_TURN), cos = (float) StrictMath.cos(a), sin = (float) StrictMath.sin(a), v = 0.3f + 1.45f * power / FULL;
+        m.x = g.x + cos * LONG;
+        m.y = g.y + HIGH + sin * LONG;
+        m.vx = cos * v;
+        m.vy = sin * v;
+        return m;
+    }
+
+    /** Ein Viertelschritt durch die Luft. */
+    static void fly(Shell m, int wind) {
+        m.vx += wind * WIND / STEPS;
+        m.vy -= GRAVITY / STEPS;
+        m.x += m.vx / STEPS;
+        m.y += m.vy / STEPS;
+    }
+
+    // ---- Ablauf ----
+
+    @Override void advance(Random random) {
+        tick++;
+        if (timer > 0) timer--;
+        for (int i = booms.size() - 1; i >= 0; i--) if (++booms.get(i).age > 15) booms.remove(i); // neue haben danach alle Alter 1
+        for (int i = clouds.size() - 1; i >= 0; i--) {
+            float[] c = clouds.get(i);
+            c[0] += c[2];
+            if (c[0] < -8 || c[0] > W + 8) clouds.remove(i);
+        }
+        if (phase == COUNTDOWN) {
+            if (timer > 0) return;
+            phase = PLAY;
+            timer = AIM;
+            for (Gun g : guns) if (g != null) ready(g);
+            return;
+        }
+        if (phase != PLAY) return;
+        for (int s = 0; s < SLOTS; s++) if (guns[s] != null && guns[s].bot && turn(s)) apply(s, Gunner.think(this, s, random));
+        for (int i = shells.size() - 1; i >= 0; i--) if (move(shells.get(i))) shells.remove(i);
+        boolean falling = false;
+        for (int s = 0; s < SLOTS; s++) if (guns[s] != null) falling |= settle(s);
+        boolean waiting = false;
+        for (int s = 0; s < SLOTS; s++) waiting |= turn(s);
+        boolean over = strength(0) == 0 || strength(1) == 0;
+        if (!over && waiting || !shells.isEmpty() || falling) {
+            rest = 0;
+            return;
+        }
+        if (++rest < REST) return;
+        if (over || turn + 1 >= LAST) finish(random);
+        else next(random);
+    }
+
+    private void finish(Random random) {
+        phase = END;
+        timer = 7 * RATE;
+        int a = strength(0), b = strength(1);
+        if (a != b) for (int s = SLOTS - 1; s >= 0; s--) if (guns[s] != null && guns[s].side == (a > b ? 0 : 1)) winner = s;
+        for (int s = 0; s < SLOTS; s++) if ((winners() >> s & 1) != 0) guns[s].wins++;
+        settle(random);
+    }
+
+    /** Kanonen folgen dem Boden; ein tiefer Fall schadet. Liefert, ob sie noch faellt. */
+    private boolean settle(int slot) {
+        Gun g = guns[slot];
+        float low = height(g.x);
+        if (g.y <= low + 0.02f) {
+            g.y = low;
+            if (g.drop > 30 && g.alive()) hurt(slot, (g.drop - 20) / 5, -1);
+            g.drop = 0;
+            g.sink = 0;
+            return false;
+        }
+        float before = g.y;
+        g.sink = Math.min(0.9f, g.sink + 0.035f);
+        g.y = Math.max(low, g.y - g.sink);
+        g.drop = Math.min(120, g.drop + Math.round((before - g.y) * 10));
+        return true;
+    }
+
+    /** Bewegt ein Geschoss; liefert, ob es verschwindet. */
+    private boolean move(Shell m) {
+        m.age++;
+        for (int step = 0; step < STEPS; step++) {
+            if (m.under) {
+                float v = (float) Math.sqrt(m.vx * m.vx + m.vy * m.vy);
+                m.x += m.vx / v * 0.6f / STEPS;
+                m.y += m.vy / v * 0.6f / STEPS;
+                if (!inside(m.x) || m.y > height(m.x)) m.under = false; // auf der anderen Seite wieder heraus
+                else if (step == 0 && ++m.count > DIG || m.y < FLOOR) return explode(m);
+            } else {
+                boolean rising = m.vy > 0;
+                if (m.kind == SEEK && !rising) seek(m);
+                fly(m, wind);
+                if (m.kind == CLUSTER && rising && m.vy <= 0) {
+                    for (int i = -2; i <= 2; i++) spawn(m, BIT, m.x + i * 0.4f, m.y, m.vx + i * 0.09f, 0.12f - Math.abs(i) * 0.03f);
+                    return true;
+                }
+            }
+            for (float[] c : clouds) {
+                float dx = (m.x - c[0]) / 5, dy = (m.y - c[1]) / 2.5f;
+                if (c[3] == 0 || dx * dx + dy * dy > 1) continue;
+                Gun g = guns[m.owner];
+                if (g != null) g.stock[(int) c[3]] = Math.min(MOST, g.stock[(int) c[3]] + 1);
+                c[3] = 0;
+            }
+            if (m.x < -60 || m.x > W + 60 || m.y < -5) return true;
+            for (int s = 0; s < SLOTS; s++) {
+                Gun g = guns[s];
+                if (g == null || !g.alive() || s == m.owner && m.age < 12) continue;
+                float dx = m.x - g.x, dy = m.y - g.y - HIGH;
+                if (dx * dx + dy * dy < 1.9f * 1.9f) return explode(m);
+            }
+            if (m.under || !inside(m.x) || m.y > height(m.x)) continue;
+            if (m.kind == DRILL && m.count <= DIG) {
+                m.under = true;
+                continue;
+            }
+            if (m.kind == BOUNCE && ++m.count < 3) {
+                float slope = height(m.x + 0.6f) - height(m.x - 0.6f), nx = -slope / 1.2f, len = (float) Math.sqrt(nx * nx + 1), ny = 1 / len;
+                nx /= len;
+                float into = m.vx * nx + m.vy * ny;
+                m.vx = (m.vx - 2 * into * nx) * 0.75f;
+                m.vy = Math.max(0.35f, (m.vy - 2 * into * ny) * 0.75f);
+                m.y = height(m.x) + 0.05f;
+                continue;
+            }
+            return explode(m);
+        }
+        return false;
+    }
+
+    /** Die Suchrakete lenkt beim Sinken zum naechsten Gegner. */
+    private void seek(Shell m) {
+        Gun best = null;
+        for (int s = 0; s < SLOTS; s++) if (guns[s] != null && guns[s].alive() && s != m.owner && !mates(s, m.owner) && (best == null || Math.abs(guns[s].x - m.x) < Math.abs(best.x - m.x))) best = guns[s];
+        if (best == null) return;
+        float left = Math.max(1, m.y - best.y), time = left / Math.max(0.35f, -m.vy), want = (best.x - m.x) / time;
+        m.vx += Math.max(-0.009f, Math.min(0.009f, want - m.vx));
+        m.vy = Math.max(m.vy, -0.8f);
+    }
+
+    private void spawn(Shell from, int kind, float x, float y, float vx, float vy) {
+        if (shells.size() >= MAX_SHELLS) return;
+        Shell n = new Shell();
+        n.kind = kind;
+        n.owner = from.owner;
+        n.age = 12;
+        n.x = x;
+        n.y = y;
+        n.vx = vx;
+        n.vy = vy;
+        shells.add(n);
+    }
+
+    private boolean explode(Shell m) {
+        float r = RADIUS[m.kind];
+        if (m.kind == EARTH) heap(m.x, r);
+        else carve(m.x, m.y, r);
+        if (booms.size() < MAX_BOOMS) {
+            Boom b = new Boom();
+            b.x = m.x;
+            b.y = m.y;
+            b.r = r;
+            b.earth = m.kind == EARTH;
+            booms.add(b);
+        }
+        if (m.kind == HAIL) for (int i = 0; i < 6; i++) spawn(m, SKY, m.x + (i - 2.5f) * 2.6f + i % 2, 60 + i * 5, 0, -0.5f);
+        for (int s = 0; s < SLOTS; s++) {
+            Gun g = guns[s];
+            if (g == null || !g.alive()) continue;
+            float dx = g.x - m.x, dy = g.y + HIGH - m.y, d = (float) Math.sqrt(dx * dx + dy * dy), reach = r + 1.6f;
+            if (d >= reach) continue;
+            float hit = DAMAGE[m.kind] * Math.min(1, 1.35f * (1 - d / reach) + 0.15f);
+            if (turn >= HOT) hit *= 2;
+            if (s == m.owner || mates(s, m.owner)) hit /= 2;
+            hurt(s, Math.max(1, Math.round(hit)), m.owner);
+        }
+        return true;
+    }
+
+    private void hurt(int slot, int damage, int by) {
+        Gun g = guns[slot];
+        g.hp = Math.max(0, g.hp - damage);
+        if (g.hp > 0) return;
+        if (by >= 0 && by != slot && !mates(by, slot) && guns[by] != null) guns[by].downs++;
+        Boom b = new Boom();
+        b.x = g.x;
+        b.y = g.y + HIGH;
+        b.r = 3.5f;
+        if (booms.size() < MAX_BOOMS) booms.add(b);
+    }
+
+    // ---- Uebertragung ----
+
+    @Override protected void write(ByteBuffer b) {
+        b.putShort((short) number).put((byte) side).put((byte) turn).put((byte) wind).put((byte) rest).put((byte) winner);
+        for (Gun g : guns) {
+            b.put((byte) (g == null ? 0 : 1 | (g.left ? 2 : 0) | (g.bot ? 4 : 0) | (g.crown ? 8 : 0) | (g.fired ? 16 : 0) | g.side << 5));
+            if (g == null) continue;
+            b.putInt(g.id).putInt(g.ack).putShort((short) g.wins).put((byte) g.talent).put((byte) g.losses).put((byte) g.gift).put((byte) g.gift2)
+                    .putFloat(g.x).putFloat(g.y).putFloat(g.fuel).putFloat(g.sink).put((byte) g.drop).put((byte) g.hp).putShort((short) g.angle).put((byte) g.power)
+                    .put((byte) g.weapon).put((byte) Math.min(99, g.shots)).put((byte) Math.min(99, g.downs)).put((byte) g.skips);
+            for (int i = 1; i < KINDS; i++) b.put((byte) g.stock[i]);
+        }
+        b.put((byte) shells.size());
+        for (Shell m : shells) b.putFloat(m.x).putFloat(m.y).putFloat(m.vx).putFloat(m.vy).put((byte) (m.kind | m.owner << 4)).put((byte) Math.min(127, m.age)).put((byte) (m.count << 1 | (m.under ? 1 : 0)));
+        b.put((byte) booms.size());
+        for (Boom m : booms) b.putShort((short) Math.round(m.x * 50)).putShort((short) Math.round(m.y * 50)).put((byte) Math.round(m.r * 10)).put((byte) (m.age | (m.earth ? 64 : 0)));
+        b.put((byte) clouds.size());
+        for (float[] c : clouds) b.putFloat(c[0]).putFloat(c[1]).putFloat(c[2]).put((byte) c[3]);
+        for (short g : ground) b.put((byte) g);
+    }
+
+    private static boolean sane(float x, float y) { return x > -80 && x < W + 80 && y > -20 && y < 400; }
+
+    @Override protected boolean read(ByteBuffer b) {
+        number = b.getShort();
+        side = b.get();
+        turn = b.get();
+        wind = b.get();
+        rest = b.get();
+        winner = b.get();
+        if (number < 0 || side < 0 || side > 1 || turn < 0 || Math.abs(wind) > 10 || rest < 0 || winner < -1 || winner >= SLOTS) return false;
+        for (int s = 0; s < SLOTS; s++) {
+            int flags = b.get();
+            if ((flags & 1) == 0) continue;
+            Gun g = guns[s] = new Gun();
+            g.left = (flags & 2) != 0;
+            g.bot = (flags & 4) != 0;
+            g.crown = (flags & 8) != 0;
+            g.fired = (flags & 16) != 0;
+            g.side = flags >> 5 & 1;
+            g.id = b.getInt();
+            g.ack = b.getInt();
+            g.wins = b.getShort();
+            g.talent = b.get();
+            g.losses = b.get();
+            g.gift = b.get();
+            g.gift2 = b.get();
+            g.x = b.getFloat();
+            g.y = b.getFloat();
+            g.fuel = b.getFloat();
+            g.sink = b.getFloat();
+            g.drop = b.get();
+            g.hp = b.get();
+            g.angle = b.getShort();
+            g.power = b.get() & 0xFF;
+            g.weapon = b.get();
+            g.shots = b.get();
+            g.downs = b.get();
+            g.skips = b.get();
+            for (int i = 1; i < KINDS; i++) if ((g.stock[i] = b.get()) < 0) return false;
+            if (!inside(g.x) || !sane(g.x, g.y) || !(g.sink >= 0 && g.sink < 2) || !(Math.abs(g.fuel) < 100) || g.hp < 0 || g.hp > HEALTH || g.angle < 0 || g.angle >= HALF_TURN || g.weapon < 0 || g.weapon >= KINDS) return false;
+        }
+        if (winner >= 0 && guns[winner] == null) return false;
+        for (int n = b.get(); n > 0; n--) {
+            Shell m = new Shell();
+            m.x = b.getFloat();
+            m.y = b.getFloat();
+            m.vx = b.getFloat();
+            m.vy = b.getFloat();
+            int what = b.get() & 0xFF;
+            m.kind = what & 15;
+            m.owner = what >> 4;
+            m.age = b.get();
+            int more = b.get();
+            m.count = more >> 1;
+            m.under = (more & 1) != 0;
+            if (!sane(m.x, m.y) || !(Math.abs(m.vx) < 20) || !(Math.abs(m.vy) < 20) || m.kind > SKY || m.owner >= SLOTS) return false;
+            shells.add(m);
+        }
+        for (int n = b.get(); n > 0; n--) {
+            Boom m = new Boom();
+            m.x = b.getShort() / 50f;
+            m.y = b.getShort() / 50f;
+            m.r = b.get() / 10f;
+            int more = b.get();
+            m.age = more & 63;
+            m.earth = (more & 64) != 0;
+            booms.add(m);
+        }
+        for (int n = b.get(); n > 0; n--) {
+            float[] c = {b.getFloat(), b.getFloat(), b.getFloat(), b.get()};
+            if (!sane(c[0], c[1]) || !(Math.abs(c[2]) < 1) || c[3] < 0 || c[3] >= KINDS) return false;
+            clouds.add(c);
+        }
+        for (int i = 0; i < COLS; i++) ground[i] = (short) (b.get() & 0xFF);
+        return true;
+    }
+}

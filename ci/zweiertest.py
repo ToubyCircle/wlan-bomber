@@ -93,7 +93,7 @@ for _ in range(2): anna.tap('Mehr Spieler')
 check(anna.shows('Bomben, 6 Spieler', 5) and anna.shows('Kart, 4 Spieler', 5), 'Spielerzahl je Spiel getrennt')
 anna.photo('kacheln')
 for _ in range(2): anna.tap('Weniger Spieler')
-for kind in ('Bomben', 'Kart', 'Bogen', 'Flug', 'Schatz'): # die Pruefungen unten rechnen mit zweien; Ben uebernimmt es von Anna
+for kind in ('Bomben', 'Kart', 'Bogen', 'Flug', 'Schatz', 'Kanonen'): # die Pruefungen unten rechnen mit zweien; Ben uebernimmt es von Anna
     anna.tap(kind + ', 4 Spieler')
     for _ in range(2): anna.tap('Weniger Spieler')
 anna.tap('Bomben, 2 Spieler')
@@ -371,8 +371,36 @@ if meet('', 90):
     check(ben.shows('WLAN-Games', 10), 'Schatz: zurueck ins Menue')
 else: check(False, 'Schatz: wieder gefunden')
 
+# Kanonen: zwei gegeneinander, abwechselnd ein Schuss
+anna.tap('Menü'); anna.tap('ZUM MENÜ')
+if meet('', 90):
+    ben.tap('Kanonen, ')
+    ben.photo('auswahl6')
+    ben.tap('Bereit'); anna.tap('Bereit')
+    check(anna.shows('Kanonen 1', 20) and ben.shows('Kanonen 1', 20), 'Kanonen: beide im Duell')
+    shots = 0
+    ben.shell('dumpsys', 'gfxinfo', APP, 'reset')
+    w, h = size(ben)
+    unit = int(re.findall(r'\d+', ben.shell('wm', 'density'))[-1]) / 160
+    for _ in range(24):
+        for phone, other in ((anna, ben), (ben, anna)):
+            if 'du kannst schießen' not in phone.text(): continue
+            phone.shell('input', 'swipe', str(w // 2), str(h // 2), str(w // 2), str(int(h // 2 - 60 * unit)), '300') # steiler und kraeftiger
+            phone.photo('kanonen-zielt')
+            phone.shell('input', 'tap', str(int(w - 46 * unit)), str(int(h - 42 * unit)))
+            time.sleep(0.8)
+            other.photo('kanonen-schuss')
+            if 'du kannst schießen' not in phone.text(): shots += 1
+        if shots >= 3: break
+    check(shots >= 3, f'Kanonen: abwechselnd geschossen ({shots})')
+    for line in ben.shell('dumpsys', 'gfxinfo', APP).splitlines():
+        if re.search('Total frames|Janky frames:|50th|90th', line): print('BILDER Kanonen', line.strip())
+    ben.tap('Menü'); ben.tap('ZUM MENÜ')
+    check(ben.shows('WLAN-Games', 10), 'Kanonen: zurueck ins Menue')
+else: check(False, 'Kanonen: wieder gefunden')
+
 # Party: ein zufaelliges Spiel, danach ein anderes. Beim Rennen und im Kampf wird gewartet, bis die Zeit um ist
-KINDS = ('Runde', 'Rennen', 'Kampf', 'Flug', 'Insel')
+KINDS = ('Runde', 'Rennen', 'Kampf', 'Flug', 'Insel', 'Kanonen')
 def party(phone, number):
     m = re.search(r'Party, (?:Pause.*, )?(' + '|'.join(KINDS) + f') {number}\\b', phone.text())
     return m and m[1]

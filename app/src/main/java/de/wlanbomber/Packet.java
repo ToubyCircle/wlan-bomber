@@ -11,7 +11,7 @@ final class Packet {
     static final int BEACON = 1, BYE = 2, STATE = 3, INPUT = 4, CHAT = 5, VOICE = 6;
     static final int MAX_TTL = 6, HEADER = 18, MAX_STATE = 4096;
     /** "WBM" und die Nummer des Spielformats. Bei jeder unvertraeglichen Aenderung erhoehen; "WBMU" gehoert den Updates. */
-    static final int MAGIC = 0x57424D5A; // "WBMZ"
+    static final int MAGIC = 0x57424D61; // "WBMa"
 
     int type, ttl, origin, via, seq;
     byte[] payload = new byte[0];

@@ -1,0 +1,221 @@
+package de.wlanbomber;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+import java.util.Random;
+
+/** Regeln des Kanonen-Spiels. */
+public class CannonTest {
+    private final Random random = new Random(11);
+
+    private Cannon running(int humans, int size) {
+        Cannon c = new Cannon();
+        c.size = size;
+        for (int s = 0; s < humans; s++) c.join(s).id = s + 1;
+        c.newRound(random);
+        while (c.phase == Game.COUNTDOWN) c.advance(random);
+        c.clouds.clear();
+        c.wind = 0;
+        return c;
+    }
+
+    private static int aim(int angle, int power, int kind) { return Cannon.AIMED | angle | power << Cannon.POWER | kind << Cannon.WEAPON; }
+
+    /** Wer gerade dran ist. */
+    private static int on(Cannon c) {
+        for (int s = 0; s < Game.SLOTS; s++) if (c.turn(s)) return s;
+        return -1;
+    }
+
+    /** Kraft, mit der ein einfaches Geschoss beim Ziel landet. */
+    private static int power(Cannon c, Cannon.Gun g, int angle, float x) {
+        int best = 0;
+        float miss = 1e9f;
+        for (int p = 30; p <= 255; p++) {
+            float d = Math.abs(Gunner.lands(c, g, angle, p) - x);
+            if (d < miss) {
+                miss = d;
+                best = p;
+            }
+        }
+        return best;
+    }
+
+    private void settle(Cannon c) { for (int i = 0; i < 900 && !(c.shells.isEmpty() && c.rest > 0); i++) c.advance(random); }
+
+    @Test public void teamsAreEqualAndStandOnTheirSides() {
+        for (int humans = 1; humans <= 6; humans++) for (int size = 2; size <= 6; size++) for (int n = 0; n < 20; n++) {
+            Cannon c = running(humans, size);
+            int[] team = new int[2];
+            for (Cannon.Gun g : c.guns) {
+                if (g == null) continue;
+                team[g.side]++;
+                assertTrue(g.side == 0 ? g.x < 42 : g.x > 78);
+                assertEquals(c.height(g.x), g.y, 0.01);
+            }
+            assertEquals(team[0], team[1]);
+            assertTrue(team[0] + team[1] >= Math.max(humans, size));
+            float top = 0;
+            for (int x = 45; x < 75; x++) top = Math.max(top, c.height(x));
+            assertTrue("Huegel " + top, top > 21 && top < 32);
+        }
+    }
+
+    @Test public void hitHurtsAndBlowsTheGroundAway() {
+        Cannon c = running(2, 2);
+        int me = on(c), foe = 1 - me;
+        Cannon.Gun g = c.guns[me], f = c.guns[foe];
+        int angle = g.side == 0 ? 330 : 1024 - 330, p = power(c, g, angle, f.x);
+        float before = c.height(f.x);
+        c.apply(me, aim(angle, p, 0) | Cannon.FIRE);
+        assertEquals(1, c.shells.size());
+        c.apply(me, aim(angle, p, 0) | Cannon.FIRE);
+        assertEquals("nur ein Schuss", 1, c.shells.size());
+        c.apply(foe, aim(angle, p, 0) | Cannon.FIRE);
+        assertEquals("der andere ist nicht dran", 1, c.shells.size());
+        settle(c);
+        assertTrue("Schaden " + f.hp, f.hp < 80 && f.hp > 30);
+        assertTrue(c.height(f.x) < before - 1);
+        assertEquals("rutscht mit", c.height(f.x), f.y, 0.01);
+        while (on(c) < 0) c.advance(random);
+        assertEquals("jetzt der andere", foe, on(c));
+    }
+
+    @Test public void theHillCanBeShotAway() {
+        Cannon c = running(2, 2);
+        int me = on(c);
+        Cannon.Gun g = c.guns[me];
+        short[] before = c.ground.clone();
+        c.apply(me, aim(g.side == 0 ? 60 : 1024 - 60, 255, Cannon.BIG) | Cannon.FIRE);
+        assertEquals(0, g.stock[Cannon.BIG] - (c.shells.get(0).kind == Cannon.BIG ? g.stock[Cannon.BIG] : -1));
+        settle(c);
+        int gone = 0;
+        for (int i = 0; i < before.length; i++) {
+            assertTrue(c.ground[i] <= before[i]);
+            assertTrue(c.ground[i] >= Cannon.FLOOR * 4);
+            gone += before[i] - c.ground[i];
+        }
+        assertTrue("" + gone, gone > 300);
+    }
+
+    @Test public void cloudsGiveSpecialShells() {
+        Cannon c = running(2, 2);
+        int me = on(c);
+        Cannon.Gun g = c.guns[me];
+        int had = g.stock[Cannon.SEEK];
+        c.clouds.add(new float[] {g.x, 36, 0, Cannon.SEEK});
+        c.apply(me, aim(512, 200, 0) | Cannon.FIRE);
+        for (int i = 0; i < 60; i++) c.advance(random);
+        assertEquals(had + 1, g.stock[Cannon.SEEK]);
+        assertEquals(0, c.clouds.get(0)[3], 0);
+    }
+
+    @Test public void specialShellsAreLimitedAndAllDoSomething() {
+        for (int kind = 1; kind < Cannon.KINDS; kind++) {
+            int hits = 0;
+            for (int n = 0; n < 12; n++) {
+                Cannon c = running(2, 2);
+                int me = on(c);
+                Cannon.Gun g = c.guns[me], f = c.guns[1 - me];
+                java.util.Arrays.fill(g.stock, 0);
+                g.stock[kind] = 1;
+                int angle = g.side == 0 ? 340 : 1024 - 340;
+                c.apply(me, aim(angle, power(c, g, angle, f.x), kind) | Cannon.FIRE);
+                assertEquals(kind, c.shells.get(0).kind);
+                assertEquals(0, g.stock[kind]);
+                assertEquals("danach wieder die normale", 0, g.weapon);
+                short[] before = c.ground.clone();
+                settle(c);
+                assertTrue("Geschoss " + kind + " verschwindet", c.shells.isEmpty());
+                if (f.hp < 100) hits++;
+                boolean changed = false;
+                for (int i = 0; i < before.length; i++) changed |= before[i] != c.ground[i];
+                assertTrue("Geschoss " + kind, changed || f.hp < 100);
+            }
+            System.out.println("Geschoss " + kind + ": Treffer " + hits + "/12");
+            assertTrue("Geschoss " + kind, hits >= (kind == Cannon.CLUSTER || kind == Cannon.BOUNCE ? 4 : 8));
+        }
+    }
+
+    @Test public void drillGoesThroughTheHill() {
+        Cannon c = running(2, 2);
+        int me = on(c);
+        Cannon.Gun g = c.guns[me];
+        g.stock[Cannon.DRILL] = 1;
+        float far = 0;
+        c.apply(me, aim(g.side == 0 ? 40 : 1024 - 40, 230, Cannon.DRILL) | Cannon.FIRE);
+        boolean under = false;
+        for (int i = 0; i < 400 && !c.shells.isEmpty(); i++) {
+            if (!c.shells.isEmpty()) {
+                under |= c.shells.get(0).under;
+                far = Math.abs(c.shells.get(0).x - g.x);
+            }
+            c.advance(random);
+        }
+        assertTrue(under);
+        assertTrue("" + far, far > 25);
+    }
+
+    @Test public void drivingNeedsFuelAndStaysOnTheOwnSide() {
+        Cannon c = running(2, 2);
+        int me = on(c);
+        Cannon.Gun g = c.guns[me];
+        float x = g.x;
+        for (int i = 0; i < 300 && c.turn(me); i++) c.apply(me, aim(300, 100, 0) | (g.side == 0 ? Cannon.LEFT : Cannon.RIGHT));
+        assertTrue(Math.abs(g.x - x) > 2 && Math.abs(g.x - x) <= Cannon.FUEL + 0.2f);
+        Cannon.Gun f = c.guns[1 - me];
+        x = f.x;
+        c.apply(1 - me, aim(300, 100, 0) | Cannon.LEFT);
+        assertEquals("nicht dran", x, f.x, 0);
+        assertEquals("zielen geht trotzdem", 300, f.angle);
+    }
+
+    @Test public void stateSurvivesTheWayToTheOthers() {
+        for (int n = 0; n < 30; n++) {
+            Cannon c = running(1 + n % 6, 2 + n % 5);
+            for (int i = 0; i < 400 + n * 40 && c.phase == Game.PLAY; i++) {
+                for (int s = 0; s < Game.SLOTS; s++) if (c.guns[s] != null && !c.guns[s].bot && c.turn(s)) c.apply(s, Gunner.think(c, s, random));
+                c.advance(random);
+                if (i % 25 > 0) continue;
+                byte[] data = c.encode();
+                assertTrue("" + data.length, data.length < 2500);
+                Cannon d = (Cannon) Game.decode(data);
+                assertNotNull(d);
+                assertArrayEquals(c.ground, d.ground);
+                assertArrayEquals(data, d.encode());
+            }
+        }
+        byte[] data = running(3, 6).encode();
+        for (int i = 0; i < 20000; i++) { // unsinnige Daten duerfen nichts zum Absturz bringen
+            byte[] wild = data.clone();
+            for (int k = 0; k < 3; k++) wild[random.nextInt(wild.length)] = (byte) random.nextInt();
+            Game g = Game.decode(wild);
+            if (g != null) for (int k = 0; k < 5; k++) g.advance(random);
+        }
+    }
+
+    @Test public void wholeRoundsEndInTime() {
+        int sum = 0, longest = 0, draws = 0, left = 0;
+        for (int n = 0; n < 60; n++) {
+            Cannon c = running(1, 2 + n % 3 * 2);
+            int steps = 0;
+            while (c.phase == Game.PLAY && steps++ < 40000) {
+                if (c.turn(0)) c.apply(0, Gunner.think(c, 0, random));
+                c.advance(random);
+            }
+            assertEquals(Game.END, c.phase);
+            sum += steps;
+            longest = Math.max(longest, steps);
+            if (c.winner < 0) draws++;
+            else if (c.guns[c.winner].side == 0) left++;
+            assertTrue(c.winner < 0 || Integer.bitCount(c.winners()) == Math.max(1, c.size / 2));
+        }
+        System.out.println("Kanonen: im Schnitt " + sum / 60 / Game.RATE + " s, laengste " + longest / Game.RATE + " s, unentschieden " + draws + ", links gewinnt " + left);
+        assertTrue(longest < 420 * Game.RATE);
+    }
+}

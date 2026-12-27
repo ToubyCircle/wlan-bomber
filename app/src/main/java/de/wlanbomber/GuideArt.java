@@ -22,13 +22,14 @@ final class GuideArt {
         }
     }
 
-    static final String[] TITLES = {"Bomben", "Kart-Rennen", "Bogenkampf", "Luftkampf", "Schatzinsel", "Party"};
+    static final String[] TITLES = {"Bomben", "Kart-Rennen", "Bogenkampf", "Luftkampf", "Schatzinsel", "Kanonen", "Party"};
     static final String[] AIMS = {
             "Bis zu 6 Spieler sprengen sich durch ein Labyrinth. Wer als Letzter übrig ist, gewinnt die Runde.",
             "Drei Runden auf fünf verschiedenen Strecken. Wie viele Karts mitfahren, stellst du im Menü ein, freie Plätze fährt der Computer.",
             "Duell mit Pfeil und Bogen. Die Karte geht links und rechts endlos weiter. Wer als Letzter steht, gewinnt.",
             "Jeder hat ein Flugzeug und eine Basis. Wirf Bomben auf die anderen Basen. Wessen Basis als letzte steht, gewinnt.",
             "Bau dir auf einer unbekannten Insel etwas auf und bahne dir den Weg zur Mitte. Wer dort die Schatztruhe zuerst öffnet, gewinnt.",
+            "Zwei Teams stehen links und rechts eines Hügels und schießen abwechselnd darüber. Wer alle Kanonen des anderen Teams zerstört, gewinnt.",
             "Mehrere Spiele in einer Partie, im Menü wählst du, welche. Das erste sucht der Zufall aus, und nach jeder Runde kommt ein anderes."};
     /** Zu den Nummern im Bild. */
     static final String[][] LEGENDS = {
@@ -39,10 +40,12 @@ final class GuideArt {
             {"Joystick: Das Flugzeug fliegt dorthin, wohin du zeigst, je weiter gezogen, desto schneller. Losgelassen fliegt es geradeaus", "Maschinengewehr: halten zum Schießen. Der Ring zeigt die Hitze", "Bombe abwerfen, die Punktlinie zeigt, wo sie aufschlägt", "Zustand von Flugzeug und Basis, darunter das Tempo mit der Grenze zum Strömungsabriss",
                     "Karte: Häuschen sind Basen, Punkte Flugzeuge. Du bist in der Mitte"},
             {"Laufen", "Arbeiten: halten. Fällt, baut ab, schlägt Brücken und öffnet die Truhe, je nachdem, was vor dir ist", "Bauen: öffnet die Karten der Häuser. Gebaut wird auf dem gelb umrandeten Feld", "Basis: verkaufen und Verbesserungen kaufen. Erscheint nur in der Nähe",
-                    "Dein Holz, deine Steine und Münzen", "Übersichtskarte mit allem, was du erkundet hast"}};
+                    "Dein Holz, deine Steine und Münzen", "Übersichtskarte mit allem, was du erkundet hast"},
+            {"Fahren: in jedem Zug ein kleines Stück, der Balken zeigt den Rest", "Zielen: Zieh irgendwo auf dem Bild, die Spitze des Pfeils folgt. Länger heißt stärker. Die Punkte zeigen den Anfang der Flugbahn", "Geschoss wählen. Die Zahl sagt, wie viele du noch hast", "Feuer: ein Schuss je Zug",
+                    "Welches Team dran ist und wie lange noch", "Wind: Je länger der Pfeil, desto stärker treibt er Geschosse ab. Er dreht mit jedem Zug"}};
 
     static final int CRATE = 100, SPIRIT = 101, BOX = 102, RAMP = 103, HOLE = 104, CUT = 105, PAD = 106, ROLLER = 107, ICE = 108, DRIFT = 109,
-            QUIVER = 110, STEPS = 111, BARREL = 112, WEIGHT = 113, TORCH = 114, TARGET = 115, SPRING = 116, LIGHT = 117, FLOOD = 118, POINTER = 119, LOSER = 120, HEART = 121, CROWN = 122, DICE = 123, CLOUD = 124, MIST = 125, GUN = 126, HOME = 127, CRASH = 128, CHUTE = 129, TYPE = 130, STALLED = 134;
+            QUIVER = 110, STEPS = 111, BARREL = 112, WEIGHT = 113, TORCH = 114, TARGET = 115, SPRING = 116, LIGHT = 117, FLOOD = 118, POINTER = 119, LOSER = 120, HEART = 121, CROWN = 122, DICE = 123, CLOUD = 124, MIST = 125, GUN = 126, HOME = 127, CRASH = 128, CHUTE = 129, TYPE = 130, STALLED = 134, HILL = 135;
 
     static final Entry[][] ENTRIES = {{
             new Entry(CRATE, "Kisten", "Sprengen macht den Weg frei. In manchen steckt etwas zum Aufsammeln."),
@@ -157,6 +160,21 @@ final class GuideArt {
             new Entry(LOSER, "Startitem", "Der Sieger sucht sich eins für die nächste Insel aus. Nach drei Niederlagen in Folge gibt es zwei, aber auch eine Regenwolke."),
             new Entry(FLOOD, "Schluss", "Nach 10 Minuten endet die Runde ohne Sieger, im Langzeitmodus nach einer Stunde.")
     }, {
+            new Entry(Cannon.SHELL, "Kugel", "Das normale Geschoss, davon hast du unbegrenzt viele. Es reißt einen Krater."),
+            new Entry(Cannon.BIG, "Dicke Bombe", "Riesiger Krater und viel Schaden. Eine hat jeder von Anfang an, dazu kommt ein zufälliges anderes Spezialgeschoss."),
+            new Entry(Cannon.CLUSTER, "Streubombe", "Zerfällt am höchsten Punkt in fünf kleine."),
+            new Entry(Cannon.DRILL, "Bohrer", "Gräbt sich durch die Erde, auch quer durch den Hügel, und explodiert dann."),
+            new Entry(Cannon.BOUNCE, "Hüpfer", "Prallt zweimal vom Boden ab, ehe er explodiert."),
+            new Entry(Cannon.EARTH, "Erdhaufen", "Schüttet Erde auf. Gut als Schutzwall."),
+            new Entry(Cannon.SEEK, "Suchrakete", "Lenkt beim Sinken zum nächsten Gegner."),
+            new Entry(Cannon.HAIL, "Bombenregen", "Wo sie einschlägt, fallen sechs Bomben vom Himmel."),
+            new Entry(CLOUD, "Wolken", "Manchmal ziehen Wolken mit einem Spezialgeschoss vorbei. Schieß hindurch, dann gehört es dir. Dein Geschoss fliegt weiter."),
+            new Entry(HILL, "Landschaft", "Jede Explosion sprengt Boden weg, was darüber lag, rutscht nach. So lässt sich auch der Hügel abtragen. Fällt eine Kanone tief, schadet ihr das."),
+            new Entry(HOME, "Zwei Teams", "Beide sind gleich groß, der Computer füllt auf. Vor jeder Runde wird neu ausgelost. Ist dein Team dran, zielen alle darin gleichzeitig, jeder hat einen Schuss. Eigene Treffer schaden dem Team nur halb."),
+            new Entry(CROWN, "Krone", "Tragen alle im Siegerteam, auch in einem anderen Spiel."),
+            new Entry(LOSER, "Startitem", "Wer gewinnt, sucht sich eine Sorte aus und bekommt zwei davon. Nach drei Niederlagen in Folge gibt es zwei Sorten, aber auch eine Regenwolke."),
+            new Entry(FLOOD, "Schluss", "Nach sieben Zügen je Team richten Treffer doppelten Schaden an. Nach fünfzehn gewinnt das Team mit mehr Leben.")
+    }, {
             new Entry(DICE, "Zufall", "Nie zweimal hintereinander dasselbe Spiel. Am Ende jeder Runde steht unten, was als Nächstes kommt. Mit „Dabei“ im Menü lässt du Spiele weg, mindestens zwei bleiben."),
             new Entry(CROWN, "Krone und Siege", "Der Sieger trägt die Krone im nächsten Spiel, und alle Siege zählen zusammen. Beim Kart gewinnt der beste Mitspieler, auch wenn der Computer vorneweg fährt."),
             new Entry(LOSER, "Pechsträhne", "Drei Niederlagen in Folge zählen über alle Spiele. Die Regenwolke bleibt bis zum nächsten Sieg."),
@@ -171,6 +189,7 @@ final class GuideArt {
     private final ArenaView arena;
     private final FlightView flight;
     private final TreasureView treasure;
+    private final CannonView cannon;
     private final Figures figures = new Figures();
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
@@ -185,6 +204,7 @@ final class GuideArt {
         flight = new FlightView(c, session, null);
         flight.setControls(pad, size);
         treasure = new TreasureView(c, session, null);
+        cannon = new CannonView(c, session, null);
         treasure.setControls(pad, size);
         game.setControls(pad, size);
         race.setControls(pad, size, Race.FULL);
@@ -200,14 +220,14 @@ final class GuideArt {
 
     /** Zeichnet die Szene in der Groesse w mal h mit Nummern. */
     void scene(Canvas c, int kind, int w, int h) {
-        session.view = new Session.View(kind == Game.BOMBER ? bombs() : kind == Game.RACE ? karts() : kind == Game.FLIGHT ? planes() : kind == Game.TREASURE ? settlers() : archers(), 0, NAMES, false);
-        android.view.View v = kind == Game.BOMBER ? game : kind == Game.RACE ? race : kind == Game.FLIGHT ? flight : kind == Game.TREASURE ? treasure : arena;
+        session.view = new Session.View(kind == Game.BOMBER ? bombs() : kind == Game.RACE ? karts() : kind == Game.FLIGHT ? planes() : kind == Game.TREASURE ? settlers() : kind == Game.CANNON ? cannons() : archers(), 0, NAMES, false);
+        android.view.View v = kind == Game.BOMBER ? game : kind == Game.RACE ? race : kind == Game.FLIGHT ? flight : kind == Game.TREASURE ? treasure : kind == Game.CANNON ? cannon : arena;
         v.layout(0, 0, w, h);
         if (kind == Game.ARENA) arena.reset();
         if (kind == Game.TREASURE) treasure.reveal(9);
         if (kind == Game.ARENA) arena.pose();
         v.draw(c);
-        float[] at = kind == Game.BOMBER ? game.spots() : kind == Game.RACE ? race.spots() : kind == Game.FLIGHT ? flight.spots() : kind == Game.TREASURE ? treasure.spots() : arena.spots();
+        float[] at = kind == Game.BOMBER ? game.spots() : kind == Game.RACE ? race.spots() : kind == Game.FLIGHT ? flight.spots() : kind == Game.TREASURE ? treasure.spots() : kind == Game.CANNON ? cannon.spots() : arena.spots();
         for (int i = 0; i < at.length / 2; i++) number(c, i + 1, at[2 * i], at[2 * i + 1]);
     }
 
@@ -348,6 +368,43 @@ final class GuideArt {
         return t;
     }
 
+    /** Mitten im Duell: ein Krater im Huegel, eine Wolke mit Bohrer, ein Geschoss in der Luft. */
+    static Cannon cannons() {
+        Cannon w = new Cannon();
+        w.size = 4;
+        Random random = new Random(4);
+        for (int s = 0; s < 4; s++) w.join(s).id = s + 1;
+        w.newRound(random);
+        while (w.phase == Game.COUNTDOWN) w.advance(random);
+        int mine = w.guns[0].side;
+        for (int i = 0; i < 2500 && (i < 900 || w.side != mine || !w.shells.isEmpty() || w.rest > 0); i++) {
+            for (int s = 0; s < 4; s++) {
+                w.guns[s].hp = Math.max(60 - s * 9, w.guns[s].hp);
+                if (w.turn(s)) w.apply(s, Gunner.think(w, s, random));
+            }
+            w.advance(random);
+        }
+        Cannon.Gun me = w.guns[0];
+        me.angle = me.side == 0 ? 330 : Cannon.HALF_TURN - 330;
+        me.power = 190;
+        me.fired = false;
+        me.stock[Cannon.CLUSTER] = 2;
+        me.stock[Cannon.DRILL] = 1;
+        me.stock[Cannon.BIG] = 1;
+        w.wind = 6;
+        w.timer = 14 * Game.RATE;
+        w.clouds.clear();
+        w.clouds.add(new float[] {me.side == 0 ? 84 : 36, 36, 0, Cannon.DRILL});
+        w.booms.clear();
+        return w;
+    }
+
+    /** Name eines Eintrags. */
+    static String name(int game, int kind) {
+        for (Entry e : ENTRIES[game]) if (e.kind == kind) return e.title;
+        return "";
+    }
+
     // ---- Zeichen ----
 
     void icon(Canvas c, int page, int kind, float x, float y, float r) {
@@ -357,6 +414,7 @@ final class GuideArt {
             else if (page == Game.RACE) race.drawItem(c, kind, x, y, r);
             else if (page == Game.FLIGHT) flight.icon(c, kind, x, y, r);
             else if (page == Game.TREASURE) treasure.icon(c, kind, x, y, r);
+            else if (page == Game.CANNON) cannon.icon(c, kind, x, y, r);
             else arena.icon(c, kind, x, y, r);
             return;
         }
@@ -408,6 +466,13 @@ final class GuideArt {
                 area.set(x - r * 0.85f, y - r, x + r * 0.85f, y + r * 0.6f);
                 c.drawArc(area, 180, 180, true, paint);
                 flight.icon(c, Flight.TWIN, x, y + r * 0.65f, r * 0.35f);
+                break;
+            case HILL:
+                box(c, x, y, r, r, 0xFFA9D3EE);
+                shape(c, 0xFF8A6242, x - r, y + r, x - r, y + r * 0.4f, x - r * 0.45f, y - r * 0.55f, x - r * 0.2f, y - r * 0.5f, x, y + r * 0.1f, x + r * 0.35f, y - r * 0.1f, x + r * 0.55f, y - r * 0.4f, x + r, y + r * 0.45f, x + r, y + r);
+                stroke(0xFF69AE48, r * 0.16f);
+                c.drawLine(x - r * 0.9f, y + r * 0.28f, x - r * 0.48f, y - r * 0.5f, paint);
+                c.drawLine(x + r * 0.6f, y - r * 0.33f, x + r * 0.9f, y + r * 0.25f, paint);
                 break;
             case CRASH:
                 for (int i = 0; i < 3; i++) {

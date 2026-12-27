@@ -1,13 +1,13 @@
 # WLAN-Games
 
-Fünf Spiele für bis zu 6 Spieler auf Android: ein Labyrinth mit Bomben, ein Kart-Rennen, ein Bogenkampf, ein Luftkampf und eine Schatzinsel zum Aufbauen. Im Partymodus wechseln sie sich zufällig ab. Kein Server im Internet, kein Konto.
+Sechs Spiele für bis zu 6 Spieler auf Android: ein Labyrinth mit Bomben, ein Kart-Rennen, ein Bogenkampf, ein Luftkampf, eine Schatzinsel zum Aufbauen und ein Kanonen-Duell in zwei Teams. Im Partymodus wechseln sie sich zufällig ab. Kein Server im Internet, kein Konto.
 
 ## Spielen
 
 1. `wlan-games.apk` aus **Releases** auf allen Geräten installieren und öffnen.
 2. Berechtigungen erlauben. Bluetooth, WLAN und Standort einschalten.
 3. Wer mag, trägt im Menü seinen Namen ein. Er bleibt gespeichert.
-4. Die Geräte finden sich von selbst. Im Menü „Bomben“, „Kart“, „Bogen“, „Flug“, „Schatz“ oder „Party“ wählen und auf „Bereit“ tippen. Spiel und Spielerzahlen sind auf allen Geräten gleich: Ändert sie jemand, ändern sie sich überall, und alle bestätigen noch einmal. Sind alle bereit, geht es los, spätestens 10 Sekunden nach dem Ersten. Nochmals tippen nimmt „Bereit“ zurück. „So geht’s“ erklärt jedes Spiel mit Bildern.
+4. Die Geräte finden sich von selbst. Im Menü „Bomben“, „Kart“, „Bogen“, „Flug“, „Schatz“, „Kanonen“ oder „Party“ wählen und auf „Bereit“ tippen. Spiel und Spielerzahlen sind auf allen Geräten gleich: Ändert sie jemand, ändern sie sich überall, und alle bestätigen noch einmal. Sind alle bereit, geht es los, spätestens 10 Sekunden nach dem Ersten. Nochmals tippen nimmt „Bereit“ zurück. „So geht’s“ erklärt jedes Spiel mit Bildern.
 
 ## Spielerzahl
 
@@ -26,7 +26,7 @@ Das erste Spiel sucht der Zufall aus, nach jeder Runde kommt ein anderes. Am End
 Sie gelten über alle Spiele, im Partymodus und auch, wenn man über das Menü ein anderes Spiel startet:
 
 - **Der Sieger** trägt in der nächsten Runde die Krone und sucht sich ein Startitem aus.
-- **Wer dreimal in Folge verloren hat,** sieht bis zum nächsten Sieg ziemlich geknickt aus und bekommt Hilfe: zwei Startitems bei Bomben, Kart, Flug und Schatz, im Bogenkampf einen Spezialpfeil (drei Stück) und vier Herzen, nach der nächsten Niederlage fünf.
+- **Wer dreimal in Folge verloren hat,** sieht bis zum nächsten Sieg ziemlich geknickt aus und bekommt Hilfe: zwei Startitems bei Bomben, Kart, Flug, Schatz und Kanonen, im Bogenkampf einen Spezialpfeil (drei Stück) und vier Herzen, nach der nächsten Niederlage fünf.
 - Zur Wahl steht, was zum nächsten Spiel passt. Die Auswahl gilt für die nächste Runde; wer dazwischen ins Menü geht, verliert sie. Siege zählen, solange die Partie läuft.
 - Beim Kart gewinnt unter mehreren Mitspielern der beste, auch wenn ein Computer vorneweg fährt.
 
@@ -137,6 +137,19 @@ Aufbauspiel von oben. Jeder beginnt mit einer Basis auf einem eigenen Stück Lan
   - Granit braucht eine Hacke der Stufe 3, und das Öffnen dauert 15 Sekunden. Die Computergegner überfallen einander und dich deutlich öfter.
 - Startitems: Holz, Steine, Münzen, Axt, Hacke, Schuhe, Holzfällerhütte.
 
+## Kanonen
+
+Von der Seite: Zwei Teams stehen links und rechts eines Hügels und schießen abwechselnd darüber. Wer alle Kanonen des anderen Teams zerstört, gewinnt.
+
+**Steuerung:** Irgendwo ziehen verschiebt die Spitze des Zielpfeils: Seine Richtung ist der Winkel, seine Länge die Kraft. „Feuer“ schießt, die Felder unten wählen das Geschoss, links kann man in jedem Zug ein kleines Stück fahren. Zielen geht auch schon, während die anderen dran sind. Tasten: Pfeile für Winkel und Kraft, A und D fahren, Leertaste schießt, E wechselt das Geschoss.
+
+- **Teams** sind immer gleich groß, der Computer füllt auf, und vor jeder Runde wird neu ausgelost. Ist ein Team dran, zielen alle darin gleichzeitig; jeder hat 20 Sekunden und einen Schuss. Wer einen Zug auslässt, bekommt beim nächsten nur 8 Sekunden, bis er wieder schießt.
+- **Landschaft:** Explosionen sprengen Krater, was darüber lag, rutscht nach. Auch der Hügel lässt sich abtragen. Tiefe Stürze schaden Kanonen.
+- **Wind** dreht mit jedem Zug.
+- **Geschosse:** Die Kugel ist unbegrenzt. Begrenzt sind Dicke Bombe, Streubombe, Bohrer (gräbt sich durch den Hügel), Hüpfer, Erdhaufen (Schutzwall), Suchrakete und Bombenregen. Jeder beginnt mit einer Dicken Bombe und einem zufälligen Spezialgeschoss.
+- **Wolken** ziehen manchmal vorbei und enthalten ein Spezialgeschoss: hindurchschießen, dann gehört es dir.
+- Nach sieben Zügen je Team richten Treffer doppelten Schaden an, nach fünfzehn gewinnt das Team mit mehr Leben. Eigene Treffer schaden dem Team halb.
+
 ## Chat
 
 Im Menü über „Chat“, im Spiel über „Menü“ und dann „Chat öffnen“. Nachrichten gehen an alle in der Nähe, auch über Relais. Bei den anderen stehen sie fünf Sekunden links oben; die Einblendung nimmt keine Berührungen an, das Spiel läuft ungestört weiter. Für unterwegs gibt es fertige Sätze zum Antippen. Der Verlauf (60 Nachrichten) bleibt nur, solange die App läuft.
@@ -171,6 +184,7 @@ Reißt die Verbindung ab oder wechselt jemand kurz die App, pausiert das Spiel, 
 - `Flight.java`, `Pilot.java`, `FlightView.java`: Luftkampf (Regeln, Computergegner, Ansicht)
 - `Treasure.java`, `Island.java`, `Digger.java`, `TreasureView.java`: Schatzinsel (Regeln, Insel, Computergegner, Ansicht)
 - `Sounds.java`, `Tunes.java`, `Hits.java`: Klänge, alle selbst berechnet
+- `Cannon.java`, `Gunner.java`, `CannonView.java`: Kanonen (Regeln, Computergegner, Ansicht)
 - `Chat.java`, `ChatDialog.java`: Nachrichten, jede geht fünfmal hinaus, weil Funk Pakete verliert
 - `Voice.java`, `Speech.java`, `TalkKey.java`, `Adpcm.java`, `JitterBuffer.java`: Sprechfunk, aus WLAN-Funk übernommen (etwa 8 kB/s je Sprecher)
 - `Guide.java`, `GuideArt.java`: Erklärseiten

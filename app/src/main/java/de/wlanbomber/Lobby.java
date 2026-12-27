@@ -31,7 +31,7 @@ import java.util.Map;
 /** Uebersicht: wer da ist und eine Taste zum Starten. */
 final class Lobby {
     private static final int TEXT = 0xFFE8EDF1, DIM = 0xFF9AA7B2, ACCENT = 0xFFF2A33A;
-    private static final String[] NAMES = {"Bomben", "Kart", "Bogen", "Flug", "Schatz", "Party"};
+    private static final String[] NAMES = {"Bomben", "Kart", "Bogen", "Flug", "Schatz", "Kanonen", "Party"};
     final LinearLayout view;
     private final MainActivity activity;
     private final float dp;
@@ -196,8 +196,10 @@ final class Lobby {
         faster.setVisibility(View.GONE);
         faster.setOnClickListener(v -> askFaster());
         low.addView(faster, margins(6));
-        LinearLayout choice = new LinearLayout(a);
-        int high = a.getResources().getConfiguration().screenHeightDp, tall = high < 350 ? 54 : high < 480 ? 64 : 92;
+        // Auf schmalen Bildschirmen zwei Reihen, sonst waeren die Tasten zu schmal fuer die Namen
+        int perRow = (a.getResources().getConfiguration().screenWidthDp - 114) / 2 > 340 ? Game.ALL : Game.ALL / 2;
+        LinearLayout[] choice = {new LinearLayout(a), new LinearLayout(a)};
+        int high = a.getResources().getConfiguration().screenHeightDp, tall = perRow == Game.ALL ? high < 350 ? 54 : high < 480 ? 64 : 92 : high < 350 ? 42 : high < 480 ? 48 : 78;
         Bitmap[] pictures = Tile.load(a.getResources());
         for (int i = 0; i < games.length; i++) {
             int kind = i;
@@ -221,10 +223,11 @@ final class Lobby {
                 continue;
             }
             LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, px(tall), 1);
-            if (i > 0) half.leftMargin = px(6);
-            choice.addView(games[i], half);
+            if (i % perRow > 0) half.leftMargin = px(6);
+            choice[i / perRow].addView(games[i], half);
         }
-        low.addView(choice, margins(6));
+        low.addView(choice[0], margins(6));
+        if (perRow < Game.ALL) low.addView(choice[1], margins(5));
         mode = button(a, 0xFF2B3640, TEXT);
         mode.setTextSize(14);
         mode.setSingleLine(true);
@@ -287,7 +290,8 @@ final class Lobby {
         showGame();
     }
 
-    private boolean teams(int kind) { return kind == Game.FLIGHT && Net.teams(activity); }
+    /** Zwei gleich grosse Teams? Bei den Kanonen immer. */
+    private boolean teams(int kind) { return kind == Game.CANNON || kind == Game.FLIGHT && Net.teams(activity); }
 
     /** Welche Spiele in der Party drankommen; wirkt sofort und auf allen Geraeten. */
     private void pickGames() {
@@ -388,6 +392,8 @@ final class Lobby {
         mode.setTextColor(special ? ACCENT : TEXT);
         help.setText(kind == Game.PARTY ? "Alle Spiele im Wechsel: Der Zufall sucht das erste aus, und nach jeder Runde kommt ein anderes. Mit „Dabei“ bestimmst du, welche mitmachen.\n"
                 + "Siege, Krone, Pechsträhne und Startitems wandern von Spiel zu Spiel mit. Jedes Spiel nutzt seine eigene Spielerzahl."
+                : kind == Game.CANNON ? "Zwei Teams schießen abwechselnd mit Kanonen über den Hügel. Zieh irgendwo, um zu zielen: Richtung und Länge des Pfeils bestimmen Winkel und Kraft. Achte auf den Wind.\n"
+                + "Explosionen sprengen die Landschaft weg. Schieß durch Wolken, um Spezialgeschosse zu bekommen."
                 : teams(kind) ? "Team Blau gegen Team Rot, jedes hat eine gemeinsame Basis. Die Teams werden vor jeder Runde neu ausgelost.\n"
                 + "In Wolken stecken Bomben: Zerstört damit die Basis der anderen. Der Joystick bestimmt Richtung und Tempo; zu steil oder zu langsam kippt das Flugzeug ab."
                 : kind == Game.FLIGHT ? "Das Flugzeug fliegt dorthin, wohin der Joystick zeigt, je weiter, desto schneller. Zu steil oder zu langsam kippt es ab. Das MG wird heiß und muss abkühlen.\n"
