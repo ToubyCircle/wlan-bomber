@@ -149,7 +149,7 @@ Reißt die Verbindung ab oder wechselt jemand kurz die App, pausiert das Spiel, 
 
 - Am flüssigsten läuft es im selben WLAN oder über einen Hotspot, über Bluetooth reagieren die Mitspieler etwas später.
 - **Verschiedene Versionen:** Ab 5.11 zeigt das Menü, wenn jemand eine neuere oder ältere Version hat. Mit „Update holen“ kommt die neuere App direkt vom anderen Gerät, ohne Internet. Android fragt vor der Installation nach. Angenommen wird nur dieselbe App mit demselben Schlüssel und höherer Nummer. Ausgaben vor 18.40 tragen den alten Schlüssel: Dort die App einmal deinstallieren und die neue APK von Hand installieren, das Menü weist darauf hin.
-- **„Freigabe ausschalten?“** fragt Samsung, wenn Quick Share den Funk belegt, den Wi-Fi Direct braucht. Mit „Ausschalten“ läuft das Spiel über Wi-Fi Direct. Nach „Abbrechen“ bleibt es bei Bluetooth, und im Menü erscheint „Langsam verbunden: Quick Share ausschalten“ für einen neuen Versuch. Allein im Menü versucht die App es gar nicht erst, und in einem gemeinsamen WLAN ist es nicht nötig.
+- **„Freigabe ausschalten?“ oder „Wi-Fi Direct ausschalten?“** fragte Samsung bis Version 44 ständig, weil die Bluetooth-Suche von Google nebenbei Wi-Fi Aware benutzte und sich mit Wi-Fi Direct ins Gehege kam. Seit Version 45 sucht sie nur noch über Bluetooth. Belegt etwas anderes den Funk, etwa Quick Share oder ein Hotspot, kann die Frage noch kommen: Mit „Ausschalten“ läuft das Spiel über Wi-Fi Direct. Nach „Abbrechen“ bleibt es bei Bluetooth, und im Menü erscheint „Langsam verbunden: Wi-Fi Direct starten“ für einen neuen Versuch.
 - WLAN-Funk vorher ausschalten: Beide Apps benutzen sonst gleichzeitig Wi-Fi Direct und stören sich.
 - WLANs mit Client-Isolation (oft Gäste-WLANs) blockieren den Weg über WLAN.
 

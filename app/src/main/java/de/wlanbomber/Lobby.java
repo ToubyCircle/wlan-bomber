@@ -174,7 +174,7 @@ final class Lobby {
         low.addView(load, margins(6));
         faster = button(a, 0xFF2B3640, ACCENT);
         faster.setTextSize(15);
-        faster.setText("Langsam verbunden: Quick Share ausschalten");
+        faster.setText("Langsam verbunden: Wi-Fi Direct starten");
         faster.setVisibility(View.GONE);
         faster.setOnClickListener(v -> askFaster());
         low.addView(faster, margins(6));
@@ -475,8 +475,8 @@ final class Lobby {
     private void askFaster() {
         finishTyping();
         new AlertDialog.Builder(activity).setTitle("Schneller verbinden")
-                .setMessage("Quick Share („Freigabe“) belegt den Funk für Wi-Fi Direct. Deshalb seid ihr nur über Bluetooth verbunden, und das ist träger.\n\n"
-                        + "Tippe auf „Weiter“. Fragt das Handy dann „Freigabe ausschalten?“, wähle „Ausschalten“. Passiert nichts, schalte Quick Share in den Schnelleinstellungen aus und versuch es noch einmal.")
+                .setMessage("Etwas anderes belegt den Funk für Wi-Fi Direct, etwa Quick Share oder ein Hotspot. Deshalb seid ihr nur über Bluetooth verbunden, und das ist träger.\n\n"
+                        + "Tippe auf „Weiter“. Fragt das Handy dann, ob es etwas ausschalten soll, wähle „Ausschalten“.")
                 .setNegativeButton("Abbrechen", null)
                 .setPositiveButton("Weiter", (d, w) -> { if (shown != null) shown.retryDirect(); }).show();
     }

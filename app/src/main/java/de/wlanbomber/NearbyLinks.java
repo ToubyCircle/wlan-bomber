@@ -39,9 +39,12 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.function.BooleanSupplier;
 
 /**
- * Direkte Verbindungen ohne WLAN ueber Google Nearby (meist Bluetooth), verschluesselt.
+ * Direkte Verbindungen ohne WLAN ueber Google Nearby, verschluesselt und nur ueber Bluetooth (setLowPower): Sonst sucht Nearby auf
+ * neueren Handys auch ueber Wi-Fi Aware. Das vertraegt sich nicht mit unserem Wi-Fi Direct, und das System fragt staendig, was von
+ * beiden es ausschalten soll („Freigabe ausschalten?“, „Wi-Fi Direct ausschalten?“).
  * Ein Handy haelt nur wenige davon gleichzeitig; weiter entfernte Geraete erreicht das Mesh ueber Relais.
  */
 @SuppressLint("MissingPermission") // fehlt eine, meldet Google einen Fehler, den die Diagnose zeigt
@@ -98,6 +101,8 @@ final class NearbyLinks {
     private final List<String> history = new ArrayList<>();
     private boolean advertising, discovering, closed;
     private String hint;
+    /** Steht Wi-Fi Direct, wird nichts Neues gesucht oder aufgebaut; bestehende Verbindungen bleiben als Ersatz. */
+    volatile BooleanSupplier paused = () -> false;
     private long retryAt, seen, searched = SystemClock.elapsedRealtime();
 
     NearbyLinks(Context c, Mesh mesh) {
@@ -146,11 +151,11 @@ final class NearbyLinks {
         try {
             if (!advertising && now >= retryAt) advertise();
             // Waehrend eines Verbindungsaufbaus pausiert die Suche, sonst scheitert er oft
-            boolean search = !mesh.calm && pending.isEmpty() && connected.size() < WANTED && (connected.isEmpty() || now / 1000 % 60 < 20);
+            boolean rest = mesh.calm || paused.getAsBoolean(), search = !rest && pending.isEmpty() && connected.size() < WANTED && (connected.isEmpty() || now / 1000 % 60 < 20);
             if (search && !discovering && now >= retryAt) discover();
             else if (!search && discovering) stopDiscovery();
-            if (advertising && discovering && hint == null || mesh.calm) searched = now;
-            connectNext(now);
+            if (advertising && discovering && hint == null || rest) searched = now;
+            if (!rest) connectNext(now);
         } catch (RuntimeException e) {
             report("Start", e);
         }
@@ -160,7 +165,7 @@ final class NearbyLinks {
         advertising = true;
         client.startAdvertising(Integer.toHexString(mesh.id), SERVICE, lifecycle,
                         new AdvertisingOptions.Builder().setStrategy(Strategy.P2P_CLUSTER)
-                                .setConnectionType(ConnectionType.NON_DISRUPTIVE).build())
+                                .setConnectionType(ConnectionType.NON_DISRUPTIVE).setLowPower(true).build())
                 .addOnSuccessListener(v -> note("sichtbar"))
                 .addOnFailureListener(e -> {
                     advertising = code(e) == ConnectionsStatusCodes.STATUS_ALREADY_ADVERTISING;
@@ -174,7 +179,7 @@ final class NearbyLinks {
         discovering = true;
         found.clear();
         client.startDiscovery(SERVICE, discovery,
-                        new DiscoveryOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).build())
+                        new DiscoveryOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).setLowPower(true).build())
                 .addOnSuccessListener(v -> note("sucht"))
                 .addOnFailureListener(e -> {
                     discovering = code(e) == ConnectionsStatusCodes.STATUS_ALREADY_DISCOVERING;
@@ -190,7 +195,7 @@ final class NearbyLinks {
     }
 
     private void connectNext(long now) {
-        if (mesh.calm || !pending.isEmpty() || connected.size() >= WANTED) return;
+        if (!pending.isEmpty() || connected.size() >= WANTED) return;
         // Zuerst die, die sonst nicht zu erreichen sind. Im Menue bekommt danach auch das gemeinsame WLAN eine Verbindung als Ersatz:
         // Setzt es im Spiel aus, geht es darueber ohne Pause weiter, siehe Mesh.reply
         if (!connectNext(now, false) && !mesh.playing) connectNext(now, true);
@@ -209,7 +214,7 @@ final class NearbyLinks {
             note("verbinde mit " + Integer.toHexString(d.node));
             client.requestConnection(Integer.toHexString(mesh.id), endpoint, lifecycle,
                     // Ein bestehendes WLAN dafuer nicht unterbrechen
-                    new ConnectionOptions.Builder().setConnectionType(ConnectionType.NON_DISRUPTIVE).build()).addOnFailureListener(e -> {
+                    new ConnectionOptions.Builder().setConnectionType(ConnectionType.NON_DISRUPTIVE).setLowPower(true).build()).addOnFailureListener(e -> {
                 pending.remove(endpoint);
                 report("Anfrage", e);
             });

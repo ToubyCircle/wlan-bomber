@@ -34,7 +34,7 @@ import java.util.function.BooleanSupplier;
 final class Direct {
     private static final String GROUP = "DIRECT-WB-Bomber", KEY = "wlanbomber-direkt";
 
-    private static final String ASKED = "direkt-gefragt";
+    private static final String ASKED = "direkt-gefragt-45"; // bis 44 loeste die App die Rueckfragen selbst aus, das zaehlt nicht mehr
     private static int asks; // Rueckfragen des Systems seit dem Start der App
     private static boolean refused;
 
@@ -194,7 +194,7 @@ final class Direct {
 
     /** Warum es gerade nicht versucht wird, sonst null. */
     private String idle() {
-        if (refused || asks >= 2) return "von Quick Share belegt, siehe Knopf im Menü";
+        if (refused || asks >= 2) return "Funk belegt, siehe Knopf im Menü";
         // Allein sucht Bluetooth. Fand es lange niemanden, hilft Wi-Fi Direct mit, ausser hier kam schon einmal eine Rueckfrage
         if (mesh.all().isEmpty() && !useful.getAsBoolean() && (settings.getBoolean(ASKED, false) || now() - started < 45_000)) return "niemand in der Nähe";
         return null;
@@ -280,6 +280,9 @@ final class Direct {
 
     /** Fehlt Wi-Fi Direct nur, weil eine andere App den Funk belegt? Dann laeuft es mit jemandem bloss ueber Bluetooth. */
     boolean blocked() { return state == State.IDLE && (refused || asks >= 2) && !mesh.all().isEmpty() && !lan.getAsBoolean() && !mesh.hasAnyFastLink(); }
+
+    /** Steht eine Gruppe mit anderen? */
+    boolean connected() { return state == State.GUEST || state == State.HOST && guests > 0; }
 
     /** Der Nutzer will es noch einmal versuchen. */
     void retry() {

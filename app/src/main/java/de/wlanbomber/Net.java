@@ -257,6 +257,10 @@ final class Net {
         closeLinks();
         nearby = new NearbyLinks(context, mesh);
         NearbyLinks n = nearby;
+        n.paused = () -> {
+            Direct d = direct;
+            return d != null && d.connected();
+        };
         if (Direct.supported(context)) direct = new Direct(context, mesh, settings(context), () -> n.someoneNear() || !n.searching(), () -> mesh.all().isEmpty() ? updates.apartBy(l -> kind(l).equals("WLAN")) : mesh.allReachedBy(l -> kind(l).equals("WLAN")));
     }
 
@@ -273,7 +277,7 @@ final class Net {
         return n == null ? null : n.hint();
     }
 
-    /** Belegt Quick Share den Funk fuer Wi-Fi Direct? */
+    /** Belegt etwas anderes den Funk fuer Wi-Fi Direct? */
     boolean blocked() {
         Direct d = direct;
         return d != null && d.blocked();
