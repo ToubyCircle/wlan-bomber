@@ -899,7 +899,7 @@ final class TreasureView extends View {
             }
         figures.figure(c, s, x, y, r, look, walking ? (float) Math.sin(now / 60.0) : 0, p.gloomy());
         figures.outfit(c, p.talent, x, y, r, look, now);
-        if (p.crown) figures.crown(c, x, y, r);
+        if (p.crown) figures.crown(c, s, x, y, r);
         if (p.gloomy()) figures.misery(c, x, y, r, look, now);
         if (busy) { // Werkzeug schwingen und Fortschritt zeigen
             float tx = sx(Island.x(p.target)), ty = sy(Island.y(p.target)), far = (float) Math.max(1, Math.hypot(tx - x, ty - y));

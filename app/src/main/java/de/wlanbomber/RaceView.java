@@ -652,7 +652,7 @@ final class RaceView extends View {
         figures.figure(c, slot, fx, fy, 4.3f * u, look, 0, k.gloomy());
         if (k.gloomy()) figures.misery(c, fx, fy, 4.3f * u, look, now);
         if (k.talent != 0) figures.outfit(c, k.talent, fx, fy, 4.3f * u, look, now);
-        if (k.crown) figures.crown(c, fx, fy, 4.3f * u);
+        if (k.crown) figures.crown(c, slot, fx, fy, 4.3f * u);
         paint.setColor(dark);
         c.drawRoundRect(x - half * 0.92f, y - 5.6f * u, x + half * 0.92f, y - 0.9f * u, 1.6f * u, 1.6f * u, paint);
         paint.setColor(body);

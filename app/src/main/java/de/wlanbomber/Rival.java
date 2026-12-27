@@ -1,21 +1,33 @@
 package de.wlanbomber;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Random;
 
-/** Der Computergegner im Bomben-Spiel. Er sieht nur, was auch ein Mitspieler sieht, und reagiert mit etwas Verzoegerung. */
+/**
+ * Der Computergegner im Bomben-Spiel. Er sieht nur, was auch ein Mitspieler sieht, und ist absichtlich nicht perfekt:
+ * Fremde Bomben bemerkt er erst nach einer Schrecksekunde, manche viel zu spaet, und er bleibt immer wieder kurz stehen.
+ */
 final class Rival {
     /** Fernzuender: Die eigenen zuendet er selbst, bei fremden kann es jederzeit so weit sein, wegkommen will man trotzdem. */
+    /** Schrecksekunde bei fremden Bomben, und wie viel Zuendschnur eine uebersehene noch hat, wenn er sie bemerkt. */
+    private static final int STARTLE = 18, LATE = 24;
     private static final int MINE = 5000, THEIRS = 70, SAFE = 100_000, CELLS = World.W * World.H;
 
     private Rival() {}
 
     /** Schritte, bis es auf jedem Feld brennt; 0 = brennt schon, SAFE = keine Gefahr. extra ist eine gedachte Bombe. */
-    static int[] danger(World w, int slot, World.Bomb extra) {
+    static int[] danger(World w, int slot, World.Bomb extra) { return danger(w, slot, extra, false); }
+
+    /** human: ohne die Bomben, die er noch nicht bemerkt hat. */
+    private static int[] danger(World w, int slot, World.Bomb extra, boolean human) {
         int[] out = new int[CELLS];
         Arrays.fill(out, SAFE);
-        int n = w.bombs.size() + (extra == null ? 0 : 1);
-        World.Bomb[] bombs = w.bombs.toArray(new World.Bomb[n]);
+        List<World.Bomb> known = new ArrayList<>();
+        for (World.Bomb b : w.bombs) if (!human || !missed(w, b, slot)) known.add(b);
+        int n = known.size() + (extra == null ? 0 : 1);
+        World.Bomb[] bombs = known.toArray(new World.Bomb[n]);
         if (extra != null) bombs[n - 1] = extra;
         int[] fuse = new int[n];
         for (int i = 0; i < n; i++) fuse[i] = !bombs[i].remote ? bombs[i].fuse : bombs[i].owner == slot ? MINE : THEIRS;
@@ -29,6 +41,13 @@ final class Rival {
                 out[c] = Math.min(out[c], w.timer + k * 6);
             }
         return out;
+    }
+
+    /** Hat er diese fremde Bombe noch nicht bemerkt? Von fuenf uebersieht er eine fast bis zuletzt. */
+    private static boolean missed(World w, World.Bomb b, int slot) {
+        if (b.owner == slot || b.remote) return false;
+        int luck = Math.floorMod(b.cell * 31 + b.owner * 7 + slot * 13 + w.round * 5, 5);
+        return b.fuse > (luck == 0 ? LATE : World.FUSE - STARTLE);
     }
 
     private static void spread(World w, World.Bomb[] bombs, int i, int[] fuse, int[] out) {
@@ -89,7 +108,7 @@ final class Rival {
                 if (w.cells[c] == World.CRATE) out += 3;
                 if (w.solid(c) || w.bombAt(c) != null) break;
                 for (int s = 0; s < Game.SLOTS; s++)
-                    if (s != slot && w.players[s] != null && w.players[s].alive && w.players[s].cell() == c) out += 8;
+                    if (s != slot && w.players[s] != null && w.players[s].alive && w.players[s].cell() == c) out += 6;
                 if (w.cells[c] != World.EMPTY) break;
             }
         return out;
@@ -98,7 +117,7 @@ final class Rival {
     static int think(World w, int slot, Random random) {
         World.Player p = w.players[slot];
         int here = p.cell();
-        int[] danger = danger(w, slot, null), dist = new int[CELLS], from = new int[CELLS];
+        int[] danger = danger(w, slot, null, true), dist = new int[CELLS], from = new int[CELLS];
         explore(w, p, here, danger, -1, dist, from);
 
         int goal = -1;
@@ -110,6 +129,7 @@ final class Rival {
         }
         // Eigene Fernzuender ausloesen, sobald man selbst sicher steht
         for (World.Bomb b : w.bombs) if (b.remote && b.owner == slot && w.tick % 45 == 0) return World.DETONATE;
+        if ((w.tick / 15 + slot * 3) % 5 == 0) return World.NONE; // kurz nachdenken
 
         int laid = 0;
         for (World.Bomb b : w.bombs) if (b.owner == slot) laid++;
@@ -135,7 +155,7 @@ final class Rival {
         if (goal == here) {
             // Nicht jede Gelegenheit sofort nutzen, sonst haette man gegen ihn kaum eine Chance
             boolean lay = ready && w.cells[here] == World.EMPTY && w.bombAt(here) == null && worth(w, p, slot, here) >= 3
-                    && random.nextInt(9) == 0 && escapes(w, p, slot, here);
+                    && random.nextInt(18) == 0 && escapes(w, p, slot, here);
             return lay ? World.DROP : World.NONE;
         }
         return head(p, here, goal, from);

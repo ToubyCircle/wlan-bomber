@@ -42,6 +42,9 @@ final class Mesh {
         volatile int revision, author;
         /** Rest der Auswahl: Spielerzahlen und was in der Party fehlt, siehe Game.sizes. */
         volatile int sizes;
+        /** Gewuenschtes Aussehen, siehe Looks, und seit wann das Geraet nach unserer Uhr online ist. */
+        volatile int look;
+        volatile long since = Long.MAX_VALUE;
         private volatile int relays;
         private volatile Set<Integer> neighbours = Collections.emptySet();
         /** Alle Wege zu diesem Nachbarn und wann zuletzt etwas darueber kam. */
@@ -75,6 +78,9 @@ final class Mesh {
     final int id;
     static final int MAX_NAME = 16;
     volatile String name;
+    /** Eigenes gewuenschtes Aussehen und seit wann die App offen ist. */
+    volatile int look;
+    volatile long since;
     volatile Listener listener;
     /** Erhaelt Nachrichten, getrennt vom Spiel. */
     volatile Listener talk;
@@ -99,6 +105,7 @@ final class Mesh {
         this.id = id;
         setName(name);
         this.clock = clock;
+        since = clock.getAsLong();
     }
 
     void setName(String n) { name = n.substring(0, Math.min(MAX_NAME, n.length())).trim(); }
@@ -213,9 +220,9 @@ final class Mesh {
         List<Integer> ids = new ArrayList<>();
         for (Node n : nodes.values()) if (link(n) != null) ids.add(n.id);
         byte[] n = name.getBytes(StandardCharsets.UTF_8);
-        ByteBuffer b = ByteBuffer.allocate(21 + ids.size() * 4 + n.length).put((byte) ids.size());
+        ByteBuffer b = ByteBuffer.allocate(29 + ids.size() * 4 + n.length).put((byte) ids.size());
         for (int i : ids) b.putInt(i);
-        emit(Packet.BEACON, b.putInt(status).putInt(game).putInt(revision).putInt(author).putInt(sizes).put(n).array(), announce);
+        emit(Packet.BEACON, b.putInt(status).putInt(game).putInt(revision).putInt(author).putInt(sizes).putInt(look).putInt((int) (now - since)).put(n).array(), announce);
     }
 
     synchronized void bye(Collection<? extends Link> announce) { emit(Packet.BYE, new byte[0], announce); }
@@ -320,8 +327,8 @@ final class Mesh {
         return n;
     }
 
-    private static void readBeacon(Node n, byte[] payload) {
-        if (payload.length == 0 || payload[0] < 0 || payload.length < 21 + payload[0] * 4) return;
+    private void readBeacon(Node n, byte[] payload) {
+        if (payload.length == 0 || payload[0] < 0 || payload.length < 29 + payload[0] * 4) return;
         ByteBuffer b = ByteBuffer.wrap(payload);
         Set<Integer> ids = new HashSet<>();
         for (int i = b.get(); i > 0; i--) ids.add(b.getInt());
@@ -331,6 +338,10 @@ final class Mesh {
         n.revision = b.getInt();
         n.author = b.getInt();
         n.sizes = b.getInt();
+        n.look = b.getInt();
+        // Laufzeiten schwanken; die Reihenfolge soll deshalb nicht hin und her springen
+        long since = clock.getAsLong() - Math.max(0, b.getInt());
+        if (Math.abs(since - n.since) > 5000) n.since = since;
         String s = new String(payload, b.position(), Math.min(96, b.remaining()), StandardCharsets.UTF_8);
         if (!s.isEmpty()) n.name = s;
     }

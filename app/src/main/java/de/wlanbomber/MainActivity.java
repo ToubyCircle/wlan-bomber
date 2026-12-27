@@ -55,6 +55,7 @@ public final class MainActivity extends Activity {
             handler.postDelayed(this, 100);
             Session.View v = net.session.view;
             boolean playing = v != null;
+            Figures.wear(v == null ? Looks.plain() : v.world.looks);
             View wanted = v == null ? lobby.view : v.world.kind() == Game.RACE ? race : v.world.kind() == Game.ARENA ? arena : v.world.kind() == Game.FLIGHT ? flight : v.world.kind() == Game.TREASURE ? treasure : game;
             if (wanted.getVisibility() != View.VISIBLE) {
                 // Ein noch aufliegender Finger wuerde sonst weiter die alte Ansicht bedienen, deren Eingaben im neuen Spiel etwas anderes heissen

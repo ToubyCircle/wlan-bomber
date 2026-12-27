@@ -643,7 +643,7 @@ final class FlightView extends View {
         figures.figure(c, s, hx, hy, r, World.RIGHT, 0, p.gloomy()); // Kopf schaut aus dem Rumpf
         if (p.gloomy()) figures.misery(c, hx, hy, r, World.RIGHT, now);
         if (p.talent != 0) figures.outfit(c, p.talent, hx, hy, r, World.RIGHT, now);
-        if (p.crown) figures.crown(c, hx, hy, r);
+        if (p.crown) figures.crown(c, s, hx, hy, r);
         paint.setStyle(Paint.Style.FILL);
         if (p.type == Flight.ACE) jet(c, sx, sy, u, p, color, shade, now);
         else {

@@ -603,7 +603,7 @@ final class ArenaView extends View {
                 paint.setStyle(Paint.Style.FILL);
             }
         if (f.talent != 0) figures.outfit(c, f.talent, sx, sy - r * 1.12f, r, look, now);
-        if (f.crown) figures.crown(c, sx, sy - r * 1.12f, r);
+        if (f.crown) figures.crown(c, s, sx, sy - r * 1.12f, r);
         c.restore();
         if (f.ice > 0) {
             float wide = tile * 0.8f, high = tile * (f.tall() + 0.25f);

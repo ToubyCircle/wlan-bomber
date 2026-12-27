@@ -63,6 +63,9 @@ final class Net {
         static int number(InetAddress a) { return ByteBuffer.wrap(a.getAddress()).getInt(); }
     }
 
+    /** Seit wann die App offen ist; kurz weg zu sein, kostet die Lieblingsfarbe nicht. */
+    private static final long OPENED = SystemClock.elapsedRealtime();
+
     final Mesh mesh;
     final Session session;
     final Updates updates;
@@ -118,6 +121,8 @@ final class Net {
         context = c.getApplicationContext();
         Random random = new Random();
         mesh = new Mesh(random.nextInt(), savedName(c), SystemClock::elapsedRealtime);
+        mesh.since = OPENED;
+        mesh.look = look(c);
         session = new Session(mesh, SystemClock::elapsedRealtime, random);
         session.setup(kind(c), sizes(c));
         updates = new Updates(mesh, BuildInfo.code(c), BuildInfo.version(c), SystemClock::elapsedRealtime);
@@ -204,6 +209,14 @@ final class Net {
         if (!own.isEmpty()) return own;
         String device = Settings.Global.getString(c.getContentResolver(), Settings.Global.DEVICE_NAME);
         return device == null || device.trim().isEmpty() ? Build.MODEL : device.trim();
+    }
+
+    /** Gewuenschte Farben und Kopf, siehe Looks. */
+    static int look(Context c) { return settings(c).getInt("aussehen", 0); }
+    void dress(int wish) {
+        settings(context).edit().putInt("aussehen", wish).apply();
+        mesh.look = wish;
+        announceSoon();
     }
 
     /** Aendert den Spielernamen, auch fuer kuenftige Starts; leer steht fuer den Geraetenamen. */

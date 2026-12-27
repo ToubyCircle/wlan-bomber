@@ -13,6 +13,10 @@ Fünf Spiele für bis zu 6 Spieler auf Android: ein Labyrinth mit Bomben, ein Ka
 
 Im Menü stellst du für jedes Spiel einzeln 2 bis 6 Spieler ein (Vorgabe 4). Sie steht oben rechts auf der Taste des Spiels und gilt auch, wenn das Spiel im Partymodus drankommt. Alle Geräte spielen immer mit, auch wenn weniger eingestellt sind; was fehlt, übernehmen Computergegner mit eigenen Namen wie „Blechbert“ oder „Turbo-Trudi“. Die Zahlen gelten für alle Geräte gemeinsam. Geht jemand, springt ab der nächsten Runde ein Computer ein, kommt jemand dazu, macht einer Platz.
 
+## Figur
+
+Neben dem Namen zeigt ein Feld deine Figur. Tippe darauf, um einen von zwölf Köpfen zu wählen und deine Farben nach Priorität anzutippen: zuerst die liebste, dann die zweitliebste und so weiter. Wollen zwei dieselbe Farbe, bekommt sie, wer die App zuerst offen hatte, der andere seine nächste. So hat nie jemand die gleiche Farbe. Der Punkt vor jedem Namen im Menü zeigt, wer gerade welche bekommt. Änderungen gelten ab der nächsten Runde; im Teammodus des Luftkampfs zählen die Teamfarben.
+
 ## Party
 
 Das erste Spiel sucht der Zufall aus, nach jeder Runde kommt ein anderes. Am Ende jeder Runde steht unten, welches. Mit der Taste „Dabei“ unter den Spielen bestimmst du, welche drankommen (mindestens zwei); das gilt für alle Geräte.
@@ -158,6 +162,7 @@ Reißt die Verbindung ab oder wechselt jemand kurz die App, pausiert das Spiel, 
 - `Game.java`: gemeinsame Grundlage aller Spiele, 30 Schritte pro Sekunde; Krone, Pechsträhne, Startitems und der Wechsel zwischen den Spielen
 - `Tile.java`: Spieltasten im Menü mit Bild (`res/drawable-nodpi/vorschau_*.webp`, Ausschnitte aus den Spielen) und Spielerzahl
 - `Picker.java`: Auswahlleiste nach jeder Runde
+- `Looks.java`, `LookDialog.java`, `Figures.java`: Farben und Köpfe: Verteilung, Auswahl, Zeichnen
 - `World.java`, `GameView.java`: Bomben, `Rival.java`: der Computergegner
 - `Race.java`, `Track.java`, `RaceView.java`, `Scenery.java`: Kart-Rennen; der Boden wird Zeile für Zeile perspektivisch aus einer gemalten Karte berechnet
 - `Session.java`: Ein Gerät führt das Spiel und schickt jedes Mal den ganzen Stand, die anderen ihre Eingaben. Die eigene Figur läuft ohne Wartezeit und wird abgeglichen. Ist ein Mitspieler nicht zu hören, pausiert das Spiel, bis alle wieder da sind. Wer die App neu öffnet, bekommt seine Figur anhand des Namens zurück. Fällt das führende Gerät aus, übernimmt ein anderes, aber nur, wenn es die Mehrheit erreicht; so gibt es nie zwei Spiele und zwei Sieger.

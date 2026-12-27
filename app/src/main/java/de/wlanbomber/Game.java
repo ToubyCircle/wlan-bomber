@@ -50,6 +50,8 @@ abstract class Game {
     int size;
     /** Eingestellte Spielerzahl aller Spiele, je vier Bit, damit im Partymodus jedes seine eigene hat; dazu TEAMS, LASTING und ab OUT, was in der Party fehlt. */
     int sizes;
+    /** Farbe und Kopf auf jedem Platz, siehe Looks. */
+    int[] looks = Looks.plain();
     /** Nach jeder Runde ein anderes Spiel. */
     boolean party;
     /** Welches Spiel nach dieser Runde kommt; steht schon vorher fest, damit man sich das Passende aussuchen kann. */
@@ -145,6 +147,7 @@ abstract class Game {
         g.party = party;
         g.size = size;
         g.count(sizes);
+        g.looks = looks.clone();
         g.heir = heir == UNSET ? winners() : heir;
         Seat[] seats = seats();
         for (int s = 0; s < SLOTS; s++) if (seats[s] != null) g.join(s).inherit(seats[s]);
@@ -217,6 +220,7 @@ abstract class Game {
         ByteBuffer b = ByteBuffer.allocate(Packet.MAX_STATE);
         b.put((byte) (kind() | (party ? 64 : 0) | next << 3)).putInt(game).putInt(epoch).putInt(tick).putShort((short) round).put((byte) phase).putInt(timer)
                 .put((byte) waiting).put((byte) hold).put((byte) size).putInt(sizes);
+        for (int l : looks) b.put((byte) l);
         write(b);
         byte[] out = new byte[b.position()];
         System.arraycopy(b.array(), 0, out, 0, out.length);
@@ -242,7 +246,9 @@ abstract class Game {
             g.hold = b.get();
             g.size = b.get();
             g.sizes = b.getInt();
-            boolean fine = g.timer >= 0 && g.size >= 0 && g.size <= SLOTS && g.waiting < SLOTS && g.phase >= COUNTDOWN && g.phase <= END && g.round >= 0;
+            boolean fine = true;
+            for (int s = 0; s < SLOTS; s++) fine &= Looks.valid(g.looks[s] = b.get() & 0xFF);
+            fine &= g.timer >= 0 && g.size >= 0 && g.size <= SLOTS && g.waiting < SLOTS && g.phase >= COUNTDOWN && g.phase <= END && g.round >= 0;
             return fine && g.read(b) ? g : null;
         } catch (BufferUnderflowException | IndexOutOfBoundsException ignored) {
             return null;

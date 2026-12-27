@@ -373,8 +373,41 @@ final class Session {
                 Mesh.Node n = p == null ? null : mesh.find(p.id);
                 if (p != null) p.talent = p.id == mesh.id ? talent(mesh.name) : n == null ? p.talent : talent(n.name);
             }
+            world.looks = dress(world);
             world.newRound(random);
         }
+    }
+
+    /** Verteilt Farben und Koepfe nach den Wuenschen; wer gerade nicht zu hoeren ist, behaelt seine. */
+    private int[] dress(Game g) {
+        int[] wishes = new int[Game.SLOTS], ids = new int[Game.SLOTS];
+        long[] since = new long[Game.SLOTS];
+        for (int s = 0; s < Game.SLOTS; s++) {
+            Game.Seat p = g.seats()[s];
+            if (p == null) continue;
+            Mesh.Node n = mesh.find(p.id);
+            ids[s] = p.id;
+            wishes[s] = p.id == mesh.id ? mesh.look : n == null ? Looks.keep(g.looks[s]) : n.look;
+            since[s] = p.id == mesh.id ? mesh.since : n == null ? Long.MIN_VALUE : n.since;
+        }
+        return Looks.assign(wishes, since, ids);
+    }
+
+    /** Farbe, die jedes Geraet nach jetzigem Stand bekommt, nach Kennung; im Menue zeigt sie die Liste. */
+    Map<Integer, Integer> colors() {
+        List<Integer> here = candidates(0);
+        int n = Math.min(Game.SLOTS, here.size());
+        int[] wishes = new int[Game.SLOTS], ids = new int[Game.SLOTS];
+        long[] since = new long[Game.SLOTS];
+        for (int s = 0; s < n; s++) {
+            Mesh.Node node = mesh.find(ids[s] = here.get(s));
+            wishes[s] = ids[s] == mesh.id ? mesh.look : node == null ? 0 : node.look;
+            since[s] = ids[s] == mesh.id ? mesh.since : node == null ? Long.MAX_VALUE : node.since;
+        }
+        int[] looks = Looks.assign(wishes, since, ids);
+        Map<Integer, Integer> out = new HashMap<>();
+        for (int s = 0; s < n; s++) out.put(ids[s], Looks.color(looks[s]));
+        return out;
     }
 
     /** Hat dieser Mitspieler das Spiel verlassen? Wer nur nicht zu hoeren ist, zaehlt nicht dazu. */

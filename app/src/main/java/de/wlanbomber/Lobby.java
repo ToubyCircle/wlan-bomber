@@ -9,7 +9,10 @@ import android.content.res.ColorStateList;
 import android.text.Editable;
 import android.text.InputFilter;
 import android.text.InputType;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
 import android.text.TextWatcher;
+import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
@@ -23,6 +26,7 @@ import android.widget.Toast;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 /** Uebersicht: wer da ist und eine Taste zum Starten. */
 final class Lobby {
@@ -163,6 +167,20 @@ final class Lobby {
         LinearLayout.LayoutParams rest = new LinearLayout.LayoutParams(0, -2, 1);
         rest.leftMargin = px(10);
         row.addView(name, rest);
+        LookDialog.Field figure = new LookDialog.Field(a, -1);
+        figure.setContentDescription("Figur: Kopf und Farben wählen");
+        figure.setFocusable(true);
+        figure.show(LookDialog.favourite(Net.look(a)), -1, false);
+        figure.setOnClickListener(v -> {
+            finishTyping();
+            LookDialog.show(a, wish -> {
+                figure.show(LookDialog.favourite(wish), -1, false);
+                if (shown != null) shown.dress(wish);
+            });
+        });
+        LinearLayout.LayoutParams square = new LinearLayout.LayoutParams(px(52), px(52));
+        square.leftMargin = px(8);
+        row.addView(figure, square);
         two.addView(row);
         players = label(a, 17, TEXT);
         players.setLineSpacing(0, 1.25f);
@@ -481,6 +499,12 @@ final class Lobby {
                 .setPositiveButton("Weiter", (d, w) -> { if (shown != null) shown.retryDirect(); }).show();
     }
 
+    /** Neue Zeile mit einem Punkt in der Farbe, die dieses Geraet bekommt. */
+    private static void dot(SpannableStringBuilder s, Integer color) {
+        s.append("\n● ");
+        s.setSpan(new ForegroundColorSpan(color == null ? DIM : Figures.PALETTE[color]), s.length() - 2, s.length() - 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    }
+
     void update(Net net, boolean permitted) {
         this.permitted = permitted;
         if (shown != net) {
@@ -496,15 +520,23 @@ final class Lobby {
         nodes.sort((a, b) -> a.name.equals(b.name) ? Integer.compare(a.id, b.id) : a.name.compareTo(b.name));
         int chosen = Net.kind(activity), here = Math.max(1, net.session.ready()), all = Math.max(here, chosen == Game.PARTY ? 0 : Net.players(activity, chosen));
         int computers = all + (teams(chosen) ? all % 2 : 0) - here;
-        StringBuilder s = new StringBuilder(computers == 0 ? "Hier sind:" : "Hier sind, dazu " + computers + " Computer:").append("\n• ").append(net.mesh.name).append(session.isReady() ? " (du, bereit)" : " (du)");
+        Map<Integer, Integer> colors = session.colors();
+        SpannableStringBuilder s = new SpannableStringBuilder(computers == 0 ? "Hier sind:" : "Hier sind, dazu " + computers + " Computer:");
+        dot(s, colors.get(net.mesh.id));
+        s.append(net.mesh.name).append(session.isReady() ? " (du, bereit)" : " (du)");
         boolean running = false;
         for (Mesh.Node n : nodes) {
-            s.append("\n• ").append(n.name).append(" (").append(net.way(n)).append(n.game != 0 ? ", spielt" : session.isReady(n) ? ", bereit" : n.joined() ? "" : ", pausiert").append(')');
+            dot(s, colors.get(n.id));
+            s.append(n.name).append(" (").append(net.way(n)).append(n.game != 0 ? ", spielt" : session.isReady(n) ? ", bereit" : n.joined() ? "" : ", pausiert").append(')');
             running |= n.game != 0;
         }
         List<Updates.Peer> apart = net.updates.apart();
-        for (Updates.Peer p : apart) if (net.mesh.find(p.id) == null) s.append("\n• ").append(p.name).append(" (Version ").append(p.version).append(p.stranded() ? ", neu installieren)" : ", Update nötig)");
-        set(players, s.toString());
+        for (Updates.Peer p : apart) if (net.mesh.find(p.id) == null) s.append("\n• ").append(p.name).append(" (Version ").append(String.valueOf(p.version)).append(p.stranded() ? ", neu installieren)" : ", Update nötig)");
+        String state = s + " " + colors;
+        if (!state.equals(players.getTag())) {
+            players.setTag(state);
+            players.setText(s);
+        }
         // Wer das Spiel verlassen hat, ist wieder bereit, sobald es vorbei ist
         if (!session.isJoined() && !running) session.setJoined(true);
         int ready = session.ready();

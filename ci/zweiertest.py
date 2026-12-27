@@ -99,6 +99,15 @@ for kind in ('Bomben', 'Kart', 'Bogen', 'Flug', 'Schatz'): # die Pruefungen unte
 anna.tap('Bomben, 2 Spieler')
 check(anna.shows('2 Spieler', 5), 'Spielerzahl eingestellt')
 check(all('Bereit' in t or ' starten' in t for t in (anna.text(), ben.text())), 'Startknopf ohne Scrollen sichtbar')
+for phone in (anna, ben): # beide wollen Rot; wer spaeter online war, bekommt seine zweite Wahl
+    phone.tap('Figur')
+    phone.tap('Kopf Frosch' if phone is anna else 'Kopf Einhorn')
+    phone.tap('Farbe Rot')
+    phone.tap('Farbe Türkis')
+    check(phone.shows('Farbe Türkis, Priorität 2', 5), 'Farben mit Prioritaet: ' + phone.serial)
+    phone.photo('figur-' + phone.serial)
+    phone.tap('FERTIG')
+anna.photo('menue-farben')
 anna.tap('Steuerung')
 check(anna.shows('Größe: 100', 8), 'Steuerung einstellbar')
 for label, (x1, y1, x2, y2) in anna.screen():
