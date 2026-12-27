@@ -11,6 +11,7 @@ import android.text.InputFilter;
 import android.text.InputType;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
+import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
@@ -178,7 +179,7 @@ final class Lobby {
                 if (shown != null) shown.dress(wish);
             });
         });
-        LinearLayout.LayoutParams square = new LinearLayout.LayoutParams(px(52), px(52));
+        LinearLayout.LayoutParams square = new LinearLayout.LayoutParams(px(52), px(a.getResources().getConfiguration().screenHeightDp < 480 ? 44 : 52));
         square.leftMargin = px(8);
         row.addView(figure, square);
         two.addView(row);
@@ -204,7 +205,9 @@ final class Lobby {
         // Auf schmalen Bildschirmen zwei Reihen, sonst waeren die Tasten zu schmal fuer die Namen
         int perRow = (a.getResources().getConfiguration().screenWidthDp - 114) / 2 > 340 ? Game.ALL : Game.ALL / 2;
         LinearLayout[] choice = {new LinearLayout(a), new LinearLayout(a)};
-        int high = a.getResources().getConfiguration().screenHeightDp, tall = perRow == Game.ALL ? high < 350 ? 54 : high < 480 ? 64 : 92 : high < 350 ? 42 : high < 480 ? 48 : 78;
+        int high = a.getResources().getConfiguration().screenHeightDp, tall = perRow == Game.ALL ? high < 350 ? 54 : high < 480 ? 64 : 92 : high < 350 ? 38 : high < 400 ? 42 : high < 480 ? 48 : 78;
+        boolean tight = perRow < Game.ALL && high < 480; // dann teilen sich Party und Modus eine Zeile, sonst bliebe kein Platz fuer die Spielerliste
+        LinearLayout shared = new LinearLayout(a);
         Bitmap[] pictures = Tile.load(a.getResources());
         for (int i = 0; i < games.length; i++) {
             int kind = i;
@@ -224,7 +227,11 @@ final class Lobby {
                 if (shown != null) update(shown, permitted);
             });
             if (i == Game.PARTY) { // kein eigenes Spiel, deshalb abgesetzt ueber den anderen
-                low.addView(games[i], margins(8));
+                if (tight) {
+                    games[i].setText(NAMES[i]);
+                    shared.addView(games[i], new LinearLayout.LayoutParams(0, px(44), 1));
+                    low.addView(shared, margins(6));
+                } else low.addView(games[i], margins(8));
                 continue;
             }
             LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, px(tall), 1);
@@ -234,8 +241,10 @@ final class Lobby {
         low.addView(choice[0], margins(6));
         if (perRow < Game.ALL) low.addView(choice[1], margins(5));
         mode = button(a, 0xFF2B3640, TEXT);
-        mode.setTextSize(14);
-        mode.setSingleLine(true);
+        mode.setTextSize(tight ? 12 : 14);
+        if (tight) mode.setMaxLines(2);
+        else mode.setSingleLine(true);
+        mode.setEllipsize(TextUtils.TruncateAt.END);
         mode.setPadding(px(6), 0, px(6), 0);
         mode.setMinimumHeight(px(high < 350 ? 40 : 48));
         mode.setOnClickListener(v -> {
@@ -249,7 +258,12 @@ final class Lobby {
             select();
             if (shown != null) update(shown, permitted);
         });
-        low.addView(mode, margins(6));
+        if (tight) {
+            mode.setMinimumHeight(0);
+            LinearLayout.LayoutParams beside = new LinearLayout.LayoutParams(0, px(44), 1);
+            beside.leftMargin = px(6);
+            shared.addView(mode, beside);
+        } else low.addView(mode, margins(6));
         LinearLayout many = new LinearLayout(a);
         many.setGravity(Gravity.CENTER_VERTICAL);
         crowd = label(a, 19, TEXT);
@@ -386,7 +400,7 @@ final class Lobby {
             int n = i == Game.PARTY ? 0 : Net.players(activity, i);
             tiles[i].show(on, n, kind == Game.PARTY || i == Game.PARTY ? Net.out(activity) : 0);
             games[i].setTextColor(on && i != Game.PARTY ? ACCENT : 0xFFFFFFFF);
-            games[i].setContentDescription(n == 0 ? NAMES[i] : NAMES[i] + ", " + n + " Spieler");
+            games[i].setContentDescription(n == 0 ? "Party: Spiele im Wechsel" : NAMES[i] + ", " + n + " Spieler");
             games[i].setSelected(on);
         }
         showPicks();

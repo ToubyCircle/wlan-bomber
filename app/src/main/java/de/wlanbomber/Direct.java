@@ -53,7 +53,7 @@ final class Direct {
     private boolean closed, openNext = random.nextBoolean();
     private long until, requested, apart = now();
     private boolean asking, granted;
-    private int guests;
+    private int guests, joins;
     private String last = "";
 
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
@@ -128,6 +128,15 @@ final class Direct {
                     return;
                 }
             }
+            // Haben sich beide erst inzwischen ueber Bluetooth gefunden, stehen die Rollen fest: nicht auf das Ende des Versuchs warten
+            Boolean first = asking ? null : mesh.isFirstOfSlowGroup();
+            if (first != null && now() - requested > 3000 && (state == State.JOINING && first || state == State.HOST && guests == 0 && !first && !mesh.hasAnyFastLink())) {
+                if (state == State.JOINING) manager.cancelConnect(channel, null);
+                else manager.removeGroup(channel, null);
+                openNext = first;
+                rest(700);
+                return;
+            }
             if (now() < until) return;
             switch (state) {
                 case IDLE:
@@ -135,6 +144,7 @@ final class Direct {
                     break;
                 case JOINING:
                     manager.cancelConnect(channel, null);
+                    joins++;
                     if (asking && !granted) {
                         refuse();
                         break;
@@ -236,7 +246,10 @@ final class Direct {
             enter(State.OPENING, 10_000);
             manager.createGroup(channel, b.build(), listen("Öffnen"));
         } else {
-            enter(State.JOINING, 14_000 + random.nextInt(6000));
+            // Meist nur 2,4 GHz absuchen, das geht viel schneller; jedes dritte Mal alles
+            boolean all = joins % 3 == 2;
+            b.setGroupOperatingBand(all ? WifiP2pConfig.GROUP_OWNER_BAND_AUTO : WifiP2pConfig.GROUP_OWNER_BAND_2GHZ);
+            enter(State.JOINING, (all ? 15_000 : 9000) + random.nextInt(4000));
             manager.connect(channel, b.build(), listen("Beitreten"));
         }
     }
@@ -272,6 +285,7 @@ final class Direct {
                 countGuests();
             } else if (formed) {
                 if (state != State.GUEST) enter(State.GUEST, 30_000);
+                joins = 0;
                 last = "";
             } else if (state == State.HOST || state == State.GUEST) {
                 guests = 0;
