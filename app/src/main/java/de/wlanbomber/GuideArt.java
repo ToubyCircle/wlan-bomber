@@ -169,6 +169,7 @@ final class GuideArt {
             new Entry(Cannon.EARTH, "Erdhaufen", "Schüttet Erde auf. Gut als Schutzwall."),
             new Entry(Cannon.SEEK, "Suchrakete", "Lenkt beim Sinken zum nächsten Gegner."),
             new Entry(Cannon.HAIL, "Bombenregen", "Wo sie einschlägt, fallen sechs Bomben vom Himmel."),
+            new Entry(Cannon.STRIKE, "Luftschlag", "Einen hat jeder von Anfang an. Tipp auf das Ziel und dann auf „Feuer“: Ein Kampfflugzeug, eine A-10 Thunderbolt, fliegt darüber und beschießt den markierten Streifen mit seiner Kanone."),
             new Entry(CLOUD, "Wolken", "Manchmal ziehen Wolken mit einem Spezialgeschoss vorbei. Schieß hindurch, dann gehört es dir. Dein Geschoss fliegt weiter."),
             new Entry(HILL, "Landschaft", "Jede Explosion sprengt Boden weg, was darüber lag, rutscht nach. So lässt sich auch der Hügel abtragen. Fällt eine Kanone tief, schadet ihr das."),
             new Entry(POOL, "Grundwasser", "Unten im Boden steht Wasser. Wird die Erde unter einer Kanone so weit weggesprengt, dass sie darin versinkt, ertrinkt sie, egal wie viel Leben sie noch hat."),

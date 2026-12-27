@@ -2,6 +2,8 @@ package de.wlanbomber;
 
 import java.nio.BufferUnderflowException;
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
 
 /**
@@ -25,6 +27,7 @@ abstract class Game {
         boolean bot;
         int losses; // Niederlagen in Folge, ueber alle Spiele
         int gift, gift2; // ausgesuchte Startitems, 0 = keines; was sie bedeuten, bestimmt das Spiel, siehe offer
+        int crew = -1; // mit welchen Menschen zuletzt im Team, je Platz ein Bit; -1: noch nie. Nur beim Gastgeber
         /** Ab drei Niederlagen in Folge: geknicktes Aussehen, dafuer mehr Hilfe zum Start. */
         final boolean gloomy() { return losses >= 3; }
 
@@ -38,7 +41,28 @@ abstract class Game {
             losses = old.losses;
             gift = old.gift;
             gift2 = old.gift2;
+            crew = old.crew;
         }
+    }
+
+    /** Neue Reihenfolge der Plaetze, abwechselnd Team 0 und 1. Wenn es geht, spielen nicht wieder dieselben Menschen zusammen. */
+    static List<Integer> mix(Seat[] all, Random random) {
+        List<Integer> order = new ArrayList<>();
+        int[] crew = new int[SLOTS];
+        for (int go = 0; go < 40; go++) {
+            order.clear();
+            for (int s = 0; s < SLOTS; s++) if (all[s] != null) order.add(random.nextInt(order.size() + 1), s);
+            boolean same = true;
+            for (int i = 0; i < order.size(); i++) {
+                int s = order.get(i);
+                crew[s] = 0;
+                for (int k = i % 2; k < order.size(); k += 2) if (k != i && !all[order.get(k)].bot) crew[s] |= 1 << order.get(k);
+                if (!all[s].bot && crew[s] != all[s].crew) same = false;
+            }
+            if (!same) break;
+        }
+        for (int s : order) all[s].crew = crew[s];
+        return order;
     }
 
     int game, epoch, tick, round, phase, timer;

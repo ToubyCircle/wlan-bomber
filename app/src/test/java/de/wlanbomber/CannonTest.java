@@ -116,7 +116,7 @@ public class CannonTest {
     }
 
     @Test public void specialShellsAreLimitedAndAllDoSomething() {
-        for (int kind = 1; kind < Cannon.KINDS; kind++) {
+        for (int kind = 1; kind < Cannon.STRIKE; kind++) {
             int hits = 0;
             for (int n = 0; n < 12; n++) {
                 Cannon c = running(2, 2);
@@ -298,6 +298,56 @@ public class CannonTest {
             assertTrue("immer dabei", g.can(Cannon.PORT));
         }
         assertTrue("" + moved, moved > 32);
+    }
+
+    @Test public void airStrikeRakesTheMarkedGround() {
+        int sum = 0;
+        for (int n = 0; n < 40; n++) {
+            Cannon c = running(2, 2);
+            int me = on(c);
+            Cannon.Gun f = c.guns[1 - me];
+            short[] before = c.ground.clone();
+            int had = c.guns[me].stock[Cannon.STRIKE];
+            float mark = n % 2 == 0 ? f.x : n * 3;
+            c.apply(me, Cannon.AIMED | Math.round(mark * 1023 / Cannon.W) | Cannon.bits(Cannon.STRIKE) | Cannon.FIRE);
+            assertEquals(Cannon.STRIKE, c.shells.get(0).kind);
+            assertEquals(had - 1, c.guns[me].stock[Cannon.STRIKE]);
+            for (int i = 0; i < 400 && !c.shells.isEmpty(); i++) {
+                if (c.shells.get(0).kind == Cannon.STRIKE) assertEquals(mark, Cannon.target(c.shells.get(0)), 0.3);
+                c.advance(random);
+                byte[] data = c.encode();
+                assertArrayEquals(data, Game.decode(data).encode());
+            }
+            assertTrue(c.shells.isEmpty());
+            int in = 0, out = 0;
+            for (int i = 0; i < before.length; i++) if (before[i] != c.ground[i]) {
+                if (Math.abs((float) i / Cannon.FINE - mark) < 12) in++;
+                else out++;
+            }
+            if (n % 2 == 0) {
+                sum += 100 - f.hp;
+                assertTrue("Streifen " + in, in >= 20 && out == 0);
+            }
+        }
+        System.out.println("Luftschlag: im Schnitt " + sum / 20 + " Schaden");
+        assertTrue("" + sum / 20, sum / 20 >= 25 && sum / 20 <= 60);
+    }
+
+    @Test public void teamsNeverStayTheSame() {
+        for (int humans = 2; humans <= 6; humans++) {
+            Cannon c = running(humans, humans == 2 ? 4 : 6);
+            for (int n = 0; n < 30; n++) {
+                String before = crews(c, humans);
+                c.newRound(random);
+                assertTrue(humans + " Spieler", !before.equals(crews(c, humans)));
+            }
+        }
+    }
+
+    private static String crews(Cannon c, int humans) {
+        StringBuilder s = new StringBuilder();
+        for (int a = 0; a < humans; a++) for (int b = 0; b < a; b++) s.append(c.guns[a].side == c.guns[b].side ? '1' : '0');
+        return s.toString();
     }
 
     @Test public void drillGoesThroughTheHill() {

@@ -143,10 +143,11 @@ Von der Seite: Zwei Teams stehen links und rechts eines Hügels und schießen ab
 
 **Steuerung:** Irgendwo ziehen verschiebt die Spitze des Zielpfeils: Seine Richtung ist der Winkel, seine Länge die Kraft. „Feuer“ schießt, die Felder unten wählen das Geschoss, links kann man in jedem Zug ein kleines Stück fahren. Zielen geht auch schon, während die anderen dran sind. Tasten: Pfeile für Winkel und Kraft, A und D fahren, Leertaste schießt, E wechselt das Geschoss.
 
-- **Teams** sind immer gleich groß, der Computer füllt auf, und vor jeder Runde wird neu ausgelost. Ist ein Team dran, zielen alle darin gleichzeitig; jeder hat 20 Sekunden und einen Schuss. Wer einen Zug auslässt, bekommt beim nächsten nur 8 Sekunden, bis er wieder schießt.
+- **Teams** sind immer gleich groß, der Computer füllt auf, und vor jeder Runde wird neu ausgelost, möglichst nie zweimal hintereinander gleich. Ist ein Team dran, zielen alle darin gleichzeitig; jeder hat 20 Sekunden und einen Schuss. Wer einen Zug auslässt, bekommt beim nächsten nur 8 Sekunden, bis er wieder schießt.
 - **Landschaft:** Explosionen sprengen Krater, was darüber lag, rutscht nach. Auch der Hügel lässt sich abtragen. Tiefe Stürze schaden Kanonen.
 - **Wind** dreht mit jedem Zug.
 - **Grundwasser:** Wird der Boden unter einer Kanone so weit weggesprengt, dass sie im Wasser versinkt, ertrinkt sie.
+- **Luftschlag:** Einen hat jeder von Anfang an, weitere bringen Wolken. Ziel antippen, „Feuer“: Eine A-10 fliegt darüber und beschießt den markierten Streifen.
 - **Teleporter:** Hat jeder immer dabei. Wo er landet, steht danach die eigene Kanone.
 - **Geist:** Wessen Kanone zerstört ist, der fliegt als Geist weiter (irgendwo ziehen) und kann alle drei Sekunden mit einem Windstoß die Geschosse in seiner Nähe ablenken.
 - **Geschosse:** Die Kugel ist unbegrenzt. Begrenzt sind Dicke Bombe, Streubombe, Bohrer (gräbt sich durch den Hügel), Hüpfer, Erdhaufen (Schutzwall), Suchrakete und Bombenregen. Jeder beginnt mit einer Dicken Bombe und einem zufälligen Spezialgeschoss.

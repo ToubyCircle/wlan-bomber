@@ -679,7 +679,9 @@ public class FlightTest {
         int together = 0, blue = 0, all = 0, changed = 0;
         for (int n = 0; n < 1000; n++) {
             boolean before = f.mates(0, 1);
+            int crew = (f.mates(0, 1) ? 1 : 0) | (f.mates(0, 2) ? 2 : 0) | (f.mates(1, 2) ? 4 : 0);
             f.newRound(random);
+            assertTrue(crew != ((f.mates(0, 1) ? 1 : 0) | (f.mates(0, 2) ? 2 : 0) | (f.mates(1, 2) ? 4 : 0)));
             assertEquals(3, sides(f)[0]);
             assertEquals(3, sides(f)[1]);
             if (f.mates(0, 1)) together++;
@@ -690,7 +692,7 @@ public class FlightTest {
         assertEquals("zwei von sechs: 2/5", 400, together, 70);
         assertEquals("alle drei: 1/10", 100, all, 45);
         assertEquals(500, blue, 70);
-        assertEquals("haengt nicht von der vorigen Runde ab", 480, changed, 70);
+        assertTrue("nie zweimal dieselbe Aufteilung, also wechseln zwei bestimmte oefter: " + changed, changed > 560 && changed < 800);
     }
 
     @Test public void teamRoundsEndAndAreFair() {

@@ -178,14 +178,15 @@ final class Flight extends Game {
                 bots++;
             }
         List<Integer> order = new ArrayList<>();
-        for (int s = 0; s < SLOTS; s++) if (planes[s] != null) order.add(random.nextInt(order.size() + 1), s);
+        if (teams()) order = mix(planes, random);
+        else for (int s = 0; s < SLOTS; s++) if (planes[s] != null) order.add(random.nextInt(order.size() + 1), s);
         size((teams() ? Math.max(3, 2 + each) : Math.max(3, order.size())) * SPACE);
         for (int i = 0; i < order.size(); i++) {
             int s = order.get(i);
             Plane p = new Plane();
             p.inherit(planes[s]);
             p.crown = (king >> s & 1) != 0;
-            p.side = teams() ? i % 2 : -1; // order ist gemischt, also jede Runde neue Teams
+            p.side = teams() ? i % 2 : -1; // siehe mix: jede Runde neue Teams
             p.base = full;
             p.home = p.side < 0 ? (i + 0.5f) * w / order.size() : (p.side + 0.5f) * w / 2; // gleich weit voneinander entfernt
             p.type = p.may(planes[s].type) ? planes[s].type : MIXED;

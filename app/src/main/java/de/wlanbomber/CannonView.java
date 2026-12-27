@@ -25,7 +25,7 @@ final class CannonView extends View {
             {0xFF0C1230, 0xFF3C4882, 0xFF323D70, 0xFF252F58, 0xFF4B8867, 0xFF4C3E4E, 0xFF2E2633, 0xB9C4EA}};
     private static final String[] TEAM = {"Blau", "Rot"};
     private static final int[] PAINT = {0xFF4A90E8, 0xFFE8574A}, DARK = {0xFF2F66B0, 0xFFAD3A30}, LIGHT = {0xFFA9D0FF, 0xFFFFB9B0};
-    private static final int[] TINTS = {0xFF2B3036, 0xFF8E2F26, 0xFFF2A33A, 0xFF8A97A3, 0xFF58C06A, 0xFF9A6B3F, 0xFFD94FB0, 0xFF4FA8F0};
+    private static final int[] TINTS = {0xFF2B3036, 0xFF8E2F26, 0xFFF2A33A, 0xFF8A97A3, 0xFF58C06A, 0xFF9A6B3F, 0xFFD94FB0, 0xFF4FA8F0, 0xFF7C8A86};
     private static final int BITS = 260;
     /** So lang ist der Zielpfeil bei voller Kraft, in dp. */
     private static final float REACH = 130;
@@ -44,6 +44,7 @@ final class CannonView extends View {
     private boolean ghostly;
     private float fingerX, fingerY, aimX, aimY; // aimX, aimY: Spitze des Pfeils ab der Kanone in dp, y nach oben
     private int weapon;
+    private float mark = Cannon.W / 2f; // Luftschlag: ausgewaehlte Stelle
     private boolean synced;
     private long keyed;
 
@@ -104,7 +105,7 @@ final class CannonView extends View {
             return;
         }
         int way = driving != 0 ? driving : (keys & 1) != 0 ? 1 : (keys & 2) != 0 ? -1 : 0;
-        session.hold(Cannon.AIMED | angle() | power() << Cannon.POWER | (weapon == Cannon.BAT ? Cannon.WILD : weapon == Cannon.PORT ? Cannon.WILD | 1 << Cannon.WEAPON : weapon << Cannon.WEAPON) | (way > 0 ? Cannon.RIGHT : way < 0 ? Cannon.LEFT : 0));
+        session.hold(Cannon.AIMED | (weapon == Cannon.STRIKE ? Math.round(mark * 1023 / Cannon.W) : angle()) | power() << Cannon.POWER | Cannon.bits(weapon) | (way > 0 ? Cannon.RIGHT : way < 0 ? Cannon.LEFT : 0));
     }
 
     private void fire() {
@@ -130,10 +131,18 @@ final class CannonView extends View {
     private void choose(int kind) {
         Cannon.Gun g = mine(session.view);
         if (g == null || !g.can(kind)) return;
+        if (kind == Cannon.STRIKE && weapon != kind) { // Vorschlag: der naechste Gegner
+            Cannon w = (Cannon) session.view.world;
+            mark = Cannon.W / 2f;
+            float best = 1e9f;
+            for (Cannon.Gun f : w.guns) if (f != null && f.alive() && f.side != g.side && Math.abs(f.x - g.x) < best) best = Math.abs((mark = f.x) - g.x);
+        }
         weapon = kind;
         performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-        tell(kind == Cannon.BAT ? "Fledermaus" : GuideArt.name(Game.CANNON, kind), 1200);
+        tell(kind == Cannon.BAT ? "Fledermaus" : GuideArt.name(Game.CANNON, kind) + (kind == Cannon.STRIKE ? ": Tipp auf das Ziel" : ""), kind == Cannon.STRIKE ? 2500 : 1200);
     }
+
+    private void point(float px) { mark = Math.max(0, Math.min(Cannon.W, px / u)); }
 
     /** Verschiebt die Spitze des Pfeils; laenger als volle Kraft wird er nicht. */
     private void move(float dx, float dy) {
@@ -170,6 +179,7 @@ final class CannonView extends View {
                     for (int k = 0; k < boxX.length; k++) if (boxX[k] > 0 && Math.abs(px - boxX[k]) < 21 * dp && Math.abs(py - boxY) < 26 * dp) box = k;
                     if (box >= 0) choose(kind(box));
                     else if (drag < 0) {
+                        if (weapon == Cannon.STRIKE) point(px);
                         drag = id;
                         fingerX = px;
                         fingerY = py;
@@ -188,7 +198,8 @@ final class CannonView extends View {
                         fingerX = e.getX(s) - stickX * STICK * dp;
                         fingerY = e.getY(s) + stickY * STICK * dp;
                     }
-                } else if (drag >= 0 && s >= 0) {
+                } else if (drag >= 0 && s >= 0 && weapon == Cannon.STRIKE) point(e.getX(s));
+                else if (drag >= 0 && s >= 0) {
                     move((e.getX(s) - fingerX) / dp, (fingerY - e.getY(s)) / dp);
                     fingerX = e.getX(s);
                     fingerY = e.getY(s);
@@ -233,6 +244,11 @@ final class CannonView extends View {
         float t = Math.min(0.05f, (now - keyed) / 1000f);
         keyed = now;
         if ((keys & 60) == 0) return;
+        if (weapon == Cannon.STRIKE) {
+            mark = Math.max(0, Math.min(Cannon.W, mark + ((keys >> 3 & 1) - (keys >> 2 & 1)) * t * 40));
+            send();
+            return;
+        }
         take(Math.max(0, Math.min(Cannon.HALF_TURN - 1, Math.round(angle() + ((keys >> 2 & 1) - (keys >> 3 & 1)) * Math.max(1, t * 170)))),
                 Math.max(12, Math.min(Cannon.FULL, Math.round(power() + ((keys >> 4 & 1) - (keys >> 5 & 1)) * Math.max(1, t * 90)))));
         send();
@@ -336,12 +352,15 @@ final class CannonView extends View {
         for (float[] cloud : w.clouds) drawCloud(c, cloud, theme, now);
         drawGround(c, w, theme);
         for (int s = 0; s < Game.SLOTS; s++) if (w.guns[s] != null && !w.guns[s].left) drawGun(c, v, w, s, now);
-        if (me != null && me.alive() && w.phase == Game.PLAY && !me.fired && w.side == me.side && v.absent == null) drawAim(c, w, me, v.slot);
+        if (me != null && me.alive() && w.phase == Game.PLAY && !me.fired && w.side == me.side && v.absent == null) {
+            if (weapon == Cannon.STRIKE) drawTarget(c, w, mark, now);
+            else drawAim(c, w, me, v.slot);
+        }
         float ahead = v.absent == null && w.hold == 0 ? Math.min(3, (now - arrived) * Game.RATE / 1000f) : 0;
         puffs += passed;
         boolean puff = puffs > 0.03f;
         if (puff) puffs = 0;
-        for (Cannon.Shell m : w.shells) if (m.kind == Cannon.BAT) drawBat(c, m, ahead, now); else drawShell(c, m, ahead, puff);
+        for (Cannon.Shell m : w.shells) if (m.kind == Cannon.BAT) drawBat(c, m, ahead, now); else if (m.kind == Cannon.STRIKE) drawJet(c, w, m, ahead, now); else drawShell(c, m, ahead, puff);
         for (Cannon.Boom b : w.booms) drawBoom(c, b, (b.age + ahead) / 15f);
         drawBits(c, passed);
         c.restore();
@@ -575,6 +594,81 @@ final class CannonView extends View {
         bat(c, x + (bites ? (float) Math.sin(now / 35.0) * 0.25f * u : 0), y, Math.max(1.5f * u, 9 * dp), (float) Math.sin(now / (bites ? 40.0 : 65.0)));
     }
 
+    /** Markierter Bereich des Luftschlags. */
+    private void drawTarget(Canvas c, Cannon w, float x, long now) {
+        paint.setStyle(Paint.Style.FILL);
+        for (float at = x - Cannon.SWATH; at < x + Cannon.SWATH; at += 1) {
+            paint.setColor(((int) (at - x + 100) & 1) == 0 ? 0xB0E2403A : 0x70FFE08A);
+            c.drawRect(sx(at), sy(w.height(at + 0.5f)) - 0.8f * u, sx(at + 1), sy(w.height(at + 0.5f)) + 0.5f * u, paint);
+        }
+        float px = sx(x), py = sy(w.height(x) + 1.5f), r = (3 + 0.3f * (float) Math.sin(now / 130.0)) * u;
+        for (int i = 0; i < 2; i++) {
+            stroke(i == 0 ? 0x90000000 : 0xFFFF5A4A, (i == 0 ? 4 : 2) * dp);
+            c.drawCircle(px, py, r, paint);
+            for (int k = 0; k < 4; k++) {
+                float ex = k == 0 ? 1 : k == 1 ? -1 : 0, ey = k == 2 ? 1 : k == 3 ? -1 : 0;
+                c.drawLine(px + ex * r * 0.5f, py + ey * r * 0.5f, px + ex * r * 1.45f, py + ey * r * 1.45f, paint);
+            }
+        }
+        paint.setStyle(Paint.Style.FILL);
+    }
+
+    private void drawJet(Canvas c, Cannon w, Cannon.Shell m, float ahead, long now) {
+        if (m.age < Cannon.RUN / Cannon.JET - 5) drawTarget(c, w, Cannon.target(m), now);
+        float x = sx(m.x + m.vx * ahead), y = sy(m.y + m.vy * ahead);
+        boolean right = m.vx > 0;
+        c.save();
+        c.rotate((float) Math.toDegrees(Math.atan2(-m.vy, Math.abs(m.vx))) * (right ? 1 : -1), x, y);
+        if (!right) c.scale(-1, 1, x, y);
+        boolean fires = false;
+        for (Cannon.Shell b : w.shells) fires |= b.kind == Cannon.ROUND && b.owner == m.owner && Math.abs(b.x - m.x) < 13 && b.y > m.y - 9;
+        jet(c, x, y, Math.max(1.35f * u, 7 * dp), fires && now / 40 % 2 == 0);
+        c.restore();
+    }
+
+    /** Erdkampfflugzeug von der Seite, nach rechts: gerade Fluegel, zwei dicke Triebwerke hinten oben, doppeltes Leitwerk, Kanone in der Nase. */
+    private void jet(Canvas c, float x, float y, float r, boolean flash) {
+        paint.setStyle(Paint.Style.FILL);
+        if (flash) {
+            paint.setColor(0xFFFFC04A);
+            c.drawCircle(x + r * 5f, y + r * 0.35f, r * 0.75f, paint);
+            paint.setColor(0xFFFFF6D0);
+            c.drawCircle(x + r * 4.8f, y + r * 0.35f, r * 0.4f, paint);
+        }
+        paint.setColor(0xFF39413F);
+        c.drawRect(x + r * 3.6f, y + r * 0.25f, x + r * 4.7f, y + r * 0.45f, paint); // Rohr
+        paint.setColor(0xFF59645F); // hinteres Leitwerk
+        c.drawRect(x - r * 4.2f, y - r * 1.7f, x - r * 3.3f, y + r * 0.1f, paint);
+        paint.setColor(0xFF7C8A86);
+        path.rewind();
+        path.moveTo(x + r * 4.2f, y + r * 0.2f);
+        path.cubicTo(x + r * 3.6f, y - r * 0.6f, x + r * 2.2f, y - r * 0.75f, x + r, y - r * 0.7f);
+        path.lineTo(x - r * 4.2f, y - r * 0.35f);
+        path.lineTo(x - r * 4.2f, y);
+        path.lineTo(x - r * 1.5f, y + r * 0.65f);
+        path.lineTo(x + r * 3f, y + r * 0.65f);
+        path.cubicTo(x + r * 3.8f, y + r * 0.6f, x + r * 4.1f, y + r * 0.5f, x + r * 4.2f, y + r * 0.2f);
+        path.close();
+        c.drawPath(path, paint);
+        paint.setColor(0xFFAFE0F2); // Kanzel
+        path.rewind();
+        path.moveTo(x + r * 3.1f, y - r * 0.45f);
+        path.cubicTo(x + r * 2.8f, y - r * 1.25f, x + r * 1.8f, y - r * 1.25f, x + r * 1.4f, y - r * 0.68f);
+        path.close();
+        c.drawPath(path, paint);
+        paint.setColor(0xFF59645F); // Triebwerk
+        c.drawRoundRect(x - r * 2.8f, y - r * 1.5f, x - r * 0.4f, y - r * 0.5f, r * 0.4f, r * 0.4f, paint);
+        paint.setColor(0xFF2B3230);
+        c.drawOval(x - r * 0.75f, y - r * 1.42f, x - r * 0.3f, y - r * 0.58f, paint);
+        paint.setColor(0xFFFFB45A);
+        c.drawRect(x - r * 3.05f, y - r * 1.2f, x - r * 2.75f, y - r * 0.8f, paint);
+        paint.setColor(0xFF69766F); // Fluegel und vorderes Leitwerk
+        c.drawRoundRect(x - r * 0.9f, y + r * 0.15f, x + r * 1.3f, y + r * 0.45f, r * 0.15f, r * 0.15f, paint);
+        c.drawRect(x - r * 4.5f, y - r * 1.75f, x - r * 3.7f, y + r * 0.05f, paint);
+        paint.setColor(0xFF39413F);
+        for (int i = 0; i < 3; i++) c.drawRoundRect(x + (i * 0.75f - 0.8f) * r, y + r * 0.5f, x + (i * 0.75f - 0.25f) * r, y + r * 0.8f, r * 0.12f, r * 0.12f, paint);
+    }
+
     /** Fledermaus; flap von -1 (Fluegel unten) bis 1. */
     private void bat(Canvas c, float x, float y, float r, float flap) {
         for (int layer = 0; layer < 2; layer++) { // heller Rand, damit sie auch nachts zu sehen ist
@@ -640,6 +734,12 @@ final class CannonView extends View {
             portal(c, px, py, r * 1.2f);
             return;
         }
+        if (m.kind == Cannon.ROUND) { // Leuchtspur
+            stroke(0xFFFFE08A, Math.max(0.22f * u, 1.5f * dp));
+            c.drawLine(px, py, px - m.vx * 0.9f * u, py + m.vy * 0.9f * u, paint);
+            paint.setStyle(Paint.Style.FILL);
+            return;
+        }
         if (puff) particle(x, y, 0, 0.6f, m.kind == Cannon.SEEK ? 0xFFFFA23A : 0x90D8DEE4, 0.5f, 0.35f, 0);
         double way = Math.atan2(-m.vy, m.vx);
         c.save();
@@ -701,6 +801,9 @@ final class CannonView extends View {
         paint.setColor(0xFFF4F1E6);
         c.drawRoundRect(x - r, y - r, x + r, y + r, r * 0.3f, r * 0.3f, paint);
         switch (kind) {
+            case Cannon.STRIKE:
+                jet(c, x, y + r * 0.25f, r * 0.2f, false);
+                break;
             case Cannon.PORT:
                 portal(c, x, y, r * 0.66f);
                 break;
@@ -885,8 +988,10 @@ final class CannonView extends View {
         }
         float lx = insetLeft + 114 * dp;
         int degrees = Math.round(angle() * 180f / Cannon.HALF_TURN);
-        shadowed(c, "Winkel " + (degrees > 90 ? 180 - degrees : degrees) + "°", lx, 21 * dp, 13 * dp, 0xFFFFFFFF, Paint.Align.LEFT);
-        shadowed(c, "Kraft " + Math.round(power() / 2.55f) + " %", lx, 39 * dp, 13 * dp, 0xFFFFFFFF, Paint.Align.LEFT);
+        if (weapon == Cannon.STRIKE) shadowed(c, "Luftschlag", lx, 21 * dp, 13 * dp, 0xFFFFFFFF, Paint.Align.LEFT);
+        else shadowed(c, "Winkel " + (degrees > 90 ? 180 - degrees : degrees) + "°", lx, 21 * dp, 13 * dp, 0xFFFFFFFF, Paint.Align.LEFT);
+        if (weapon == Cannon.STRIKE) shadowed(c, "Tipp aufs Ziel", lx, 39 * dp, 13 * dp, 0xFFFFFFFF, Paint.Align.LEFT);
+        else shadowed(c, "Kraft " + Math.round(power() / 2.55f) + " %", lx, 39 * dp, 13 * dp, 0xFFFFFFFF, Paint.Align.LEFT);
         if (!me.alive()) return;
         boolean on = w.turn(v.slot);
         // Fahren, der Balken zeigt den Rest
@@ -1016,13 +1121,17 @@ final class CannonView extends View {
         boolean boom = false;
         for (Cannon.Boom b : w.booms) {
             if (b.age > w.tick - o.tick) continue; // schon gesehen
-            boom |= !b.earth;
+            boom |= !b.earth && b.r > 1.5f;
             shake = Math.max(shake, b.earth ? 2 : Math.min(9, b.r * 1.2f));
             dust(b.x, b.y, Math.round(b.r * 4), theme[5], 5 + b.r * 2.2f);
             for (int i = 0; i < b.r && !b.earth; i++) particle(b.x + ((float) Math.random() - 0.5f) * b.r, b.y + (float) Math.random() * b.r * 0.6f, 0, 2.5f, 0x90404349, 1.3f, 0.9f, 0);
             if (b.earth) sounds.play(Sounds.LAY);
         }
         if (boom) sounds.play(Sounds.BOOM);
+        for (Cannon.Shell m : w.shells) {
+            if (m.kind == Cannon.STRIKE && m.age < 4 && w.tick > o.tick) sounds.play(Sounds.HISS);
+            if (m.kind == Cannon.ROUND) sounds.gun(1);
+        }
         for (int s = 0; s < Game.SLOTS; s++) if (w.guns[s] != null && o.guns[s] != null && w.guns[s].blows() && !o.guns[s].blows()) sounds.play(Sounds.HISS);
         for (int s = 0; s < Game.SLOTS; s++) if (w.guns[s] != null && o.guns[s] != null && w.guns[s].shots > o.guns[s].shots) {
             Cannon.Gun g = w.guns[s];
@@ -1053,7 +1162,7 @@ final class CannonView extends View {
         if (w.phase == Game.END && o.phase != Game.END && w.winner >= 0) sounds.play(Sounds.WIN);
         if (me == null || old.slot != v.slot || o.guns[v.slot] == null) return;
         Cannon.Gun q = o.guns[v.slot];
-        if (weapon == Cannon.PORT && me.shots > q.shots) { // danach wieder die Kugel
+        if ((weapon == Cannon.PORT || weapon == Cannon.STRIKE) && me.shots > q.shots) { // danach wieder die Kugel
             weapon = Cannon.SHELL;
             send();
         }

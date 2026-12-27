@@ -12,8 +12,9 @@ final class Gunner {
         Cannon.Gun g = w.guns[slot];
         if (g.goalAngle < 0) plan(w, g, slot, random);
         int angle = g.angle + step(g.goalAngle - g.angle, 9), power = g.power + step(g.goalPower - g.power, 4);
-        int input = Cannon.AIMED | angle | power << Cannon.POWER | (g.goalWeapon == Cannon.PORT ? Cannon.WILD | 1 << Cannon.WEAPON : g.goalWeapon << Cannon.WEAPON);
+        int input = Cannon.AIMED | angle | power << Cannon.POWER | Cannon.bits(g.goalWeapon);
         if (g.delay > 0) g.delay--;
+        if (g.goalWeapon == Cannon.STRIKE) return Cannon.AIMED | g.goalAngle | Cannon.bits(Cannon.STRIKE) | (g.delay > 0 ? 0 : Cannon.FIRE);
         return g.delay > 0 || angle != g.goalAngle || power != g.goalPower ? input : input | Cannon.FIRE;
     }
 
@@ -55,6 +56,10 @@ final class Gunner {
                 goal = x;
                 g.goalWeapon = Cannon.PORT;
             }
+        }
+        if (g.goalWeapon == Cannon.STRIKE) { // auch hier nicht ganz genau
+            g.goalAngle = Math.max(0, Math.min(1023, Math.round((foe.x + (float) random.nextGaussian() * 5) * 1023 / Cannon.W)));
+            return;
         }
         for (int a = 240; a <= 460; a += 20) {
             int angle = goal > g.x ? a : Cannon.HALF_TURN - a; // meist drueben, Flieger landen aber auch einmal hinter ihm

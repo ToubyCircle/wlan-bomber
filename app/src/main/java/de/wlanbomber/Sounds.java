@@ -88,7 +88,14 @@ final class Sounds {
     }
 
     /** Aufschrei in der Stimmlage der Figur, immer wieder anders. */
-    private void cry(int slot, float loud) { play(OUCH + random.nextInt(3), loud, PITCH[slot] * (0.94f + random.nextFloat() * 0.12f)); }
+    private void cry(int slot, float loud) {
+        long now = SystemClock.uptimeMillis();
+        if (now - cried[slot] < 250) return; // im Dauerfeuer nicht bei jedem Treffer
+        cried[slot] = now;
+        play(OUCH + random.nextInt(3), loud, PITCH[slot] * (0.94f + random.nextFloat() * 0.12f));
+    }
+
+    private final long[] cried = new long[Game.SLOTS];
 
     private static short[] tones(double each, double volume, int... pitches) {
         int n = (int) (each * RATE);
