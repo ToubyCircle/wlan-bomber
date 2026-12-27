@@ -433,7 +433,9 @@ if meet('', 90):
         if 'Als Nächstes' in ben.text(): ben.photo('party-ende')
         time.sleep(3)
         second = party(ben, 2)
-    check(second and second not in (first, 'Insel') and party(anna, 2) == second, f'Party: danach ein anderes Spiel ({second})')
+    same = False
+    for _ in range(8): same = same or party(anna, 2) == second # die Ansicht wechselt gerade
+    check(second and second not in (first, 'Insel') and same, f'Party: danach ein anderes Spiel ({second})')
     time.sleep(5)
     ben.photo('party-zweites'); anna.photo('party-anna')
     ben.tap('Menü'); ben.tap('ZUM MENÜ')

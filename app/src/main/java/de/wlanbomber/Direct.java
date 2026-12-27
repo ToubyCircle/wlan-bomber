@@ -54,6 +54,10 @@ final class Direct {
     private long until, requested, apart = now();
     private boolean asking, granted;
     private int guests, joins;
+    /** Gruppe, die gerade geoeffnet oder gesucht wird, siehe Mesh.groupTag. */
+    private int tag;
+    private long entered = now();
+    private String group = "", foreign;
     private String last = "";
 
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
@@ -87,7 +91,13 @@ final class Direct {
 
     private void enter(State s, long duration) {
         if (s != state) Log.i("wlanbomber", "Direct " + state + " -> " + s);
+        if (s != state) entered = now();
         state = s;
+        if (s != State.HOST && s != State.GUEST) {
+            mesh.host = 0;
+            group = "";
+            foreign = null;
+        }
         until = now() + duration;
     }
 
@@ -135,6 +145,30 @@ final class Direct {
                 else manager.removeGroup(channel, null);
                 openNext = first;
                 rest(700);
+                return;
+            }
+            // Neue Absprache, waehrend noch eine andere Gruppe gesucht wird
+            if (first != null && state == State.JOINING && now() - requested > 3000 && mesh.groupTag() != tag) {
+                manager.cancelConnect(channel, null);
+                rest(700);
+                return;
+            }
+            // Die Gruppe steht, aber es kommt nichts an: nicht dorthin zurueck
+            if (state == State.GUEST && now() - entered > (tag == Mesh.COMMON ? 25_000 : 12_000) && !mesh.hasAnyFastLink() && !mesh.updating) {
+                Log.w("wlanbomber", "Direct: in der Gruppe kommt nichts an");
+                if (foreign == null && tag != Mesh.COMMON) mesh.avoid(tag);
+                manager.removeGroup(channel, null);
+                openNext = true;
+                last = "in der Gruppe kam nichts an";
+                rest(1500);
+                return;
+            }
+            // Gaeste sind da, hoeren uns aber nicht: Platz machen, sobald sie sich fuer jemand anderen entschieden haben
+            if (state == State.HOST && first != null && !first && !mesh.hasAnyFastLink() && now() - entered > 12_000) {
+                manager.removeGroup(channel, null);
+                guests = 0;
+                openNext = false;
+                rest(1500);
                 return;
             }
             if (now() < until) return;
@@ -240,7 +274,9 @@ final class Direct {
         // Sind zwei schon per Bluetooth verbunden, steht die Rollenverteilung fest
         Boolean first = onWifi ? Boolean.TRUE : mesh.isFirstOfSlowGroup();
         boolean open = first != null ? first : openNext;
-        WifiP2pConfig.Builder b = new WifiP2pConfig.Builder().setNetworkName(GROUP).setPassphrase(KEY);
+        tag = mesh.isFirstOfSlowGroup() == null ? Mesh.COMMON : onWifi ? mesh.id : mesh.groupTag();
+        String name = tag == Mesh.COMMON ? GROUP : GROUP + "-" + Integer.toHexString(tag);
+        WifiP2pConfig.Builder b = new WifiP2pConfig.Builder().setNetworkName(name).setPassphrase(KEY);
         if (open) {
             b.setGroupOperatingBand(WifiP2pConfig.GROUP_OWNER_BAND_2GHZ); // groessere Reichweite
             enter(State.OPENING, 10_000);
@@ -282,11 +318,12 @@ final class Direct {
                 if (state != State.OPENING && state != State.HOST) return;
                 if (state != State.HOST) enter(State.HOST, mesh.isFirstOfSlowGroup() != null ? 60_000 : 20_000 + random.nextInt(25_000)); // wartet schon jemand, laenger offen bleiben
                 last = "";
-                countGuests();
+                look();
             } else if (formed) {
                 if (state != State.GUEST) enter(State.GUEST, 30_000);
                 joins = 0;
                 last = "";
+                look();
             } else if (state == State.HOST || state == State.GUEST) {
                 guests = 0;
                 openNext = state == State.HOST; // Rollen behalten, so finden sich beide am schnellsten wieder
@@ -295,9 +332,18 @@ final class Direct {
         });
     }
 
-    private void countGuests() {
+    /** Zaehlt die Gaeste und sieht nach, ob es ueberhaupt unsere Gruppe ist: Auch andere Apps benutzen Wi-Fi Direct. */
+    private void look() {
         try {
-            manager.requestGroupInfo(channel, g -> guests = g == null ? 0 : g.getClientList().size());
+            manager.requestGroupInfo(channel, g -> {
+                if (state != State.HOST && state != State.GUEST) return;
+                guests = g == null || state == State.GUEST ? 0 : g.getClientList().size();
+                String name = g == null ? null : g.getNetworkName();
+                if (name == null) return;
+                foreign = name.startsWith(GROUP) ? null : name;
+                mesh.host = foreign == null ? tag : 0;
+                group = name + ", " + g.getFrequency() + " MHz";
+            });
         } catch (SecurityException ignored) {
             last = "Berechtigung fehlt";
         }
@@ -316,9 +362,16 @@ final class Direct {
         rest(0);
     }
 
+    /** Belegt eine andere App Wi-Fi Direct? Dann ihr Name. */
+    String foreign() {
+        String f = foreign;
+        return f == null || mesh.hasAnyFastLink() ? null : f.startsWith("DIRECT-WF") ? "WLAN-Funk" : "Eine andere App";
+    }
+
     String diagnosis() {
         String s = state == State.HOST ? "Gastgeber, " + guests + " Gäste" : state == State.GUEST ? "Gast"
                 : state == State.JOINING ? "sucht" : state == State.OPENING ? "öffnet" : "wartet";
+        if (!group.isEmpty()) s += " in " + group + ", seit " + (now() - entered) / 1000 + " s";
         return last.isEmpty() ? s : s + " (" + last + ")";
     }
 
@@ -333,6 +386,14 @@ final class Direct {
         } catch (RuntimeException ignored) {
             // Berechtigung inzwischen entzogen
         }
-        handler.postDelayed(channel::close, 2000);
+        // War gerade eine Gruppe im Entstehen, greift das erste Schliessen ins Leere, und sie bliebe verwaist stehen
+        handler.postDelayed(() -> {
+            try {
+                manager.removeGroup(channel, null);
+            } catch (RuntimeException ignored) {
+                // wie oben
+            }
+        }, 1500);
+        handler.postDelayed(channel::close, 2500);
     }
 }

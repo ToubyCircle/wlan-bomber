@@ -49,7 +49,7 @@ public class SessionTest {
             @Override public boolean slow() { return slow; }
             @Override public void send(byte[] d) {
                 String pair = Math.min(from, to) + "-" + Math.max(from, to);
-                if (cut.contains(pair) || !slow && fastCut.contains(pair) || !phones.get(from).on || random.nextDouble() < loss) return;
+                if (cut.contains(pair) || !slow && (fastCut.contains(pair) || fastCut.contains(from + ">" + to)) || !phones.get(from).on || random.nextDouble() < loss) return;
                 bytes += d.length;
                 air.computeIfAbsent(now + delay + random.nextInt(jitter + 1), x -> new ArrayList<>()).add(() -> {
                     if (phones.get(to).on) phones.get(to).mesh.receive(d, 0, d.length, link(to, from, slow));
@@ -377,6 +377,49 @@ public class SessionTest {
         for (Phone p : phones) if (p.nr > 1) {
             assertEquals("tritt bei, statt selbst zu oeffnen", Boolean.FALSE, p.mesh.isFirstOfSlowGroup());
         }
+    }
+
+    @Test public void aLinkThatWorksOnlyOneWayDoesNotCount() {
+        bluetooth = true;
+        fastCut.add("0>1"); // 1 hoert ueber WLAN nichts von 0, umgekehrt schon
+        build(2);
+        Mesh a = phones.get(0).mesh, b = phones.get(1).mesh;
+        assertTrue(!a.hasFastLink(101) && !b.hasFastLink(100));
+        assertTrue(!a.reaches(101) && !b.reaches(100));
+        assertEquals("Bluetooth bleibt, die Absprache auch", Boolean.TRUE, a.isFirstOfSlowGroup());
+        assertEquals(Boolean.FALSE, b.isFirstOfSlowGroup());
+        a.host = 100;
+        run(2);
+        assertEquals(100, b.groupTag());
+        b.avoid(100); // Beigetreten, aber nichts gehoert: jetzt oeffnet der andere
+        run(2);
+        assertEquals(101, a.groupTag());
+        assertEquals(101, b.groupTag());
+        assertEquals(Boolean.FALSE, a.isFirstOfSlowGroup());
+        a.host = 0;
+        b.host = 101;
+        run(95);
+        assertEquals("die neue Gruppe gilt weiter", 101, a.groupTag());
+        assertEquals(101, b.groupTag());
+        fastCut.clear();
+        a.host = 101;
+        run(4);
+        assertTrue(a.hasFastLink(101) && b.hasFastLink(100));
+    }
+
+    @Test public void newcomersJoinTheGroupThatIsAlive() {
+        bluetooth = true;
+        for (String c : new String[] {"0-1", "0-2", "0-3"}) fastCut.add(c);
+        for (int i = 0; i < 4; i++) phones.add(new Phone(i));
+        for (int i = 1; i < 4; i++) phones.get(i).mesh.host = 102;
+        phones.get(0).mesh.host = 100; // hat selbst schon eine geoeffnet, aber niemand ist darin
+        run(4);
+        for (Phone p : phones) assertEquals(102, p.mesh.groupTag());
+        assertEquals(Boolean.FALSE, phones.get(0).mesh.isFirstOfSlowGroup());
+        phones.get(0).mesh.host = 0;
+        for (int i = 1; i < 4; i++) phones.get(i).mesh.host = 0; // gemeinsames WLAN: dann oeffnet daraus der Kleinste
+        run(3);
+        for (Phone p : phones) assertEquals(101, p.mesh.groupTag());
     }
 
     @Test public void leaderLeavingEndsQuickly() {

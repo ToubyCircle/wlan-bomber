@@ -47,6 +47,8 @@ final class Mesh {
         volatile int look;
         volatile long since = Long.MAX_VALUE;
         private volatile int device;
+        /** Wi-Fi-Direct-Gruppe, in der es ist, und die, in der es niemanden hoert; siehe groupTag. */
+        private volatile int host, bad;
         private volatile int relays;
         /** Direkte Nachbarn, und welche davon ueber WLAN oder Wi-Fi Direct. */
         private volatile Set<Integer> neighbours = Collections.emptySet(), fast = Collections.emptySet();
@@ -111,6 +113,18 @@ final class Mesh {
     private final Map<Integer, Integer> known = new ConcurrentHashMap<>();
     private int beaconSeq, stateSeq, inputSeq, chatSeq, voiceSeq;
 
+    /** Gruppe von Wi-Fi Direct, in der dieses Geraet ist: Kennung dessen, der sie geoeffnet hat, COMMON ohne solche Absprache, 0 keine. */
+    volatile int host;
+    static final int COMMON = 1;
+    /** Gastgeber, von dem hier nichts ankommt, obwohl die Gruppe steht; den Platz uebernimmt dann ein anderer. */
+    private volatile int bad;
+    private volatile long badSince;
+
+    void avoid(int tag) {
+        bad = tag;
+        badSince = clock.getAsLong();
+    }
+
     Mesh(int id, String name, LongSupplier clock) {
         this.id = id;
         setName(name);
@@ -156,10 +170,15 @@ final class Mesh {
     /** Zahl der Geraete dazwischen, 0 bei direkter Verbindung. */
     int relays(Node n) { return link(n) != null ? 0 : n.relays; }
 
-    /** Ist das Geraet schon direkt ueber WLAN erreichbar? */
+    /** Ist das Geraet schon direkt ueber WLAN erreichbar, und zwar in beide Richtungen? */
     boolean hasFastLink(int nodeId) {
         Node n = nodes.get(nodeId);
-        Link l = n == null ? null : link(n);
+        return n != null && hears(n) && n.fast.contains(id);
+    }
+
+    /** Kommt von dort ueber WLAN etwas an? Ob es umgekehrt klappt, weiss nur das andere Geraet. */
+    private boolean hears(Node n) {
+        Link l = link(n);
         return l != null && !l.slow();
     }
 
@@ -188,7 +207,7 @@ final class Mesh {
     boolean shouldMove() {
         Set<Integer> own = group(id);
         int least = Collections.min(own);
-        for (Node n : nodes.values()) if (!own.contains(n.id) && n.joined() && !n.fast.isEmpty() && Collections.min(group(n.id)) < least) return true;
+        for (Node n : nodes.values()) if (!own.contains(n.id) && n.joined() && group(n.id).size() > 1 && Collections.min(group(n.id)) < least) return true;
         return false;
     }
 
@@ -203,6 +222,7 @@ final class Mesh {
         for (Node n : nodes.values()) {
             boolean found = false;
             for (Map.Entry<Link, Long> e : n.links.entrySet()) found |= now - e.getValue() < LINK_TIMEOUT && kind.test(e.getKey());
+            found &= n.fast.contains(id);
             if (!found) return false;
         }
         return !nodes.isEmpty();
@@ -224,13 +244,57 @@ final class Mesh {
 
     /** Hat es, wenn Bluetooth-Nachbarn da sind, die kleinste Kennung aller bekannten? Null ohne solche. Wer schon eine Gruppe hat, geht vor. */
     Boolean isFirstOfSlowGroup() {
-        boolean any = false, first = true;
-        for (Node n : nodes.values()) {
-            Link l = link(n);
-            any |= l != null && l.slow();
-            first &= id < n.id && n.fast.isEmpty();
+        boolean any = false;
+        for (Node n : nodes.values()) for (Map.Entry<Link, Long> e : n.links.entrySet()) any |= e.getKey().slow() && clock.getAsLong() - e.getValue() < LINK_TIMEOUT && !hasFastLink(n.id);
+        return any ? groupTag() == id : null;
+    }
+
+    /**
+     * Welche Gruppe von Wi-Fi Direct alle benutzen sollen, die sich ueber Bluetooth gefunden haben. Sie heisst nach ihrem Gastgeber:
+     * So landet niemand in einer verwaisten Gruppe. Es gilt die schon belebte mit der kleinsten Kennung, sonst eine leere, sonst oeffnet die kleinste.
+     */
+    int groupTag() {
+        long now = clock.getAsLong();
+        if (bad != 0 && now - badSince > 90_000) bad = 0;
+        Set<Integer> out = new HashSet<>();
+        if (bad != 0) out.add(bad);
+        for (Node n : nodes.values()) if (n.bad != 0) out.add(n.bad);
+        boolean found = false, own = hasAnyFastLink();
+        int key = 0, tag = 0;
+        if (own) {
+            key = Collections.min(group(id));
+            tag = host;
+            found = true;
         }
-        return any ? first : null;
+        for (Node n : nodes.values()) {
+            Set<Integer> group = group(n.id);
+            if (group.size() < 2 || out.contains(n.host)) continue;
+            int k = Collections.min(group);
+            if (found && (k > key || k == key && tag != 0)) continue;
+            found = true;
+            key = k;
+            tag = n.host;
+        }
+        if (found) return tag != 0 ? tag : key;
+        if (host == id && !out.contains(id)) {
+            found = true;
+            tag = id;
+        }
+        for (Node n : nodes.values()) if (n.host == n.id && !out.contains(n.id) && (!found || n.id < tag)) {
+            found = true;
+            tag = n.id;
+        }
+        if (found) return tag;
+        int least = id;
+        boolean ok = !out.contains(id);
+        for (Node n : nodes.values()) {
+            boolean fine = !out.contains(n.id);
+            if (fine == ok ? n.id < least : fine) {
+                least = n.id;
+                ok = fine;
+            }
+        }
+        return least;
     }
 
     private Link link(Node n) {
@@ -269,13 +333,13 @@ final class Mesh {
         for (Node n : nodes.values()) {
             Link l = link(n);
             if (l == null) continue;
-            if (l.slow()) ids.add(n.id);
+            if (!hears(n)) ids.add(n.id);
             else ids.add(fast++, n.id); // die schnellen zuerst
         }
         byte[] n = name.getBytes(StandardCharsets.UTF_8);
-        ByteBuffer b = ByteBuffer.allocate(34 + ids.size() * 4 + n.length).put((byte) ids.size()).put((byte) fast);
+        ByteBuffer b = ByteBuffer.allocate(42 + ids.size() * 4 + n.length).put((byte) ids.size()).put((byte) fast);
         for (int i : ids) b.putInt(i);
-        emit(Packet.BEACON, b.putInt(status).putInt(game).putInt(revision).putInt(author).putInt(sizes).putInt(look).putInt((int) (now - since)).putInt(device).put(n).array(), announce);
+        emit(Packet.BEACON, b.putInt(status).putInt(game).putInt(revision).putInt(author).putInt(sizes).putInt(look).putInt((int) (now - since)).putInt(device).putInt(host).putInt(bad).put(n).array(), announce);
     }
 
     synchronized void bye(Collection<? extends Link> announce) { emit(Packet.BYE, new byte[0], announce); }
@@ -290,6 +354,8 @@ final class Mesh {
         Link l = link(n);
         if (l == null || Packet.live(p.type) && l.slow()) return;
         l.send(p.encode());
+        // Kommt drueben ueber WLAN nichts an, hilft Bluetooth aus
+        if (!l.slow() && !Packet.live(p.type) && !n.fast.contains(id)) for (Link other : n.links.keySet()) if (other.slow()) other.send(p.encode());
         // Im Spiel kommt staendig etwas an. Bleibt es auf dem besten Weg still, alle Wege zugleich nutzen,
         // statt auf einem toten zu warten; doppelt Eintreffendes wird ohnehin verworfen
         Long heard = n.links.get(l);
@@ -387,7 +453,7 @@ final class Mesh {
     }
 
     private void readBeacon(Node n, byte[] payload) {
-        if (payload.length == 0 || payload[0] < 0 || payload.length < 34 + payload[0] * 4) return;
+        if (payload.length == 0 || payload[0] < 0 || payload.length < 42 + payload[0] * 4) return;
         ByteBuffer b = ByteBuffer.wrap(payload);
         Set<Integer> ids = new HashSet<>(), fast = new HashSet<>();
         int all = b.get(), quick = b.get();
@@ -408,6 +474,8 @@ final class Mesh {
         long since = clock.getAsLong() - Math.max(0, b.getInt());
         if (Math.abs(since - n.since) > 5000) n.since = since;
         n.device = b.getInt();
+        n.host = b.getInt();
+        n.bad = b.getInt();
         String s = new String(payload, b.position(), Math.min(96, b.remaining()), StandardCharsets.UTF_8);
         if (!s.isEmpty()) n.name = s;
         // Dasselbe Geraet mit neuer Kennung: Die alte verschwindet sofort, auch wenn sie schon eine Weile verstummt war, sonst waere es doppelt da

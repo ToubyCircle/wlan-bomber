@@ -11,6 +11,11 @@ import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Process;
 import android.os.SystemClock;
+import android.util.Log;
+import android.system.OsConstants;
+import android.system.Os;
+import android.system.ErrnoException;
+import android.os.ParcelFileDescriptor;
 import android.provider.Settings;
 
 import java.io.IOException;
@@ -46,11 +51,12 @@ final class Net {
 
     /** Eine lokale Schnittstelle: WLAN, Hotspot oder Wi-Fi Direct. */
     private static final class Subnet {
-        final int address, mask, own;
+        final int address, mask, own, index;
         final String name, text;
         final InetAddress broadcast;
         final boolean wifi;
-        Subnet(InterfaceAddress a, String name, boolean wifi) {
+        Subnet(InterfaceAddress a, String name, int index, boolean wifi) {
+            this.index = index;
             mask = a.getNetworkPrefixLength() == 0 ? 0 : -1 << (32 - a.getNetworkPrefixLength());
             own = number(a.getAddress());
             address = own & mask;
@@ -308,6 +314,9 @@ final class Net {
         boolean wifiOn = context.getSystemService(WifiManager.class).isWifiEnabled();
         if (!wifiOn && (slow != null || mesh.all().isEmpty()) && subnets.isEmpty()) return "Schalte WLAN ein, auch wenn kein Netz da ist: Gespielt wird über WLAN oder Wi-Fi Direct.";
         if (slow != null && direct == null) return "Dieses Gerät kann kein Wi-Fi Direct. Verbindet alle mit demselben WLAN oder mit einem Hotspot.";
+        Direct d = direct;
+        String other = d == null ? null : d.foreign();
+        if (other != null) return other + " belegt gerade Wi-Fi Direct. Beende sie ganz, dann klappt die Verbindung.";
         if (slow != null) return slow + " ist gefunden, die Verbindung über Wi-Fi Direct wird aufgebaut. Am schnellsten geht es im selben WLAN.";
         return n == null ? null : n.hint();
     }
@@ -455,7 +464,7 @@ final class Net {
                 if (!ni.isUp() || ni.isLoopback()) continue;
                 for (InterfaceAddress a : ni.getInterfaceAddresses())
                     if (a.getAddress() instanceof Inet4Address && a.getBroadcast() != null) {
-                        Subnet s = new Subnet(a, ni.getName(), ni.getName().equals(wifiName));
+                        Subnet s = new Subnet(a, ni.getName(), ni.getIndex(), ni.getName().equals(wifiName));
                         found.add(s.wifi ? 0 : found.size(), s);
                     }
             }
@@ -487,6 +496,7 @@ final class Net {
                 d = out.poll(500, TimeUnit.MILLISECONDS);
                 DatagramSocket socket = viaWifi ? wifiSocket : localSocket;
                 if (d == null || socket == null || mesh.playing && SystemClock.elapsedRealtime() - d.since > STALE) continue;
+                if (!viaWifi) steer(socket, d.packet.getAddress());
                 socket.send(d.packet);
                 sent.incrementAndGet();
             } catch (InterruptedException ignored) {
@@ -496,6 +506,36 @@ final class Net {
                 if (!closed) lastError = "Senden an " + d.packet.getAddress().getHostAddress() + ": " + e.getMessage();
             }
         }
+    }
+
+    private DatagramSocket steered;
+    private int steeredTo;
+
+    /** Legt die Schnittstelle fest. Sonst schickt Android die Pakete bei laufendem VPN dorthin statt ins Wi-Fi Direct: Man hoert dann alle, wird aber nicht gehoert. */
+    private void steer(DatagramSocket socket, InetAddress to) {
+        int index = 0;
+        for (Subnet s : subnets) if (s.contains(to)) {
+            index = s.index;
+            break;
+        }
+        if (socket == steered && index == steeredTo) return;
+        steered = socket;
+        steeredTo = index;
+        try (ParcelFileDescriptor f = ParcelFileDescriptor.fromDatagramSocket(socket)) {
+            Os.setsockoptInt(f.getFileDescriptor(), OsConstants.IPPROTO_IP, 50, Integer.reverseBytes(index)); // IP_UNICAST_IF, will die Nummer in Netzreihenfolge
+        } catch (IOException | ErrnoException | RuntimeException e) {
+            Log.w("wlanbomber", "Schnittstelle " + index + ": " + e);
+        }
+    }
+
+    /** Laeuft auf diesem Geraet ein VPN? */
+    @SuppressWarnings("deprecation") // einen Ersatz ohne staendiges Mithoeren gibt es nicht
+    private boolean vpn() {
+        for (Network n : connectivity.getAllNetworks()) {
+            NetworkCapabilities c = connectivity.getNetworkCapabilities(n);
+            if (c != null && c.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return true;
+        }
+        return false;
     }
 
     private static void pause(long ms) {
@@ -512,6 +552,7 @@ final class Net {
         b.append("App ").append(BuildInfo.version(context)).append(", Android ").append(Build.VERSION.RELEASE)
                 .append(", ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append('\n');
         b.append("WLAN: ").append(wifi == null ? "nicht verbunden" : wifiName).append('\n');
+        if (vpn()) b.append("VPN: an\n");
         for (Subnet s : subnets) b.append("Netz ").append(s.name).append(": ").append(s.text).append('\n');
         b.append("Gesendet ").append(sent).append(", empfangen WLAN ").append(wifiIn).append(", direkt ").append(localIn)
                 .append("\nLetzter Fehler: ").append(lastError).append('\n');
