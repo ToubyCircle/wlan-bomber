@@ -152,7 +152,7 @@ Von der Seite: Zwei Teams stehen links und rechts eines Hügels und schießen ab
 - **Abwehrgeschütz:** Einmal pro Runde statt eines Schusses einschaltbar. Drei gegnerische Züge lang fängt es herannahende Geschosse kurz vor dem Einschlag ab. Die Dicke Bombe schadet auch dann noch, wenn sie nah genug hochgeht; Luftschlag und Bohrer unter der Erde kommen durch.
 - **Fallschirm:** Einen hat jeder von Anfang an, weitere bringen Wolken. Er öffnet sich bei tiefen Stürzen von selbst und verhindert den Schaden.
 - **Teleporter:** Hat jeder immer dabei. Wo er landet, steht danach die eigene Kanone.
-- **Geist:** Wessen Kanone zerstört ist, der fliegt als Geist weiter (irgendwo ziehen) und kann alle drei Sekunden mit einem Windstoß die Geschosse in seiner Nähe ablenken.
+- **Geist:** Wessen Kanone zerstört ist, der fliegt als Geist weiter (irgendwo ziehen) und kann alle drei Sekunden mit einem Windstoß die Geschosse in seiner Nähe ablenken und andere Geister ein Stück wegblasen.
 - **Geschosse:** Die Kugel ist unbegrenzt. Begrenzt sind Dicke Bombe, Streubombe, Bohrer (gräbt sich durch den Hügel), Hüpfer, Erdhaufen (Schutzwall), Suchrakete und Bombenregen. Jeder beginnt mit einer Dicken Bombe und einem zufälligen Spezialgeschoss.
 - **Wolken** ziehen manchmal vorbei und enthalten ein Spezialgeschoss: hindurchschießen, dann gehört es dir. In manchen steckt stattdessen ein Herz, das die Hälfte des vollen Lebens zurückgibt.
 - Nach sieben Zügen je Team richten Treffer doppelten Schaden an, nach fünfzehn gewinnt das Team mit mehr Leben. Eigene Treffer schaden dem Team halb.

@@ -177,7 +177,7 @@ final class GuideArt {
             new Entry(CHUTE, "Fallschirm", "Einen hat jeder von Anfang an, weitere stecken manchmal in Wolken. Wird der Boden unter dir weggesprengt, öffnet er sich von selbst, und du landest ohne Schaden. Gegen das Grundwasser hilft er nicht."),
             new Entry(HILL, "Landschaft", "Jede Explosion sprengt Boden weg, was darüber lag, rutscht nach. So lässt sich auch der Hügel abtragen. Fällt eine Kanone tief, schadet ihr das."),
             new Entry(POOL, "Grundwasser", "Unten im Boden steht Wasser. Wird die Erde unter einer Kanone so weit weggesprengt, dass sie darin versinkt, ertrinkt sie, egal wie viel Leben sie noch hat. Im Menü lässt es sich abschalten."),
-            new Entry(SPIRIT, "Geist", "Ist deine Kanone zerstört, fliegst du als Geist weiter: Zieh irgendwo, um zu fliegen. „Wind“ bläst alle Geschosse in deiner Nähe von dir weg, danach brauchst du drei Sekunden Luft."),
+            new Entry(SPIRIT, "Geist", "Ist deine Kanone zerstört, fliegst du als Geist weiter: Zieh irgendwo, um zu fliegen. „Wind“ bläst alle Geschosse und andere Geister in deiner Nähe von dir weg, danach brauchst du drei Sekunden Luft."),
             new Entry(HOME, "Zwei Teams", "Beide sind gleich groß, der Computer füllt auf. Vor jeder Runde wird neu ausgelost. Ist dein Team dran, zielen alle darin gleichzeitig, jeder hat einen Schuss. Eigene Treffer schaden dem Team nur halb."),
             new Entry(CROWN, "Krone", "Tragen alle im Siegerteam, auch in einem anderen Spiel."),
             new Entry(LOSER, "Startitem", "Wer gewinnt, sucht sich eine Sorte aus und bekommt zwei davon. Nach drei Niederlagen in Folge gibt es zwei Sorten, aber auch eine Regenwolke."),

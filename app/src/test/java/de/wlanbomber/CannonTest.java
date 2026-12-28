@@ -181,6 +181,23 @@ public class CannonTest {
         assertTrue(c.guns[me].can(Cannon.GUARD));
     }
 
+    @Test public void ghostsBlowEachOtherAway() {
+        for (float apart : new float[] {0, 3, 8, 12}) {
+            Cannon c = running(6, 6);
+            Cannon.Gun a = c.guns[0], b = null;
+            for (int s = 1; s < 6; s++) if (c.guns[s].side != a.side) b = c.guns[s];
+            a.hp = b.hp = 0;
+            a.gx = 60;
+            b.gx = 60 + apart;
+            a.gy = b.gy = 40;
+            c.apply(0, Cannon.SPIRIT | Cannon.FIRE);
+            for (int i = 0; i < 20; i++) c.advance(random);
+            float moved = (float) Math.hypot(b.gx - 60 - apart, b.gy - 40);
+            assertTrue(apart + ": " + moved, apart > Cannon.GUST ? moved == 0 : moved > 2 && moved < 8);
+            assertEquals("wer blaest, bleibt stehen", 60, a.gx, 0);
+        }
+    }
+
     @Test public void parachuteSavesOnceFromADeepFall() {
         Cannon c = running(2, 2);
         Cannon.Gun g = c.guns[0];

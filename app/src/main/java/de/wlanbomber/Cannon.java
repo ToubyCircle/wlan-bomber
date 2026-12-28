@@ -292,7 +292,7 @@ final class Cannon extends Game {
         g.gy = Math.max(height(g.gx) + 1.5f, Math.min(HIGHEST, g.gy + (float) StrictMath.sin(a) * v));
     }
 
-    /** Ein Windstoss drueckt alle Geschosse in der Naehe vom Geist weg, egal von wem sie sind. */
+    /** Ein Windstoss drueckt alle Geschosse und die anderen Geister in der Naehe vom Geist weg, egal zu wem sie gehoeren. */
     private void blow(Gun g) {
         for (Shell m : shells) {
             float dx = m.x - g.gx, dy = m.y - g.gy, d = (float) Math.sqrt(dx * dx + dy * dy);
@@ -300,6 +300,15 @@ final class Cannon extends Game {
             float push = 0.09f * (1 - 0.6f * d / GUST) / Math.max(0.1f, d);
             m.vx += dx * push;
             m.vy += dy * push;
+        }
+        for (Gun o : guns) {
+            if (o == null || o == g || !o.spirit()) continue;
+            float dx = o.gx - g.gx, dy = o.gy - g.gy, d = (float) Math.sqrt(dx * dx + dy * dy);
+            if (d >= GUST) continue;
+            float push = 1.1f * (1 - 0.6f * d / GUST);
+            if (d < 0.1f) dy = d = 1; // genau aufeinander: nach oben
+            o.gx = Math.max(2, Math.min(W - 2, o.gx + dx / d * push));
+            o.gy = Math.max(height(o.gx) + 1.5f, Math.min(HIGHEST, o.gy + dy / d * push));
         }
     }
 
