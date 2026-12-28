@@ -148,7 +148,7 @@ Von der Seite: Zwei Teams stehen links und rechts eines Hügels und schießen ab
 - **Wind** dreht mit jedem Zug.
 - **Grundwasser:** Wird der Boden unter einer Kanone so weit weggesprengt, dass sie im Wasser versinkt, ertrinkt sie. Im Menü lässt es sich für alle Geräte gemeinsam abschalten.
 - **Luftschlag:** Einen hat jeder von Anfang an, weitere bringen Wolken. Ziel antippen, „Feuer“: Eine A-10 fliegt darüber und beschießt den markierten Streifen.
-- **Roller:** Haftet am Boden, rollt den Hang hinab und explodiert, wenn er jemanden trifft oder unten liegen bleibt.
+- **Rollbombe:** Eine hat jeder von Anfang an, weitere bringen Wolken, und sie steht als Startitem zur Wahl. Haftet am Boden, rollt den Hang hinab und explodiert, wenn sie jemanden trifft oder unten liegen bleibt.
 - **Fallschirm:** Einen hat jeder von Anfang an, weitere bringen Wolken. Er öffnet sich bei tiefen Stürzen von selbst und verhindert den Schaden.
 - **Teleporter:** Hat jeder immer dabei. Wo er landet, steht danach die eigene Kanone.
 - **Geist:** Wessen Kanone zerstört ist, der fliegt als Geist weiter (irgendwo ziehen) und kann alle drei Sekunden mit einem Windstoß die Geschosse in seiner Nähe ablenken.

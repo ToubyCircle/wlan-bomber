@@ -18,9 +18,9 @@ final class Cannon extends Game {
     static final int CALM = 3 * RATE, BLOW = 8; // so lange dauert es bis zum naechsten Windstoss, so lange blaest er
     static final float GUST = 10, HIGHEST = 50;
     static final int HALF_TURN = 1024, FULL = 255;
-    /** Geschosse; SHELL gibt es unbegrenzt, STRIKE ist der Luftschlag, ROLL rollt den Hang hinab (als Startitem gaebe es fuer beide keinen Platz in den drei Bit). BIT, SKY und ROUND entstehen nur aus anderen, BAT und ARROW hat nur je eine Figur; der Pfeil ruft den Luftschlag dorthin, wo er steckt. PORT versetzt die Kanone und ist immer dabei. */
+    /** Geschosse; SHELL gibt es unbegrenzt, STRIKE ist der Luftschlag, ROLL rollt den Hang hinab. BIT, SKY und ROUND entstehen nur aus anderen, BAT und ARROW hat nur je eine Figur; der Pfeil ruft den Luftschlag dorthin, wo er steckt. PORT versetzt die Kanone und ist immer dabei. */
     static final int SHELL = 0, BIG = 1, CLUSTER = 2, DRILL = 3, BOUNCE = 4, EARTH = 5, SEEK = 6, HAIL = 7, STRIKE = 8, ROLL = 9, KINDS = 10, BIT = 10, SKY = 11, BAT = 12, PORT = 13, ROUND = 14, ARROW = 15;
-    static final int[] GIFTS = {BIG, CLUSTER, DRILL, BOUNCE, EARTH, SEEK, HAIL};
+    static final int[] GIFTS = {BIG, CLUSTER, DRILL, BOUNCE, EARTH, SEEK, HAIL, ROLL};
     private static final float[] RADIUS = {4, 7, 2.6f, 5, 4.5f, 6, 3.4f, 1, 0, 4.6f, 2.6f, 3, 0, 0, 1.3f, 0};
     private static final int[] DAMAGE = {36, 55, 16, 48, 42, 8, 34, 2, 0, 42, 16, 20, 0, 0, 8, 0};
     /** Luftschlag: Anflugstrecke, Tempo, halbe Breite des Ziels, und wo das Flugzeug vor dem Ziel feuert. */
@@ -197,7 +197,7 @@ final class Cannon extends Game {
             g.x = g.side == 0 ? out : W - out;
             g.y = height(g.x);
             g.angle = g.side == 0 ? 320 : HALF_TURN - 320;
-            g.stock[BIG] = g.stock[STRIKE] = g.chutes = 1;
+            g.stock[BIG] = g.stock[STRIKE] = g.stock[ROLL] = g.chutes = 1;
             g.stock[1 + random.nextInt(KINDS - 1)]++;
             if (g.gift > 0) g.stock[g.gift] += 2;
             if (g.gift2 > 0) g.stock[g.gift2] += 2;

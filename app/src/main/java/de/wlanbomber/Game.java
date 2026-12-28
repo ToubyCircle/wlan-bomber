@@ -188,7 +188,7 @@ abstract class Game {
         return king;
     }
 
-    /** Was sich jemand fuer den Start in dieses Spiel aussuchen kann, hoechstens sieben. */
+    /** Was sich jemand fuer den Start in dieses Spiel aussuchen kann, hoechstens fuenfzehn. */
     static int[] offer(int kind) { return kind == RACE ? Race.GIFTS : kind == ARENA ? Arena.GIFTS : kind == FLIGHT ? Flight.GIFTS : kind == TREASURE ? Treasure.GIFTS : kind == CANNON ? Cannon.GIFTS : World.GIFTS; }
 
     /** Nach dem Ende einer Runde: Niederlagen zaehlen und die Auswahl eroeffnen. */
@@ -201,7 +201,7 @@ abstract class Game {
             if (kings != 0) p.losses = (kings >> s & 1) != 0 ? 0 : Math.min(99, p.losses + 1); // unentschieden zaehlt nicht
             if (!p.bot) continue;
             int many = offer(next).length, first = 1 + random.nextInt(many); // der Computer waehlt sofort
-            pick(s, first | (picks(s) > 1 ? first % many + 1 << 3 : 0));
+            pick(s, first | (picks(s) > 1 ? first % many + 1 << 4 : 0));
         }
         if (picking()) timer = CHOOSING;
     }
@@ -212,10 +212,10 @@ abstract class Game {
         return p == null || p.left ? 0 : (winners() >> slot & 1) != 0 ? 1 : !p.gloomy() ? 0 : next == ARENA ? 1 : 2;
     }
 
-    /** Uebernimmt die Auswahl: zwei Nummern aus offer(next) ab 1, je drei Bit. */
+    /** Uebernimmt die Auswahl: zwei Nummern aus offer(next) ab 1, je vier Bit. */
     final void pick(int slot, int choice) {
         int[] offer = offer(next);
-        int allowed = picks(slot), first = choice & 7, second = choice >> 3 & 7;
+        int allowed = picks(slot), first = choice & 15, second = choice >> 4 & 15;
         if (allowed == 0 || first > offer.length || second > offer.length || first == second && first != 0) return;
         Seat p = figure(slot);
         p.gift = first == 0 ? 0 : offer[first - 1];

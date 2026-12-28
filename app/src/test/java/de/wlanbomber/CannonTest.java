@@ -115,6 +115,25 @@ public class CannonTest {
         assertEquals(0, c.clouds.get(0)[3], 0);
     }
 
+    @Test public void everyStartItemCanBeChosen() {
+        for (int first = 1; first <= Cannon.GIFTS.length; first++) {
+            Cannon c = running(2, 2);
+            assertTrue("eine Rollbombe hat jeder", c.guns[0].stock[Cannon.ROLL] >= 1 && c.guns[1].stock[Cannon.ROLL] >= 1);
+            c.next = Game.CANNON;
+            c.guns[0].losses = 5;
+            c.guns[1].hp = 100;
+            c.guns[0].hp = 0;
+            while (c.phase == Game.PLAY) c.advance(random);
+            assertEquals(2, c.picks(0));
+            int second = first % Cannon.GIFTS.length + 1;
+            c.pick(0, first | second << 4);
+            assertEquals(Cannon.GIFTS[first - 1], c.guns[0].gift);
+            assertEquals(Cannon.GIFTS[second - 1], c.guns[0].gift2);
+            c.newRound(random);
+            assertTrue(c.guns[0].stock[Cannon.GIFTS[first - 1]] >= 2 && c.guns[0].stock[Cannon.GIFTS[second - 1]] >= 2);
+        }
+    }
+
     @Test public void parachuteSavesOnceFromADeepFall() {
         Cannon c = running(2, 2);
         Cannon.Gun g = c.guns[0];

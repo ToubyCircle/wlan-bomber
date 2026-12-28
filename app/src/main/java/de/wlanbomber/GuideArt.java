@@ -170,7 +170,7 @@ final class GuideArt {
             new Entry(Cannon.SEEK, "Suchrakete", "Lenkt beim Sinken zum nächsten Gegner."),
             new Entry(Cannon.HAIL, "Bombenregen", "Wo sie einschlägt, fallen sechs Bomben vom Himmel."),
             new Entry(Cannon.STRIKE, "Luftschlag", "Einen hat jeder von Anfang an. Tipp auf das Ziel und dann auf „Feuer“: Ein Kampfflugzeug, eine A-10 Thunderbolt, fliegt darüber und beschießt den markierten Streifen mit seiner Kanone."),
-            new Entry(Cannon.ROLL, "Roller", "Bleibt am Boden haften und rollt den Hang hinab. Er explodiert, wenn er jemanden trifft oder unten liegen bleibt."),
+            new Entry(Cannon.ROLL, "Rollbombe", "Eine hat jeder von Anfang an. Sie bleibt am Boden haften, rollt den Hang hinab und explodiert, wenn sie jemanden trifft oder unten liegen bleibt."),
             new Entry(CLOUD, "Wolken", "Manchmal ziehen Wolken mit einem Spezialgeschoss vorbei. Schieß hindurch, dann gehört es dir. Dein Geschoss fliegt weiter."),
             new Entry(HEART, "Herz", "Steckt manchmal in einer Wolke. Schieß hindurch, dann bekommst du die Hälfte des vollen Lebens zurück. Fehlt dir nichts, bleibt es in der Wolke."),
             new Entry(CHUTE, "Fallschirm", "Einen hat jeder von Anfang an, weitere stecken manchmal in Wolken. Wird der Boden unter dir weggesprengt, öffnet er sich von selbst, und du landest ohne Schaden. Gegen das Grundwasser hilft er nicht."),

@@ -194,12 +194,12 @@ final class Session {
     /** Antippen eines Startitems: waehlt es oder nimmt es zurueck. choice enthaelt bis zu zwei Nummern (World.GIFTS oder Pfeilart). */
     void choose(int number) {
         View v = view;
-        int allowed = v == null ? 0 : v.world.picks(v.slot), first = choice & 7, second = choice >> 3 & 7;
+        int allowed = v == null ? 0 : v.world.picks(v.slot), first = choice & 15, second = choice >> 4;
         if (allowed == 0) return;
         if (allowed == 1) choice = number;
         else if (number == first) choice = second;
         else if (number == second) choice = first;
-        else choice = first == 0 ? number : second == 0 ? first | number << 3 : second | number << 3; // das aeltere weicht
+        else choice = first == 0 ? number : second == 0 ? first | number << 4 : second | number << 4; // das aeltere weicht
     }
 
     /** Nicht laenger auf Fehlende warten. */

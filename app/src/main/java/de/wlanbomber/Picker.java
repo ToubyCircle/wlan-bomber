@@ -71,7 +71,7 @@ final class Picker extends View {
         return me.gift != 0 ? "Noch ein Startitem" + left : (me.gloomy() ? me.losses + "-mal in Folge verloren: Such dir " : "Gewonnen! Such dir ") + what + " aus" + left;
     }
 
-    private float x(int i, int many) { return getWidth() / 2f + (i - (many - 1) / 2f) * GAP * dp; }
+    private float x(int i, int many) { return getWidth() / 2f + (i - (many - 1) / 2f) * Math.min(GAP * dp, (getWidth() - 40 * dp) / many); }
 
     private float y() { return getHeight() - 42 * dp; }
 
