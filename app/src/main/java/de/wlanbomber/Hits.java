@@ -28,6 +28,11 @@ final class Hits {
             if (p == null || q == null || p.left) return NONE;
             return q.hp > 0 && p.hp == 0 ? OUT : p.hp < q.hp ? HURT : NONE;
         }
+        if (now instanceof Sea) {
+            Sea.Ship q = ((Sea) old).ships[slot], p = ((Sea) now).ships[slot];
+            if (p == null || q == null || p.left) return NONE;
+            return p.down > 0 && q.down == 0 ? FALLEN : p.hp < q.hp && p.down == 0 && q.down == 0 ? BLOCKED : NONE;
+        }
         if (!(now instanceof Arena)) return NONE; // auf der Schatzinsel tut niemand jemandem weh
         Arena.Fighter q = ((Arena) old).fighters[slot], p = ((Arena) now).fighters[slot];
         if (p == null || q == null || p.left) return NONE;
@@ -48,6 +53,9 @@ final class Hits {
         } else if (me >= 0 && now instanceof Flight) {
             Flight f = (Flight) now;
             if (f.planes[me] != null && f.planes[slot] != null) far = Math.abs(f.delta(f.planes[me].x, f.planes[slot].x)) / 60;
+        } else if (me >= 0 && now instanceof Sea) {
+            Sea w = (Sea) now;
+            if (w.ships[me] != null && w.ships[slot] != null) far = Math.abs(w.ships[me].x - w.ships[slot].x) / 60;
         }
         return Math.max(0, 0.75f * (1 - far));
     }

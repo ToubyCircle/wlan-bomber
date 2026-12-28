@@ -155,16 +155,17 @@ final class Net {
     /** Zuletzt gewaehltes Spiel, siehe Game. */
     static int kind(Context c) {
         int old = settings(c).getInt("auswahl", Game.BOMBER); // aus der Zeit mit fuenf Spielen, damals war 5 die Party
-        return settings(c).getInt("wahl", old == 5 ? Game.PARTY : old) % (Game.PARTY + 1);
+        old = settings(c).getInt("wahl", old == 5 ? 6 : old); // mit sechs Spielen war es die 6
+        return settings(c).getInt("spiel", old == 6 ? Game.PARTY : old) % (Game.PARTY + 1);
     }
-    static void setKind(Context c, int kind) { settings(c).edit().putInt("wahl", kind).apply(); }
+    static void setKind(Context c, int kind) { settings(c).edit().putInt("spiel", kind).apply(); }
 
     /** Mit wie vielen dieses Spiel laeuft, wenn dieses Geraet startet; fehlende uebernimmt der Computer. Im Partymodus behaelt jedes Spiel seine Zahl. */
     static int players(Context c, int kind) { return Math.max(2, Math.min(Game.SLOTS, settings(c).getInt("spieler" + kind, settings(c).getInt("spieler", 4)))); }
-    /** Die Zahlen aller Spiele, je vier Bit. */
+    /** Die Zahlen aller Spiele samt Modus, siehe Game.sizes. */
     static int sizes(Context c) {
         int all = 0;
-        for (int k = 0; k < Game.ALL; k++) all |= players(c, k) << 4 * k;
+        for (int k = 0; k < Game.ALL; k++) all |= Game.sized(k, players(c, k));
         return all | (teams(c) ? Game.TEAMS : 0) | (lasting(c) ? Game.LASTING : 0) | (dry(c) ? Game.DRY : 0) | out(c) << Game.OUT;
     }
 
@@ -206,7 +207,7 @@ final class Net {
             changed = true;
         }
         for (int k = 0; k < Game.ALL; k++) {
-            int n = sizes >> 4 * k & 7;
+            int n = Game.players(sizes, k);
             if (n < 2 || n > Game.SLOTS || n == players(c, k)) continue;
             setPlayers(c, k, n);
             changed = true;

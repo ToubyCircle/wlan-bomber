@@ -1,0 +1,1307 @@
+package de.wlanbomber;
+
+import android.annotation.SuppressLint;
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.Typeface;
+import android.os.Build;
+import android.os.SystemClock;
+import android.view.HapticFeedbackConstants;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowInsets;
+
+/** Die Seeschlacht von der Seite. Je weiter ein Schiff schiesst, desto mehr Meer zeigt das Bild. */
+@SuppressLint("ViewConstructor")
+final class SeaView extends View {
+    /** Himmel oben und unten, Wasser oben und unten, Strand, Grund, Land in der Ferne. */
+    private static final int[][] THEMES = {
+            {0xFF4A9BDD, 0xFFD9F0FA, 0xFF2E8FB5, 0xFF0B2C4A, 0xFFD9C07F, 0xFF8A7350, 0xFF9DC3D3},
+            {0xFF5D4A91, 0xFFFFB27A, 0xFF3C6E91, 0xFF141F40, 0xFFC79A6B, 0xFF6E5248, 0xFFB07F96},
+            {0xFF0B1230, 0xFF38497F, 0xFF1D4C70, 0xFF050F22, 0xFF6C7A78, 0xFF3A4148, 0xFF2A376A}};
+    private static final int BITS = 240;
+    private static final float KNOB = 40, BELOW = 18.6f;
+    static final String[] SHIPS = {"Schlachtschiff", "Zerstörer", "U-Boot"};
+    private static final String[] TRAITS = {"stark gegen Basis und Zerstörer", "jagt U-Boote, Torpedos", "taucht, Torpedos"};
+    private static final float[] TALL = {37, 33, 30};
+    private static final String[] TEAM = {"Blau", "Rot"};
+    private static final int[] PAINT = {0xFF4A90E8, 0xFFE8574A}, DARK = {0xFF2F66B0, 0xFFAD3A30}, LIGHT = {0xFFA9D0FF, 0xFFFFB9B0};
+
+    private final Session session;
+    private final Sounds sounds;
+    private final Figures figures = new Figures();
+    private final Controls controls;
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path path = new Path();
+    private final float dp;
+
+    private boolean pad = true;
+    private float size = 1, padX, padY, fireX, fireY, dropX, dropY, chargeX, chargeY, itemX, itemY, insetLeft, insetRight;
+    private int stick = -1, trigger = -1, second = -1, third = -1, sight = -1, keys;
+    private boolean pointing, keyFire, keyTorpedo, keyCharge;
+    private float originX, originY, fingerX, fingerY, thrust, dive;
+    /** Von Hand zielen: wo der Finger aufsetzte, das Ziel auf dem Meer und ob ein Schuss dorthin noch aussteht. */
+    private float sightX, sightAt, sightBase;
+    private boolean drawn, queued;
+    private long queuedUntil, used;
+
+    private Session.View before;
+    private long arrived, lastFrame;
+    private float camX, tile, tall = 33, ahead, smoke;
+    private boolean fresh = true;
+    private final float[] x = new float[Game.SLOTS], y = new float[Game.SLOTS], fromX = new float[Game.SLOTS], fromY = new float[Game.SLOTS], turn = new float[Game.SLOTS];
+    private String described = "", tip = "";
+    private long tipUntil;
+
+    // Teilchen: x, y, vx, vy, Restzeit, Schwere (negativ: Rauch, 0: Luftblase)
+    private final float[][] bits = new float[BITS][6];
+    private final int[] bitColor = new int[BITS];
+    private int nextBit;
+
+    SeaView(Context c, Session session, Sounds sounds) {
+        super(c);
+        this.session = session;
+        this.sounds = sounds;
+        dp = getResources().getDisplayMetrics().density;
+        controls = new Controls(dp);
+        text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        setFocusable(true);
+        setFocusableInTouchMode(true);
+        setBackgroundColor(0xFF14181C);
+        setKeepScreenOn(true);
+    }
+
+    /** Gefahren wird immer mit dem Joystick; wer sonst das Steuerkreuz nutzt, bekommt ihn an fester Stelle. */
+    void setControls(boolean pad, int percent) {
+        this.pad = pad;
+        size = percent / 100f;
+    }
+
+    void reset() {
+        stick = trigger = second = third = sight = -1;
+        keys = 0;
+        pointing = keyFire = keyTorpedo = keyCharge = drawn = queued = false;
+        before = null;
+        fresh = true;
+        send();
+    }
+
+    // ---- Steuerung ----
+
+    private static Sea.Ship mine(Session.View v) { return v == null || v.slot < 0 || !(v.world instanceof Sea) ? null : ((Sea) v.world).ships[v.slot]; }
+
+    private void send() {
+        Sea.Ship p = mine(session.view);
+        int out = 0;
+        if (p != null) {
+            boolean main = trigger >= 0 || keyFire, sub = p.type == Sea.SUB;
+            if (main) out |= sub ? Sea.TORPEDO : Sea.FIRE;
+            if (second >= 0 || keyTorpedo) out |= Sea.TORPEDO;
+            if (third >= 0 || keyCharge) out |= Sea.CHARGE;
+            if (queued && !sub) out |= Sea.FIRE;
+        }
+        float dx = (keys & 1) - (keys >> 1 & 1), dy = (keys >> 2 & 1) - (keys >> 3 & 1);
+        if (pointing) {
+            dx = thrust;
+            dy = dive;
+        }
+        session.hold(out | Sea.steer(dx, dy, p != null && (drawn || queued) ? aim(p) : 0));
+    }
+
+    private int aim(Sea.Ship p) {
+        if (Sea.RANGE[p.type] == 0) return 0;
+        int n = Math.round(Math.max(-1, Math.min(1, (sightAt - p.x) / Sea.RANGE[p.type])) * 127);
+        return n == 0 ? 1 : n;
+    }
+
+    private void point(float px, float py) {
+        fingerX = px;
+        fingerY = py;
+        float dx = px - originX, dy = py - originY, far = (float) Math.hypot(dx, dy), limit = KNOB * dp * size;
+        if (far > 7 * dp * size) {
+            pointing = true;
+            thrust = Math.max(-1, Math.min(1, dx / limit * 1.15f));
+            dive = Math.max(-1, Math.min(1, dy / limit * 1.15f));
+        } else thrust = dive = 0;
+        if (pad || far <= limit) return;
+        originX = px - dx / far * limit; // wandert mit, dadurch wirken Richtungswechsel sofort
+        originY = py - dy / far * limit;
+    }
+
+    private static int color(Sea.Ship p) { return PAINT[p.side]; }
+
+    /** Wer im Team dieses Platzes ist, der eigene Name zuerst. */
+    private static String team(Session.View v, Sea w, int slot) {
+        StringBuilder names = new StringBuilder("Du");
+        for (int s = 0; s < Game.SLOTS; s++) if (w.mates(s, slot)) names.append(", ").append(v.name(s));
+        return "Team " + TEAM[w.ships[slot].side] + ": " + names;
+    }
+
+    private boolean choosing(Session.View v) {
+        Sea.Ship p = mine(v);
+        return p != null && v.absent == null && v.world.hold == 0 && !p.left && (v.world.phase == Game.COUNTDOWN || v.world.phase == Game.PLAY && p.down > 0);
+    }
+
+    private float cardWidth() { return Math.min(176 * dp, (getWidth() - 24 * dp) / Sea.TYPES - 8 * dp); }
+    private float cardX(int i) { return getWidth() / 2f + (i - 1) * (cardWidth() + 8 * dp); }
+    private float cardY() { return getHeight() * 0.68f; }
+
+    private void drawCards(Canvas c, Sea.Ship p, int slot, long now) {
+        float half = cardWidth() / 2, high = 46 * dp, cy = cardY();
+        for (int i = 0; i < Sea.TYPES; i++) {
+            float cx = cardX(i);
+            boolean on = p.type == i;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(on ? 0xFFF2A33A : 0xFF56606A);
+            c.drawRoundRect(cx - half - 2 * dp, cy - high - 2 * dp, cx + half + 2 * dp, cy + high + 2 * dp, 13 * dp, 13 * dp, paint);
+            paint.setColor(on ? 0xFF4A3A20 : 0xF0222B33);
+            c.drawRoundRect(cx - half, cy - high, cx + half, cy + high, 12 * dp, 12 * dp, paint);
+            model(c, slot, i, p.side, cx, cy - (i == Sea.BATTLESHIP ? 1 : 5) * dp, Math.min(i == Sea.BATTLESHIP ? 6.6f * dp : 9 * dp, 1.7f * half / Sea.LENGTH[i]), now);
+            fit(c, SHIPS[i], cx, cy + 24 * dp, 15 * dp, 2 * half - 8 * dp, 0xFFFFFFFF);
+            fit(c, TRAITS[i], cx, cy + 39 * dp, 11 * dp, 2 * half - 8 * dp, 0xFFB9C4CE);
+        }
+    }
+
+    private void fit(Canvas c, String s, float tx, float ty, float textSize, float most, int color) {
+        text.setTextSize(textSize);
+        write(c, s, tx, ty, textSize * Math.min(1, most / text.measureText(s)), color, Paint.Align.CENTER);
+    }
+
+    private void model(Canvas c, int slot, int type, int side, float mx, float my, float u, long now) {
+        Sea.Ship p = new Sea.Ship();
+        p.type = type;
+        p.side = side;
+        hull(c, slot, p, mx, my, u, 1, 0, now);
+    }
+
+    private void use() {
+        used = SystemClock.uptimeMillis();
+        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+        session.press(Sea.USE);
+    }
+
+    private static boolean on(float px, float py, float bx, float by, float r) { return Math.hypot(px - bx, py - by) < r; }
+
+    @SuppressLint("ClickableViewAccessibility") // alles geht auch ueber Tasten
+    @Override public boolean onTouchEvent(MotionEvent e) {
+        int i = e.getActionIndex(), id = e.getPointerId(i);
+        float px = e.getX(i), py = e.getY(i);
+        Sea.Ship p = mine(session.view);
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+            case MotionEvent.ACTION_POINTER_DOWN:
+                requestUnbufferedDispatch(e);
+                if (choosing(session.view)) {
+                    int card = -1;
+                    for (int k = 0; k < Sea.TYPES; k++) if (Math.abs(px - cardX(k)) < cardWidth() / 2 + 4 * dp && Math.abs(py - cardY()) < 50 * dp) card = k;
+                    if (card >= 0) {
+                        session.press(card + 1 << Sea.CHOOSE);
+                        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                        break;
+                    }
+                }
+                if (px < getWidth() * 0.45f) {
+                    if (stick >= 0) break;
+                    stick = id;
+                    originX = pad ? padX : px;
+                    originY = pad ? padY : py;
+                    point(px, py);
+                } else if (p == null) break;
+                else if (p.item != 0 && on(px, py, itemX, itemY, 38 * dp)) use();
+                else if (p.type == Sea.DESTROYER && on(px, py, chargeX, chargeY, 40 * dp)) third = id;
+                else if (p.type == Sea.DESTROYER && on(px, py, dropX, dropY, 42 * dp)) second = id;
+                else if (on(px, py, fireX, fireY, 56 * dp)) {
+                    trigger = id;
+                    queued = false;
+                } else if (p.type != Sea.SUB && sight < 0) { // irgendwo rechts ziehen: von Hand zielen
+                    sight = id;
+                    sightX = px;
+                    drawn = queued = false;
+                    sightBase = ((Sea) session.view.world).impact(session.view.slot, 0);
+                }
+                break;
+            case MotionEvent.ACTION_MOVE:
+                int s = e.findPointerIndex(stick), a = e.findPointerIndex(sight);
+                if (stick >= 0 && s >= 0) point(e.getX(s), e.getY(s));
+                if (sight >= 0 && a >= 0 && p != null) {
+                    float dx = e.getX(a) - sightX;
+                    if (Math.abs(dx) > 10 * dp) drawn = true;
+                    float reach = Sea.RANGE[p.type];
+                    if (drawn) sightAt = Math.max(p.x - reach, Math.min(p.x + reach, sightBase + dx / tile * 1.4f));
+                }
+                break;
+            case MotionEvent.ACTION_POINTER_UP:
+                lift(id);
+                break;
+            case MotionEvent.ACTION_UP:
+                lift(id);
+                letGo();
+                break;
+            case MotionEvent.ACTION_CANCEL:
+                drawn = false;
+                sight = -1;
+                letGo();
+                break;
+            default:
+        }
+        send();
+        return true;
+    }
+
+    private void lift(int id) {
+        if (id == stick) {
+            stick = -1;
+            pointing = false;
+        }
+        if (id == trigger) trigger = -1;
+        if (id == second) second = -1;
+        if (id == third) third = -1;
+        if (id != sight) return;
+        sight = -1;
+        if (drawn) { // der Schuss faellt, sobald geladen ist
+            queued = true;
+            queuedUntil = SystemClock.uptimeMillis() + 4000;
+        }
+        drawn = false;
+    }
+
+    private void letGo() {
+        stick = trigger = second = third = sight = -1;
+        pointing = false;
+    }
+
+    private static int key(int code) {
+        switch (code) {
+            case KeyEvent.KEYCODE_DPAD_RIGHT: case KeyEvent.KEYCODE_D: return 1;
+            case KeyEvent.KEYCODE_DPAD_LEFT: case KeyEvent.KEYCODE_A: return 2;
+            case KeyEvent.KEYCODE_DPAD_DOWN: case KeyEvent.KEYCODE_S: return 4;
+            case KeyEvent.KEYCODE_DPAD_UP: case KeyEvent.KEYCODE_W: return 8;
+            default: return 0;
+        }
+    }
+
+    private boolean weapon(int code, boolean down) {
+        if (code == KeyEvent.KEYCODE_SPACE || code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_DPAD_CENTER) keyFire = down;
+        else if (code == KeyEvent.KEYCODE_E || code == KeyEvent.KEYCODE_BUTTON_B) keyTorpedo = down;
+        else if (code == KeyEvent.KEYCODE_R || code == KeyEvent.KEYCODE_BUTTON_X) keyCharge = down;
+        else return false;
+        return true;
+    }
+
+    @Override public boolean onKeyDown(int code, KeyEvent e) {
+        if (key(code) != 0) keys |= key(code);
+        else if (code == KeyEvent.KEYCODE_Q || code == KeyEvent.KEYCODE_BUTTON_Y) {
+            if (e.getRepeatCount() == 0) use();
+        } else if (!weapon(code, true)) return super.onKeyDown(code, e);
+        send();
+        return true;
+    }
+
+    @Override public boolean onKeyUp(int code, KeyEvent e) {
+        if (key(code) != 0) keys &= ~key(code);
+        else if (!weapon(code, false)) return super.onKeyUp(code, e);
+        send();
+        return true;
+    }
+
+    @Override public WindowInsets onApplyWindowInsets(WindowInsets insets) {
+        if (Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null) {
+            insetLeft = insets.getDisplayCutout().getSafeInsetLeft();
+            insetRight = insets.getDisplayCutout().getSafeInsetRight();
+        }
+        return insets;
+    }
+
+    /** Fuer die Erklaerseite. */
+    float[] spots() { return new float[] {padX, padY, fireX + 16 * dp, fireY - 34 * dp, dropX - 24 * dp, dropY - 20 * dp, chargeX + 24 * dp, chargeY - 22 * dp, itemX - 24 * dp, itemY - 22 * dp, insetLeft + 100 * dp, 30 * dp, getWidth() / 2f + 142 * dp, 56 * dp}; }
+
+    // ---- Bild ----
+
+    private float px(float wx) { return getWidth() / 2f + (wx - camX) * tile; }
+    private float py(float wy) { return getHeight() - (BELOW - wy) * tile; }
+    private boolean seen(float sx) { return sx > -9 * tile && sx < getWidth() + 9 * tile; }
+
+    @Override protected void onDraw(Canvas c) {
+        super.onDraw(c);
+        Session.View v = session.view;
+        if (v == null || !(v.world instanceof Sea)) return; // die Uebersicht erscheint gleich
+        Sea w = (Sea) v.world;
+        long now = SystemClock.uptimeMillis();
+        float passed = Math.min(0.1f, (now - lastFrame) / 1000f);
+        lastFrame = now;
+        if (v != before) {
+            for (int s = 0; s < Game.SLOTS; s++) {
+                Sea.Ship p = w.ships[s];
+                if (p == null) continue;
+                boolean jump = fresh || Math.abs(x[s] - p.x) + Math.abs(p.y - y[s]) > 6;
+                fromX[s] = jump ? p.x : x[s];
+                fromY[s] = jump ? p.y : y[s];
+                if (jump) turn[s] = p.dir;
+            }
+            arrived = now;
+            react(v, w);
+        }
+        float t = Math.min(1.15f, (now - arrived) / 35f);
+        for (int s = 0; s < Game.SLOTS; s++) {
+            Sea.Ship p = w.ships[s];
+            if (p == null) continue;
+            x[s] = fromX[s] + (p.x - fromX[s]) * t;
+            y[s] = Math.max(0, fromY[s] + (p.y - fromY[s]) * t);
+            turn[s] += (p.dir - turn[s]) * (1 - (float) Math.exp(-passed * 9));
+        }
+        Sea.Ship own = mine(v);
+        if (queued && (own == null || !own.afloat() || now > queuedUntil)) queued = false;
+        if (drawn || queued) send(); // das Ziel bleibt an seiner Stelle, auch wenn das Schiff faehrt
+        int me = v.slot;
+        if (me < 0) for (int s = 0; s < Game.SLOTS; s++) if (w.ships[s] != null && (me < 0 || w.ships[s].downs > w.ships[me].downs)) me = s;
+        if (me >= 0) {
+            Sea.Ship p = w.ships[me];
+            float ease = fresh ? 1 : 1 - (float) Math.exp(-passed * 2.4f);
+            tall += (TALL[p.type] - tall) * ease;
+            tile = getHeight() / tall;
+            float half = getWidth() / tile / 2, look = Math.min(half - Sea.LENGTH[p.type] / 2 - 3, half * 0.42f) * p.dir;
+            if (drawn || queued) look = Math.max(-half * 0.7f, Math.min(half * 0.7f, (sightAt - x[me]) * 0.62f));
+            ahead += (look - ahead) * ease;
+            float want = p.down > 0 ? Sea.home(p.side) + Sea.ahead(p.side) * half * 0.55f : x[me] + ahead;
+            if (w.phase == Game.END && w.winner >= 0 && (w.base[0] == 0 || w.base[1] == 0)) want = Sea.home(w.base[0] == 0 ? 0 : 1); // am Schluss die zerstoerte Basis zeigen
+            want = Math.max(half - 5, Math.min(Sea.W + 5 - half, want));
+            camX = fresh ? want : camX + (want - camX) * (1 - (float) Math.exp(-passed * 4));
+        }
+        fresh = false;
+
+        int team = v.slot < 0 ? -1 : w.ships[v.slot].side;
+        int[] theme = THEMES[w.number % THEMES.length];
+        drawBack(c, w, theme, now);
+        for (Sea.Plane p : w.planes) drawPlane(c, p, now);
+        smoke += passed;
+        boolean puff = smoke > 0.06f;
+        if (puff) smoke = 0;
+        for (Sea.Mine m : w.mines) if (seen(px(m.x))) mine(c, px(m.x), py(0.9f + 0.1f * (float) Math.sin(now / 500.0 + m.x)), tile * 0.62f, m.side);
+        for (int s = 0; s < Game.SLOTS; s++) if (w.ships[s] != null && w.ships[s].afloat() && w.sees(team, s)) drawShip(c, v, w, s, puff, now);
+        drawWeapons(c, w, puff, now);
+        drawCrates(c, w, now);
+        drawFront(c, w, theme, now);
+        for (int side = 0; side < 2; side++) drawBase(c, w, side, team, now);
+        drawShells(c, w);
+        if (own != null && own.type != Sea.SUB && own.afloat() && w.phase == Game.PLAY && v.absent == null) drawAim(c, w, v.slot, now);
+        drawEffects(c, w, passed, now);
+        for (Sea.Fog f : w.fogs) drawFog(c, f, now);
+        for (int s = 0; s < Game.SLOTS; s++) if (w.ships[s] != null && w.ships[s].afloat() && w.sees(team, s)) drawTag(c, v, w, s);
+        drawPointers(c, w, me, team);
+        drawPanel(c, v, w, team, now);
+        if (choosing(v)) drawCards(c, own, v.slot, now);
+        drawMessage(c, v, w);
+        postInvalidateOnAnimation();
+    }
+
+    private static int mix(int a, int b, float t) {
+        int out = 0xFF;
+        for (int shift = 16; shift >= 0; shift -= 8) out = out << 8 | Math.round((a >> shift & 0xFF) * (1 - t) + (b >> shift & 0xFF) * t);
+        return out;
+    }
+
+    private float wave(float wx, long now) { return (float) (Math.sin(wx * 0.9 + now / 620.0) * 0.13 + Math.sin(wx * 0.37 - now / 900.0) * 0.12); }
+
+    private void drawBack(Canvas c, Sea w, int[] theme, long now) {
+        int wide = getWidth(), kind = w.number % THEMES.length, bands = 36;
+        float water = py(0), low = getHeight();
+        for (int i = 0; i < bands; i++) {
+            paint.setColor(mix(theme[0], theme[1], i / (bands - 1f)));
+            c.drawRect(0, water * i / bands, wide, water * (i + 1) / bands + 1, paint);
+        }
+        paint.setColor(kind == 2 ? 0xFFF4F1D8 : kind == 1 ? 0xFFFFE2A0 : 0xFFFFF6C8);
+        c.drawCircle(wide * 0.72f - camX * 0.6f, water * (kind == 1 ? 0.72f : 0.42f), 3.2f * tile * 0.6f, paint);
+        if (kind == 2) for (int i = 0; i < 40; i++) {
+            paint.setColor((60 + i * 37 % 120) << 24 | 0xFFFFFF);
+            c.drawCircle(wide * (i * 61 % 100) / 100f, water * (i * 37 % 80) / 100f, (0.7f + i % 3 * 0.4f) * dp, paint);
+        }
+        for (int i = 0; i < 9; i++) { // Wolken ziehen, ferne Inseln stehen
+            float sx = ((i * 53 + i * i * 7 + now / 900f - camX * 0.25f) % 190 + 190) % 190 * tile * 0.7f - 12 * tile;
+            puffs(c, sx, (2.4f + i * 37 % 7) * tile * 0.9f, (1.6f + i % 3 * 0.6f) * tile, (kind == 2 ? 0x30B9C4EA : 0xB0FFFFFF));
+        }
+        paint.setColor(theme[6]);
+        for (int i = 0; i < 7; i++) {
+            float sx = wide / 2f + (i * 41 + i * i % 5 * 4 - camX * 0.4f) * tile, r = (5 + i * 7 % 6) * tile;
+            path.rewind();
+            path.moveTo(sx - r * 1.5f, water + tile * 0.4f);
+            path.cubicTo(sx - r * 0.6f, water - r * 0.2f, sx - r * 0.5f, water - r * 0.42f, sx, water - r * 0.36f);
+            path.cubicTo(sx + r * 0.4f, water - r * 0.32f, sx + r * 0.6f, water - r * 0.06f, sx + r * 1.4f, water + tile * 0.4f);
+            path.close();
+            c.drawPath(path, paint);
+        }
+        for (int i = 0; i < bands; i++) {
+            paint.setColor(mix(theme[2], theme[3], i / (bands - 1f)));
+            c.drawRect(0, water + (low - water) * i / bands, wide, water + (low - water) * (i + 1) / bands + 1, paint);
+        }
+        for (int i = 0; i < 7; i++) { // Lichtstrahlen
+            float sx = ((i * 17 - camX * 0.8f) % 110 + 110) % 110 * tile - 14 * tile, deep = (7 + i % 3 * 2) * tile;
+            paint.setColor(kind == 2 ? 0x08FFFFFF : 0x12FFFFFF);
+            path.rewind();
+            path.moveTo(sx, water);
+            path.lineTo(sx + 2.4f * tile, water);
+            path.lineTo(sx + 6 * tile, water + deep);
+            path.lineTo(sx + 1.2f * tile, water + deep);
+            path.close();
+            c.drawPath(path, paint);
+        }
+        paint.setColor(theme[5]); // Grund mit Tang und Steinen
+        path.rewind();
+        path.moveTo(0, low);
+        for (int i = 0; i <= 80; i++) {
+            float sx = wide * i / 80f, wx = camX + (sx - wide / 2f) / tile;
+            path.lineTo(sx, py(Sea.DEPTH + 0.3f + (float) (Math.sin(wx * 0.31) * 0.3 + Math.sin(wx * 0.83) * 0.15)));
+        }
+        path.lineTo(wide, low);
+        path.close();
+        c.drawPath(path, paint);
+        for (int i = 0; i < Sea.W / 7; i++) {
+            float sx = px(i * 7 + i * 31 % 50 / 10f), g = py(Sea.DEPTH + 0.5f);
+            if (!seen(sx)) continue;
+            if (i % 3 == 0) {
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(mix(theme[5], theme[3], 0.35f));
+                c.drawOval(sx - tile, g - 0.7f * tile, sx + tile * 0.8f, g + 0.4f * tile, paint);
+            } else for (int k = -1; k <= 1; k++) {
+                stroke(mix(0xFF3E8E5A, theme[3], 0.45f), 0.18f * tile);
+                float sway = (float) Math.sin(now / 700.0 + i + k) * 0.35f * tile, top = (1.2f + (i + k + 3) % 3 * 0.5f) * tile;
+                path.rewind();
+                path.moveTo(sx + k * 0.4f * tile, g);
+                path.cubicTo(sx + k * 0.4f * tile - sway, g - top * 0.4f, sx + k * 0.5f * tile + sway, g - top * 0.7f, sx + k * 0.5f * tile + sway, g - top);
+                c.drawPath(path, paint);
+            }
+        }
+        paint.setStyle(Paint.Style.FILL);
+    }
+
+    /** Wasser vor den Ruempfen: ein Schleier mit Wellenkamm. */
+    private void drawFront(Canvas c, Sea w, int[] theme, long now) {
+        int wide = getWidth(), n = 90;
+        path.rewind();
+        path.moveTo(0, getHeight());
+        for (int i = 0; i <= n; i++) {
+            float sx = wide * i / (float) n, wx = camX + (sx - wide / 2f) / tile;
+            path.lineTo(sx, py(wave(wx, now)));
+        }
+        path.lineTo(wide, getHeight());
+        path.close();
+        paint.setColor(0x58000000 | theme[2] & 0xFFFFFF);
+        c.drawPath(path, paint);
+        path.rewind();
+        for (int i = 0; i <= n; i++) {
+            float sx = wide * i / (float) n, wx = camX + (sx - wide / 2f) / tile, sy = py(wave(wx, now));
+            if (i == 0) path.moveTo(sx, sy);
+            else path.lineTo(sx, sy);
+        }
+        stroke(0xB0E9F7FF, 0.13f * tile);
+        c.drawPath(path, paint);
+        paint.setStyle(Paint.Style.FILL);
+    }
+
+    /** Hafen mit Halle, Kran, Kuestengeschuetz und Fahne. */
+    private void drawBase(Canvas c, Sea w, int side, int team, long now) {
+        int way = Sea.ahead(side);
+        float sx = px(Sea.home(side)), u = tile, g = py(-1);
+        if (sx < -40 * u || sx > getWidth() + 40 * u) return;
+        int[] theme = THEMES[w.number % THEMES.length];
+        paint.setColor(theme[4]); // Land bis ueber den Rand hinaus
+        path.rewind();
+        path.moveTo(sx - way * 60 * u, g);
+        path.lineTo(sx + way * 7 * u, g);
+        path.lineTo(sx + way * 7.6f * u, py(0));
+        path.lineTo(sx + way * 9 * u, py(3));
+        path.lineTo(sx + way * 14 * u, py(11));
+        path.lineTo(sx + way * 20 * u, py(Sea.DEPTH + 1));
+        path.lineTo(sx + way * 20 * u, getHeight());
+        path.lineTo(sx - way * 60 * u, getHeight());
+        path.close();
+        c.drawPath(path, paint);
+        paint.setColor(mix(theme[4], 0xFF3B3226, 0.45f));
+        path.rewind();
+        path.moveTo(sx - way * 60 * u, py(1.2f));
+        path.lineTo(sx + way * 7 * u, py(1.2f));
+        path.lineTo(sx + way * 12 * u, py(11));
+        path.lineTo(sx + way * 18 * u, getHeight());
+        path.lineTo(sx - way * 60 * u, getHeight());
+        path.close();
+        c.drawPath(path, paint);
+        rect(c, 0xFF6B747D, sx - way * 60 * u, g - 0.1f * u, sx + way * 7.2f * u, g + 0.8f * u); // Kai
+        float hurt = 1 - w.base[side] / (float) w.full;
+        if (w.base[side] == 0) {
+            for (int i = 0; i < 11; i++) {
+                float ox = (i - 5) * 1.05f * u, high = (0.5f + i * 29 % 13 / 10f) * u;
+                shape(c, i % 2 == 0 ? 0xFF4A4F57 : mix(DARK[side], 0xFF2A2A2E, 0.6f), sx + ox - 0.8f * u, g, sx + ox - 0.2f * u, g - high, sx + ox + 0.9f * u, g);
+            }
+            if (Math.random() < 0.3) puff(Sea.home(side) + (float) Math.random() * 9 - 4.5f, -2, 0x80404349, 1.6f);
+        } else {
+            int wall = mix(PAINT[side], 0xFF3A3A40, 0.2f + hurt * 0.5f);
+            float hx = sx - way * 2.6f * u;
+            rect(c, wall, hx - 2.8f * u, g - 2.4f * u, hx + 2.8f * u, g); // Halle mit Saegedach
+            for (int i = 0; i < 3; i++) shape(c, mix(DARK[side], 0xFF2A2A2E, 0.3f), hx + (-2.8f + i * 1.87f) * u, g - 2.4f * u, hx + (-2.8f + i * 1.87f) * u, g - 3.5f * u, hx + (-0.95f + i * 1.87f) * u, g - 2.4f * u);
+            rect(c, 0xFF2B333B, hx - 1.4f * u, g - 1.7f * u, hx + 1.4f * u, g);
+            for (int i = 1; i < 4; i++) rect(c, 0xFF45505A, hx - 1.4f * u, g - i * 0.45f * u, hx + 1.4f * u, g - (i * 0.45f - 0.08f) * u);
+            float tx = sx + way * 1.4f * u; // Leitturm
+            rect(c, 0xFF7C8A97, tx - 0.55f * u, g - 4 * u, tx + 0.55f * u, g);
+            rect(c, 0xFFBFE6F7, tx - 0.85f * u, g - 4.7f * u, tx + 0.85f * u, g - 3.9f * u);
+            rect(c, DARK[side], tx - u, g - 5 * u, tx + u, g - 4.65f * u);
+            stroke(0xFFDCE4EA, 0.1f * u);
+            c.drawLine(tx, g - 5 * u, tx, g - 7 * u, paint);
+            float flap = (float) Math.sin(now / 200.0 + side) * 0.16f * u;
+            shape(c, PAINT[side], tx, g - 7 * u, tx - way * 1.7f * u, g - 6.7f * u + flap, tx, g - 6 * u);
+            float kx = sx - way * 6.6f * u; // Kran
+            stroke(0xFFE0A63A, 0.22f * u);
+            c.drawLine(kx, g, kx, g - 5 * u, paint);
+            c.drawLine(kx, g - 4.6f * u, kx + way * 3.4f * u, g - 5.6f * u, paint);
+            stroke(0xFF3B434C, 0.07f * u);
+            c.drawLine(kx + way * 3.1f * u, g - 5.5f * u, kx + way * 3.1f * u, g - 3.9f * u, paint);
+            float qx = sx + way * 4.6f * u; // Geschuetz
+            stroke(0xFF3B434C, 0.32f * u);
+            float kick = Math.max(0, w.battery[side] - 30) * 0.07f * u;
+            c.drawLine(qx, g - 1.1f * u, qx + way * (2 * u - kick), g - 2 * u + kick * 0.4f, paint);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(0xFF59636E);
+            c.drawCircle(qx, g - 0.7f * u, 0.85f * u, paint);
+            rect(c, 0xFF59636E, qx - 0.85f * u, g - 0.7f * u, qx + 0.85f * u, g);
+            for (int i = 0; i < Math.round(hurt * 6); i++) { // Risse
+                float ox = hx + (-2.4f + i * 0.85f) * u, oy = g - (1.7f + i % 2 * 0.4f) * u;
+                stroke(0xFF26282C, 0.13f * u);
+                c.drawLine(ox, oy, ox + 0.3f * u, oy + 0.45f * u, paint);
+                c.drawLine(ox + 0.3f * u, oy + 0.45f * u, ox + 0.05f * u, oy + 0.9f * u, paint);
+            }
+            paint.setStyle(Paint.Style.FILL);
+            if (hurt > 0.45f && Math.random() < 0.18 * hurt * 2) puff(Sea.home(side) - way * 2.5f, -4, 0x80404349, 1.5f);
+        }
+        float bw = 9 * u, bx = sx - bw / 2, by = g - 8.3f * u;
+        rect(c, 0xA014181C, bx - 2 * dp, by - 2 * dp, bx + bw + 2 * dp, by + 0.7f * u + 2 * dp);
+        rect(c, PAINT[side], bx, by, bx + bw * w.base[side] / w.full, by + 0.7f * u);
+        write(c, side == team ? "Eure Basis" : "Basis " + TEAM[side], sx, by - 0.5f * u, Math.max(10 * dp, 0.9f * u), side == team ? 0xFFFFE08A : 0xFFFFFFFF, Paint.Align.CENTER);
+    }
+
+    private void drawShip(Canvas c, Session.View v, Sea w, int s, boolean puff, long now) {
+        Sea.Ship p = w.ships[s];
+        float sx = px(x[s]), u = tile, sy = py(y[s]);
+        if (!seen(sx)) return;
+        if (p.y < 0.6f) sy += wave(x[s], now) * u * (p.type == Sea.BATTLESHIP ? 0.6f : 1);
+        float roll = p.y < 0.6f ? (float) Math.sin(now / 800.0 + s) * (p.type == Sea.BATTLESHIP ? 0.7f : 1.5f) : (p.y - fromY[s]) * p.dir * 60;
+        if (Math.abs(p.v) > 0.05f && puff && p.y < 1) { // Bugwelle und Kielwasser
+            bit(p.x + p.dir * p.half() * 0.95f, -0.1f, p.v * 12, -2 - (float) Math.random() * 2, 0.35f, 16, 0xFFEAF7FF);
+            bit(p.x - p.dir * p.half(), 0.1f, (float) Math.random() - 0.5f, -0.6f, 0.5f, 5, 0xC0EAF7FF);
+        }
+        if (puff && p.type != Sea.SUB && Math.abs(p.v) > 0.03f && Math.random() < 0.5) puff(p.x - p.dir * (p.type == Sea.BATTLESHIP ? 1.2f : 0.5f), p.type == Sea.BATTLESHIP ? -4.6f : -3.2f, 0x50606870, 0.7f);
+        if (puff && p.under() && Math.random() < 0.35) bit(p.x - p.dir * 3.4f, p.y, -p.v * 6, -1.6f, 1.2f, 0, 0x90DDF3FF);
+        if (puff && p.hp * 2 <= Sea.HULL[p.type] && p.y < 1) puff(p.x + (float) Math.random() * 3 - 1.5f, -1.5f, p.hp * 4 <= Sea.HULL[p.type] ? 0xA0303238 : 0x70808790, 0.9f);
+        if (p.turbo > 0 && puff) bit(p.x - p.dir * p.half(), 0.4f, -p.dir * 7, -2.5f, 0.4f, 12, 0xFFFFFFFF);
+        if (p.sonar > 0 && (v.slot < 0 || w.ships[v.slot].side == p.side)) for (int i = 0; i < 3; i++) { // Schallwellen
+            float t = ((now + i * 600) % 1800) / 1800f;
+            stroke(Math.round((1 - t) * 130) << 24 | 0x7FF0D8, 0.16f * u);
+            c.drawArc(sx - t * 40 * u, sy - t * 40 * u, sx + t * 40 * u, sy + t * 40 * u, 5, 170, false, paint);
+        }
+        paint.setStyle(Paint.Style.FILL);
+        if (p.safe > 0 && now / 80 % 2 == 0) return;
+        c.save();
+        c.rotate(roll, sx, sy);
+        float flat = Math.abs(turn[s]) < 0.15f ? 0.15f * Math.signum(turn[s] + 0.001f) : turn[s];
+        hull(c, s, p, sx, sy, u, flat, kick(p), now);
+        c.restore();
+        if (p.armor > 0) {
+            stroke(0xB0DCE4EA, 0.22f * u);
+            c.drawOval(sx - (p.half() + 1.2f) * u, sy - 3.4f * u, sx + (p.half() + 1.2f) * u, sy + 2.8f * u, paint);
+            paint.setStyle(Paint.Style.FILL);
+        }
+    }
+
+    /** Rueckstoss kurz nach dem Schuss. */
+    private static float kick(Sea.Ship p) { return Sea.RELOAD[0][p.type] == 0 ? 0 : Math.max(0, p.gun - Sea.RELOAD[0][p.type] + 8) / 8f; }
+
+    /** Name und Zustand ueber dem Schiff. */
+    private void drawTag(Canvas c, Session.View v, Sea w, int s) {
+        Sea.Ship p = w.ships[s];
+        float sx = px(x[s]), u = tile;
+        if (!seen(sx)) return;
+        float top = py(y[s]) - (p.type == Sea.BATTLESHIP ? 7 : p.type == Sea.DESTROYER ? 5.6f : 3.4f) * u;
+        if (p.crown) figures.crown(c, sx, top + 0.6f * u, 1.1f * u);
+        if (s == v.slot) return;
+        write(c, v.name(s), sx, top - 0.4f * u - (p.crown ? 1.4f * u : 0), Math.max(10 * dp, u * 0.95f), LIGHT[p.side], Paint.Align.CENTER);
+        rect(c, 0x80000000, sx - u * 2, top, sx + u * 2, top + u * 0.4f);
+        rect(c, p.hp * 3 <= Sea.HULL[p.type] ? 0xFFFF6A50 : 0xFF7ED36B, sx - u * 2, top, sx + u * (-2 + 4f * p.hp / Sea.HULL[p.type]), top + u * 0.4f);
+    }
+
+    /** Schiff mit Kapitaen, Bug bei flat > 0 nach rechts, die Wasserlinie auf sy; u ist eine Einheit der Welt. */
+    private void hull(Canvas c, int s, Sea.Ship p, float sx, float sy, float u, float flat, float kick, long now) {
+        int color = color(p), shade = DARK[p.side], grey = 0xFF8794A0, dark = 0xFF5B6772, black = 0xFF333B44;
+        c.save();
+        c.translate(sx, sy);
+        c.scale(u * flat, u);
+        if (p.type == Sea.BATTLESHIP) {
+            shape(c, 0xFF7A3A34, -6, 0, 5.9f, 0, 5, 1.5f, -5.4f, 1.5f);
+            shape(c, grey, -6.5f, -1.1f, -5.9f, 0.35f, 5.8f, 0.35f, 7, -1.5f, 4.2f, -1.2f);
+            shape(c, color, -6.35f, -0.75f, -6.2f, -0.35f, 6.15f, -0.35f, 6.5f, -0.75f);
+            rect(c, dark, -2.6f, -2.1f, 2.6f, -1.1f);
+            rect(c, grey, -1.7f, -3.2f, 1.9f, -2.1f);
+            rect(c, dark, 0.2f, -4.6f, 1.6f, -3.2f); // Bruecke
+            rect(c, 0xFFBFE6F7, 0.5f, -4.4f, 1.75f, -3.85f);
+            shape(c, black, -1.7f, -4.5f, -0.5f, -4.5f, -0.35f, -3.1f, -1.5f, -3.1f); // Schornstein
+            rect(c, color, -1.68f, -4.15f, -0.45f, -3.8f);
+            stroke(black, 0.12f);
+            c.drawLine(0.6f, -4.6f, 0.6f, -6.4f, paint);
+            c.drawLine(0, -5.7f, 1.2f, -5.7f, paint);
+            for (int i = 0; i < 3; i++) turret(c, i == 0 ? 3 : i == 1 ? 4.7f : -4.3f, i == 1 ? -1.4f : i == 0 ? -1.7f : -1.2f, i == 2 ? -1 : 1, 0.62f, 2.3f - kick * 0.7f, 0.22f, grey, black);
+        } else if (p.type == Sea.DESTROYER) {
+            shape(c, 0xFF7A3A34, -3.9f, 0, 3.9f, 0, 3.2f, 1, -3.5f, 1);
+            shape(c, grey, -4.25f, -0.75f, -3.9f, 0.3f, 3.8f, 0.3f, 4.6f, -1.25f, 2.6f, -0.85f);
+            shape(c, color, -4.15f, -0.5f, -4.02f, -0.15f, 4, -0.15f, 4.2f, -0.55f);
+            rect(c, dark, -1.6f, -1.6f, 1.7f, -0.75f);
+            rect(c, grey, 0.3f, -2.7f, 1.6f, -1.6f);
+            rect(c, 0xFFBFE6F7, 0.6f, -2.5f, 1.7f, -2.05f);
+            shape(c, black, -1.1f, -2.8f, -0.2f, -2.8f, 0, -1.5f, -1, -1.5f);
+            rect(c, color, -1.1f, -2.5f, -0.15f, -2.2f);
+            stroke(black, 0.1f);
+            c.drawLine(0.6f, -2.7f, 0.4f, -4.3f, paint);
+            c.drawLine(0, -3.7f, 0.9f, -3.7f, paint);
+            turret(c, 2.5f, -0.95f, 1, 0.45f, 1.5f - kick * 0.5f, 0.16f, grey, black);
+            for (int i = 0; i < 3; i++) barrel(c, -2.3f - i * 0.62f, -1, 0.3f); // Wasserbomben am Heck
+        } else {
+            paint.setStyle(Paint.Style.FILL);
+            shape(c, shade, -3.7f, 0.1f, -2.6f, 0.45f, -2.6f, 0.95f, -3.7f, 1.35f); // Ruder
+            paint.setColor(black);
+            c.drawOval(-3.75f, 0.68f - 0.55f * (float) Math.abs(Math.cos(now / 60.0)), -3.5f, 0.72f + 0.55f * (float) Math.abs(Math.cos(now / 60.0)), paint);
+            paint.setColor(dark);
+            c.drawRoundRect(-3.2f, -0.15f, 3.5f, 1.55f, 0.95f, 0.85f, paint);
+            paint.setColor(mix(grey, 0xFFFFFFFF, 0.1f));
+            c.drawRoundRect(-3, -0.12f, 3.35f, 0.75f, 0.8f, 0.45f, paint);
+            rect(c, color, -2.6f, 0.62f, 3.3f, 0.95f);
+            shape(c, grey, -0.9f, -0.05f, -0.65f, -1.35f, 0.75f, -1.35f, 1, -0.05f); // Turm
+            shape(c, color, -0.78f, -0.7f, -0.7f, -1.1f, 0.83f, -1.1f, 0.9f, -0.7f);
+            stroke(black, 0.13f);
+            c.drawLine(0.3f, -1.35f, 0.3f, -2.3f, paint);
+            c.drawLine(0.3f, -2.3f, 0.7f, -2.3f, paint);
+            paint.setStyle(Paint.Style.FILL);
+            for (int i = 0; i < 3; i++) {
+                paint.setColor(0xFFFFE9A8);
+                c.drawCircle(-1.5f + i * 1.5f, 0.3f, 0.17f, paint);
+            }
+        }
+        paint.setStyle(Paint.Style.FILL);
+        c.restore();
+        // Kapitaen in seiner Farbe, auf der Bruecke oder im Turm
+        float hx = p.type == Sea.BATTLESHIP ? 1.05f : p.type == Sea.DESTROYER ? 1 : -0.1f, hy = p.type == Sea.BATTLESHIP ? -5 : p.type == Sea.DESTROYER ? -3.05f : p.y > 0.6f ? 0.35f : -1.55f;
+        if (p.type == Sea.SUB && p.y > 0.6f) { // getaucht hinter dem Bullauge
+            paint.setColor(0xFFBFE6F7);
+            c.drawCircle(sx + 1.9f * u * flat, sy + 0.5f * u, 0.72f * u, paint);
+            hx = 1.9f;
+            hy = 0.6f;
+        }
+        figures.figure(c, s, sx + hx * u * flat, sy + hy * u, (p.type == Sea.SUB ? 0.55f : 0.72f) * u, flat > 0 ? World.RIGHT : World.LEFT, 0, p.gloomy());
+        if (p.talent != 0) figures.outfit(c, p.talent, sx + hx * u * flat, sy + hy * u, (p.type == Sea.SUB ? 0.55f : 0.72f) * u, flat > 0 ? World.RIGHT : World.LEFT, now);
+    }
+
+    private void turret(Canvas c, float tx, float ty, int way, float r, float reach, float thick, int color, int black) {
+        stroke(black, thick);
+        c.drawLine(tx, ty, tx + way * reach, ty - reach * 0.42f, paint);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(color);
+        c.drawRoundRect(tx - r * 1.25f, ty - r * 0.75f, tx + r * 1.25f, ty + r * 0.75f, r * 0.5f, r * 0.5f, paint);
+        rect(c, black, tx - r * 0.9f, ty + r * 0.6f, tx + r * 0.9f, ty + r * 0.85f);
+    }
+
+    private void barrel(Canvas c, float bx, float by, float r) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0xFF4B5A3C);
+        c.drawRoundRect(bx - r, by - r * 0.8f, bx + r, by + r * 0.8f, r * 0.35f, r * 0.35f, paint);
+        rect(c, 0xFFE0A63A, bx - r * 0.25f, by - r * 0.8f, bx + r * 0.25f, by + r * 0.8f);
+    }
+
+    private void torpedo(Canvas c, float tx, float ty, float r, int way, int color) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0xFF39424B);
+        c.drawRoundRect(tx - r * 1.5f, ty - r * 0.33f, tx + r * 1.5f, ty + r * 0.33f, r * 0.33f, r * 0.33f, paint);
+        rect(c, color, way > 0 ? tx + r * 0.55f : tx - r * 1.05f, ty - r * 0.33f, way > 0 ? tx + r * 1.05f : tx - r * 0.55f, ty + r * 0.33f);
+        shape(c, 0xFF39424B, tx - way * r * 1.2f, ty, tx - way * r * 1.8f, ty - r * 0.55f, tx - way * r * 1.8f, ty + r * 0.55f);
+    }
+
+    private void mine(Canvas c, float mx, float my, float r, int side) {
+        stroke(0xFF23292F, r * 0.24f);
+        for (int i = 0; i < 8; i++) {
+            float ox = (float) Math.cos(i * Math.PI / 4) * r * 1.35f, oy = (float) Math.sin(i * Math.PI / 4) * r * 1.35f;
+            c.drawLine(mx, my, mx + ox, my + oy, paint);
+        }
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0xFF23292F);
+        c.drawCircle(mx, my, r, paint);
+        paint.setColor(PAINT[side]);
+        c.drawCircle(mx, my, r * 0.42f, paint);
+    }
+
+    private void drawShells(Canvas c, Sea w) {
+        float t = Math.min(1.2f, (SystemClock.uptimeMillis() - arrived) / 33f), u = tile;
+        for (Sea.Shell b : w.shells) {
+            float sx = px(b.x + b.vx * t), sy = py(b.y + b.vy * t);
+            if (!seen(sx)) continue;
+            stroke(0x60FFF1C0, 0.18f * u);
+            c.drawLine(sx, sy, px(b.x - b.vx * 3), py(b.y - (b.vy - Sea.GRAVITY * 1.5f) * 3), paint);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(0xFF23292F);
+            c.drawCircle(sx, sy, (b.kind == Sea.Shell.BIG ? 0.42f : 0.27f) * u, paint);
+            paint.setColor(LIGHT[b.side]);
+            c.drawCircle(sx, sy, (b.kind == Sea.Shell.BIG ? 0.2f : 0.13f) * u, paint);
+        }
+    }
+
+    private void drawWeapons(Canvas c, Sea w, boolean puff, long now) {
+        float t = Math.min(1.2f, (now - arrived) / 33f), u = tile;
+        for (Sea.Torpedo b : w.torpedoes) {
+            float sx = px(b.x + b.dir * 0.5f * t);
+            if (!seen(sx)) continue;
+            torpedo(c, sx, py(b.y), 0.72f * u, b.dir, PAINT[b.side]);
+            if (puff) bit(b.x - b.dir * 1.3f, b.y, 0, -1.2f, 0.9f, 0, 0xA0E6F6FF);
+        }
+        for (Sea.Charge b : w.charges) {
+            float sx = px(b.x), sy = py(b.y + (b.y < 0 ? 0.4f : 0.17f) * t);
+            if (!seen(sx)) continue;
+            c.save();
+            c.rotate((b.y * 25 + b.x * 30) % 360, sx, sy);
+            barrel(c, sx, sy, 0.6f * u);
+            c.restore();
+            if (puff && b.y > 0) bit(b.x, b.y - 0.5f, 0, -1.4f, 0.8f, 0, 0x90E6F6FF);
+        }
+        paint.setStyle(Paint.Style.FILL);
+    }
+
+    private void drawPlane(Canvas c, Sea.Plane p, long now) {
+        float t = Math.min(1.2f, (now - arrived) / 33f), u = tile * 1.1f, sx = px(p.x + Sea.ahead(p.side) * 0.75f * t), sy = py(-9);
+        if (seen(sx)) bomber(c, sx, sy, u, Sea.ahead(p.side), PAINT[p.side], now);
+    }
+
+    private void bomber(Canvas c, float sx, float sy, float u, int way, int color, long now) {
+        paint.setStyle(Paint.Style.FILL);
+        c.save();
+        c.translate(sx, sy);
+        c.scale(u * way, u);
+        shape(c, color, -2.9f, -1.6f, -2.1f, -1.6f, -1.6f, -0.3f, -2.8f, -0.3f);
+        paint.setColor(0xFF7C8A97);
+        c.drawOval(-3, -0.7f, 2.8f, 0.7f, paint);
+        paint.setColor(0xFFBFE6F7);
+        c.drawOval(0.9f, -0.75f, 2.2f, 0.05f, paint);
+        paint.setColor(0xFF59636E);
+        c.drawRoundRect(-1.2f, -0.05f, 1.4f, 0.4f, 0.2f, 0.2f, paint);
+        paint.setColor(color);
+        c.drawCircle(-1.4f, -0.1f, 0.33f, paint);
+        float blade = 1.1f * (float) Math.abs(Math.cos(now / 40.0));
+        rect(c, 0xC02B333B, 2.75f, -blade, 2.95f, blade);
+        c.restore();
+    }
+
+    private void drawCrates(Canvas c, Sea w, long now) {
+        for (Sea.Crate b : w.crates) {
+            float sx = px(b.x), r = tile * 1.05f, sy = py(wave(b.x, now)) - r * 0.45f;
+            if (!seen(sx) || b.life < 4 * Game.RATE && now / 120 % 2 == 0) continue;
+            c.save();
+            c.rotate((float) Math.sin(now / 500.0 + b.x) * 7, sx, sy);
+            rect(c, 0xFF8C5F35, sx - r * 1.2f, sy + r * 0.75f, sx + r * 1.2f, sy + r * 1.15f);
+            icon(c, b.kind, sx, sy, r);
+            c.restore();
+        }
+    }
+
+    private void drawFog(Canvas c, Sea.Fog f, long now) {
+        float sx = px(f.x);
+        if (sx < -14 * tile || sx > getWidth() + 14 * tile) return;
+        float full = Math.min(1, Math.min(f.life / 30f, (Sea.FOG - f.life) / 20f));
+        for (int i = 0; i < 7; i++) {
+            float ox = (i - 3) * 2.7f + (float) Math.sin(now / 900.0 + i * 2) * 0.6f, oy = -1.2f - i * 3 % 4 * 0.9f + (float) Math.sin(now / 700.0 + i) * 0.3f;
+            puffs(c, sx + ox * tile, py(oy), 2.9f * tile * (0.5f + 0.5f * full), Math.round(150 * full) << 24 | (i % 2 == 0 ? 0xDDE3E8 : 0xC3CCD4));
+        }
+    }
+
+    /** Wohin das Geschuetz schiesst: von selbst auf das naechste Ziel, beim Ziehen dorthin, wo der Finger es will. */
+    private void drawAim(Canvas c, Sea w, int slot, long now) {
+        Sea.Ship p = w.ships[slot];
+        boolean hand = drawn || queued;
+        if (!hand && w.target(slot) < 0) return;
+        float at = w.impact(slot, hand ? aim(p) : 0), from = x[slot] + p.dir * 2, dx = at - from, t = Sea.flight(dx), vy = -Sea.GRAVITY * t / 2 + Sea.MUZZLE / t;
+        int color = hand ? 0xFFFFD45A : 0xFFFFFFFF;
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor((hand ? 0xB0000000 : 0x55000000) | color & 0xFFFFFF);
+        for (int i = 1; i < 24; i++) {
+            float k = t * i / 24;
+            c.drawCircle(px(from + dx * i / 24), py(-Sea.MUZZLE + vy * k + Sea.GRAVITY * k * k / 2), (hand ? 2.4f : 1.7f) * dp, paint);
+        }
+        float sx = px(at), sy = py(-0.4f), r = tile * (p.type == Sea.BATTLESHIP ? 1.6f : 1);
+        stroke((p.gun == 0 ? 0xF0000000 : 0x80000000) | color & 0xFFFFFF, 2 * dp);
+        c.drawOval(sx - r * 1.3f, sy - r * 0.7f, sx + r * 1.3f, sy + r * 0.7f, paint);
+        c.drawLine(sx - r * 1.8f, sy, sx + r * 1.8f, sy, paint);
+        c.drawLine(sx, sy - r * 1.2f, sx, sy + r * 1.2f, paint);
+        paint.setStyle(Paint.Style.FILL);
+        if (!hand) return;
+        float reach = Sea.RANGE[p.type];
+        if (Math.abs(at - p.x) > reach * 0.99f) write(c, "weiter reicht es nicht", sx, sy - r * 1.6f, 12 * dp, 0xFFFFD45A, Paint.Align.CENTER);
+    }
+
+    /** Alle Ballen in einem Zug, damit sich halbdurchsichtige nicht ueberlagern. */
+    private void puffs(Canvas c, float sx, float sy, float r, int color) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(color);
+        path.rewind();
+        path.addCircle(sx - r * 0.55f, sy + r * 0.12f, r * 0.42f, Path.Direction.CW);
+        path.addCircle(sx - r * 0.1f, sy - r * 0.16f, r * 0.52f, Path.Direction.CW);
+        path.addCircle(sx + r * 0.42f, sy - r * 0.02f, r * 0.45f, Path.Direction.CW);
+        path.addCircle(sx + r * 0.78f, sy + r * 0.2f, r * 0.3f, Path.Direction.CW);
+        path.addCircle(sx + r * 0.1f, sy + r * 0.22f, r * 0.38f, Path.Direction.CW);
+        c.drawPath(path, paint);
+    }
+
+    private void bit(float wx, float wy, float vx, float vy, float life, float weight, int color) {
+        float[] b = bits[nextBit];
+        bitColor[nextBit] = color;
+        nextBit = (nextBit + 1) % BITS;
+        b[0] = wx;
+        b[1] = wy;
+        b[2] = vx;
+        b[3] = vy;
+        b[4] = life;
+        b[5] = weight;
+    }
+
+    /** Rauch steigt auf und wird dabei groesser (negative Schwere). */
+    private void puff(float wx, float wy, int color, float life) { bit(wx, wy, (float) Math.random() - 0.5f, -1.5f, life, -1, color); }
+
+    private void burst(float wx, float wy, int n, int color, float force) {
+        for (int i = 0; i < n; i++) {
+            double at = Math.random() * Math.PI * 2, v = force * Math.random();
+            bit(wx, wy, (float) (Math.cos(at) * v), (float) (Math.sin(at) * v) - force * 0.4f, 0.5f + (float) Math.random() * 0.7f, 22, color);
+        }
+    }
+
+    private void stroke(int color, float width) {
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setStrokeWidth(width);
+        paint.setColor(color);
+    }
+
+    private void write(Canvas c, String s, float tx, float ty, float textSize, int color, Paint.Align align) {
+        text.setTextSize(textSize);
+        text.setColor(color);
+        text.setTextAlign(align);
+        c.drawText(s, tx, ty, text);
+    }
+
+    private void shadowed(Canvas c, String s, float tx, float ty, float textSize, int color, Paint.Align align) {
+        write(c, s, tx + 1.5f * dp, ty + 1.5f * dp, textSize, 0xA0000000, align);
+        write(c, s, tx, ty, textSize, color, align);
+    }
+
+    private void bar(Canvas c, float lx, float ty, float wide, float part, int color) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0xA014181C);
+        c.drawRoundRect(lx, ty, lx + wide, ty + 9 * dp, 4 * dp, 4 * dp, paint);
+        paint.setColor(color);
+        if (part > 0) c.drawRoundRect(lx, ty, lx + Math.max(8 * dp, wide * Math.min(1, part)), ty + 9 * dp, 4 * dp, 4 * dp, paint);
+    }
+
+    private void rect(Canvas c, int color, float x1, float y1, float x2, float y2) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(color);
+        c.drawRect(Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2), paint);
+    }
+
+    private void shape(Canvas c, int color, float... p) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(color);
+        path.rewind();
+        path.moveTo(p[0], p[1]);
+        for (int i = 2; i < p.length; i += 2) path.lineTo(p[i], p[i + 1]);
+        path.close();
+        c.drawPath(path, paint);
+    }
+
+    private void drawEffects(Canvas c, Sea w, float passed, long now) {
+        paint.setStyle(Paint.Style.FILL);
+        for (int i = 0; i < BITS; i++) {
+            float[] b = bits[i];
+            if (b[4] <= 0) continue;
+            b[4] -= passed;
+            if (b[5] > 0) b[3] += b[5] * passed;
+            b[0] += b[2] * passed;
+            b[1] += b[3] * passed;
+            if (b[5] == 0 && b[1] < 0.1f || b[5] > 0 && b[1] > 0.6f && b[3] > 0) b[4] = 0; // Blasen platzen oben, Tropfen fallen ins Meer
+            float sx = px(b[0]), sy = py(b[1]), left = Math.max(0, b[4]);
+            int fade = Math.round((bitColor[i] >>> 24) * Math.min(1, left * 2)) << 24 | bitColor[i] & 0xFFFFFF;
+            if (b[5] < 0) {
+                paint.setColor(fade);
+                c.drawCircle(sx, sy, tile * (1 - Math.min(0.65f, left * 0.6f)), paint);
+            } else if (b[5] == 0) {
+                stroke(fade, tile * 0.08f);
+                c.drawCircle(sx, sy, tile * (0.14f + i % 4 * 0.06f), paint);
+                paint.setStyle(Paint.Style.FILL);
+            } else {
+                paint.setColor(fade);
+                c.drawCircle(sx, sy, tile * 0.2f * Math.min(1, left * 2 + 0.3f), paint);
+            }
+        }
+        for (Sea.Blast b : w.blasts) {
+            float sx = px(b.x), sy = py(b.y), t = Math.min(1, (b.age + (now - arrived) / 33f) / 15);
+            if (!seen(sx)) continue;
+            int fade = Math.round((1 - t) * 225) << 24;
+            if (b.kind == Sea.Blast.SPLASH) { // Wassersaeule
+                float high = (float) Math.sin(Math.min(1, t * 1.15) * Math.PI) * 3.4f * tile, wide = (0.5f + t * 0.5f) * tile;
+                shape(c, fade | 0xEAF7FF, sx - wide, py(0), sx - wide * 0.35f, py(0) - high, sx + wide * 0.35f, py(0) - high, sx + wide, py(0));
+                continue;
+            }
+            boolean deep = b.kind == Sea.Blast.DEEP;
+            float big = tile * (b.kind == Sea.Blast.HIT ? 1.2f : deep ? 2.6f : b.kind == Sea.Blast.SUNK ? 4 : 7);
+            paint.setColor(fade | (deep ? 0xBFE9FF : 0xFF7A1F));
+            c.drawCircle(sx, sy, big * (0.35f + t * 0.65f), paint);
+            paint.setColor(fade | (deep ? 0xFFFFFF : 0xFFF1B0));
+            c.drawCircle(sx, sy, big * (0.28f + t * 0.35f), paint);
+        }
+    }
+
+    /** Pfeile am Rand zeigen, was die Karte kennt und ausserhalb des Bildes liegt. */
+    private void drawPointers(Canvas c, Sea w, int me, int team) {
+        for (int s = 0; s < Game.SLOTS; s++) {
+            Sea.Ship p = w.ships[s];
+            if (p == null || s == me || !p.afloat() || !w.charted(team, s)) continue;
+            float sx = px(x[s]);
+            int way = sx < -p.half() * tile ? -1 : sx > getWidth() + p.half() * tile ? 1 : 0;
+            if (way == 0) continue;
+            float ex = way < 0 ? insetLeft + 20 * dp : getWidth() - insetRight - 20 * dp, ey = Math.max(76 * dp, Math.min(getHeight() - 150 * dp, py(y[s]) + (s - 2.5f) * 9 * dp)), r = (13 - Math.min(5, Math.abs(p.x - camX) / 26)) * dp;
+            for (int i = 0; i < 2; i++) {
+                float k = i == 0 ? r + 2 * dp : r;
+                shape(c, i == 0 ? 0xC014181C : color(p), ex + way * k, ey, ex - way * k * 0.75f, ey - k * 0.8f, ex - way * k * 0.3f, ey, ex - way * k * 0.75f, ey + k * 0.8f);
+            }
+        }
+    }
+
+    // ---- Anzeigen ----
+
+    private boolean narrow(Sea w) {
+        int many = 0;
+        for (Sea.Ship p : w.ships) if (p != null) many++;
+        return getWidth() / 2f - insetRight < (150 + 42 * many) * dp;
+    }
+
+    private void drawPanel(Canvas c, Session.View v, Sea w, int team, long now) {
+        paint.setStyle(Paint.Style.FILL);
+        int wide = getWidth(), h = getHeight(), seconds = Math.max(0, (Sea.LIMIT - w.clock + Game.RATE - 1) / Game.RATE);
+        if (w.phase == Game.PLAY) shadowed(c, seconds / 60 + ":" + (seconds % 60 < 10 ? "0" : "") + seconds % 60, wide / 2f, 23 * dp, 17 * dp, seconds <= 20 ? 0xFFFF9A7C : 0xFFFFFFFF, Paint.Align.CENTER);
+        // Karte: links und rechts die Basen mit ihrem Zustand, dazwischen die Schiffe
+        boolean narrow = narrow(w); // dann rutscht die Karte unter die Liste der Mitspieler
+        float half = (narrow ? 86 : 118) * dp, my = (narrow ? 64 : 47) * dp, left = wide / 2f - half, part = 2 * half / Sea.W;
+        boolean radar = team >= 0 && w.scans(team);
+        paint.setColor(radar ? 0xD00F3A35 : 0xA014181C);
+        c.drawRoundRect(left - 8 * dp, my - 15 * dp, left + 2 * half + 8 * dp, my + 15 * dp, 9 * dp, 9 * dp, paint);
+        if (radar) {
+            float at = left + now % 2200 / 2200f * 2 * half;
+            rect(c, 0x607FF0D8, at - 2 * dp, my - 13 * dp, at, my + 13 * dp);
+        }
+        rect(c, 0x707FC4E8, left + 12 * part, my - 0.7f * dp, left + 2 * half - 12 * part, my + 0.7f * dp);
+        for (int side = 0; side < 2; side++) {
+            float bx = left + Sea.home(side) * part;
+            shape(c, w.base[side] > 0 ? PAINT[side] : 0xFF56606A, bx - 6 * dp, my + 3 * dp, bx - 6 * dp, my - 3 * dp, bx, my - 9 * dp, bx + 6 * dp, my - 3 * dp, bx + 6 * dp, my + 3 * dp);
+            float bar = 0.75f * half, sx = side == 0 ? left : left + 2 * half - bar;
+            rect(c, 0x60000000, sx, my + 8 * dp, sx + bar, my + 12 * dp);
+            float full = bar * w.base[side] / w.full;
+            rect(c, PAINT[side], side == 0 ? sx : sx + bar - full, my + 8 * dp, side == 0 ? sx + full : sx + bar, my + 12 * dp);
+        }
+        for (Sea.Fog f : w.fogs) {
+            paint.setColor(0x70DDE3E8);
+            c.drawCircle(left + f.x * part, my, 7 * dp, paint);
+        }
+        for (Sea.Crate b : w.crates) rect(c, 0xFFE0A63A, left + b.x * part - 2 * dp, my - 5 * dp, left + b.x * part + 2 * dp, my - 1.5f * dp);
+        for (int s = 0; s < Game.SLOTS; s++) {
+            Sea.Ship p = w.ships[s];
+            if (p == null || !p.afloat() || !w.charted(team, s)) continue;
+            float qx = left + x[s] * part, qy = my + y[s] / Sea.DEPTH * 9 * dp, r = p.type == Sea.BATTLESHIP ? 4.2f * dp : 3 * dp;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(s == v.slot ? 0xFFFFE08A : 0xFFFFFFFF);
+            c.drawCircle(qx, qy, r + 1.6f * dp, paint);
+            paint.setColor(color(p));
+            c.drawCircle(qx, qy, r, paint);
+        }
+        float rx = wide - insetRight - 14 * dp;
+        for (int i0 = 2 * Game.SLOTS - 1; i0 >= 0; i0--) { // alle auf einen Blick, Teams beisammen: Farbe, Siege, Versenkte
+            int s = i0 % Game.SLOTS;
+            Sea.Ship p = w.ships[s];
+            if (p == null || p.side != i0 / Game.SLOTS) continue;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor((p.down == 0 ? 0xC0000000 : 0x50000000) | DARK[p.side] & 0xFFFFFF);
+            c.drawRoundRect(rx - 38 * dp, 8 * dp, rx, 42 * dp, 8 * dp, 8 * dp, paint);
+            paint.setColor((p.down == 0 ? 0xFF000000 : 0x60000000) | Figures.COLORS[s] & 0xFFFFFF);
+            c.drawCircle(rx - 28 * dp, 18 * dp, 5.5f * dp, paint);
+            write(c, "★" + p.wins, rx - 20 * dp, 22 * dp, 11 * dp, 0xFFFFD24A, Paint.Align.LEFT);
+            write(c, p.down > 0 ? "✕" : String.valueOf(p.downs), rx - 19 * dp, 37 * dp, 11 * dp, 0xFFE8EDF1, Paint.Align.CENTER);
+            rx -= 42 * dp;
+        }
+        if (v.slot < 0) return;
+        Sea.Ship p = w.ships[v.slot];
+        float lx = insetLeft + 114 * dp;
+        if (p.down == 0) {
+            shadowed(c, "Schiff", lx, 19 * dp, 11 * dp, 0xFFE8EDF1, Paint.Align.LEFT);
+            bar(c, lx + 38 * dp, 10 * dp, 74 * dp, p.hp / (float) Sea.HULL[p.type], p.hp * 3 <= Sea.HULL[p.type] ? 0xFFFF6A50 : 0xFF7ED36B);
+            float ey = 27 * dp;
+            if (p.type == Sea.SUB) {
+                shadowed(c, "Luft", lx, 36 * dp, 11 * dp, 0xFFE8EDF1, Paint.Align.LEFT);
+                bar(c, lx + 38 * dp, 27 * dp, 74 * dp, p.air / (float) Sea.AIR, p.gasp || p.air * 4 < Sea.AIR ? now / 200 % 2 == 0 ? 0xFFFF4A30 : 0xFFFFA08C : 0xFF9FD8F5);
+                shadowed(c, p.gasp ? "Auftauchen!" : p.noisy > 0 && p.under() ? "Verraten durch den Schuss" : p.y >= Sea.HIDDEN ? "Unsichtbar für Schiffe" : p.under() ? "Nur aus der Nähe zu sehen" : "Zu sehen", lx, 53 * dp, 11 * dp, p.gasp ? 0xFFFF9A7C : p.y >= Sea.HIDDEN && p.noisy == 0 ? 0xFF7FF0D8 : 0xFFE8EDF1, Paint.Align.LEFT);
+                ey = 60 * dp;
+            }
+            int n = 0; // laufende Items mit Restzeit
+            int[] kinds = {Sea.SONAR, Sea.RADAR, Sea.ARMOR, Sea.TURBO}, rest = {p.sonar, p.radar, p.armor, p.turbo}, whole = {Sea.LISTEN, Sea.SCAN, Sea.PLATED, Sea.BOOSTED};
+            for (int i = 0; i < 4; i++) if (rest[i] > 0) {
+                float ix = lx + (12 + 32 * n++) * dp;
+                icon(c, kinds[i], ix, ey + 11 * dp, 11 * dp);
+                bar(c, ix - 11 * dp, ey + 24 * dp, 22 * dp, rest[i] / (float) whole[i], 0xFFFFD45A);
+            }
+        }
+        // Bedienung
+        float radius = controls.radius(true, size) * 0.8f;
+        padX = insetLeft + Math.max(82 * dp, radius + 16 * dp);
+        padY = h - Math.max(78 * dp, radius + 16 * dp);
+        fireX = wide - insetRight - 64 * dp;
+        fireY = h - 66 * dp;
+        dropX = fireX - 98 * dp;
+        dropY = h - 50 * dp;
+        chargeX = fireX - 8 * dp;
+        chargeY = fireY - 92 * dp;
+        itemX = p.type == Sea.DESTROYER ? dropX - 18 * dp : fireX - 100 * dp;
+        itemY = p.type == Sea.DESTROYER ? dropY - 84 * dp : fireY - 24 * dp;
+        boolean held = stick >= 0;
+        float dx = held ? fingerX - originX : 0, dy = held ? fingerY - originY : 0, far = (float) Math.hypot(dx, dy), limit = KNOB * dp * size;
+        if (far > limit) {
+            dx *= limit / far;
+            dy *= limit / far;
+        }
+        controls.drawStick(c, held ? originX : padX, held ? originY : padY, size, dx, dy);
+        if (p.down > 0 || w.phase == Game.COUNTDOWN) return;
+        boolean sub = p.type == Sea.SUB;
+        button(c, fireX, fireY, 43 * dp, sub ? "Torpedo" : "Feuer", sub ? p.tube : p.gun, Sea.RELOAD[sub ? 1 : 0][p.type], trigger >= 0 || keyFire, 0xFFB3352A);
+        if (p.type == Sea.DESTROYER) {
+            button(c, dropX, dropY, 35 * dp, "Torpedo", p.tube, Sea.RELOAD[1][p.type], second >= 0 || keyTorpedo, 0xFF2D6E9E);
+            button(c, chargeX, chargeY, 33 * dp, "Wasserb.", p.rack, Sea.RELOAD[2][p.type], third >= 0 || keyCharge, 0xFF56703E);
+        }
+        paint.setColor(p.item != 0 ? 0xFFF2A33A : 0x602B3640);
+        c.drawCircle(itemX, itemY, (now - used < 130 ? 29 : 32) * dp, paint);
+        if (p.item != 0) icon(c, p.item, itemX, itemY, 17 * dp);
+        else write(c, "Item", itemX, itemY + 4 * dp, 12 * dp, 0x90E8EDF1, Paint.Align.CENTER);
+        if (p.item2 != 0) icon(c, p.item2, itemX - 29 * dp, itemY - 24 * dp, 11 * dp);
+    }
+
+    /** Runder Knopf, dessen Ring sich beim Nachladen fuellt. */
+    private void button(Canvas c, float bx, float by, float r, String name, int wait, int whole, boolean down, int color) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(wait == 0 ? color : 0xC02B3640);
+        c.drawCircle(bx, by, down ? r - 3 * dp : r, paint);
+        stroke(0x60000000, 5 * dp);
+        c.drawCircle(bx, by, r + 2 * dp, paint);
+        if (wait > 0) {
+            stroke(0xFFFFD45A, 5 * dp);
+            c.drawArc(bx - r - 2 * dp, by - r - 2 * dp, bx + r + 2 * dp, by + r + 2 * dp, -90, 360f * (whole - Math.min(whole, wait)) / whole, false, paint);
+        }
+        paint.setStyle(Paint.Style.FILL);
+        fit(c, name, bx, by + 5 * dp, r * 0.42f, 1.7f * r, wait == 0 ? 0xFFFFFFFF : 0x90E8EDF1);
+    }
+
+    /** Zeichen der Items. */
+    void icon(Canvas c, int kind, float ix, float iy, float r) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(kind == Sea.RADAR ? 0xFF143A35 : 0xFFF4F1E6);
+        c.drawRoundRect(ix - r, iy - r, ix + r, iy + r, r * 0.3f, r * 0.3f, paint);
+        switch (kind) {
+            case Sea.SONAR:
+                paint.setColor(0xFF2F7DBE);
+                c.drawCircle(ix - r * 0.55f, iy, r * 0.2f, paint);
+                for (int i = 1; i < 4; i++) {
+                    stroke(0xFF2F7DBE, r * 0.14f);
+                    c.drawArc(ix - r * 0.55f - i * r * 0.4f, iy - i * r * 0.4f, ix - r * 0.55f + i * r * 0.4f, iy + i * r * 0.4f, -42, 84, false, paint);
+                }
+                break;
+            case Sea.RADAR:
+                stroke(0xFF7FF0D8, r * 0.1f);
+                c.drawCircle(ix, iy, r * 0.75f, paint);
+                c.drawCircle(ix, iy, r * 0.38f, paint);
+                c.drawLine(ix, iy, ix + r * 0.55f, iy - r * 0.5f, paint);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(0xFFFF6A50);
+                c.drawCircle(ix - r * 0.35f, iy - r * 0.25f, r * 0.13f, paint);
+                c.drawCircle(ix + r * 0.3f, iy + r * 0.42f, r * 0.13f, paint);
+                break;
+            case Sea.PLANE:
+                bomber(c, ix, iy - r * 0.2f, r * 0.29f, 1, 0xFFE2503F, 0);
+                barrel(c, ix, iy + r * 0.58f, r * 0.24f);
+                break;
+            case Sea.SMOKE:
+                puffs(c, ix - r * 0.05f, iy, r * 0.75f, 0xFF9AA6B1);
+                break;
+            case Sea.REPAIR: // Schraubenschluessel
+                c.save();
+                c.rotate(45, ix, iy);
+                rect(c, 0xFF56636F, ix - r * 0.14f, iy - r * 0.45f, ix + r * 0.14f, iy + r * 0.85f);
+                c.drawCircle(ix, iy - r * 0.5f, r * 0.36f, paint);
+                rect(c, 0xFFF4F1E6, ix - r * 0.13f, iy - r * 0.95f, ix + r * 0.13f, iy - r * 0.48f);
+                c.restore();
+                break;
+            case Sea.MINES:
+                mine(c, ix, iy, r * 0.5f, 1);
+                break;
+            case Sea.ARMOR:
+                paint.setColor(0xFF7C8A97);
+                c.drawRoundRect(ix - r * 0.65f, iy - r * 0.65f, ix + r * 0.65f, iy + r * 0.65f, r * 0.15f, r * 0.15f, paint);
+                paint.setColor(0xFFDCE4EA);
+                for (int i = 0; i < 4; i++) c.drawCircle(ix + (i % 2 * 2 - 1) * r * 0.42f, iy + (i / 2 * 2 - 1) * r * 0.42f, r * 0.12f, paint);
+                break;
+            case Sea.TURBO: // Schiffsschraube
+                paint.setColor(0xFFB07A2E);
+                for (int i = 0; i < 3; i++) {
+                    c.save();
+                    c.rotate(i * 120, ix, iy);
+                    c.drawOval(ix - r * 0.3f, iy - r * 0.82f, ix + r * 0.3f, iy, paint);
+                    c.restore();
+                }
+                paint.setColor(0xFF6E4A18);
+                c.drawCircle(ix, iy, r * 0.2f, paint);
+                break;
+            default:
+                for (int i = -1; i <= 1; i++) torpedo(c, ix + i * r * 0.12f, iy + i * r * 0.55f, r * 0.45f, 1, 0xFFE2503F);
+        }
+        paint.setStyle(Paint.Style.FILL);
+    }
+
+    /** Fuer die Erklaerseite: die drei Schiffe. */
+    void sample(Canvas c, int type, float ix, float iy, float r) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0xFF2E8FB5);
+        c.drawRoundRect(ix - r, iy + r * 0.15f, ix + r, iy + r, r * 0.2f, r * 0.2f, paint);
+        model(c, 1, type, type == Sea.DESTROYER ? 1 : 0, ix, iy + r * (type == Sea.SUB ? 0.4f : 0.3f), r * 1.8f / Sea.LENGTH[type], 0);
+    }
+
+    private void tell(String s, int millis) {
+        tip = s;
+        tipUntil = SystemClock.uptimeMillis() + millis;
+    }
+
+    private static String result(Session.View v, Sea w) {
+        if (w.winner < 0 || w.ships[w.winner] == null) return "Unentschieden";
+        int side = w.ships[w.winner].side;
+        return side == (v.slot < 0 ? -1 : w.ships[v.slot].side) ? "Dein Team gewinnt!" : "Team " + TEAM[side] + " gewinnt!";
+    }
+
+    private void drawMessage(Canvas c, Session.View v, Sea w) {
+        String big = null, small = null;
+        Sea.Ship p = mine(v);
+        if (v.absent != null) {
+            big = "Pause";
+            small = "Warte auf " + v.absent + " …" + (v.canGoOn ? "" : " Beenden über „Menü“.");
+        } else if (w.hold > 0) {
+            big = String.valueOf((w.hold + Game.RATE - 1) / Game.RATE);
+            small = "Alle wieder da, gleich geht es weiter";
+        } else if (w.phase == Game.COUNTDOWN) {
+            if (w.timer <= 3 * Game.RATE) big = String.valueOf((w.timer + Game.RATE - 1) / Game.RATE);
+            small = (big == null && p != null ? p.picked ? "Die anderen wählen noch (" + w.timer / Game.RATE + "). " : "Wähle dein Schiff (" + w.timer / Game.RATE + "). " : "") + (p != null ? team(v, w, v.slot) : Picker.heading(w, "Seeschlacht")) + (p != null && p.gift + p.gift2 > 0 ? ". Du startest mit: " + Picker.titles(Game.SEA, p) : "");
+        } else if (w.phase == Game.END) {
+            big = result(v, w);
+            small = "Gleich geht es weiter";
+        } else if (p == null) small = "Du schaust zu. In der nächsten Runde bist du dabei, wenn ein Platz frei ist.";
+        else if (p.left) small = "In der nächsten Runde bist du wieder dabei.";
+        else if (p.down > 1) small = "Versenkt! Wähle dein nächstes Schiff (" + (p.down + Game.RATE - 1) / Game.RATE + ")";
+        else if (p.down > 0) small = "Ein Schlachtschiff versperrt euren Hafen! Du musst noch warten (" + (Sea.BLOCKADE - p.held + Game.RATE - 1) / Game.RATE + ")";
+        else if (SystemClock.uptimeMillis() < tipUntil) small = tip;
+        if (small == null) return;
+        float mx = getWidth() / 2f, my = big == null ? (narrow(w) ? 112 : 94) * dp : getHeight() * (w.phase == Game.COUNTDOWN ? 0.46f : 0.42f), bigSize = 34 * dp;
+        text.setTextSize(14 * dp);
+        float smallSize = 14 * dp * Math.min(1, (getWidth() - 60 * dp) / text.measureText(small));
+        text.setTextSize(smallSize);
+        float half = text.measureText(small) / 2;
+        if (big != null) {
+            text.setTextSize(bigSize);
+            bigSize *= Math.min(1, getWidth() * 0.7f / text.measureText(big));
+            text.setTextSize(bigSize);
+            half = Math.max(half, text.measureText(big) / 2);
+        }
+        half += 20 * dp;
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0xD914181C);
+        c.drawRoundRect(mx - half, my - (big == null ? 20 : 66) * dp, mx + half, my + 10 * dp, 12 * dp, 12 * dp, paint);
+        if (big != null) write(c, big, mx, my - 24 * dp, bigSize, w.phase == Game.END && w.winner >= 0 ? LIGHT[w.ships[w.winner].side] : 0xFFFFFFFF, Paint.Align.CENTER);
+        write(c, small, mx, my, smallSize, 0xFFE8EDF1, Paint.Align.CENTER);
+    }
+
+    // ---- Klaenge und Beschreibung ----
+
+    private static final String[] USES = {"", "Sonar: U-Boote werden für euch sichtbar", "Radarkarte: Oben siehst du alle Schiffe über Wasser", "Wasserbombenflugzeug ist unterwegs!", "Nebelwand: Aus der Ferne sieht euch darin niemand", "Repariert!",
+            "Drei Minen gelegt", "Panzerung: nur halber Schaden", "Volle Kraft voraus!", "Drei Torpedos!"};
+
+    private void react(Session.View v, Sea w) {
+        Session.View old = before;
+        before = v;
+        Sea.Ship p = mine(v);
+        String d = (w.party ? "Party, " : "") + "Seeschlacht " + w.round + ", " + (v.absent != null ? "Pause, warte auf " + v.absent + ", " : "") + (w.phase == Game.COUNTDOWN ? "gleich geht es los" + (p == null ? "" : ", " + SHIPS[p.type] + (p.picked ? " gewählt" : ", Schiff wählen") + ", " + team(v, w, v.slot))
+                : w.phase == Game.END ? result(v, w) : "Basis Blau " + w.base[0] + ", Basis Rot " + w.base[1]) + (p == null ? ", du schaust zu" : p.down > 0 ? ", versenkt" : ", Schiff " + p.hp + (p.item == 0 ? "" : ", Item " + Picker.title(Game.SEA, p.item)));
+        if (!d.equals(described)) setContentDescription(described = d);
+        if (old == null || !(old.world instanceof Sea) || old.world.game != w.game || old.world.round != w.round) {
+            fresh = true;
+            queued = drawn = false;
+            for (float[] b : bits) b[4] = 0;
+            return;
+        }
+        Sea o = (Sea) old.world;
+        sounds.hits(o, w, v.slot);
+        boolean boom = false;
+        for (Sea.Blast b : w.blasts) {
+            if (b.age > w.tick - o.tick) continue; // schon gesehen
+            boolean near = Math.abs(camX - b.x) < 55, splash = b.kind == Sea.Blast.SPLASH;
+            boom |= near && !splash;
+            if (splash) burst(b.x, 0, 7, 0xE0EAF7FF, 8);
+            else if (b.kind == Sea.Blast.DEEP) {
+                for (int i = 0; i < 12; i++) bit(b.x + (float) Math.random() * 3 - 1.5f, b.y + (float) Math.random() * 2 - 1, (float) Math.random() * 4 - 2, -1 - (float) Math.random() * 3, 1.4f, 0, 0xC0E6F6FF);
+                if (b.y < 3) burst(b.x, 0, 12, 0xE0EAF7FF, 13);
+            } else {
+                int many = b.kind == Sea.Blast.HIT ? 6 : b.kind == Sea.Blast.SUNK ? 24 : 50;
+                burst(b.x, b.y, many, 0xFF4A4F57, b.kind == Sea.Blast.BASE ? 20 : 12);
+                burst(b.x, b.y, many / 2, 0xFFFFA23A, 11);
+                for (int i = 0; i < many / 5; i++) puff(b.x + (float) Math.random() * 4 - 2, b.y - (float) Math.random() * 2, 0x90404349, 1.6f);
+            }
+        }
+        if (boom) sounds.play(Sounds.BOOM);
+        for (int s = 0; s < Game.SLOTS; s++) {
+            Sea.Ship a = o.ships[s], b = w.ships[s];
+            if (a == null || b == null || Math.abs(b.x - camX) > 60) continue;
+            if (b.gun > a.gun + 3) {
+                sounds.gun(s == v.slot ? 0.9f : 0.5f);
+                for (int i = 0; i < 5; i++) puff(b.x + b.dir * (2.5f + i * 0.5f), -2.3f, 0x90E8E2D2, 0.5f);
+            }
+            if (b.tube > a.tube + 3 && w.sees(p == null ? -1 : p.side, s)) sounds.play(Sounds.HISS);
+            if (b.rack > a.rack + 3) sounds.play(Sounds.LAY);
+        }
+        if (w.phase == Game.COUNTDOWN && w.timer < 3 * Game.RATE && w.timer / Game.RATE != o.timer / Game.RATE) sounds.play(Sounds.BEEP);
+        if (w.phase == Game.END && o.phase != Game.END && w.winner >= 0) sounds.play(Sounds.WIN);
+        if (w.clock >= Sea.LATE && o.clock < Sea.LATE) tell("Endspurt: Jeder Treffer auf eine Basis zählt jetzt doppelt!", 3500);
+        if (p == null || old.slot != v.slot || o.ships[v.slot] == null) return;
+        Sea.Ship q = o.ships[v.slot];
+        if (p.gun > q.gun) queued = false; // der Schuss ist draussen
+        if (w.phase != Game.PLAY) return;
+        if (p.hp < q.hp) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        boolean launched = p.down == 0 && q.down > 0;
+        if (o.phase == Game.COUNTDOWN || launched) {
+            queued = drawn = false;
+            tell(p.type == Sea.BATTLESHIP ? "Fahr zur gegnerischen Basis und beschieß sie. Zieh rechts über das Meer, um selbst zu zielen" : p.type == Sea.DESTROYER ? "Halte dein Team frei: Torpedos gegen alles, Wasserbomben, wenn ein U-Boot unter dir ist" : "Zieh den Joystick nach unten, um zu tauchen. Torpedos laufen in Fahrtrichtung", 5500);
+        } else if (p.downs > q.downs) {
+            sounds.play(Sounds.PICKUP);
+            tell("Versenkt! Das kostet auch ihre Basis Kraft", 2500);
+        } else if (p.gasp && !q.gasp) {
+            sounds.play(Sounds.CONFUSED);
+            tell("Die Luft ist aus, dein U-Boot taucht auf!", 2500);
+        } else if (q.item != 0 && p.item != q.item && now(q, p)) {
+            sounds.play(Sounds.BOOST);
+            tell(USES[q.item], 2500);
+        } else if (p.item != 0 && q.item == 0 || p.item2 != 0 && q.item2 == 0) {
+            sounds.play(Sounds.PICKUP);
+            tell(Picker.title(Game.SEA, p.item2 != 0 ? p.item2 : p.item) + " gefunden!", 1800);
+        } else if (w.base[p.side] * 4 < w.full && o.base[p.side] * 4 >= w.full) tell("Eure Basis hält nicht mehr viel aus!", 2500);
+    }
+
+    /** Ist das Item verbraucht und nicht nur mit dem Schiff untergegangen? */
+    private static boolean now(Sea.Ship q, Sea.Ship p) { return p.down == 0 && q.down == 0 && p.item == q.item2; }
+}

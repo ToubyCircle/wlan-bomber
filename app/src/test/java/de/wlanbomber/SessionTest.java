@@ -717,13 +717,13 @@ public class SessionTest {
     @Test public void selectionIsTheSameEverywhere() {
         loss = 0.2;
         build(3);
-        phones.get(0).session.setup(Game.RACE, 0x4444);
+        phones.get(0).session.setup(Game.RACE, 04444);
         run(3);
         for (int i = 0; i < 12; i++) {
             Phone p = phones.get(i % 3);
-            int kind = i % 5, sizes = 0x2222 + (i % 4) * 0x0110;
+            int kind = i % 5, sizes = 02222 + (i % 4) * 0110;
             p.session.select(kind, sizes);
-            if (i % 4 == 3) phones.get((i + 1) % 3).session.select((kind + 1) % 5, 0x3333); // zwei gleichzeitig
+            if (i % 4 == 3) phones.get((i + 1) % 3).session.select((kind + 1) % 5, 03333); // zwei gleichzeitig
             run(4);
             for (Phone q : phones) {
                 assertEquals(phones.get(0).session.kind(), q.session.kind());
@@ -733,7 +733,7 @@ public class SessionTest {
         }
         int kind = phones.get(0).session.kind(), sizes = phones.get(0).session.sizes();
         phones.add(new Phone(3)); // wer dazukommt, uebernimmt die Auswahl der anderen
-        phones.get(3).session.setup((kind + 2) % 5, 0x6666);
+        phones.get(3).session.setup((kind + 2) % 5, 06666);
         run(4);
         for (Phone q : phones) assertEquals(kind + " " + sizes, q.session.kind() + " " + q.session.sizes());
     }
@@ -742,7 +742,7 @@ public class SessionTest {
         build(3);
         patient();
         run(1);
-        phones.get(1).session.select(Game.ARENA, 0x4444);
+        phones.get(1).session.select(Game.ARENA, 04444);
         run(1);
         phones.get(2).session.setReady(true);
         run(1);
@@ -777,7 +777,7 @@ public class SessionTest {
         assertNull(phones.get(0).session.view);
         phones.get(0).session.setReady(true);
         run(5);
-        phones.get(1).session.select(Game.FLIGHT, 0x5555);
+        phones.get(1).session.select(Game.FLIGHT, 05555);
         run(1);
         assertTrue("neue Auswahl, neu bereit", !phones.get(0).session.isReady() && phones.get(0).session.countdown() < 0);
         run(12);
@@ -808,7 +808,7 @@ public class SessionTest {
     }
 
     /** Dieselbe Spielerzahl fuer alle Spiele. */
-    private static int everywhere(int size) { return size * 0x111111; }
+    private static int everywhere(int size) { return size * 01111111; }
 
     @Test public void partyGoesOnWithoutAnyInput() { idleParty(everywhere(2)); }
     @Test public void partyWithTeamsGoesOnWithoutAnyInput() { idleParty(everywhere(4) | Game.TEAMS); }
@@ -816,7 +816,7 @@ public class SessionTest {
     @Test public void computersHaveTheSameDifferentNamesEverywhere() {
         build(2);
         run(1);
-        phones.get(0).session.start(Game.ARENA, 0x6666);
+        phones.get(0).session.start(Game.ARENA, 06666);
         run(2);
         Set<String> seen = new HashSet<>();
         for (int s = 0; s < Game.SLOTS; s++) {
@@ -855,7 +855,7 @@ public class SessionTest {
                 run(1.5);
                 for (int q = 0; q < 3; q++) {
                     int[] c = crowd(game(q));
-                    assertEquals("Spiel " + kind + " mit " + size, "3 " + (kind == Game.CANNON ? Math.max(4, size + size % 2) : Math.max(3, size)), c[0] + " " + c[1]);
+                    assertEquals("Spiel " + kind + " mit " + size, "3 " + (kind == Game.CANNON || kind == Game.SEA ? Math.max(4, size + size % 2) : Math.max(3, size)), c[0] + " " + c[1]);
                 }
             }
     }
@@ -881,7 +881,7 @@ public class SessionTest {
 
     @Test public void partyLeavesOutWhatIsNotWanted() {
         build(2);
-        int out = 1 << Game.BOMBER | 1 << Game.TREASURE | 1 << Game.ARENA | 1 << Game.CANNON;
+        int out = 1 << Game.BOMBER | 1 << Game.TREASURE | 1 << Game.ARENA | 1 << Game.CANNON | 1 << Game.SEA;
         phones.get(1).session.select(Game.PARTY, everywhere(2) | out << Game.OUT);
         run(3);
         assertEquals("beide wissen es", phones.get(1).session.sizes(), phones.get(0).session.sizes());
@@ -905,11 +905,11 @@ public class SessionTest {
 
     @Test public void partyUsesTheNumberOfEachGame() {
         build(2);
-        phones.get(1).session.start(Game.PARTY, 3 | 6 << 4 | 2 << 8 | 5 << 12 | 4 << 16 | 6 << 20); // Bomben 3, Kart 6, Bogen 2, Flug 5, Schatz 4, Kanonen 6
+        phones.get(1).session.start(Game.PARTY, 04645263); // Bomben 3, Kart 6, Bogen 2, Flug 5, Schatz 4, Kanonen 6, See 4
         run(1.5);
-        int[] want = {3, 6, 2, 5, 4, 6};
+        int[] want = {3, 6, 2, 5, 4, 6, 4};
         Set<Integer> seen = new HashSet<>();
-        for (int round = 0; round < 24; round++) {
+        for (int round = 0; round < 32; round++) {
             untilNext();
             for (int q = 0; q < 2; q++) assertEquals("Spiel " + game(q).kind(), want[game(q).kind()], crowd(game(q))[1]);
             seen.add(game(0).kind());
@@ -973,6 +973,10 @@ public class SessionTest {
             if (g instanceof Arena && ((Arena) g).fighters[s] != null) ((Arena) g).fighters[s].alive = s == slot;
             if (g instanceof Flight && ((Flight) g).planes[s] != null) ((Flight) g).planes[s].base = s == slot ? 3 : 0;
             if (g instanceof Treasure) ((Treasure) g).winner = slot;
+            if (g instanceof Sea && ((Sea) g).ships[s] != null) { // allein gegen alle
+                ((Sea) g).ships[s].side = s == slot ? 0 : 1;
+                ((Sea) g).base[1] = 0;
+            }
             if (g instanceof Cannon && ((Cannon) g).guns[s] != null) { // allein gegen alle
                 ((Cannon) g).guns[s].side = s == slot ? 0 : 1;
                 ((Cannon) g).guns[s].hp = s == slot ? 50 : 0;

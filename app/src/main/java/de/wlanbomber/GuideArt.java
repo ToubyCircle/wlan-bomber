@@ -22,7 +22,7 @@ final class GuideArt {
         }
     }
 
-    static final String[] TITLES = {"Bomben", "Kart-Rennen", "Bogenkampf", "Luftkampf", "Schatzinsel", "Kanonen", "Party"};
+    static final String[] TITLES = {"Bomben", "Kart-Rennen", "Bogenkampf", "Luftkampf", "Schatzinsel", "Kanonen", "Seeschlacht", "Party"};
     static final String[] AIMS = {
             "Bis zu 6 Spieler sprengen sich durch ein Labyrinth. Wer als Letzter übrig ist, gewinnt die Runde.",
             "Drei Runden auf fünf verschiedenen Strecken. Wie viele Karts mitfahren, stellst du im Menü ein, freie Plätze fährt der Computer.",
@@ -30,6 +30,7 @@ final class GuideArt {
             "Jeder hat ein Flugzeug und eine Basis. Wirf Bomben auf die anderen Basen. Wessen Basis als letzte steht, gewinnt.",
             "Bau dir auf einer unbekannten Insel etwas auf und bahne dir den Weg zur Mitte. Wer dort die Schatztruhe zuerst öffnet, gewinnt.",
             "Zwei Teams stehen links und rechts eines Hügels und schießen abwechselnd darüber. Wer alle Kanonen des anderen Teams zerstört, gewinnt.",
+            "Zwei Teams mit Schlachtschiffen, Zerstörern und U-Booten, jedes hat eine Basis am anderen Ende des Meeres. Wer die gegnerische Basis zerstört, gewinnt.",
             "Mehrere Spiele in einer Partie, im Menü wählst du, welche. Das erste sucht der Zufall aus, und nach jeder Runde kommt ein anderes."};
     /** Zu den Nummern im Bild. */
     static final String[][] LEGENDS = {
@@ -42,10 +43,13 @@ final class GuideArt {
             {"Laufen", "Arbeiten: halten. Fällt, baut ab, schlägt Brücken und öffnet die Truhe, je nachdem, was vor dir ist", "Bauen: öffnet die Karten der Häuser. Gebaut wird auf dem gelb umrandeten Feld", "Basis: verkaufen und Verbesserungen kaufen. Erscheint nur in der Nähe",
                     "Dein Holz, deine Steine und Münzen", "Übersichtskarte mit allem, was du erkundet hast"},
             {"Fahren: in jedem Zug ein kleines Stück, der Balken zeigt den Rest", "Zielen: Zieh irgendwo auf dem Bild, die Spitze des Pfeils folgt. Länger heißt stärker. Die Punkte zeigen den Anfang der Flugbahn", "Geschoss wählen. Die Zahl sagt, wie viele du noch hast", "Feuer: ein Schuss je Zug",
-                    "Welches Team dran ist und wie lange noch", "Wind: Je länger der Pfeil, desto stärker treibt er Geschosse ab. Er dreht mit jedem Zug"}};
+                    "Welches Team dran ist und wie lange noch", "Wind: Je länger der Pfeil, desto stärker treibt er Geschosse ab. Er dreht mit jedem Zug"},
+            {"Joystick: nach links und rechts fahren. Mit dem U-Boot nach unten tauchen und nach oben auftauchen", "Feuer: Das Geschütz zielt von selbst auf das nächste Ziel. Zieh irgendwo rechts über das Bild, um selbst zu zielen, Loslassen schießt. Beim U-Boot sitzt hier der Torpedo",
+                    "Torpedo: läuft in Fahrtrichtung. Haben Zerstörer und U-Boot", "Wasserbomben: treffen U-Boote unter dir. Hat nur der Zerstörer", "Item einsetzen. Zwei passen an Bord", "Zustand deines Schiffs, beim U-Boot auch die Luft und ob man dich sieht",
+                    "Karte mit beiden Basen. Gegner stehen nur darauf, wenn sie in der Nähe sind oder euer Radar läuft"}};
 
     static final int CRATE = 100, SPIRIT = 101, BOX = 102, RAMP = 103, HOLE = 104, CUT = 105, PAD = 106, ROLLER = 107, ICE = 108, DRIFT = 109,
-            QUIVER = 110, STEPS = 111, BARREL = 112, WEIGHT = 113, TORCH = 114, TARGET = 115, SPRING = 116, LIGHT = 117, FLOOD = 118, POINTER = 119, LOSER = 120, HEART = 121, CROWN = 122, DICE = 123, CLOUD = 124, MIST = 125, GUN = 126, HOME = 127, CRASH = 128, CHUTE = 129, TYPE = 130, STALLED = 134, HILL = 135, POOL = 136;
+            QUIVER = 110, STEPS = 111, BARREL = 112, WEIGHT = 113, TORCH = 114, TARGET = 115, SPRING = 116, LIGHT = 117, FLOOD = 118, POINTER = 119, LOSER = 120, HEART = 121, CROWN = 122, DICE = 123, CLOUD = 124, MIST = 125, GUN = 126, HOME = 127, CRASH = 128, CHUTE = 129, TYPE = 130, STALLED = 134, HILL = 135, POOL = 136, FLEET = 137, HARBOR = 140, FLOTSAM = 141;
 
     static final Entry[][] ENTRIES = {{
             new Entry(CRATE, "Kisten", "Sprengen macht den Weg frei. In manchen steckt etwas zum Aufsammeln."),
@@ -184,6 +188,20 @@ final class GuideArt {
             new Entry(LOSER, "Startitem", "Wer gewinnt, sucht sich eine Sorte aus und bekommt zwei davon. Nach drei Niederlagen in Folge gibt es zwei Sorten, aber auch eine Regenwolke."),
             new Entry(FLOOD, "Schluss", "Nach sieben Zügen je Team richten Treffer doppelten Schaden an. Nach fünfzehn gewinnt das Team mit mehr Leben.")
     }, {
+            new Entry(FLEET, "Schlachtschiff", "Langsam und stark gepanzert. Es schießt am weitesten, seine Granaten schaden Basen und Zerstörern sehr. Gegen getauchte U-Boote ist es wehrlos."),
+            new Entry(FLEET + 1, "Zerstörer", "Schnell und vielseitig: Torpedos gegen Schiffe und U-Boote, Wasserbomben gegen U-Boote. Sein Geschütz schadet der Basis nur wenig."),
+            new Entry(FLEET + 2, "U-Boot", "Seine Torpedos sind für Schlachtschiffe besonders gefährlich. Tief getaucht sehen es Schiffe nicht, nur U-Boote auf ähnlicher Tiefe. Wer schießt, verrät sich kurz. Ist die Luft aus, taucht es von selbst auf."),
+            new Entry(HARBOR, "Basis", "Ein Küstengeschütz beschützt sie. Jedes versenkte Schiff kostet sie etwas Kraft, und in der zweiten Hälfte zählen Treffer doppelt. Liegt ein gegnerisches Schlachtschiff davor, dauert es länger, bis neue Schiffe auslaufen."),
+            new Entry(FLOTSAM, "Treibgut", "In den Kisten stecken Items. Fahr einfach hindurch. Auch versenkte Schiffe lassen eine zurück."),
+            new Entry(Sea.SONAR, "Sonar", "Dein Team sieht 14 Sekunden lang getauchte U-Boote in deinem weiten Umkreis."),
+            new Entry(Sea.RADAR, "Radarkarte", "30 Sekunden lang zeigt die Karte deinem Team alle Schiffe über Wasser."),
+            new Entry(Sea.PLANE, "Wasserbombenflugzeug", "Fliegt über das ganze Meer und wirft Wasserbomben auf gegnerische U-Boote."),
+            new Entry(Sea.SMOKE, "Nebelwand", "Wer darin steckt, ist nur aus der Nähe zu sehen."),
+            new Entry(Sea.REPAIR, "Reparatur", "Flickt mehr als die Hälfte des Schiffs und füllt beim U-Boot die Luft auf."),
+            new Entry(Sea.MINES, "Seeminen", "Drei Minen knapp unter der Oberfläche. Eigene Schiffe fahren gefahrlos darüber."),
+            new Entry(Sea.ARMOR, "Panzerung", "14 Sekunden lang nur halber Schaden."),
+            new Entry(Sea.TURBO, "Volle Kraft", "10 Sekunden lang viel schneller."),
+            new Entry(Sea.FAN, "Torpedofächer", "Drei Torpedos auf verschiedenen Tiefen, auch vom Schlachtschiff aus.")}, {
             new Entry(DICE, "Zufall", "Nie zweimal hintereinander dasselbe Spiel. Am Ende jeder Runde steht unten, was als Nächstes kommt. Mit „Dabei“ im Menü lässt du Spiele weg, mindestens zwei bleiben."),
             new Entry(CROWN, "Krone und Siege", "Der Sieger trägt die Krone im nächsten Spiel, und alle Siege zählen zusammen. Beim Kart gewinnt der beste Mitspieler, auch wenn der Computer vorneweg fährt."),
             new Entry(LOSER, "Pechsträhne", "Drei Niederlagen in Folge zählen über alle Spiele. Die Regenwolke bleibt bis zum nächsten Sieg."),
@@ -199,6 +217,7 @@ final class GuideArt {
     private final FlightView flight;
     private final TreasureView treasure;
     private final CannonView cannon;
+    private final SeaView sea;
     private final Figures figures = new Figures();
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
@@ -214,6 +233,8 @@ final class GuideArt {
         flight.setControls(pad, size);
         treasure = new TreasureView(c, session, null);
         cannon = new CannonView(c, session, null);
+        sea = new SeaView(c, session, null);
+        sea.setControls(pad, size);
         treasure.setControls(pad, size);
         game.setControls(pad, size);
         race.setControls(pad, size, Race.FULL);
@@ -229,14 +250,14 @@ final class GuideArt {
 
     /** Zeichnet die Szene in der Groesse w mal h mit Nummern. */
     void scene(Canvas c, int kind, int w, int h) {
-        session.view = new Session.View(kind == Game.BOMBER ? bombs() : kind == Game.RACE ? karts() : kind == Game.FLIGHT ? planes() : kind == Game.TREASURE ? settlers() : kind == Game.CANNON ? cannons() : archers(), 0, NAMES, false);
-        android.view.View v = kind == Game.BOMBER ? game : kind == Game.RACE ? race : kind == Game.FLIGHT ? flight : kind == Game.TREASURE ? treasure : kind == Game.CANNON ? cannon : arena;
+        session.view = new Session.View(kind == Game.BOMBER ? bombs() : kind == Game.RACE ? karts() : kind == Game.FLIGHT ? planes() : kind == Game.TREASURE ? settlers() : kind == Game.CANNON ? cannons() : kind == Game.SEA ? fleet() : archers(), 0, NAMES, false);
+        android.view.View v = kind == Game.BOMBER ? game : kind == Game.RACE ? race : kind == Game.FLIGHT ? flight : kind == Game.TREASURE ? treasure : kind == Game.CANNON ? cannon : kind == Game.SEA ? sea : arena;
         v.layout(0, 0, w, h);
         if (kind == Game.ARENA) arena.reset();
         if (kind == Game.TREASURE) treasure.reveal(9);
         if (kind == Game.ARENA) arena.pose();
         v.draw(c);
-        float[] at = kind == Game.BOMBER ? game.spots() : kind == Game.RACE ? race.spots() : kind == Game.FLIGHT ? flight.spots() : kind == Game.TREASURE ? treasure.spots() : kind == Game.CANNON ? cannon.spots() : arena.spots();
+        float[] at = kind == Game.BOMBER ? game.spots() : kind == Game.RACE ? race.spots() : kind == Game.FLIGHT ? flight.spots() : kind == Game.TREASURE ? treasure.spots() : kind == Game.CANNON ? cannon.spots() : kind == Game.SEA ? sea.spots() : arena.spots();
         for (int i = 0; i < at.length / 2; i++) number(c, i + 1, at[2 * i], at[2 * i + 1]);
     }
 
@@ -408,6 +429,52 @@ final class GuideArt {
         return w;
     }
 
+    /** Ein Zerstoerer mitten im Gefecht, vor ihm ein Schlachtschiff, darunter ein U-Boot. */
+    static Sea fleet() {
+        Sea w = new Sea();
+        w.size = 4;
+        Random random = new Random(4);
+        for (int s = 0; s < 4; s++) w.join(s).id = s + 1;
+        w.newRound(random);
+        while (w.phase == Game.COUNTDOWN) w.advance(random);
+        w.number = 0;
+        w.clock = 70 * Game.RATE;
+        w.base[0] = w.full * 3 / 4;
+        w.base[1] = w.full / 2;
+        int mate = -1, foe = -1, deep = -1;
+        for (int s = 1; s < 4; s++) if (w.mates(0, s)) mate = s; else if (foe < 0) foe = s; else deep = s;
+        for (Sea.Ship p : w.ships) if (p != null) p.safe = 0;
+        Sea.Ship me = w.ships[0];
+        int way = Sea.ahead(me.side);
+        float x = Sea.W / 2f;
+        put(me, Sea.DESTROYER, x, 0, way);
+        put(w.ships[mate], Sea.SUB, x + 15 * way, 8, way);
+        put(w.ships[foe], Sea.BATTLESHIP, x + 27 * way, 0, -way);
+        put(w.ships[deep], Sea.SUB, x + 7 * way, 5.5f, -way);
+        me.item = Sea.SMOKE;
+        me.item2 = Sea.REPAIR;
+        w.crates.clear();
+        Sea.Crate b = new Sea.Crate();
+        b.x = x + 13 * way;
+        b.kind = Sea.SONAR;
+        b.life = 900;
+        w.crates.add(b);
+        w.apply(foe, Sea.FIRE);
+        w.apply(0, Sea.CHARGE);
+        w.apply(mate, Sea.TORPEDO);
+        for (int i = 0; i < 16; i++) w.advance(random);
+        me.rack = 0;
+        return w;
+    }
+
+    private static void put(Sea.Ship p, int type, float x, float y, int dir) {
+        p.type = type;
+        p.hp = Sea.HULL[type] * 3 / 4;
+        p.x = x;
+        p.y = y;
+        p.dir = dir;
+    }
+
     /** Name eines Eintrags. */
     static String name(int game, int kind) {
         for (Entry e : ENTRIES[game]) if (e.kind == kind) return e.title;
@@ -424,6 +491,7 @@ final class GuideArt {
             else if (page == Game.FLIGHT) flight.icon(c, kind, x, y, r);
             else if (page == Game.TREASURE) treasure.icon(c, kind, x, y, r);
             else if (page == Game.CANNON) cannon.icon(c, kind, x, y, r);
+            else if (page == Game.SEA) sea.icon(c, kind, x, y, r);
             else arena.icon(c, kind, x, y, r);
             return;
         }
@@ -447,6 +515,18 @@ final class GuideArt {
             case TYPE + 2:
             case TYPE + 3:
                 flight.sample(c, 10 + kind - TYPE, x, y, r);
+                break;
+            case FLEET:
+            case FLEET + 1:
+            case FLEET + 2:
+                sea.sample(c, kind - FLEET, x, y, r);
+                break;
+            case HARBOR:
+                icon(c, page, HOME, x, y, r);
+                break;
+            case FLOTSAM:
+                sea.icon(c, Sea.REPAIR, x, y - r * 0.15f, r * 0.7f);
+                box(c, x, y + r * 0.7f, r * 0.95f, r * 0.22f, 0xFF2E8FB5);
                 break;
             case STALLED:
                 c.save();

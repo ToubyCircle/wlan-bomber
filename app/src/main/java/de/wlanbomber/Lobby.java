@@ -32,7 +32,7 @@ import java.util.Map;
 /** Uebersicht: wer da ist und eine Taste zum Starten. */
 final class Lobby {
     private static final int TEXT = 0xFFE8EDF1, DIM = 0xFF9AA7B2, ACCENT = 0xFFF2A33A;
-    private static final String[] NAMES = {"Bomben", "Kart", "Bogen", "Flug", "Schatz", "Kanonen", "Party"};
+    private static final String[] NAMES = {"Bomben", "Kart", "Bogen", "Flug", "Schatz", "Kanonen", "See", "Party"};
     final LinearLayout view;
     private final MainActivity activity;
     private final float dp;
@@ -203,7 +203,7 @@ final class Lobby {
         without.setOnClickListener(v -> { if (shown != null) shown.session.startWithout(); });
         low.addView(without, margins(6));
         // Auf schmalen Bildschirmen zwei Reihen, sonst waeren die Tasten zu schmal fuer die Namen
-        int perRow = (a.getResources().getConfiguration().screenWidthDp - 114) / 2 > 340 ? Game.ALL : Game.ALL / 2;
+        int perRow = (a.getResources().getConfiguration().screenWidthDp - 114) / 2 > 460 ? Game.ALL : (Game.ALL + 1) / 2;
         LinearLayout[] choice = {new LinearLayout(a), new LinearLayout(a)};
         int high = a.getResources().getConfiguration().screenHeightDp, tall = perRow == Game.ALL ? high < 350 ? 54 : high < 480 ? 64 : 92 : high < 350 ? 38 : high < 400 ? 42 : high < 480 ? 48 : 78;
         boolean tight = perRow < Game.ALL && high < 480; // dann teilen sich Party und Modus eine Zeile, sonst bliebe kein Platz fuer die Spielerliste
@@ -310,8 +310,8 @@ final class Lobby {
         showGame();
     }
 
-    /** Zwei gleich grosse Teams? Bei den Kanonen immer. */
-    private boolean teams(int kind) { return kind == Game.CANNON || kind == Game.FLIGHT && Net.teams(activity); }
+    /** Zwei gleich grosse Teams? Bei Kanonen und Seeschlacht immer. */
+    private boolean teams(int kind) { return kind == Game.CANNON || kind == Game.SEA || kind == Game.FLIGHT && Net.teams(activity); }
 
     /** Welche Spiele in der Party drankommen; wirkt sofort und auf allen Geraeten. */
     private void pickGames() {
@@ -414,6 +414,8 @@ final class Lobby {
                 + "Siege, Krone, Pechsträhne und Startitems wandern von Spiel zu Spiel mit. Jedes Spiel nutzt seine eigene Spielerzahl."
                 : kind == Game.CANNON ? "Zwei Teams schießen abwechselnd mit Kanonen über den Hügel. Zieh irgendwo, um zu zielen: Richtung und Länge des Pfeils bestimmen Winkel und Kraft. Achte auf den Wind.\n"
                 + "Explosionen sprengen die Landschaft weg. Schieß durch Wolken, um Spezialgeschosse oder Leben zu bekommen." + (special ? "" : " Wer im Grundwasser versinkt, ertrinkt.")
+                : kind == Game.SEA ? "Zwei Teams, zwei Basen an den Enden des Meeres. Wähle Schlachtschiff, Zerstörer oder U-Boot, nach jedem Untergang neu.\n"
+                + "Schlachtschiffe beschießen die Basis, U-Boote lauern ihnen getaucht mit Torpedos auf, Zerstörer jagen U-Boote mit Wasserbomben. In den Kisten auf dem Wasser stecken Items."
                 : teams(kind) ? "Team Blau gegen Team Rot, jedes hat eine gemeinsame Basis. Die Teams werden vor jeder Runde neu ausgelost.\n"
                 + "In Wolken stecken Bomben: Zerstört damit die Basis der anderen. Der Joystick bestimmt Richtung und Tempo; zu steil oder zu langsam kippt das Flugzeug ab."
                 : kind == Game.FLIGHT ? "Das Flugzeug fliegt dorthin, wohin der Joystick zeigt, je weiter, desto schneller. Zu steil oder zu langsam kippt es ab. Das MG wird heiß und muss abkühlen.\n"

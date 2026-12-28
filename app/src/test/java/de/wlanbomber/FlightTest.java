@@ -580,7 +580,7 @@ public class FlightTest {
 
     private Flight team(int humans, int size) {
         Flight f = new Flight();
-        f.count(size << 12 | Game.TEAMS);
+        f.count(Game.sized(Game.FLIGHT, size) | Game.TEAMS);
         for (int s = 0; s < humans; s++) f.join(s).id = s + 1;
         f.newRound(random);
         return f;

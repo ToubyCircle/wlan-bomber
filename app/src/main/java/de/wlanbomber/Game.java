@@ -12,9 +12,9 @@ import java.util.Random;
  * und jedes Geraet kann es jederzeit uebernehmen.
  */
 abstract class Game {
-    static final int BOMBER = 0, RACE = 1, ARENA = 2, FLIGHT = 3, TREASURE = 4, CANNON = 5, ALL = 6;
+    static final int BOMBER = 0, RACE = 1, ARENA = 2, FLIGHT = 3, TREASURE = 4, CANNON = 5, SEA = 6, ALL = 7;
     /** Kein eigenes Spiel, sondern der Wunsch nach staendigem Wechsel. */
-    static final int PARTY = 6;
+    static final int PARTY = 7;
     private static final int CHOOSING = 18 * 30; // Schritte, Zeit zum Aussuchen
     static final int RATE = 30, SLOTS = 6;
     static final int COUNTDOWN = 0, PLAY = 1, END = 2;
@@ -72,7 +72,7 @@ abstract class Game {
     int hold;
     /** So viele sollen mitspielen (2 bis 6); was an Mitspielern fehlt, uebernimmt der Computer. 0: jedes Spiel nach eigener Vorgabe. */
     int size;
-    /** Eingestellte Spielerzahl aller Spiele, je vier Bit, damit im Partymodus jedes seine eigene hat; dazu TEAMS, LASTING und ab OUT, was in der Party fehlt. */
+    /** Eingestellte Spielerzahl aller Spiele, je drei Bit, damit im Partymodus jedes seine eigene hat; dann ab OUT, was in der Party fehlt, und TEAMS, LASTING und DRY. */
     int sizes;
     /** Farbe und Kopf auf jedem Platz, siehe Looks. */
     int[] looks = Looks.plain();
@@ -84,7 +84,7 @@ abstract class Game {
     /** Wer die naechste Runde mit Krone beginnt, je Platz ein Bit, falls nicht einfach die Sieger der vorigen, sonst UNSET. */
     int heir = UNSET;
 
-    static Game create(int kind) { return kind == RACE ? new Race() : kind == ARENA ? new Arena() : kind == FLIGHT ? new Flight() : kind == TREASURE ? new Treasure() : kind == CANNON ? new Cannon() : new World(); }
+    static Game create(int kind) { return kind == RACE ? new Race() : kind == ARENA ? new Arena() : kind == FLIGHT ? new Flight() : kind == TREASURE ? new Treasure() : kind == CANNON ? new Cannon() : kind == SEA ? new Sea() : new World(); }
 
     /** Zaehlen Eingaben gerade? Meist nur waehrend der Runde. */
     boolean listens() { return phase == PLAY; }
@@ -94,20 +94,24 @@ abstract class Game {
 
     abstract int kind();
 
-    /** In sizes neben der Zahl des Luftkampfs: Er geht Team gegen Team. */
-    static final int TEAMS = 8 << 4 * FLIGHT;
-    final boolean teams() { return kind() == FLIGHT && (sizes & TEAMS) != 0; }
-
-    /** In sizes neben der Zahl der Schatzinsel: Langzeitmodus. */
-    static final int LASTING = 8 << 4 * TREASURE;
-    final boolean lasting() { return kind() == TREASURE && (sizes & LASTING) != 0; }
-
-    /** In sizes neben der Zahl des Kanonen-Duells: ohne Grundwasser. */
-    static final int DRY = 8 << 4 * CANNON;
+    /** Diese Spielerzahl an ihrer Stelle in sizes. */
+    static int sized(int kind, int players) { return players << 3 * kind; }
+    static int players(int sizes, int kind) { return sizes >> 3 * kind & 7; }
 
     /** In sizes ab diesem Bit: Spiele, die in der Party nicht drankommen. */
-    static final int OUT = 4 * ALL;
+    static final int OUT = 3 * ALL;
     static boolean takesPart(int sizes, int kind) { return (sizes >> OUT + kind & 1) == 0; }
+
+    /** In sizes: Der Luftkampf geht Team gegen Team. */
+    static final int TEAMS = 1 << OUT + ALL;
+    final boolean teams() { return kind() == FLIGHT && (sizes & TEAMS) != 0; }
+
+    /** In sizes: Schatzinsel im Langzeitmodus. */
+    static final int LASTING = TEAMS << 1;
+    final boolean lasting() { return kind() == TREASURE && (sizes & LASTING) != 0; }
+
+    /** In sizes: Kanonen ohne Grundwasser. */
+    static final int DRY = TEAMS << 2;
 
     /** Zufaelliges Spiel fuer die Party, nach Moeglichkeit ein anderes als das letzte. */
     static int draw(int sizes, int last, Random random) {
@@ -131,7 +135,7 @@ abstract class Game {
     /** Uebernimmt aus den Zahlen aller Spiele die eigene. */
     final void count(int sizes) {
         this.sizes = sizes;
-        if (sizes != 0) size = Math.min(SLOTS, sizes >> 4 * kind() & 7);
+        if (sizes != 0) size = Math.min(SLOTS, players(sizes, kind()));
     }
 
     /** Wie viele Computergegner es bei so vielen Mitspielern braucht; usual gilt ohne Vorgabe fuer jemanden, der allein ist. */
@@ -189,7 +193,7 @@ abstract class Game {
     }
 
     /** Was sich jemand fuer den Start in dieses Spiel aussuchen kann, hoechstens fuenfzehn. */
-    static int[] offer(int kind) { return kind == RACE ? Race.GIFTS : kind == ARENA ? Arena.GIFTS : kind == FLIGHT ? Flight.GIFTS : kind == TREASURE ? Treasure.GIFTS : kind == CANNON ? Cannon.GIFTS : World.GIFTS; }
+    static int[] offer(int kind) { return kind == RACE ? Race.GIFTS : kind == ARENA ? Arena.GIFTS : kind == FLIGHT ? Flight.GIFTS : kind == TREASURE ? Treasure.GIFTS : kind == CANNON ? Cannon.GIFTS : kind == SEA ? Sea.GIFTS : World.GIFTS; }
 
     /** Nach dem Ende einer Runde: Niederlagen zaehlen und die Auswahl eroeffnen. */
     final void settle(Random random) {

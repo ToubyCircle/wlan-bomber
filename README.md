@@ -1,13 +1,13 @@
 # WLAN-Games
 
-Sechs Spiele für bis zu 6 Spieler auf Android: ein Labyrinth mit Bomben, ein Kart-Rennen, ein Bogenkampf, ein Luftkampf, eine Schatzinsel zum Aufbauen und ein Kanonen-Duell in zwei Teams. Im Partymodus wechseln sie sich zufällig ab. Kein Server im Internet, kein Konto.
+Sieben Spiele für bis zu 6 Spieler auf Android: ein Labyrinth mit Bomben, ein Kart-Rennen, ein Bogenkampf, ein Luftkampf, eine Schatzinsel zum Aufbauen, ein Kanonen-Duell und eine Seeschlacht in zwei Teams. Im Partymodus wechseln sie sich zufällig ab. Kein Server im Internet, kein Konto.
 
 ## Spielen
 
 1. `wlan-games.apk` aus **Releases** auf allen Geräten installieren und öffnen.
 2. Berechtigungen erlauben. Bluetooth, WLAN und Standort einschalten.
 3. Wer mag, trägt im Menü seinen Namen ein. Er bleibt gespeichert.
-4. Die Geräte finden sich von selbst. Im Menü „Bomben“, „Kart“, „Bogen“, „Flug“, „Schatz“, „Kanonen“ oder „Party“ wählen und auf „Bereit“ tippen. Spiel und Spielerzahlen sind auf allen Geräten gleich: Ändert sie jemand, ändern sie sich überall, und alle bestätigen noch einmal. Sind alle bereit, geht es los, spätestens 10 Sekunden nach dem Ersten. Nochmals tippen nimmt „Bereit“ zurück. „So geht’s“ erklärt jedes Spiel mit Bildern.
+4. Die Geräte finden sich von selbst. Im Menü „Bomben“, „Kart“, „Bogen“, „Flug“, „Schatz“, „Kanonen“, „See“ oder „Party“ wählen und auf „Bereit“ tippen. Spiel und Spielerzahlen sind auf allen Geräten gleich: Ändert sie jemand, ändern sie sich überall, und alle bestätigen noch einmal. Sind alle bereit, geht es los, spätestens 10 Sekunden nach dem Ersten. Nochmals tippen nimmt „Bereit“ zurück. „So geht’s“ erklärt jedes Spiel mit Bildern.
 
 ## Spielerzahl
 
@@ -15,7 +15,7 @@ Im Menü stellst du für jedes Spiel einzeln 2 bis 6 Spieler ein (Vorgabe 4). Si
 
 ## Figur
 
-Neben dem Namen zeigt ein Feld deine Figur. Tippe darauf, um einen von zwölf Köpfen zu wählen und deine Farben nach Priorität anzutippen: zuerst die liebste, dann die zweitliebste und so weiter. Wollen zwei dieselbe Farbe, bekommt sie, wer die App zuerst offen hatte, der andere seine nächste. So hat nie jemand die gleiche Farbe. Der Punkt vor jedem Namen im Menü zeigt, wer gerade welche bekommt. Änderungen gelten ab der nächsten Runde; im Teammodus des Luftkampfs zählen die Teamfarben.
+Neben dem Namen zeigt ein Feld deine Figur. Tippe darauf, um einen von zwölf Köpfen zu wählen und deine Farben nach Priorität anzutippen: zuerst die liebste, dann die zweitliebste und so weiter. Wollen zwei dieselbe Farbe, bekommt sie, wer die App zuerst offen hatte, der andere seine nächste. So hat nie jemand die gleiche Farbe. Der Punkt vor jedem Namen im Menü zeigt, wer gerade welche bekommt. Änderungen gelten ab der nächsten Runde; im Teammodus des Luftkampfs und in der Seeschlacht zählen die Teamfarben.
 
 ## Party
 
@@ -26,7 +26,7 @@ Das erste Spiel sucht der Zufall aus, nach jeder Runde kommt ein anderes. Am End
 Sie gelten über alle Spiele, im Partymodus und auch, wenn man über das Menü ein anderes Spiel startet:
 
 - **Der Sieger** trägt in der nächsten Runde die Krone und sucht sich ein Startitem aus.
-- **Wer dreimal in Folge verloren hat,** sieht bis zum nächsten Sieg ziemlich geknickt aus und bekommt Hilfe: zwei Startitems bei Bomben, Kart, Flug, Schatz und Kanonen, im Bogenkampf einen Spezialpfeil (drei Stück) und vier Herzen, nach der nächsten Niederlage fünf.
+- **Wer dreimal in Folge verloren hat,** sieht bis zum nächsten Sieg ziemlich geknickt aus und bekommt Hilfe: zwei Startitems bei Bomben, Kart, Flug, Schatz, Kanonen und Seeschlacht, im Bogenkampf einen Spezialpfeil (drei Stück) und vier Herzen, nach der nächsten Niederlage fünf.
 - Zur Wahl steht, was zum nächsten Spiel passt. Die Auswahl gilt für die nächste Runde; wer dazwischen ins Menü geht, verliert sie. Siege zählen, solange die Partie läuft.
 - Beim Kart gewinnt unter mehreren Mitspielern der beste, auch wenn ein Computer vorneweg fährt.
 
@@ -158,6 +158,20 @@ Von der Seite: Zwei Teams stehen links und rechts eines Hügels und schießen ab
 - **Wolken** ziehen manchmal vorbei und enthalten ein Spezialgeschoss: hindurchschießen, dann gehört es dir. In manchen steckt stattdessen ein Herz, das die Hälfte des vollen Lebens zurückgibt.
 - Nach sieben Zügen je Team richten Treffer doppelten Schaden an, nach fünfzehn gewinnt das Team mit mehr Leben. Eigene Treffer schaden dem Team halb.
 
+## Seeschlacht
+
+Von der Seite: zwei Teams, deren Basen weit auseinander an den Enden des Meeres liegen. Wer die gegnerische Basis zerstört, gewinnt; nach fünf Minuten gewinnt das Team mit der heileren.
+
+**Steuerung:** links der Joystick zum Fahren, beim U-Boot nach unten und oben zum Tauchen. „Feuer“ zielt von selbst auf das nächste Ziel; wer irgendwo rechts über das Bild zieht, zielt selbst, Loslassen schießt. Tasten: Pfeile oder WASD, Leertaste feuert, E Torpedo, R Wasserbomben, Q Item.
+
+- **Schlachtschiff:** langsam, stark gepanzert, größte Reichweite. Viel Schaden an Basen und Zerstörern, wehrlos gegen getauchte U-Boote.
+- **Zerstörer:** schnell. Torpedos gegen Schiffe und U-Boote, Wasserbomben gegen U-Boote, nur leichter Schaden an der Basis.
+- **U-Boot:** Torpedos, die vor allem Schlachtschiffen schaden. Tief getaucht sehen es Schiffe nicht, nur U-Boote auf ähnlicher Tiefe oder ein Sonar. Ein Torpedo verrät es kurz. Die Luft reicht für 26 Sekunden, dann taucht es von selbst auf.
+- **Untergang:** Man wählt ein neues Schiff und startet an der eigenen Basis. Liegt ein gegnerisches Schlachtschiff davor, dauert das bis zu acht Sekunden länger. Jedes versenkte Schiff kostet die eigene Basis etwas Kraft.
+- **Basis:** Ein Küstengeschütz beschießt Schiffe, die zu nahe kommen. Ab der Hälfte der Zeit zählen Treffer auf Basen doppelt.
+- **Items** stecken in Kisten auf dem Wasser, zwei passen an Bord: Sonar, Radarkarte, Wasserbombenflugzeug, Nebelwand, Reparatur, Seeminen, Panzerung, Volle Kraft, Torpedofächer. Alle stehen auch als Startitem zur Wahl.
+- Die Teams sind immer gleich groß und werden vor jeder Runde neu ausgelost.
+
 ## Chat
 
 Im Menü über „Chat“, im Spiel über „Menü“ und dann „Chat öffnen“. Nachrichten gehen an alle in der Nähe, auch über Relais. Bei den anderen stehen sie fünf Sekunden links oben; die Einblendung nimmt keine Berührungen an, das Spiel läuft ungestört weiter. Für unterwegs gibt es fertige Sätze zum Antippen. Der Verlauf (60 Nachrichten) bleibt nur, solange die App läuft.
@@ -194,6 +208,7 @@ Gespielt und gesprochen wird nur über WLAN: im gemeinsamen Netz, über einen Ho
 - `Treasure.java`, `Island.java`, `Digger.java`, `TreasureView.java`: Schatzinsel (Regeln, Insel, Computergegner, Ansicht)
 - `Sounds.java`, `Tunes.java`, `Hits.java`: Klänge, alle selbst berechnet
 - `Cannon.java`, `Gunner.java`, `CannonView.java`: Kanonen (Regeln, Computergegner, Ansicht)
+- `Sea.java`, `Captain.java`, `SeaView.java`: Seeschlacht (Regeln, Computergegner, Ansicht)
 - `Chat.java`, `ChatDialog.java`: Nachrichten, jede geht fünfmal hinaus, weil Funk Pakete verliert
 - `Voice.java`, `Speech.java`, `TalkKey.java`, `Adpcm.java`, `JitterBuffer.java`: Sprechfunk, aus WLAN-Funk übernommen (etwa 8 kB/s je Sprecher)
 - `Guide.java`, `GuideArt.java`: Erklärseiten

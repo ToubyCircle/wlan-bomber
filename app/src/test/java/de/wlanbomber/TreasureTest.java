@@ -236,7 +236,7 @@ public final class TreasureTest {
 
     private Treasure lasting(int humans, int size) {
         Treasure t = new Treasure();
-        t.count(size << 4 * Game.TREASURE | Game.LASTING);
+        t.count(Game.sized(Game.TREASURE, size) | Game.LASTING);
         for (int s = 0; s < humans; s++) t.join(s).id = s + 1;
         t.newRound(random);
         return t;

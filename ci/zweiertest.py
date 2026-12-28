@@ -93,7 +93,7 @@ for _ in range(2): anna.tap('Mehr Spieler')
 check(anna.shows('Bomben, 6 Spieler', 5) and anna.shows('Kart, 4 Spieler', 5), 'Spielerzahl je Spiel getrennt')
 anna.photo('kacheln')
 for _ in range(2): anna.tap('Weniger Spieler')
-for kind in ('Bomben', 'Kart', 'Bogen', 'Flug', 'Schatz', 'Kanonen'): # die Pruefungen unten rechnen mit zweien; Ben uebernimmt es von Anna
+for kind in ('Bomben', 'Kart', 'Bogen', 'Flug', 'Schatz', 'Kanonen', 'See'): # die Pruefungen unten rechnen mit zweien; Ben uebernimmt es von Anna
     anna.tap(kind + ', 4 Spieler')
     for _ in range(2): anna.tap('Weniger Spieler')
 anna.tap('Bomben, 2 Spieler')
@@ -403,8 +403,37 @@ if meet('', 90):
     check(ben.shows('WLAN-Games', 10), 'Kanonen: zurueck ins Menue')
 else: check(False, 'Kanonen: wieder gefunden')
 
+# Seeschlacht: beide waehlen ein Schiff, fahren aufeinander zu und schiessen
+anna.tap('Menü'); anna.tap('ZUM MENÜ')
+if meet('', 90):
+    ben.tap('See, ')
+    ben.photo('auswahl7')
+    ben.tap('Bereit'); anna.tap('Bereit')
+    check(anna.shows('Seeschlacht 1', 20) and ben.shows('Seeschlacht 1', 20), 'See: beide auf dem Meer')
+    w, h = size(ben)
+    unit = int(re.findall(r'\d+', ben.shell('wm', 'density'))[-1]) / 160
+    card = min(176, (w / unit - 24) / 3 - 8) + 8
+    ben.shell('input', 'tap', str(int(w / 2 + card * unit)), str(int(h * .68))) # U-Boot
+    anna.shell('input', 'tap', str(int(w / 2)), str(int(h * .68))) # Zerstoerer
+    check(ben.shows('U-Boot gewählt', 5) or 'Basis Blau' in ben.text(), 'See: Schiff gewaehlt')
+    ben.photo('see-wahl')
+    check(ben.shows('Basis Blau', 20), 'See: es geht los')
+    ben.shell('dumpsys', 'gfxinfo', APP, 'reset')
+    for _ in range(5):
+        for phone in (anna, ben):
+            way = 1 if 'Team Blau' in phone.text() else -1
+            phone.shell('input', 'swipe', str(int(82 * unit)), str(int(h - 78 * unit)), str(int((82 + 38 * way) * unit)), str(int(h - 60 * unit)), '2500')
+            phone.shell('input', 'swipe', str(int(w - 64 * unit)), str(int(h - 66 * unit)), str(int(w - 64 * unit)), str(int(h - 66 * unit)), '400')
+        ben.photo('see-uboot'); anna.photo('see-zerstoerer')
+    check('Seeschlacht 1' in anna.text() and 'Seeschlacht 1' in ben.text(), 'See: laeuft weiter')
+    for line in ben.shell('dumpsys', 'gfxinfo', APP).splitlines():
+        if re.search('Total frames|Janky frames:|50th|90th', line): print('BILDER See', line.strip())
+    ben.tap('Menü'); ben.tap('ZUM MENÜ')
+    check(ben.shows('WLAN-Games', 10), 'See: zurueck ins Menue')
+else: check(False, 'See: wieder gefunden')
+
 # Party: ein zufaelliges Spiel, danach ein anderes. Beim Rennen und im Kampf wird gewartet, bis die Zeit um ist
-KINDS = ('Runde', 'Rennen', 'Kampf', 'Flug', 'Insel', 'Kanonen')
+KINDS = ('Runde', 'Rennen', 'Kampf', 'Flug', 'Insel', 'Kanonen', 'Seeschlacht')
 def party(phone, number):
     m = re.search(r'Party, (?:Pause.*, )?(' + '|'.join(KINDS) + f') {number}\\b', phone.text())
     return m and m[1]
@@ -412,11 +441,11 @@ anna.tap('Menü'); anna.tap('ZUM MENÜ')
 if meet('', 90):
     ben.tap('Party: Spiele')
     check('Weniger Spieler' not in ben.text() and 'Kart, 2 Spieler' in ben.text(), 'Party: Zahlen der einzelnen Spiele gelten')
-    # Ohne die Insel, dort dauert es zehn Minuten, bis ohne Zutun Schluss ist
+    # Ohne Insel und Seeschlacht, dort dauert es zehn und fuenf Minuten, bis ohne Zutun Schluss ist
     ben.tap('Dabei: alle')
     ben.photo('dabei')
-    ben.tap('Schatz ist dabei')
-    check(ben.shows('Schatz ist nicht dabei', 5), 'Party: Spiel abgewaehlt')
+    ben.tap('Schatz ist dabei'); ben.tap('See ist dabei')
+    check(ben.shows('Schatz ist nicht dabei', 5) and ben.shows('See ist nicht dabei', 5), 'Party: Spiele abgewaehlt')
     ben.tap('FERTIG') if 'FERTIG' in ben.text() else ben.tap('Fertig')
     check(anna.shows('Dabei: Bomben, Kart, Bogen, Flug', 8) and 'Schatz' not in re.search('Dabei: [^|]*', anna.text())[0], 'Party: Auswahl auf beiden Geraeten gleich')
     ben.photo('auswahl-party')
