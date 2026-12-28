@@ -48,6 +48,10 @@ final class Gunner {
         g.goalAngle = g.angle;
         g.goalPower = g.power;
         if (foes.isEmpty()) return;
+        if (w.turn > 1 && g.can(Cannon.GUARD) && random.nextInt(6) == 0) {
+            g.goalWeapon = Cannon.GUARD;
+            return;
+        }
         Cannon.Gun foe = foes.get(random.nextInt(foes.size()));
         float best = 1e9f, goal = foe.x;
         if (g.y < w.water() + 2.5f && random.nextBoolean()) { // gleich nasse Fuesse: lieber auf trockenen Boden

@@ -149,6 +149,7 @@ Von der Seite: Zwei Teams stehen links und rechts eines Hügels und schießen ab
 - **Grundwasser:** Wird der Boden unter einer Kanone so weit weggesprengt, dass sie im Wasser versinkt, ertrinkt sie. Im Menü lässt es sich für alle Geräte gemeinsam abschalten.
 - **Luftschlag:** Einen hat jeder von Anfang an, weitere bringen Wolken. Ziel antippen, „Feuer“: Eine A-10 fliegt darüber und beschießt den markierten Streifen.
 - **Rollbombe:** Eine hat jeder von Anfang an, weitere bringen Wolken, und sie steht als Startitem zur Wahl. Haftet am Boden, rollt den Hang hinab und explodiert, wenn sie jemanden trifft oder unten liegen bleibt.
+- **Abwehrgeschütz:** Einmal pro Runde statt eines Schusses einschaltbar. Drei gegnerische Züge lang fängt es herannahende Geschosse kurz vor dem Einschlag ab. Die Dicke Bombe schadet auch dann noch, wenn sie nah genug hochgeht; Luftschlag und Bohrer unter der Erde kommen durch.
 - **Fallschirm:** Einen hat jeder von Anfang an, weitere bringen Wolken. Er öffnet sich bei tiefen Stürzen von selbst und verhindert den Schaden.
 - **Teleporter:** Hat jeder immer dabei. Wo er landet, steht danach die eigene Kanone.
 - **Geist:** Wessen Kanone zerstört ist, der fliegt als Geist weiter (irgendwo ziehen) und kann alle drei Sekunden mit einem Windstoß die Geschosse in seiner Nähe ablenken.

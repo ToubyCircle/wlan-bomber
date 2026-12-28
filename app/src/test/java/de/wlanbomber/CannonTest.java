@@ -134,6 +134,53 @@ public class CannonTest {
         }
     }
 
+    @Test public void theGuardShootsDownWhatComesClose() {
+        int[] kinds = {Cannon.SHELL, Cannon.CLUSTER, Cannon.BOUNCE, Cannon.SEEK, Cannon.HAIL, Cannon.ROLL, Cannon.BAT, Cannon.BIG, Cannon.STRIKE};
+        for (int kind : kinds) for (int n = 0; n < 12; n++) {
+            Cannon c = running(2, 2);
+            int me = on(c), foe = 1 - me;
+            Cannon.Gun g = c.guns[me], f = c.guns[foe];
+            c.apply(me, Cannon.AIMED | 512 | Cannon.bits(Cannon.GUARD) | Cannon.FIRE);
+            assertTrue("kostet den Schuss", c.shells.isEmpty() && g.fired && !g.can(Cannon.GUARD));
+            assertEquals(3, g.guard);
+            while (on(c) != foe) c.advance(random);
+            c.clouds.clear();
+            c.wind = 0;
+            g.hp = 100;
+            int angle = f.side == 0 ? 360 : 664, before = g.hp;
+            if (kind < Cannon.KINDS) f.stock[kind] = 1;
+            else f.talent = World.TINKERER;
+            int input = kind == Cannon.STRIKE ? Math.round(g.x * 1023 / Cannon.W) : angle | power(c, f, angle, g.x) << Cannon.POWER;
+            c.apply(foe, Cannon.AIMED | input | Cannon.bits(kind) | Cannon.FIRE);
+            assertEquals(kind, c.shells.get(0).kind);
+            for (int i = 0; i < 1200 && !c.shells.isEmpty(); i++) {
+                c.advance(random);
+                byte[] data = c.encode();
+                assertArrayEquals(data, Game.decode(data).encode());
+            }
+            int lost = before - g.hp;
+            if (kind == Cannon.BIG) assertTrue("Dicke Bombe: " + lost, lost >= 8 && lost <= 40);
+            else if (kind == Cannon.STRIKE) assertTrue("Luftschlag kommt durch", lost > 0);
+            else assertEquals("Geschoss " + kind, 0, lost);
+        }
+    }
+
+    @Test public void theGuardLastsThreeEnemyTurns() {
+        Cannon c = running(2, 2);
+        int me = on(c);
+        c.apply(me, Cannon.AIMED | 512 | Cannon.bits(Cannon.GUARD) | Cannon.FIRE);
+        for (int left = 3; left >= 1; left--) {
+            while (on(c) != 1 - me) c.advance(random);
+            assertEquals(left, c.guns[me].guard);
+            while (on(c) != me) c.advance(random);
+        }
+        assertEquals(0, c.guns[me].guard);
+        c.apply(me, Cannon.AIMED | 512 | Cannon.bits(Cannon.GUARD));
+        assertEquals("nur einmal", Cannon.SHELL, c.guns[me].weapon);
+        c.newRound(random);
+        assertTrue(c.guns[me].can(Cannon.GUARD));
+    }
+
     @Test public void parachuteSavesOnceFromADeepFall() {
         Cannon c = running(2, 2);
         Cannon.Gun g = c.guns[0];
