@@ -48,6 +48,10 @@ final class Gunner {
         g.goalAngle = g.angle;
         g.goalPower = g.power;
         if (foes.isEmpty()) return;
+        if (g.can(Cannon.GUNSHIP)) {
+            g.goalWeapon = Cannon.GUNSHIP;
+            return;
+        }
         if (w.turn > 1 && g.can(Cannon.GUARD) && random.nextInt(6) == 0) {
             g.goalWeapon = Cannon.GUARD;
             return;

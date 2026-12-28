@@ -198,6 +198,56 @@ public class CannonTest {
         }
     }
 
+    @Test public void theGunshipComesOnceWhenLifeIsLow() {
+        int plain = 0, guarded = 0;
+        for (int n = 0; n < 40; n++) {
+            Cannon c = running(6, 6);
+            int me = on(c), hurt = 0;
+            Cannon.Gun g = c.guns[me];
+            assertTrue(!g.can(Cannon.GUNSHIP));
+            Cannon.Shell m = new Cannon.Shell(); // ein Treffer, der nur wenig uebrig laesst
+            m.x = g.x;
+            m.y = g.y + 4;
+            m.vy = -0.5f;
+            for (int s = 0; s < 6; s++) if (c.guns[s].side != g.side) m.owner = s;
+            g.hp = 50;
+            c.shells.add(m);
+            while (!c.shells.isEmpty()) c.advance(random);
+            assertTrue(g.hp + " Leben", g.hp > 0 && g.hp <= Cannon.WEAK && g.can(Cannon.GUNSHIP));
+            for (Cannon.Gun o : c.guns) {
+                if (o == g) continue;
+                o.hp = 100;
+                o.guard = n % 2 == 0 || o.side == g.side ? 0 : 3;
+            }
+            c.apply(me, Cannon.AIMED | 512 | Cannon.bits(Cannon.GUNSHIP) | Cannon.FIRE);
+            assertEquals(Cannon.GUNSHIP, c.shells.get(0).kind);
+            assertTrue("nur einmal", !g.can(Cannon.GUNSHIP));
+            int grenades = 0;
+            java.util.Set<Cannon.Shell> seen = new java.util.HashSet<>();
+            for (int i = 0; i < 900 && !c.shells.isEmpty(); i++) {
+                c.advance(random);
+                for (Cannon.Shell b : c.shells) if (b.kind == Cannon.GRENADE && seen.add(b)) grenades++;
+                byte[] data = c.encode();
+                assertArrayEquals(data, Game.decode(data).encode());
+            }
+            assertTrue(c.shells.isEmpty());
+            assertEquals("eine je Gegner", 3, grenades);
+            for (int s = 0; s < 6; s++) {
+                Cannon.Gun o = c.guns[s];
+                if (o.side == g.side) assertEquals("das eigene Team bleibt heil", o == g ? g.hp : 100, o.hp);
+                else {
+                    hurt += 100 - o.hp;
+                    assertTrue("alle bekommen etwas ab", o.hp < 100);
+                }
+            }
+            if (n % 2 == 0) plain += hurt;
+            else guarded += hurt;
+        }
+        System.out.println("AC-130: je Gegner " + plain / 60 + ", mit Abwehr " + guarded / 60);
+        assertTrue(plain / 60 >= 28 && plain / 60 <= 50);
+        assertTrue(guarded / 60 >= 4 && guarded / 60 <= 22);
+    }
+
     @Test public void parachuteSavesOnceFromADeepFall() {
         Cannon c = running(2, 2);
         Cannon.Gun g = c.guns[0];

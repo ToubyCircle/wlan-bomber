@@ -21,8 +21,8 @@ final class Cannon extends Game {
     /** Geschosse; SHELL gibt es unbegrenzt, STRIKE ist der Luftschlag, ROLL rollt den Hang hinab. BIT, SKY und ROUND entstehen nur aus anderen, BAT und ARROW hat nur je eine Figur; der Pfeil ruft den Luftschlag dorthin, wo er steckt. PORT versetzt die Kanone und ist immer dabei. */
     static final int SHELL = 0, BIG = 1, CLUSTER = 2, DRILL = 3, BOUNCE = 4, EARTH = 5, SEEK = 6, HAIL = 7, STRIKE = 8, ROLL = 9, KINDS = 10, BIT = 10, SKY = 11, BAT = 12, PORT = 13, ROUND = 14, ARROW = 15;
     static final int[] GIFTS = {BIG, CLUSTER, DRILL, BOUNCE, EARTH, SEEK, HAIL, ROLL};
-    private static final float[] RADIUS = {4, 7, 2.6f, 5, 4.5f, 6, 3.4f, 1, 0, 4.6f, 2.6f, 3, 0, 0, 1.3f, 0};
-    private static final int[] DAMAGE = {36, 55, 16, 48, 42, 8, 34, 2, 0, 42, 16, 20, 0, 0, 8, 0};
+    private static final float[] RADIUS = {4, 7, 2.6f, 5, 4.5f, 6, 3.4f, 1, 0, 4.6f, 2.6f, 3, 0, 0, 1.3f, 0, 0, 0, 0, 0, 3.2f, 0.7f};
+    private static final int[] DAMAGE = {36, 55, 16, 48, 42, 8, 34, 2, 0, 42, 16, 20, 0, 0, 8, 0, 0, 0, 0, 0, 26, 2};
     /** Luftschlag: Anflugstrecke, Tempo, halbe Breite des Ziels, und wo das Flugzeug vor dem Ziel feuert. */
     static final float RUN = 75, JET = 1.3f, SWATH = 8;
     private static final float OPEN = -27, CEASE = -3;
@@ -41,7 +41,7 @@ final class Cannon extends Game {
         float x, y, fuel, sink; // sink: Fallgeschwindigkeit
         int side, skips, hp = HEALTH, angle = HALF_TURN / 4, power = 150, weapon, shots, downs, drop, tired, mark; // mark: Ziel des Luftschlags, 0 bis 1023, nur beim Gastgeber; tired: so viele Zuege ruht das Flattertier noch; drop: Fallhoehe in Zehnteln
         boolean fired, open; // open: haengt am Fallschirm
-        int chutes, turret, guard; // turret: Abwehrgeschuetz noch da; guard: so viele gegnerische Zuege ist es noch an
+        int chutes, turret, guard, call; // call: 1 die Notwaffe ist da, 2 verbraucht; turret: Abwehrgeschuetz noch da; guard: so viele gegnerische Zuege ist es noch an
         // skips: so oft in Folge nicht geschossen, dann wird kuerzer gewartet
         final int[] stock = new int[KINDS]; // stock[SHELL] zaehlt nicht
         // Nur fuer den Computer, wird nicht uebertragen
@@ -50,7 +50,7 @@ final class Cannon extends Game {
         boolean spirit() { return hp <= 0 && !left; }
         boolean blows() { return gust > CALM - BLOW; }
         void rise() { gx = x; gy = Math.min(HIGHEST, y + 6); }
-        boolean can(int kind) { return kind == SHELL || kind == PORT || kind == GUARD && turret > 0 || (kind == BAT ? talent == World.TINKERER && tired == 0 : endless(kind) || kind < KINDS && stock[kind] > 0); }
+        boolean can(int kind) { return kind == SHELL || kind == PORT || kind == GUARD && turret > 0 || kind == GUNSHIP && call == 1 || (kind == BAT ? talent == World.TINKERER && tired == 0 : endless(kind) || kind < KINDS && stock[kind] > 0); }
         boolean endless(int kind) { return kind == SEEK && talent == World.SEEKER || kind == ARROW && talent == World.ARCHER; }
     }
 
@@ -74,6 +74,10 @@ final class Cannon extends Game {
     /** Keine Geschosse, sondern ein Herz oder ein Fallschirm in einer Wolke; das Herz gibt die Haelfte des vollen Lebens zurueck. */
     /** Kein Geschoss, sondern das Abwehrgeschuetz: gilt so viele gegnerische Zuege, sieht so weit und trifft erst kurz vor dem Einschlag. */
     static final int GUARD = 18, WATCH = 3;
+    /** Notwaffe, einmal pro Runde ab so wenig Leben: ein Flugzeug, das auf jeden Gegner eine Granate wirft und mit dem MG schiesst. */
+    static final int GUNSHIP = 19, GRENADE = 20, BULLET = 21, WEAK = 25;
+    static final float CRUISE = 0.8f, CEILING = 44;
+    private static final float ASIDE = 24, LEAD = 18, FLIGHT = 34; // Start neben der Karte, Abwurf so weit vorher, Flugzeit der Granate
     static final float SIGHT = 16, NEAR = 7.8f;
     static final int HEART = 16, CHUTE = 17, MEND = HEALTH / 2;
     private static final int DEEP_FALL = 30; // ab so vielen Zehnteln schadet ein Sturz
@@ -245,11 +249,11 @@ final class Cannon extends Game {
     // ---- Bedienung ----
 
     /** Geschoss in der Eingabe; ab dem achten hilft WILD aus. */
-    static int bits(int kind) { return kind == BAT ? WILD : kind == PORT ? WILD | 1 << WEAPON : kind == STRIKE ? WILD | 2 << WEAPON : kind == ARROW ? WILD | 3 << WEAPON : kind == ROLL ? WILD | 4 << WEAPON : kind == GUARD ? WILD | 5 << WEAPON : kind << WEAPON; }
+    static int bits(int kind) { return kind == BAT ? WILD : kind == PORT ? WILD | 1 << WEAPON : kind == STRIKE ? WILD | 2 << WEAPON : kind == ARROW ? WILD | 3 << WEAPON : kind == ROLL ? WILD | 4 << WEAPON : kind == GUARD ? WILD | 5 << WEAPON : kind == GUNSHIP ? WILD | 6 << WEAPON : kind << WEAPON; }
 
     private static int kind(int input) {
         int n = input >> WEAPON & 7;
-        return (input & WILD) == 0 ? n : n == 0 ? BAT : n == 1 ? PORT : n == 2 ? STRIKE : n == 3 ? ARROW : n == 4 ? ROLL : n == 5 ? GUARD : SHELL;
+        return (input & WILD) == 0 ? n : n == 0 ? BAT : n == 1 ? PORT : n == 2 ? STRIKE : n == 3 ? ARROW : n == 4 ? ROLL : n == 5 ? GUARD : n == 6 ? GUNSHIP : SHELL;
     }
 
     /** Zielen geht immer, fahren nur, wenn man dran ist. */
@@ -296,7 +300,7 @@ final class Cannon extends Game {
     private void blow(Gun g) {
         for (Shell m : shells) {
             float dx = m.x - g.gx, dy = m.y - g.gy, d = (float) Math.sqrt(dx * dx + dy * dy);
-            if (m.under || m.kind == STRIKE || m.kind == ROLL && m.count > 0 || d >= GUST) continue;
+            if (m.under || m.kind == STRIKE || m.kind == GUNSHIP || m.kind == ROLL && m.count > 0 || d >= GUST) continue;
             float push = 0.09f * (1 - 0.6f * d / GUST) / Math.max(0.1f, d);
             m.vx += dx * push;
             m.vy += dy * push;
@@ -329,6 +333,18 @@ final class Cannon extends Game {
             g.turret--;
             g.guard = WATCH;
             g.weapon = SHELL;
+            return;
+        }
+        if (g.weapon == GUNSHIP) {
+            g.call = 2;
+            g.weapon = SHELL;
+            Shell m = new Shell();
+            m.kind = GUNSHIP;
+            m.owner = slot;
+            m.vx = g.side == 0 ? CRUISE : -CRUISE;
+            m.x = g.side == 0 ? -ASIDE : W + ASIDE;
+            m.y = CEILING;
+            shells.add(m);
             return;
         }
         if (g.weapon == BAT) {
@@ -378,6 +394,31 @@ final class Cannon extends Game {
             spawn(m, ROUND, nx, ny, dx / far * 2.8f, dy / far * 2.8f);
         }
         return d > RUN;
+    }
+
+    /** Die Notwaffe fliegt langsam ueber die ganze Karte; count merkt sich je Platz, wer seine Granate schon hat. */
+    private boolean support(Shell m) {
+        m.x += m.vx;
+        float way = Math.signum(m.vx), near = 1e9f;
+        Gun aim = null;
+        for (int s = 0; s < SLOTS; s++) {
+            Gun g = guns[s];
+            if (g == null || !g.alive() || s == m.owner || mates(s, m.owner)) continue;
+            float ahead = (g.x - m.x) * way;
+            if (Math.abs(ahead) < near) {
+                near = Math.abs(ahead);
+                aim = g;
+            }
+            if (ahead > LEAD || (m.count >> s & 1) != 0) continue;
+            m.count |= 1 << s;
+            float sx = m.x - way * 2, sy = m.y - 2; // Bahn, die Schwerkraft und Wind schon mitrechnet
+            spawn(m, GRENADE, sx, sy, (g.x - sx) / FLIGHT - wind * WIND * FLIGHT / 2, (g.y + HIGH - sy) / FLIGHT + GRAVITY * FLIGHT / 2);
+        }
+        if (aim != null && near < 24 && m.age % 3 == 0) {
+            float nx = m.x + way * 3, ny = m.y - 2, dx = aim.x + (m.age / 3 * 5 % 13 - 6) * 0.55f - nx, dy = aim.y + HIGH - ny, far = (float) Math.sqrt(dx * dx + dy * dy);
+            spawn(m, BULLET, nx, ny, dx / far * 2.6f, dy / far * 2.6f);
+        }
+        return m.x < -ASIDE - 1 || m.x > W + ASIDE + 1;
     }
 
     /** Das Flattertier; es sucht sich den Gegner, der dem Ende der gezielten Flugbahn am naechsten steht. */
@@ -554,6 +595,7 @@ final class Cannon extends Game {
         m.age++;
         if (m.kind == BAT) return flutter(m);
         if (m.kind == STRIKE) return attack(m);
+        if (m.kind == GUNSHIP) return support(m);
         if (m.kind == ROLL && m.count > 0) return roll(m);
         for (int step = 0; step < STEPS; step++) {
             if (m.under) {
@@ -658,7 +700,7 @@ final class Cannon extends Game {
         float near = SIGHT, ox = g.x, oy = g.y + HIGH;
         for (Shell m : shells) {
             // Unter der Erde kommt es an nichts heran, und Flugzeuge und ihre Kugeln sind zu schnell
-            if (m.owner == slot || mates(m.owner, slot) || m.under || m.kind == STRIKE || m.kind == ROUND || m.kind == PORT) continue;
+            if (m.owner == slot || mates(m.owner, slot) || m.under || m.kind == STRIKE || m.kind == ROUND || m.kind == PORT || m.kind == GUNSHIP || m.kind == BULLET) continue;
             float dx = ox - m.x, dy = oy - m.y, d = (float) Math.sqrt(dx * dx + dy * dy);
             if (d >= near || dx * m.vx + dy * m.vy <= 0) continue;
             boolean seen = true;
@@ -762,7 +804,10 @@ final class Cannon extends Game {
     private void hurt(int slot, int damage, int by) {
         Gun g = guns[slot];
         g.hp = Math.max(0, g.hp - damage);
-        if (g.hp > 0) return;
+        if (g.hp > 0) {
+            if (g.hp <= WEAK && g.call == 0) g.call = 1;
+            return;
+        }
         g.rise();
         if (by >= 0 && by != slot && !mates(by, slot) && guns[by] != null) guns[by].downs++;
         Boom b = new Boom();
@@ -781,12 +826,12 @@ final class Cannon extends Game {
             if (g == null) continue;
             b.putInt(g.id).putInt(g.ack).putShort((short) g.wins).put((byte) g.talent).put((byte) g.losses).put((byte) g.gift).put((byte) g.gift2)
                     .putFloat(g.x).putFloat(g.y).putFloat(g.fuel).putFloat(g.sink).put((byte) g.drop).put((byte) g.hp).putShort((short) g.angle).put((byte) g.power)
-                    .put((byte) g.weapon).put((byte) Math.min(99, g.shots)).put((byte) Math.min(99, g.downs)).put((byte) g.skips).put((byte) g.tired).put((byte) (g.chutes | (g.open ? 64 : 0))).put((byte) (g.turret | g.guard << 1));
+                    .put((byte) g.weapon).put((byte) Math.min(99, g.shots)).put((byte) Math.min(99, g.downs)).put((byte) g.skips).put((byte) g.tired).put((byte) (g.chutes | (g.open ? 64 : 0))).put((byte) (g.turret | g.guard << 1 | g.call << 3));
             if (g.hp <= 0) b.putFloat(g.gx).putFloat(g.gy).put((byte) g.gust);
             for (int i = 1; i < KINDS; i++) b.put((byte) g.stock[i]);
         }
         b.put((byte) shells.size());
-        for (Shell m : shells) b.putFloat(m.x).putFloat(m.y).putFloat(m.vx).putFloat(m.vy).put((byte) (m.kind | m.owner << 4)).put((byte) Math.min(127, m.age)).put((byte) (m.count << 1 | (m.under ? 1 : 0)));
+        for (Shell m : shells) b.putFloat(m.x).putFloat(m.y).putFloat(m.vx).putFloat(m.vy).put((byte) (m.kind | m.owner << 5)).put((byte) Math.min(127, m.age)).put((byte) (m.count << 1 | (m.under ? 1 : 0)));
         b.put((byte) booms.size());
         for (Boom m : booms) b.putShort((short) Math.round(m.x * 50)).putShort((short) Math.round(m.y * 50)).put((byte) Math.round(m.r * 10)).put((byte) (m.age | (m.earth ? 64 : 0)));
         b.put((byte) clouds.size());
@@ -839,6 +884,7 @@ final class Cannon extends Game {
             int watch = b.get();
             g.turret = watch & 1;
             g.guard = watch >> 1 & 3;
+            g.call = watch >> 3 & 3;
             if (g.hp <= 0) {
                 g.gx = b.getFloat();
                 g.gy = b.getFloat();
@@ -846,7 +892,7 @@ final class Cannon extends Game {
                 if (!inside(g.gx) || !sane(g.gx, g.gy) || g.gust < 0 || g.gust > CALM) return false;
             }
             for (int i = 1; i < KINDS; i++) if ((g.stock[i] = b.get()) < 0) return false;
-            if (!inside(g.x) || !sane(g.x, g.y) || !(g.sink >= 0 && g.sink < 2) || !(Math.abs(g.fuel) < 100) || g.hp < 0 || g.hp > HEALTH || g.angle < 0 || g.angle >= HALF_TURN || g.weapon < 0 || g.weapon >= KINDS && g.weapon != BAT && g.weapon != PORT && g.weapon != ARROW && g.weapon != GUARD || g.tired < 0) return false;
+            if (!inside(g.x) || !sane(g.x, g.y) || !(g.sink >= 0 && g.sink < 2) || !(Math.abs(g.fuel) < 100) || g.hp < 0 || g.hp > HEALTH || g.angle < 0 || g.angle >= HALF_TURN || g.weapon < 0 || g.weapon >= KINDS && g.weapon != BAT && g.weapon != PORT && g.weapon != ARROW && g.weapon != GUARD && g.weapon != GUNSHIP || g.tired < 0) return false;
         }
         if (winner >= 0 && guns[winner] == null) return false;
         for (int n = b.get(); n > 0; n--) {
@@ -856,13 +902,13 @@ final class Cannon extends Game {
             m.vx = b.getFloat();
             m.vy = b.getFloat();
             int what = b.get() & 0xFF;
-            m.kind = what & 15;
-            m.owner = what >> 4;
+            m.kind = what & 31;
+            m.owner = what >> 5;
             m.age = b.get();
             int more = b.get();
             m.count = more >> 1;
             m.under = (more & 1) != 0;
-            if (!sane(m.x, m.y) || !(Math.abs(m.vx) < 20) || !(Math.abs(m.vy) < 20) || m.kind > ARROW || m.owner >= SLOTS) return false;
+            if (!sane(m.x, m.y) || !(Math.abs(m.vx) < 20) || !(Math.abs(m.vy) < 20) || m.kind > BULLET || m.kind > ARROW && m.kind < GUNSHIP || m.owner >= SLOTS) return false;
             shells.add(m);
         }
         for (int n = b.get(); n > 0; n--) {
