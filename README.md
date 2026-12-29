@@ -169,9 +169,12 @@ Von der Seite: zwei Teams, deren Basen weit auseinander an den Enden des Meeres 
 - **Zerstörer:** schnell. Torpedos gegen Schiffe und U-Boote, Wasserbomben gegen U-Boote, nur leichter Schaden an der Basis.
 - **U-Boot:** Zwei Rohre für Torpedos, die vor allem Schlachtschiffen schaden. Tief getaucht sehen es Schiffe nicht, nur U-Boote auf ähnlicher Tiefe. Ein Torpedo verrät es kurz, und mit mehr als halber Kraft getaucht ist es zu hören. Die Luft reicht für 150 Sekunden, dann taucht es von selbst auf.
 - **Sonar:** Hat jedes Schiff. Ein Ping zeigt dem Team alle Gegner in weitem Umkreis, auch getauchte, aber nur die Stelle, an der sie in diesem Augenblick waren. Er verrät den Gegnern auch, woher er kam, und lädt 45 Sekunden (Taste F).
+- **Nebel des Krieges:** Gegner sieht ein Team nur in der Nähe seiner Schiffe, seiner Basis und seiner Bohrinseln; auf der Karte ist dieser Bereich hell. Wer schießt, ist weiter zu sehen. Fremde Torpedos fallen erst aus der Nähe auf. Die Radarkarte zeigt weiterhin alles über Wasser.
+- **Trefferzonen:** Treffer beschädigen je nach Stelle Ruder, Maschine oder Waffen. Die Mannschaft repariert ein Teil nach dem anderen, bei Basis und eigenen Bohrinseln dreimal so schnell; Antippen legt fest, was zuerst drankommt.
+- **Befehle:** Auf der großen Karte (antippen oder Taste M) gibt man „Angreifen“, „Verteidigen“ oder „Sammeln“ an einer Stelle aus. Das Team sieht dort eine Minute lang eine Fahne, Computer fahren hin.
 - **Bohrinseln:** Drei stehen im Meer. Wer zehn Sekunden davor liegt, ohne dass ein Gegner dabei ist, nimmt sie ein. Eigene reparieren Schiffe, und das Team mit mehr Bohrinseln schwächt nach und nach die gegnerische Basis.
 - **Untergang:** Man wählt ein neues Schiff und startet an der eigenen Basis. Liegt ein gegnerisches Schlachtschiff davor, dauert das bis zu acht Sekunden länger. Jedes versenkte Schiff kostet die eigene Basis etwas Kraft.
-- **Basis:** Ein Küstengeschütz beschießt Schiffe, die zu nahe kommen. Ab der Hälfte der Zeit zählen Treffer auf Basen doppelt.
+- **Basis:** Ein Küstengeschütz beschießt Schiffe, die zu nahe kommen. Nach sechseinhalb Minuten zählen Treffer auf Basen doppelt, ab zehneinhalb vierfach.
 - **Items:** Eines wählt jeder vor dem Start gratis. Danach gibt es sie nur bei der eigenen Basis zu kaufen, auch beim Warten auf ein neues Schiff. Jedes versenkte Schiff bringt 3 Münzen, ein Item kostet 1 bis 3. Eines passt an Bord, und von Radarkarte, Panzerung und Volle Kraft läuft immer nur eines: Radarkarte, Wasserbombenflugzeug, Nebelwand, Reparatur, Seeminen, Panzerung, Volle Kraft, Torpedofächer. Alle stehen auch als Startitem zur Wahl.
 - Die Teams sind immer gleich groß und werden vor jeder Runde neu ausgelost.
 

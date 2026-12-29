@@ -469,6 +469,101 @@ public class SeaTest {
         assertTrue("" + ended, ended > 18);
     }
 
+    @Test public void enemiesAreOnlySeenNearby() {
+        Sea w = duel(Sea.BATTLESHIP, Sea.DESTROYER);
+        w.ships[0].x = 100;
+        w.ships[1].x = 200;
+        assertTrue(w.sees(0, 1));
+        w.ships[1].x = 100 + Sea.VIEW + 20;
+        assertFalse("zu weit weg", w.sees(0, 1));
+        assertFalse(w.charted(0, 1));
+        assertTrue("Zuschauer sehen alles", w.sees(-1, 1));
+        w.ships[1].noisy = 20;
+        assertTrue("Muendungsfeuer", w.sees(0, 1));
+        w.ships[1].noisy = 0;
+        w.ships[0].radar = 100;
+        assertTrue("Radar", w.charted(0, 1));
+        assertFalse(w.sees(0, 1));
+        w.ships[0].radar = 0;
+        w.holder[1] = 0;
+        w.ships[1].x = w.rig(1) + 20;
+        assertTrue("Bohrinsel haelt Ausschau", w.sees(0, 1));
+        Sea.Torpedo t = new Sea.Torpedo();
+        t.side = 1;
+        t.x = 100 + Sea.WAKE + 5;
+        assertFalse(w.spies(0, t));
+        assertTrue(w.spies(1, t));
+        t.x = 120;
+        assertTrue(w.spies(0, t));
+    }
+
+    @Test public void damagedPartsMatterAndGetRepaired() {
+        Sea w = duel(Sea.BATTLESHIP, Sea.DESTROYER);
+        w.ships[0].x = 250; // fern von Hafen und Bohrinseln
+        while (Math.abs(w.ships[0].x - w.rig(0)) < 40 || Math.abs(w.ships[0].x - w.rig(1)) < 40 || Math.abs(w.ships[0].x - w.rig(2)) < 40) w.ships[0].x -= 5;
+        w.ships[1].x = w.width() - 60;
+        float top = Sea.top(w.ships[0]);
+        w.ships[0].broken[Sea.ENGINE] = Sea.MENDING;
+        w.ships[0].broken[Sea.FRONT] = Sea.MENDING;
+        w.ships[0].fixing = Sea.ENGINE;
+        assertTrue(Sea.top(w.ships[0]) < top * 0.6f);
+        step(w, 30, Sea.FIRE | Sea.steer(0, 0, 60), 0);
+        assertEquals("klemmt", 0, w.ships[0].gun);
+        assertEquals("nur ein Teil auf einmal", Sea.MENDING, w.ships[0].broken[Sea.FRONT]);
+        assertEquals(Sea.MENDING - 30, w.ships[0].broken[Sea.ENGINE]);
+        w.apply(0, Sea.deal(Sea.MEND + Sea.FRONT));
+        assertEquals(Sea.FRONT, w.ships[0].fixing);
+        assertArrayEquals(w.encode(), Game.decode(w.encode()).encode());
+        step(w, 2 * Sea.MENDING, 0, 0);
+        for (int part : w.ships[0].broken) assertEquals(0, part);
+    }
+
+    @Test public void someHitsDamageParts() {
+        int[] seen = new int[Sea.PARTS];
+        for (int k = 0; k < 60; k++) {
+            Sea w = duel(Sea.DESTROYER, Sea.BATTLESHIP);
+            w.ships[1].x = 125;
+            for (int i = 0; i < k; i++) w.advance(random);
+            for (int i = 0; i < 300; i++) {
+                w.apply(0, Sea.TORPEDO | Sea.steer(0, 0, 0));
+                w.advance(random);
+                for (int j = 0; j < Sea.PARTS; j++) if (w.ships[1].broken[j] > 0) seen[j]++;
+            }
+        }
+        assertTrue("" + java.util.Arrays.toString(seen), seen[0] + seen[1] + seen[2] > 0);
+        assertEquals("in 2D gibt es hinten keine eigenen Waffen", 0, seen[Sea.BACK]);
+    }
+
+    @Test public void ordersReachTheTeamAndComputersFollow() {
+        for (int mode = 0; mode < 2; mode++) {
+            Sea w = new Sea();
+            w.count((mode == 1 ? Game.WIDE : 0) | Game.sized(Game.SEA, 4));
+            w.join(0).id = 1;
+            w.newRound(random);
+            while (w.phase == Game.COUNTDOWN) w.advance(random);
+            Sea.Ship me = w.ships[0];
+            int mate = -1;
+            for (int s = 1; s < 4; s++) if (w.mates(0, s)) mate = s;
+            for (int s = 1; s < 4; s++) if (s != mate) w.ships[s].down = 1 << 14; // ungestoert
+            float x = w.home(me.side) + Sea.ahead(me.side) * 70, z = mode == 1 ? 60 : 0;
+            w.apply(0, w.command(Sea.GATHER, x, z));
+            assertEquals(Sea.GATHER, me.order);
+            assertEquals(x, me.orderX, 1);
+            assertEquals(z, me.orderZ, 1);
+            Sea back = (Sea) Game.decode(w.encode());
+            assertEquals(Sea.GATHER, back.ships[0].order);
+            assertEquals(x, back.ships[0].orderX, 1.1);
+            double near = 1e9;
+            for (int i = 0; i < Sea.STANDING - 5; i++) {
+                w.advance(random);
+                near = Math.min(near, w.ships[mate].far(me.orderX, me.orderZ));
+            }
+            assertTrue(mode + ": " + near, near < 25);
+            for (int i = 0; i < 10; i++) w.advance(random);
+            assertEquals("verfaellt", 0, me.order);
+        }
+    }
+
     @Test public void theBaseFallsAndTheTeamWins() {
         Sea w = duel(Sea.BATTLESHIP, Sea.SUB);
         w.base[1] = 3;

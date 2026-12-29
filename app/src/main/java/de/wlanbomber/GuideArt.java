@@ -46,10 +46,10 @@ final class GuideArt {
                     "Welches Team dran ist und wie lange noch", "Wind: Je länger der Pfeil, desto stärker treibt er Geschosse ab. Er dreht mit jedem Zug"},
             {"Maschinentelegraf: volle oder halbe Kraft nach links und rechts oder Stopp. Das Schiff hält den Befehl von selbst. Beim U-Boot sitzt darüber ein Hebel für vier Tiefen", "Feuer frei: weist das nächste Ziel zu, die Geschütze schießen dann von selbst weiter. Du kannst auch einen Gegner antippen oder eine Stelle im Meer, dorthin fällt ein einzelner Schuss. Beim U-Boot sitzt hier der Torpedo",
                     "Torpedo: läuft in Fahrtrichtung. Haben Zerstörer und U-Boot", "Wasserbomben: treffen U-Boote unter dir. Hat nur der Zerstörer", "Item einsetzen. Es passt nur eines an Bord", "Zustand deines Schiffs, beim U-Boot auch die Luft und ob man dich sieht",
-                    "Karte mit beiden Basen, Rauten sind Bohrinseln. Gegner stehen nur darauf, wenn sie in der Nähe sind oder euer Radar läuft"}};
+                    "Karte mit beiden Basen, Rauten sind Bohrinseln. Hell ist, was dein Team sieht, Gegner im dunklen Teil siehst du nur mit Radar. Antippen öffnet sie groß, dort gibst du Befehle"}};
 
     static final int CRATE = 100, SPIRIT = 101, BOX = 102, RAMP = 103, HOLE = 104, CUT = 105, PAD = 106, ROLLER = 107, ICE = 108, DRIFT = 109,
-            QUIVER = 110, STEPS = 111, BARREL = 112, WEIGHT = 113, TORCH = 114, TARGET = 115, SPRING = 116, LIGHT = 117, FLOOD = 118, POINTER = 119, LOSER = 120, HEART = 121, CROWN = 122, DICE = 123, CLOUD = 124, MIST = 125, GUN = 126, HOME = 127, CRASH = 128, CHUTE = 129, TYPE = 130, STALLED = 134, HILL = 135, POOL = 136, FLEET = 137, HARBOR = 140, FLOTSAM = 141, RIG = 142, DEPTHS3 = 143;
+            QUIVER = 110, STEPS = 111, BARREL = 112, WEIGHT = 113, TORCH = 114, TARGET = 115, SPRING = 116, LIGHT = 117, FLOOD = 118, POINTER = 119, LOSER = 120, HEART = 121, CROWN = 122, DICE = 123, CLOUD = 124, MIST = 125, GUN = 126, HOME = 127, CRASH = 128, CHUTE = 129, TYPE = 130, STALLED = 134, HILL = 135, POOL = 136, FLEET = 137, HARBOR = 140, FLOTSAM = 141, RIG = 142, DEPTHS3 = 143, MURK = 144, WRECK = 145, FLAG = 146;
 
     static final Entry[][] ENTRIES = {{
             new Entry(CRATE, "Kisten", "Sprengen macht den Weg frei. In manchen steckt etwas zum Aufsammeln."),
@@ -193,7 +193,10 @@ final class GuideArt {
             new Entry(FLEET + 1, "Zerstörer", "Schnell und vielseitig: Torpedos gegen Schiffe und U-Boote, Wasserbomben gegen U-Boote. Sein Geschütz schadet der Basis nur wenig."),
             new Entry(FLEET + 2, "U-Boot", "Zwei Torpedorohre: Die Torpedos sind für Schlachtschiffe besonders gefährlich. Tief getaucht sehen es Schiffe nicht, nur U-Boote auf ähnlicher Tiefe. Wer schießt, verrät sich kurz, und wer mit voller Kraft taucht, ist zu hören. Die Luft reicht 150 Sekunden, dann taucht es von selbst auf."),
             new Entry(Sea.SONAR, "Sonar", "Hat jedes Schiff, ein Ping lädt 45 Sekunden. Er zeigt deinem Team alle Gegner im weiten Umkreis, auch getauchte, aber nur dort, wo sie in diesem Moment waren. Vorsicht: Er verrät auch, wo du bist."),
-            new Entry(HARBOR, "Basis", "Ein Küstengeschütz beschützt sie. Jedes versenkte Schiff kostet sie etwas Kraft, und in der zweiten Hälfte zählen Treffer doppelt. Liegt ein gegnerisches Schlachtschiff davor, dauert es länger, bis neue Schiffe auslaufen."),
+            new Entry(MURK, "Nebel des Krieges", "Gegner siehst du nur in der Nähe eines Schiffs, der Basis oder einer Bohrinsel deines Teams. Auf der Karte ist dieser Bereich hell. Wer schießt, ist weiter zu sehen, und fremde Torpedos fallen erst auf, wenn sie nah sind. Spähe, bevor du losfährst."),
+            new Entry(WRECK, "Trefferzonen", "Treffer können Teile beschädigen: am Heck Ruder und Maschine, in der Mitte die Maschine, am Bug die Waffen. Dann lenkt das Schiff träge, fährt langsam oder kann nicht schießen. Die Mannschaft repariert eines nach dem anderen in 22 Sekunden, bei Basis und eigenen Bohrinseln dreimal so schnell. Antippen bestimmt, was zuerst drankommt."),
+            new Entry(FLAG, "Befehle", "Öffne die große Karte, wähle „Angreifen“, „Verteidigen“ oder „Sammeln“ und tipp eine Stelle an. Dein Team sieht dort eine Minute lang eine Fahne, und Computer im Team fahren hin."),
+            new Entry(HARBOR, "Basis", "Ein Küstengeschütz beschützt sie. Jedes versenkte Schiff kostet sie etwas Kraft, und nach sechseinhalb Minuten zählen Treffer doppelt. Liegt ein gegnerisches Schlachtschiff davor, dauert es länger, bis neue Schiffe auslaufen."),
             new Entry(RIG, "Bohrinsel", "Lege dich zehn Sekunden lang davor, um sie einzunehmen, solange kein Gegner dabei ist. Eure Bohrinseln reparieren eure Schiffe. Wer mehr davon hält, schwächt nach und nach die gegnerische Basis."),
             new Entry(FLOTSAM, "Items kaufen", "Zu Beginn suchst du dir eines gratis aus. Danach gibt es sie nur bei der eigenen Basis: Tipp dort auf „Kaufen“ oder nutze die Wartezeit nach dem Untergang. Jedes versenkte Schiff bringt 3 Münzen, ein Item kostet 1 bis 3. Es passt nur eines an Bord, und von Radar, Panzerung und Volle Kraft läuft immer nur eines."),
             new Entry(Sea.RADAR, "Radarkarte", "50 Sekunden lang zeigt die Karte deinem Team alle Schiffe über Wasser."),
@@ -519,6 +522,24 @@ final class GuideArt {
             case HARBOR:
                 icon(c, page, HOME, x, y, r);
                 break;
+            case MURK: // Sichtkreis im dunklen Meer
+                box(c, x, y, r * 0.95f, r * 0.75f, 0xFF0F2A3A);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(0xFF2A6B8C);
+                c.drawCircle(x - r * 0.3f, y, r * 0.6f, paint);
+                shape(c, 0xFF4A90E8, x + r * 0.05f, y, x - r * 0.5f, y + r * 0.22f, x - r * 0.5f, y - r * 0.22f);
+                word(c, "?", x + r * 0.62f, y + r * 0.22f, r * 0.65f, 0xFFE8574A);
+                break;
+            case WRECK: // Schraubenschluessel auf Rot
+                box(c, x, y, r * 0.9f, r * 0.6f, 0xFFFFD45A);
+                box(c, x, y, r * 0.82f, r * 0.52f, 0xFF7A2A20);
+                box(c, x - r * 0.15f, y + r * 0.26f, r * 0.45f, r * 0.1f, 0xFFFFD45A);
+                word(c, "Ruder", x, y + r * 0.05f, r * 0.45f, 0xFFFFFFFF);
+                break;
+            case FLAG:
+                box(c, x - r * 0.35f, y, r * 0.06f, r * 0.85f, 0xFFFFFFFF);
+                shape(c, 0xFFFF7A50, x - r * 0.3f, y - r * 0.85f, x + r * 0.7f, y - r * 0.45f, x - r * 0.3f, y - r * 0.05f);
+                break;
             case DEPTHS3: // Seekarte mit zwei Schiffen
                 box(c, x, y, r * 0.95f, r * 0.75f, 0xFF1F5673);
                 box(c, x - r * 0.85f, y, r * 0.12f, r * 0.75f, 0xFFC9B27A);
@@ -728,6 +749,13 @@ final class GuideArt {
     }
 
     private void road(Canvas c, float x, float y, float r) { box(c, x, y, r, r, 0xFF6A6F78); }
+
+    private void word(Canvas c, String s, float x, float y, float size, int color) {
+        text.setColor(color);
+        text.setTextSize(size);
+        text.setTextAlign(Paint.Align.CENTER);
+        c.drawText(s, x, y, text);
+    }
 
     private void box(Canvas c, float x, float y, float halfW, float halfH, int color) {
         paint.setStyle(Paint.Style.FILL);

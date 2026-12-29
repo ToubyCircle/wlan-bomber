@@ -49,6 +49,8 @@ final class Captain {
         }
         Sea.Echo heard = foe < 0 && deep < 0 ? echo(w, p) : null;
         if (heard != null && p.type != Sea.BATTLESHIP) goal = heard.x;
+        Sea.Ship boss = order(w, p);
+        if (boss != null && deep < 0 && (foe < 0 || Math.abs(boss.orderX - p.x) > 90) && (boss.order != Sea.ATTACK || Math.abs(boss.orderX - p.x) > 45)) goal = boss.orderX;
         boolean weak = p.hp * 3 < Sea.HULL[p.type];
         if (weak && p.type != Sea.SUB) goal = w.home(p.side) + way * 36; // zurueck unter die eigenen Geschuetze
         float thrust = Math.max(-1, Math.min(1, (goal - p.x) / 9));
@@ -97,6 +99,13 @@ final class Captain {
         }
         if (wantsItem(w, p, foe, random)) bits |= Sea.USE;
         return bits | Sea.steer(thrust, dive, aim);
+    }
+
+    /** Der juengste Befehl eines Menschen im Team; Computer geben keine. */
+    private static Sea.Ship order(Sea w, Sea.Ship p) {
+        Sea.Ship best = null;
+        for (Sea.Ship q : w.ships) if (q != null && !q.bot && !q.left && q.side == p.side && q.order > 0 && (best == null || q.orderLeft > best.orderLeft)) best = q;
+        return best;
     }
 
     /** Das naechste frische Echo eines Gegners. */
@@ -157,6 +166,12 @@ final class Captain {
             gx = heard.x;
             gz = heard.z;
             hold = 0;
+        }
+        Sea.Ship boss = order(w, p);
+        if (boss != null && d == null && (f == null || p.far(boss.orderX, boss.orderZ) > 90) && (boss.order != Sea.ATTACK || p.far(boss.orderX, boss.orderZ) > 45)) {
+            gx = boss.orderX;
+            gz = boss.orderZ;
+            hold = 18;
         }
         if (p.hp * 3 < Sea.HULL[p.type] && p.type != Sea.SUB) {
             gx = w.home(p.side) + way * 40;

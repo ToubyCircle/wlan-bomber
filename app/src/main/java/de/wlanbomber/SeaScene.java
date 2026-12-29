@@ -344,7 +344,7 @@ final class SeaScene {
         if (under()) drawDeep(c, theme, horizon, now);
         else drawSurface(c, w, theme, horizon, now);
         for (int side = 0; side < 2; side++) drawLand(c, side, theme);
-        for (Sea.Torpedo t : w.torpedoes) trail(c, t); // Blasenspur zuerst, sie liegt auf dem Wasser
+        for (Sea.Torpedo t : w.torpedoes) if (w.spies(team, t)) trail(c, t); // Blasenspur zuerst, sie liegt auf dem Wasser
         for (int s = 0; s < Game.SLOTS; s++) if (shown(w, team, s) && y[s] < 0.6f && !under()) wake(c, w.ships[s], x[s], z[s], a[s]);
 
         // Koerper nach Entfernung; nur die Flaechen je Koerper werden untereinander sortiert
@@ -354,7 +354,7 @@ final class SeaScene {
         for (int s = 0; s < Game.SLOTS; s++) if (shown(w, team, s)) n = put(what, far, n, s, x[s], z[s]);
         for (int i = 0; i < 2; i++) n = put(what, far, n, 10 + i, w.home(i), 0);
         for (int i = 0; i < Sea.RIGS; i++) n = put(what, far, n, 20 + i, w.rig(i), w.rigZ(i));
-        for (int i = 0; i < w.torpedoes.size(); i++) n = put(what, far, n, 100 + i, w.torpedoes.get(i).x, w.torpedoes.get(i).z);
+        for (int i = 0; i < w.torpedoes.size(); i++) if (w.spies(team, w.torpedoes.get(i))) n = put(what, far, n, 100 + i, w.torpedoes.get(i).x, w.torpedoes.get(i).z);
         for (int i = 0; i < w.charges.size() && n < 80; i++) n = put(what, far, n, 200 + i, w.charges.get(i).x, w.charges.get(i).z);
         for (int i = 0; i < w.mines.size() && n < 80; i++) n = put(what, far, n, 400 + i, w.mines.get(i).x, w.mines.get(i).z);
         for (int i = 0; i < w.planes.size() && n < 80; i++) n = put(what, far, n, 500 + i, w.planes.get(i).x, w.planes.get(i).z);

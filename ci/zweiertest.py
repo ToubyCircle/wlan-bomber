@@ -451,6 +451,10 @@ if meet('', 90):
     anna.shell('input', 'tap', str(int(w - 90 * unit)), str(int(90 * unit)))
     time.sleep(1)
     anna.photo('see3d-karte')
+    anna.shell('input', 'tap', str(int(w / 2)), str(int(h / 2))) # Befehl auf die Mitte der grossen Karte
+    check(anna.shows('Befehl Angreifen', 6) or 'versenkt' in anna.text(), 'See 3D: Befehl auf der Karte')
+    time.sleep(1)
+    anna.photo('see3d-befehl')
     check('Seeschlacht 1' in anna.text() and 'Seeschlacht 1' in ben.text(), 'See 3D: laeuft weiter')
     for line in ben.shell('dumpsys', 'gfxinfo', APP).splitlines():
         if re.search('Total frames|Janky frames:|50th|90th', line): print('BILDER See3D', line.strip())
