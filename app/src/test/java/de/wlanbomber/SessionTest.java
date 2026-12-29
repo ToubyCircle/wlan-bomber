@@ -1329,4 +1329,82 @@ public class SessionTest {
         assertTrue("Runden: " + rounds, rounds > 5);
         System.out.println("Runden " + rounds + ", je Geraet " + bytes / 300 / 4 / 1000 + " kB/s");
     }
+
+    /** Gegen den Computer darf man anhalten; so lange steht alles, und die anderen koennen ohne einen spielen. */
+    @Test public void aloneOneCanPauseAndTheOthersPlayWithoutHim() {
+        build(3);
+        phones.get(0).session.patience = phones.get(1).session.patience = phones.get(2).session.patience = 0;
+        phones.get(1).session.setJoined(false);
+        phones.get(2).session.setJoined(false);
+        run(2);
+        phones.get(0).session.start(Game.BOMBER);
+        run(8);
+        assertTrue(phones.get(0).session.view.solo);
+        phones.get(1).session.setJoined(true);
+        phones.get(2).session.setJoined(true);
+        run(3);
+        assertEquals("schaut zu", -1, phones.get(1).session.view.slot);
+        phones.get(0).session.halt(true);
+        run(1);
+        Session.View v = phones.get(0).session.view;
+        assertTrue(v.halted && v.absent != null && !v.canGoOn);
+        byte[] before = v.world.encode();
+        run(2);
+        assertNull("Zuschauer kehren ins Menue zurueck", phones.get(1).session.view);
+        assertEquals(2, phones.get(1).session.ready());
+        phones.get(1).session.start(Game.BOMBER);
+        run(400);
+        assertTrue(phones.get(1).world().game != phones.get(0).world().game);
+        org.junit.Assert.assertArrayEquals("nichts hat sich bewegt", before, phones.get(0).session.view.world.encode());
+        phones.get(0).session.halt(false);
+        run(1);
+        assertTrue(phones.get(0).world().hold > 0 && phones.get(0).session.view.absent == null);
+        run(3);
+        assertTrue(phones.get(0).world().hold == 0 && !phones.get(0).session.view.halted);
+    }
+
+    @Test public void withOthersNobodyCanPause() {
+        build(2);
+        phones.get(0).session.start(Game.BOMBER);
+        run(6);
+        for (Phone p : phones) {
+            assertTrue(!p.session.view.solo);
+            assertNull(p.session.save());
+            p.session.halt(true);
+        }
+        int tick = phones.get(0).world().tick;
+        run(1);
+        for (Phone p : phones) assertTrue(!p.session.view.halted && p.session.view.absent == null && p.world().tick > tick);
+    }
+
+    /** Jedes Spiel laesst sich mitten in der Runde aufheben und mit neuer Kennung zu Ende spielen. */
+    @Test public void everyGameSurvivesClosingTheApp() {
+        long[] modes = {0, Game.TEAMS | Game.LASTING | Game.DRY | Game.sea(1), Game.sea(2)};
+        for (int kind = 0; kind < Game.ALL; kind++) for (long mode : modes) {
+            long[] clock = {5000};
+            long sizes = mode;
+            for (int k = 0; k < Game.ALL; k++) sizes |= Game.sized(k, 4);
+            Session a = new Session(new Mesh(77, "A", () -> clock[0]), () -> clock[0], new Random(kind));
+            a.start(kind, sizes);
+            for (int i = 0; i < 1500; i++, clock[0] += 33) a.step();
+            byte[] kept = a.save();
+            assertNotNull("Spiel " + kind, kept);
+            Game before = a.view.world;
+            Session b = new Session(new Mesh(-5, "A", () -> clock[0]), () -> clock[0], new Random(9));
+            assertTrue(b.resume(kept));
+            assertTrue("sofort zu sehen", b.view != null && b.view.halted && b.view.solo);
+            for (int i = 0; i < 200; i++, clock[0] += 33) b.step();
+            assertEquals(before.game, b.view.world.game);
+            assertEquals(before.phase, b.view.world.phase);
+            assertEquals(before.timer, b.view.world.timer);
+            assertEquals(a.view.slot, b.view.slot);
+            assertNotNull("noch einmal weg", b.save());
+            b.halt(false);
+            for (int i = 0; i < 900; i++, clock[0] += 33) b.step();
+            assertTrue(b.view.solo && b.view.absent == null && !java.util.Arrays.equals(before.encode(), b.view.world.encode()));
+        }
+        Session c = new Session(new Mesh(1, "A", () -> 0), () -> 0, new Random(1));
+        assertTrue(!c.resume(null) && !c.resume(new byte[] {0}) && !c.resume(new byte[300]));
+        assertNull(c.view);
+    }
 }

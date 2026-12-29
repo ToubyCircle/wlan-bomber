@@ -37,7 +37,7 @@ final class Lobby {
     private final MainActivity activity;
     private final float dp;
     private final TextView hint, players;
-    private final Button start, allow, load, faster, without, chat, mode;
+    private final Button start, allow, load, faster, without, chat, mode, offline;
     private final TextView versions, help;
     private final TextView crowd;
     private final Button[] steps = new Button[2]; // weniger, mehr
@@ -114,7 +114,19 @@ final class Lobby {
         });
         LinearLayout.LayoutParams wide = margins(12);
         wide.rightMargin = px(24);
-        one.addView(controls, wide);
+        LinearLayout settings = new LinearLayout(a);
+        settings.addView(controls, new LinearLayout.LayoutParams(0, -2, 1));
+        offline = button(a, 0xFF2B3640, TEXT);
+        offline.setTextSize(15);
+        offline.setSingleLine(true);
+        offline.setOnClickListener(v -> {
+            finishTyping();
+            a.setOffline(!Net.offline(a));
+        });
+        LinearLayout.LayoutParams right = new LinearLayout.LayoutParams(0, -2, 1);
+        right.leftMargin = px(8);
+        settings.addView(offline, right);
+        one.addView(settings, wide);
         Button diagnosis = button(a, 0xFF2B3640, TEXT);
         diagnosis.setTextSize(15);
         diagnosis.setText("Diagnose");
@@ -498,7 +510,8 @@ final class Lobby {
     }
 
     private void showControls(Button b) {
-        b.setText("Steuerung: " + (Net.pad(activity) ? "Steuerkreuz" : "Joystick") + ", " + Net.size(activity) + " %");
+        b.setText("Steuerung");
+        b.setContentDescription((Net.pad(activity) ? "Steuerkreuz" : "Joystick") + ", " + Net.size(activity) + " %");
     }
 
     private static void set(TextView t, String s) { if (!s.contentEquals(t.getText())) t.setText(s); }
@@ -541,6 +554,9 @@ final class Lobby {
         if (shown != net) {
             shown = net;
             if (!name.hasFocus()) name.setText(net.mesh.name);
+            offline.setText(net.offline ? "Offline: An" : "Offline: Aus");
+            offline.setTextColor(net.offline ? ACCENT : TEXT);
+            chat.setVisibility(net.offline ? View.GONE : View.VISIBLE);
         }
         if (Net.remember(activity, net.session.kind(), net.session.sizes())) showGame(); // jemand anders hat etwas geaendert
         int unread = net.chat.unread();
@@ -587,12 +603,13 @@ final class Lobby {
         start.setEnabled(can);
         start.setAlpha(can ? 1 : 0.5f);
         String h = net.hint();
-        set(hint, !session.notice.isEmpty() ? session.notice : h != null ? h : !permitted ? "Ohne Berechtigungen klappt es nur im selben WLAN."
+        set(hint, !session.notice.isEmpty() ? session.notice : h != null ? h : net.offline ? "Offline: Du spielst gegen den Computer. Andere Geräte werden nicht gesucht."
+                : !permitted ? "Ohne Berechtigungen klappt es nur im selben WLAN."
                 : ready > World.SLOTS ? "Sechs können spielen, die anderen schauen zu."
                 : nodes.isEmpty() && apart.isEmpty() ? "Öffne die App auf den anderen Geräten. Sie finden sich von selbst, mit und ohne WLAN."
                 : "Alle wählen gemeinsam. Sind alle bereit, geht es los, spätestens nach 10 Sekunden.");
         hint.setVisibility(hint.getText().length() == 0 ? View.GONE : View.VISIBLE);
-        allow.setVisibility(permitted ? View.GONE : View.VISIBLE);
+        allow.setVisibility(permitted || net.offline ? View.GONE : View.VISIBLE);
         showCrowd();
         showVersions(net.updates);
         without.setVisibility(session.held() != null ? View.VISIBLE : View.GONE);

@@ -18,6 +18,11 @@ import android.system.ErrnoException;
 import android.os.ParcelFileDescriptor;
 import android.provider.Settings;
 
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
@@ -129,7 +134,11 @@ final class Net {
         }
     };
 
+    /** Nur gegen den Computer: weder suchen noch gefunden werden. Gilt, solange es dieses Objekt gibt. */
+    final boolean offline;
+
     Net(Context c) {
+        offline = offline(c);
         context = c.getApplicationContext();
         Random random = new Random();
         mesh = new Mesh(random.nextInt(), savedName(c), SystemClock::elapsedRealtime);
@@ -149,6 +158,47 @@ final class Net {
     }
 
     private static SharedPreferences settings(Context c) { return c.getSharedPreferences("spiel", Context.MODE_PRIVATE); }
+
+    static boolean offline(Context c) { return settings(c).getBoolean("offline", false); }
+    static void setOffline(Context c, boolean on) { settings(c).edit().putBoolean("offline", on).apply(); }
+
+    /** Hebt ein angehaltenes Spiel auf, auch falls Android die App beendet; null: keines. Jede App-Version liest nur ihre eigenen. */
+    static void keep(Context c, byte[] game, byte[] map) {
+        File f = new File(c.getFilesDir(), "pause");
+        if (game == null) {
+            if (f.exists() && !f.delete()) Log.w("wlanbomber", "Altes Spiel nicht geloescht");
+            return;
+        }
+        try (DataOutputStream out = new DataOutputStream(new FileOutputStream(f))) {
+            out.writeInt(BuildInfo.code(c));
+            for (byte[] part : new byte[][] {game, map}) {
+                out.writeInt(part.length);
+                out.write(part);
+            }
+        } catch (IOException e) {
+            Log.w("wlanbomber", "Spiel nicht aufgehoben: " + e);
+        }
+    }
+
+    /** Das aufgehobene Spiel und seine erkundete Karte, sonst null. Geht nur einmal, damit ein kaputtes die App nicht immer wieder abstuerzen laesst. */
+    static byte[][] kept(Context c) {
+        File f = new File(c.getFilesDir(), "pause");
+        if (!f.exists()) return null;
+        byte[][] out = new byte[2][];
+        try (DataInputStream in = new DataInputStream(new FileInputStream(f))) {
+            if (in.readInt() != BuildInfo.code(c)) out = null;
+            for (int i = 0; out != null && i < out.length; i++) {
+                int n = in.readInt();
+                if (n < 0 || n > 100_000) throw new IOException("Laenge " + n);
+                in.readFully(out[i] = new byte[n]);
+            }
+        } catch (IOException e) {
+            Log.w("wlanbomber", "Aufgehobenes Spiel nicht lesbar: " + e);
+            out = null;
+        }
+        keep(c, null, null);
+        return out;
+    }
 
     /** Festes Steuerkreuz (Vorgabe) oder freier Knueppel? */
     static boolean pad(Context c) { return settings(c).getBoolean("kreuz", true); }
@@ -263,6 +313,10 @@ final class Net {
 
     void start() {
         running = true;
+        if (offline) {
+            launch(this::gameLoop, "spiel");
+            return;
+        }
         multicastLock.acquire();
         for (WifiManager.WifiLock l : wifiLocks) l.acquire();
         connectivity.registerNetworkCallback(new NetworkRequest.Builder()
@@ -288,8 +342,9 @@ final class Net {
         this.goodbye = goodbye;
         closeLinks();
         running = false;
-        connectivity.unregisterNetworkCallback(networkCallback);
         for (Thread t : threads) t.interrupt();
+        if (offline) return;
+        connectivity.unregisterNetworkCallback(networkCallback);
         multicastLock.release();
         for (WifiManager.WifiLock l : wifiLocks) l.release();
     }
@@ -303,6 +358,7 @@ final class Net {
     /** Startet alle Wege ohne WLAN; nur im UI-Thread aufrufen. Auch nach neu erteilten Berechtigungen. */
     void openLinks() {
         closeLinks();
+        if (offline) return;
         nearby = new NearbyLinks(context, mesh);
         NearbyLinks n = nearby;
         n.paused = () -> {
@@ -322,6 +378,7 @@ final class Net {
 
     /** Was der Nutzer noch einschalten muss, sonst null. */
     String hint() {
+        if (offline) return null;
         NearbyLinks n = nearby;
         String slow = null;
         for (Mesh.Node m : mesh.all()) if (m.joined() && !mesh.reaches(m.id)) slow = m.name;
@@ -599,6 +656,7 @@ final class Net {
         StringBuilder b = new StringBuilder();
         b.append("App ").append(BuildInfo.version(context)).append(", Android ").append(Build.VERSION.RELEASE)
                 .append(", ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append('\n');
+        if (offline) b.append("Offline-Modus: an\n");
         b.append("WLAN: ").append(wifi == null ? "nicht verbunden" : wifiName).append('\n');
         if (shielded) b.append("VPN: an\n");
         for (Subnet s : subnets) b.append("Netz ").append(s.name).append(": ").append(s.text).append('\n');

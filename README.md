@@ -9,6 +9,8 @@ Sieben Spiele für bis zu 6 Spieler auf Android: ein Labyrinth mit Bomben, ein K
 3. Wer mag, trägt im Menü seinen Namen ein. Er bleibt gespeichert.
 4. Die Geräte finden sich von selbst. Im Menü „Bomben“, „Kart“, „Bogen“, „Flug“, „Schatz“, „Kanonen“, „See“ oder „Party“ wählen und auf „Bereit“ tippen. Spiel und Spielerzahlen sind auf allen Geräten gleich: Ändert sie jemand, ändern sie sich überall, und alle bestätigen noch einmal. Sind alle bereit, geht es los, spätestens 10 Sekunden nach dem Ersten. Nochmals tippen nimmt „Bereit“ zurück. „So geht’s“ erklärt jedes Spiel mit Bildern, bei Flug, Schatz, Kanonen und See für jeden Modus getrennt.
 
+**Allein gegen den Computer** lässt sich jedes Spiel mit „Pause“ oben links anhalten. Wer die App verlässt oder den Bildschirm ausschaltet, spielt später genau dort weiter, auch wenn Android die App inzwischen beendet hat. Nur ein Update der App oder „Zum Menü“ verwirft die Partie. Mit „Offline“ im Menü sucht die App gar nicht erst nach anderen Geräten und braucht weder Funk noch Berechtigungen.
+
 ## Spielerzahl
 
 Im Menü stellst du für jedes Spiel einzeln 2 bis 6 Spieler ein (Vorgabe 4). Sie steht oben rechts auf der Taste des Spiels und gilt auch, wenn das Spiel im Partymodus drankommt. Alle Geräte spielen immer mit, auch wenn weniger eingestellt sind; was fehlt, übernehmen Computergegner mit eigenen Namen wie „Blechbert“ oder „Turbo-Trudi“. Die Zahlen gelten für alle Geräte gemeinsam. Geht jemand, springt ab der nächsten Runde ein Computer ein, kommt jemand dazu, macht einer Platz.

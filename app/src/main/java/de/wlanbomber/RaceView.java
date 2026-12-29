@@ -919,8 +919,8 @@ final class RaceView extends View {
 
     private void drawMessage(Canvas c, Session.View v, Race r) {
         float x = getWidth() / 2f, y = getHeight() * 0.3f;
-        if (v.absent != null) box(c, "Pause", "Warte auf " + v.absent + " …" + (v.canGoOn ? "" : " Beenden über „Menü“."), x, y);
-        else if (r.hold > 0) box(c, String.valueOf((r.hold + Game.RATE - 1) / Game.RATE), "Alle wieder da, gleich geht es weiter", x, y);
+        if (v.absent != null) box(c, "Pause", v.reason(), x, y);
+        else if (r.hold > 0) box(c, String.valueOf((r.hold + Game.RATE - 1) / Game.RATE), v.solo ? "Gleich geht es weiter" : "Alle wieder da, gleich geht es weiter", x, y);
         else if (r.phase == Game.COUNTDOWN) {
             int n = (r.timer + Game.RATE - 1) / Game.RATE;
             box(c, n > 3 ? r.track().name : String.valueOf(n), Picker.heading(r, "Rennen") + ", " + Race.LAPS + " Runden" + (v.slot >= 0 && r.karts[v.slot].gift + r.karts[v.slot].gift2 > 0 ? ". Du startest mit: " + Picker.titles(Game.RACE, r.karts[v.slot]) : ""), x, y);
@@ -985,7 +985,7 @@ final class RaceView extends View {
         Session.View old = before;
         before = v;
         Race.Kart k = v.slot < 0 ? null : r.karts[v.slot];
-        String d = (r.party ? "Party, " : "") + "Rennen " + r.round + ", " + (v.absent != null ? "Pause, warte auf " + v.absent + ", " : "")
+        String d = (r.party ? "Party, " : "") + "Rennen " + r.round + ", " + v.pause()
                 + (r.phase == Game.COUNTDOWN ? "gleich geht es los" : r.phase == Game.END ? "beendet" + (k == null ? "" : ", Platz " + k.finish)
                 : k == null ? "du schaust zu" : "Runde " + Math.max(1, k.lap) + ", Platz " + k.place);
         if (!d.equals(described)) setContentDescription(described = d);

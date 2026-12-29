@@ -1287,10 +1287,10 @@ final class CannonView extends View {
         String big = null, small = null;
         if (v.absent != null) {
             big = "Pause";
-            small = "Warte auf " + v.absent + " …" + (v.canGoOn ? "" : " Beenden über „Menü“.");
+            small = v.reason();
         } else if (w.hold > 0) {
             big = String.valueOf((w.hold + Game.RATE - 1) / Game.RATE);
-            small = "Alle wieder da, gleich geht es weiter";
+            small = v.solo ? "Gleich geht es weiter" : "Alle wieder da, gleich geht es weiter";
         } else if (w.phase == Game.COUNTDOWN) {
             big = w.timer <= 3 * Game.RATE ? String.valueOf((w.timer + Game.RATE - 1) / Game.RATE) : Picker.heading(w, "Kanonen");
             small = (me != null ? team(v, w, v.slot) + ". " : "") + "Team " + TEAM[w.side] + " fängt an" + (me != null && me.gift + me.gift2 > 0 ? ". Zusätzlich dabei: " + Picker.titles(Game.CANNON, me) : "");
@@ -1326,7 +1326,7 @@ final class CannonView extends View {
         Session.View old = before;
         before = v;
         Cannon.Gun me = mine(v);
-        String d = (w.party ? "Party, " : "") + "Kanonen " + w.round + ", " + (v.absent != null ? "Pause, warte auf " + v.absent + ", " : "")
+        String d = (w.party ? "Party, " : "") + "Kanonen " + w.round + ", " + v.pause()
                 + (w.phase == Game.COUNTDOWN ? "gleich geht es los" + (me == null ? "" : ", " + team(v, w, v.slot)) : w.phase == Game.END ? result(v, w) : "Team " + TEAM[w.side] + " ist dran")
                 + (me == null ? ", du schaust zu" : !me.alive() ? me.spirit() ? ", du fliegst als Geist" : ", deine Kanone ist zerstört" : ", Leben " + me.hp + (w.turn(v.slot) ? ", du kannst schießen" : ""));
         if (!d.equals(described)) setContentDescription(described = d);

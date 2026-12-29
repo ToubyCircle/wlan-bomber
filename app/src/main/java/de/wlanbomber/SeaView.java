@@ -2350,10 +2350,10 @@ final class SeaView extends View {
         Sea.Ship p = mine(v);
         if (v.absent != null) {
             big = "Pause";
-            small = "Warte auf " + v.absent + " …" + (v.canGoOn ? "" : " Beenden über „Menü“.");
+            small = v.reason();
         } else if (w.hold > 0) {
             big = String.valueOf((w.hold + Game.RATE - 1) / Game.RATE);
-            small = "Alle wieder da, gleich geht es weiter";
+            small = v.solo ? "Gleich geht es weiter" : "Alle wieder da, gleich geht es weiter";
         } else if (w.phase == Game.COUNTDOWN) {
             if (w.timer <= 3 * Game.RATE) big = String.valueOf((w.timer + Game.RATE - 1) / Game.RATE);
             small = (big == null && p != null ? (!p.picked ? p.item == 0 ? "Wähle Schiff und Item (" : "Wähle dein Schiff (" : p.item == 0 ? "Wähle noch ein Item (" : "Die anderen wählen noch (") + w.timer / Game.RATE + "). " : "") + (p != null ? team(v, w, v.slot) : Picker.heading(w, "Seeschlacht")) + (p != null && p.gift + p.gift2 > 0 ? ". Du startest mit: " + Picker.titles(Game.SEA, p) : "");
@@ -2394,7 +2394,7 @@ final class SeaView extends View {
         Session.View old = before;
         before = v;
         Sea.Ship p = mine(v);
-        String d = (w.party ? "Party, " : "") + "Seeschlacht " + w.round + ", " + (v.absent != null ? "Pause, warte auf " + v.absent + ", " : "") + (w.phase == Game.COUNTDOWN ? "gleich geht es los" + (p == null ? "" : ", " + SHIPS[p.type] + (p.picked ? " gewählt" : ", Schiff wählen") + ", " + team(v, w, v.slot))
+        String d = (w.party ? "Party, " : "") + "Seeschlacht " + w.round + ", " + v.pause() + (w.phase == Game.COUNTDOWN ? "gleich geht es los" + (p == null ? "" : ", " + SHIPS[p.type] + (p.picked ? " gewählt" : ", Schiff wählen") + ", " + team(v, w, v.slot))
                 : w.phase == Game.END ? result(v, w) : w.hunt() ? "U-Boot-Jagd bis " + w.goal() + (p == null ? "" : ", versenkt " + p.downs) : "Basis Blau " + w.base[0] + ", Basis Rot " + w.base[1]) + (p == null ? ", du schaust zu" : p.down > 0 ? ", versenkt" : ", Schiff " + p.hp + (p.item == 0 ? "" : ", Item " + Picker.title(Game.SEA, p.item)) + (p.order == 0 ? "" : ", Befehl " + PLANS[p.order]) + (route.on() ? ", Autopilot" : ""));
         if (!d.equals(described)) setContentDescription(described = d);
         if (old == null || !(old.world instanceof Sea) || old.world.game != w.game || old.world.round != w.round) {

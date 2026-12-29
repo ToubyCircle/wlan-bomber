@@ -547,10 +547,10 @@ final class GameView extends View {
         String big = null, small = null;
         if (v.absent != null) {
             big = "Pause";
-            small = "Warte auf " + v.absent + " …" + (v.canGoOn ? "" : " Beenden über „Menü“.");
+            small = v.reason();
         } else if (w.hold > 0) {
             big = String.valueOf((w.hold + World.RATE - 1) / World.RATE);
-            small = "Alle wieder da, gleich geht es weiter";
+            small = v.solo ? "Gleich geht es weiter" : "Alle wieder da, gleich geht es weiter";
         }
         else if (w.phase == World.COUNTDOWN) {
             big = String.valueOf((w.timer + World.RATE - 1) / World.RATE);
@@ -592,7 +592,7 @@ final class GameView extends View {
         World w = (World) v.world;
         Session.View old = before;
         before = v;
-        String d = (w.party ? "Party, " : "") + "Runde " + w.round + ", " + (v.absent != null ? "Pause, warte auf " + v.absent + ", " : "") + (w.phase == World.COUNTDOWN ? "gleich geht es los" : w.phase == World.END ? result(v)
+        String d = (w.party ? "Party, " : "") + "Runde " + w.round + ", " + v.pause() + (w.phase == World.COUNTDOWN ? "gleich geht es los" : w.phase == World.END ? result(v)
                 : w.alive() + " übrig") + (v.slot < 0 ? ", du schaust zu" : w.players[v.slot].alive ? ", du lebst" : ", du spukst");
         if (!d.equals(described)) setContentDescription(described = d);
         if (old == null || ((World) old.world).game != w.game || ((World) old.world).round != w.round) return;

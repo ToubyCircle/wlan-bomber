@@ -1166,10 +1166,10 @@ final class FlightView extends View {
         Flight.Plane p = v.slot < 0 ? null : f.planes[v.slot];
         if (v.absent != null) {
             big = "Pause";
-            small = "Warte auf " + v.absent + " …" + (v.canGoOn ? "" : " Beenden über „Menü“.");
+            small = v.reason();
         } else if (f.hold > 0) {
             big = String.valueOf((f.hold + Game.RATE - 1) / Game.RATE);
-            small = "Alle wieder da, gleich geht es weiter";
+            small = v.solo ? "Gleich geht es weiter" : "Alle wieder da, gleich geht es weiter";
         } else if (f.phase == Game.COUNTDOWN) {
             if (f.timer <= 3 * Game.RATE) big = String.valueOf((f.timer + Game.RATE - 1) / Game.RATE);
             small = (big == null && p != null ? p.picked ? "Die anderen wählen noch (" + f.timer / Game.RATE + "). " : "Wähle dein Flugzeug (" + f.timer / Game.RATE + "). " : "") + (p != null && p.side >= 0 ? team(v, f, v.slot) : Picker.heading(f, "Flug")) + (p != null && p.gift + p.gift2 > 0 ? ". Du startest mit: " + Picker.titles(Game.FLIGHT, p) : "");
@@ -1205,7 +1205,7 @@ final class FlightView extends View {
         Session.View old = before;
         before = v;
         Flight.Plane p = v.slot < 0 ? null : f.planes[v.slot];
-        String d = (f.party ? "Party, " : "") + "Flug " + f.round + ", " + (v.absent != null ? "Pause, warte auf " + v.absent + ", " : "") + (f.phase == Game.COUNTDOWN ? "gleich geht es los" + (p == null ? "" : ", " + PLANES[p.type] + (p.picked ? " gewählt" : ", Flugzeug wählen") + (p.side < 0 ? "" : ", " + team(v, f, v.slot)))
+        String d = (f.party ? "Party, " : "") + "Flug " + f.round + ", " + v.pause() + (f.phase == Game.COUNTDOWN ? "gleich geht es los" + (p == null ? "" : ", " + PLANES[p.type] + (p.picked ? " gewählt" : ", Flugzeug wählen") + (p.side < 0 ? "" : ", " + team(v, f, v.slot)))
                 : f.phase == Game.END ? result(v, f) : f.standing() + " Basen stehen") + (p == null ? ", du schaust zu" : p.base == 0 ? ", du spukst" : (p.side < 0 ? ", deine Basis " : ", Team " + TEAM[p.side] + ", eure Basis ") + p.base + ", Bomben " + p.bombs + (p.jam ? ", MG zu heiss" : ""));
         if (!d.equals(described)) setContentDescription(described = d);
         if (old == null || !(old.world instanceof Flight) || old.world.game != f.game || old.world.round != f.round) {

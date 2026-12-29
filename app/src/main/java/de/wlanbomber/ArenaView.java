@@ -924,10 +924,10 @@ final class ArenaView extends View {
         String big = null, small = null;
         if (v.absent != null) {
             big = "Pause";
-            small = "Warte auf " + v.absent + " …" + (v.canGoOn ? "" : " Beenden über „Menü“.");
+            small = v.reason();
         } else if (a.hold > 0) {
             big = String.valueOf((a.hold + Game.RATE - 1) / Game.RATE);
-            small = "Alle wieder da, gleich geht es weiter";
+            small = v.solo ? "Gleich geht es weiter" : "Alle wieder da, gleich geht es weiter";
         } else if (a.phase == Game.COUNTDOWN) {
             big = String.valueOf((a.timer + Game.RATE - 1) / Game.RATE);
             small = Picker.heading(a, "Kampf");
@@ -966,7 +966,7 @@ final class ArenaView extends View {
         Session.View old = before;
         before = v;
         Arena.Fighter f = v.slot < 0 ? null : a.fighters[v.slot];
-        String d = (a.party ? "Party, " : "") + "Kampf " + a.round + ", " + (v.absent != null ? "Pause, warte auf " + v.absent + ", " : "") + (a.phase == Game.COUNTDOWN ? "gleich geht es los"
+        String d = (a.party ? "Party, " : "") + "Kampf " + a.round + ", " + v.pause() + (a.phase == Game.COUNTDOWN ? "gleich geht es los"
                 : a.phase == Game.END ? result(v, a) : a.alive() + " übrig") + (f == null ? ", du schaust zu" : f.alive ? ", du lebst, " + Arena.ammo(f) + " Pfeile" : ", du spukst");
         if (!d.equals(described)) setContentDescription(described = d);
         if (old == null || !(old.world instanceof Arena) || old.world.game != a.game || old.world.round != a.round) {

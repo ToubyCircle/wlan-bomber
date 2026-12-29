@@ -49,6 +49,7 @@ public final class MainActivity extends Activity {
     private Net net;
     private Voice voice;
     private TalkKey talk;
+    private byte[] explored; // Karte der Schatzinsel ueber kurze Pausen hinweg
     private boolean asked, permitted;
     private int cutout; // Kameraaussparung links
 
@@ -91,13 +92,20 @@ public final class MainActivity extends Activity {
                 if (playing) wanted.requestFocus();
             }
             picker.update(v);
-            boolean offer = v != null && v.canGoOn;
-            if (offer) goOn.setText("Ohne " + v.absent + " weiter");
+            boolean halted = v != null && v.halted, solo = v != null && v.solo, offer = halted || v != null && v.canGoOn;
+            if (offer) goOn.setText(halted ? "Weiterspielen" : "Ohne " + v.absent + " weiter");
+            String label = solo ? "Pause" : "Menü";
+            if (!label.contentEquals(menu.getText())) {
+                menu.setText(label);
+                menu.setTextSize(solo ? 13 : 15);
+                menu.setContentDescription(solo ? "Pause und Menü" : null);
+            }
+            if (playing && wanted.getKeepScreenOn() == halted) wanted.setKeepScreenOn(!halted); // in der Pause darf der Bildschirm ausgehen
             goOn.setVisibility(offer ? View.VISIBLE : View.GONE);
             if (!playing) lobby.update(net, permitted);
             List<String> speaking = voice.speech.talking();
             talk.update(!speaking.isEmpty());
-            sounds.loudness = voice.wanted() ? 0.1f : speaking.isEmpty() ? 1 : 0.4f;
+            sounds.loudness = halted ? 0 : voice.wanted() ? 0.1f : speaking.isEmpty() ? 1 : 0.4f;
             showNews(speaking);
         }
     };
@@ -125,8 +133,14 @@ public final class MainActivity extends Activity {
 
     @Override protected void onStart() {
         super.onStart();
+        open();
+    }
+
+    private void open() {
         sounds = new Sounds();
         net = new Net(this);
+        byte[][] kept = Net.kept(this);
+        boolean back = kept != null && net.session.resume(kept[0]); // wartet angehalten
         net.start();
         voice = new Voice(net.mesh);
         game = new GameView(this, net.session, sounds);
@@ -143,6 +157,7 @@ public final class MainActivity extends Activity {
         flight.setVisibility(View.GONE);
         root.addView(flight);
         treasure = new TreasureView(this, net.session, sounds);
+        treasure.recall(back ? kept[1] : explored);
         treasure.setVisibility(View.GONE);
         root.addView(treasure);
         cannon = new CannonView(this, net.session, sounds);
@@ -163,11 +178,16 @@ public final class MainActivity extends Activity {
         p.leftMargin = Math.round(8 * dp);
         root.addView(menu, p);
         talk = new TalkKey(this, voice);
+        talk.setVisibility(net.offline ? View.GONE : View.VISIBLE);
         root.addView(talk);
         placeTalk(false);
         goOn = lobby.menuButton();
         goOn.setVisibility(View.GONE);
-        goOn.setOnClickListener(v -> net.session.goOn());
+        goOn.setOnClickListener(v -> {
+            Session.View now = net.session.view;
+            if (now != null && now.halted) net.session.halt(false);
+            else net.session.goOn();
+        });
         goOn.setPadding(Math.round(20 * dp), 0, Math.round(20 * dp), 0);
         FrameLayout.LayoutParams q = new FrameLayout.LayoutParams(-2, Math.round(48 * dp), Gravity.CENTER);
         q.topMargin = Math.round(80 * dp);
@@ -202,7 +222,7 @@ public final class MainActivity extends Activity {
         permitted = Permissions.missing(this).length == 0;
         net.openLinks();
         handler.post(refresh);
-        if (!permitted && !asked) {
+        if (!permitted && !asked && !net.offline) {
             asked = true;
             requestPermissions(Permissions.missing(this), 1);
         }
@@ -255,14 +275,32 @@ public final class MainActivity extends Activity {
 
     @Override protected void onPause() {
         talk.release();
+        Session.View v = net.session.view;
+        if (v != null && v.solo) net.session.halt(true); // es wartet, bis man weiterspielen will
         super.onPause();
+    }
+
+    /** Mit oder ohne die anderen; alles, was mit dem Netz zu tun hat, faengt dazu neu an. */
+    void setOffline(boolean on) {
+        Net.setOffline(this, on);
+        close();
+        open();
     }
 
     /** Im Hintergrund wird nicht gespielt. */
     @Override protected void onStop() {
+        close();
+        super.onStop();
+    }
+
+    private void close() {
         handler.removeCallbacksAndMessages(null);
         // Mitten im Spiel nur kurz weg: Die anderen warten, bis die App wieder offen ist
-        net.stop(isFinishing() || net.session.view == null);
+        // Gegen den Computer geht es spaeter genau hier weiter, auch wenn Android die App inzwischen beendet
+        byte[] game = net.session.save();
+        explored = treasure.remember();
+        Net.keep(this, game, explored);
+        net.stop(isFinishing() || net.session.view == null || game != null);
         root.setOnApplyWindowInsetsListener(null);
         root.removeView(game);
         root.removeView(race);
@@ -280,7 +318,6 @@ public final class MainActivity extends Activity {
         talked = net.chat.lines();
         if (chatting != null) chatting.dismiss();
         sounds.release();
-        super.onStop();
     }
 
     @SuppressWarnings("deprecation") // der Ersatz verlangt Android 11
@@ -298,6 +335,9 @@ public final class MainActivity extends Activity {
     }
 
     private void askToLeave() {
+        Session.View now = net.session.view;
+        boolean solo = now != null && now.solo;
+        if (solo) net.session.halt(true);
         float dp = getResources().getDisplayMetrics().density;
         Button chat = lobby.menuButton();
         int unread = net.chat.unread();
@@ -306,14 +346,16 @@ public final class MainActivity extends Activity {
         FrameLayout.LayoutParams wide = new FrameLayout.LayoutParams(-1, Math.round(46 * dp));
         wide.leftMargin = wide.rightMargin = Math.round(22 * dp);
         wide.topMargin = Math.round(12 * dp);
-        holder.addView(chat, wide);
-        AlertDialog ask = new AlertDialog.Builder(this).setMessage("Zurück zum Menü? Die anderen spielen ohne dich weiter.").setView(holder)
+        if (!net.offline) holder.addView(chat, wide);
+        AlertDialog ask = new AlertDialog.Builder(this).setMessage(solo ? "Pause. Du kannst die App auch verlassen: Beim nächsten Öffnen geht es genau hier weiter. Im Menü ist diese Partie beendet."
+                : "Zurück zum Menü? Die anderen spielen ohne dich weiter.").setView(holder)
                 .setPositiveButton("Zum Menü", (d, i) -> net.session.setJoined(false))
                 .setNeutralButton("Erklärung", (d, i) -> {
                     Session.View v = net.session.view;
                     if (v != null) Guide.show(this, v.world.kind(), v.world.sizes);
                 })
-                .setNegativeButton("Weiterspielen", null).create();
+                .setNegativeButton("Weiterspielen", (d, i) -> net.session.halt(false))
+                .setOnCancelListener(d -> net.session.halt(false)).create();
         chat.setOnClickListener(v -> {
             ask.dismiss();
             openChat();

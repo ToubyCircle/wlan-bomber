@@ -15,6 +15,7 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
+import java.nio.ByteBuffer;
 import java.util.Arrays;
 
 /** Die Schatzinsel von oben: links laufen, rechts arbeiten und bauen. Was dieses Geraet noch nicht gesehen hat, liegt im Nebel. */
@@ -442,6 +443,25 @@ final class TreasureView extends View {
         look(me.x, me.y, 4.6f + 1.8f * me.level[Treasure.SCOPE]);
         look(Island.x(t.home(me)), Island.y(t.home(me)), 5.2f);
         for (Treasure.House h : t.houses) if (h.owner == v.slot) look(Island.x(h.cell), Island.y(h.cell), h.type == Treasure.TOWER ? 12.5f : 4);
+    }
+
+    /** Was schon aufgedeckt ist, zum Aufheben. */
+    byte[] remember() {
+        ByteBuffer b = ByteBuffer.allocate(4 + explored.length() * 2 + seen.length).putInt(explored.length());
+        for (char x : explored.toCharArray()) b.putChar(x);
+        for (boolean s : seen) b.put((byte) (s ? 1 : 0));
+        return b.array();
+    }
+
+    void recall(byte[] kept) {
+        if (kept == null || kept.length < 4 + seen.length) return;
+        ByteBuffer b = ByteBuffer.wrap(kept);
+        int n = b.getInt();
+        if (n < 0 || kept.length != 4 + n * 2 + seen.length) return;
+        StringBuilder key = new StringBuilder();
+        for (int i = 0; i < n; i++) key.append(b.getChar());
+        explored = key.toString();
+        for (int i = 0; i < seen.length; i++) seen[i] = b.get() != 0;
     }
 
     /** Fuer gestellte Bilder: mehr aufdecken, als die Figur gerade sieht. */
@@ -1425,7 +1445,7 @@ final class TreasureView extends View {
         String big = "", small = "";
         if (v.absent != null) {
             big = "Pause";
-            small = "Warte auf " + v.absent + " …";
+            small = v.reason();
         } else if (t.hold > 0) {
             big = String.valueOf((t.hold + Game.RATE - 1) / Game.RATE);
             small = "Gleich geht es weiter";
@@ -1464,7 +1484,7 @@ final class TreasureView extends View {
             c.drawRoundRect(x - half, ty - 20 * dp, x + half, ty + 9 * dp, 10 * dp, 10 * dp, paint);
             fit(c, tip, x, ty, 15 * dp, 2 * half - 16 * dp, 0xFFFFE08A);
         }
-        String s = "Schatzinsel, " + (t.party ? "Party, " : "") + (v.absent != null ? "Pause, warte auf " + v.absent + ", " : "") + "Insel " + t.round + ", "
+        String s = "Schatzinsel, " + (t.party ? "Party, " : "") + v.pause() + "Insel " + t.round + ", "
                 + (t.phase == Game.COUNTDOWN ? "gleich geht es los" : t.phase == Game.END ? big : me == null ? "zuschauen"
                 : "Holz " + me.wood + ", Stein " + me.stone + ", Münzen " + me.coins + (t.lasting() ? ", Schlüssel " + me.keys : "") + ", Häuser " + t.count(v.slot, -1) + (t.troop(v.slot) > 0 ? ", Soldaten " + t.troop(v.slot) : "") + (t.atHome(me) ? ", an der Basis" : ""));
         if (!s.equals(described)) setContentDescription(described = s);
