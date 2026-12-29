@@ -630,6 +630,10 @@ final class ArenaView extends View {
             float top = sy - tile * (f.tall() + 0.75f);
             write(c, v.name(s), sx, top - tile * 0.12f, Math.max(10 * dp, tile * 0.36f), 0xFFFFFFFF, Paint.Align.CENTER);
             for (int i = 0; i < f.hearts; i++) heart(c, sx + (i - (f.hearts - 1) / 2f) * tile * 0.34f, top + tile * 0.12f, tile * 0.15f, 0xFFE23B4E);
+        } else { // die eigenen etwas groesser und mit den verlorenen
+            float top = sy - tile * (f.tall() + 0.63f), big = Math.max(5.5f * dp, tile * 0.2f);
+            int n = Math.max(f.most(), f.hearts);
+            for (int i = 0; i < n; i++) heart(c, sx + (i - (n - 1) / 2f) * big * 2.3f, top, big, i < f.hearts ? 0xFFE23B4E : 0x80202428);
         }
     }
 
@@ -797,8 +801,7 @@ final class ArenaView extends View {
         Arena.Fighter me = a.fighters[v.slot];
         float lx = insetLeft + 114 * dp;
         if (me.alive) {
-            for (int i = 0; i < Math.max(me.most(), me.hearts); i++) heart(c, lx + i * 24 * dp, 28 * dp, 9 * dp, i < me.hearts ? 0xFFE23B4E : 0x66000000);
-            float ax = lx + (12 + 24 * me.most()) * dp;
+            float ax = lx;
             stroke(Arena.plain(me) == 0 ? 0xFFE8D2A6 : TINTS[Arena.plain(me)], 2.5f * dp);
             c.drawLine(ax, 34 * dp, ax + 18 * dp, 20 * dp, paint);
             paint.setStyle(Paint.Style.FILL);

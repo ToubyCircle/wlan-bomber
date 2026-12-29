@@ -722,8 +722,12 @@ final class SeaView extends View {
         }
         for (int s = 0; s < Game.SLOTS; s++) { // Namen und Zustand
             Sea.Ship q = w.ships[s];
-            if (q == null || s == v.slot || !q.afloat() || !w.sees(team, s) || !scene.at(x[s], y[s] - (q.type == Sea.BATTLESHIP ? 13 : q.type == Sea.DESTROYER ? 6.5f : 4), z[s])) continue;
+            if (q == null || !q.afloat() || !w.sees(team, s) || !scene.at(x[s], y[s] - (q.type == Sea.BATTLESHIP ? 13 : q.type == Sea.DESTROYER ? 6.5f : 4), z[s])) continue;
             float tx = scene.sx, ty = scene.sy, half = Math.max(16 * dp, Math.min(40 * dp, scene.focal / scene.depth * 2)), far = scene.depth;
+            if (s == v.slot) {
+                ownBar(c, q, tx, Math.max(64 * dp, ty));
+                continue;
+            }
             if (far > (q.side == team ? 420 : 190) || tx < 0 || tx > getWidth()) continue;
             write(c, v.name(s), tx, ty - 3 * dp, Math.max(9 * dp, Math.min(15 * dp, 700 * dp / far)), LIGHT[q.side], Paint.Align.CENTER);
             rect(c, 0x80000000, tx - half, ty, tx + half, ty + 4 * dp);
@@ -1309,6 +1313,13 @@ final class SeaView extends View {
     /** Rueckstoss kurz nach dem Schuss. */
     private static float kick(Sea.Ship p) { return Sea.RELOAD[0][p.type] == 0 ? 0 : Math.max(0, p.gun - Sea.RELOAD[0][p.type] + 8) / 8f; }
 
+    /** Zustand des eigenen Schiffs, etwas groesser als bei den anderen. */
+    private void ownBar(Canvas c, Sea.Ship p, float sx, float top) {
+        float half = 34 * dp;
+        rect(c, 0xA0101418, sx - half - dp, top - dp, sx + half + dp, top + 7 * dp);
+        rect(c, p.hp * 3 <= Sea.HULL[p.type] ? 0xFFFF6A50 : 0xFF7ED36B, sx - half, top, sx + half * (Math.min(2, 2f * p.hp / Sea.HULL[p.type]) - 1), top + 6 * dp);
+    }
+
     /** Name und Zustand ueber dem Schiff. */
     private void drawTag(Canvas c, Session.View v, Sea w, int s) {
         Sea.Ship p = w.ships[s];
@@ -1316,7 +1327,10 @@ final class SeaView extends View {
         if (!seen(sx)) return;
         float top = py(y[s]) - (p.type == Sea.BATTLESHIP ? 12.5f : p.type == Sea.DESTROYER ? 6.2f : 4) * u;
         if (p.crown) figures.crown(c, sx, top + 0.6f * u, 1.1f * u);
-        if (s == v.slot) return;
+        if (s == v.slot) {
+            if (p.afloat()) ownBar(c, p, sx, top);
+            return;
+        }
         write(c, v.name(s), sx, top - 0.4f * u - (p.crown ? 1.4f * u : 0), Math.max(10 * dp, u * 0.95f), LIGHT[p.side], Paint.Align.CENTER);
         rect(c, 0x80000000, sx - u * 3, top, sx + u * 3, top + u * 0.6f);
         rect(c, p.hp * 3 <= Sea.HULL[p.type] ? 0xFFFF6A50 : 0xFF7ED36B, sx - u * 3, top, sx + u * (-3 + 6f * p.hp / Sea.HULL[p.type]), top + u * 0.6f);
@@ -1755,15 +1769,13 @@ final class SeaView extends View {
         Sea.Ship p = w.ships[v.slot];
         float lx = insetLeft + 114 * dp;
         if (p.down == 0) {
-            shadowed(c, "Schiff", lx, 19 * dp, 11 * dp, 0xFFE8EDF1, Paint.Align.LEFT);
-            bar(c, lx + 38 * dp, 10 * dp, 74 * dp, p.hp / (float) Sea.HULL[p.type], p.hp * 3 <= Sea.HULL[p.type] ? 0xFFFF6A50 : 0xFF7ED36B);
-            coin(c, lx + 128 * dp, 15 * dp, p.coins, 0xFFFFE08A);
+            coin(c, lx + (p.type == Sea.SUB ? 128 : 8) * dp, 15 * dp, p.coins, 0xFFFFE08A);
             float ey = 27 * dp;
             if (p.type == Sea.SUB) {
-                shadowed(c, "Luft", lx, 36 * dp, 11 * dp, 0xFFE8EDF1, Paint.Align.LEFT);
-                bar(c, lx + 38 * dp, 27 * dp, 74 * dp, p.air / (float) Sea.AIR, p.gasp || p.air * 4 < Sea.AIR ? now / 200 % 2 == 0 ? 0xFFFF4A30 : 0xFFFFA08C : 0xFF9FD8F5);
-                shadowed(c, p.gasp ? "Auftauchen!" : p.loud() ? "Zu laut: Man hört dich!" : p.noisy > 0 && p.under() ? "Verraten durch den Schuss" : p.y >= Sea.HIDDEN ? "Unsichtbar für Schiffe" : p.under() ? "Nur aus der Nähe zu sehen" : "Zu sehen", lx, 53 * dp, 11 * dp, p.gasp || p.loud() ? 0xFFFF9A7C : p.y >= Sea.HIDDEN && p.noisy == 0 ? 0xFF7FF0D8 : 0xFFE8EDF1, Paint.Align.LEFT);
-                ey = 60 * dp;
+                shadowed(c, "Luft", lx, 19 * dp, 11 * dp, 0xFFE8EDF1, Paint.Align.LEFT);
+                bar(c, lx + 38 * dp, 10 * dp, 74 * dp, p.air / (float) Sea.AIR, p.gasp || p.air * 4 < Sea.AIR ? now / 200 % 2 == 0 ? 0xFFFF4A30 : 0xFFFFA08C : 0xFF9FD8F5);
+                shadowed(c, p.gasp ? "Auftauchen!" : p.loud() ? "Zu laut: Man hört dich!" : p.noisy > 0 && p.under() ? "Verraten durch den Schuss" : p.y >= Sea.HIDDEN ? "Unsichtbar für Schiffe" : p.under() ? "Nur aus der Nähe zu sehen" : "Zu sehen", lx, 36 * dp, 11 * dp, p.gasp || p.loud() ? 0xFFFF9A7C : p.y >= Sea.HIDDEN && p.noisy == 0 ? 0xFF7FF0D8 : 0xFFE8EDF1, Paint.Align.LEFT);
+                ey = 43 * dp;
             }
             int n = 0; // laufende Items mit Restzeit
             int[] kinds = {Sea.RADAR, Sea.ARMOR, Sea.TURBO}, rest = {p.radar, p.armor, p.turbo}, whole = {Sea.SCAN, Sea.PLATED, Sea.BOOSTED};

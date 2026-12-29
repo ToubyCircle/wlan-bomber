@@ -625,8 +625,14 @@ final class FlightView extends View {
             plane(c, s, sx, sy, u, p, now);
             c.restore();
         }
-        if (s == v.slot) {
-            if (p.stall) shadowed(c, "Strömungsabriss!", sx, sy - u * 2.4f, 15 * dp, now / 150 % 2 == 0 ? 0xFFFF6A50 : 0xFFFFFFFF, Paint.Align.CENTER);
+        if (s == v.slot) { // der eigene Zustand: groesser, ohne Name
+            float half = Math.max(20 * dp, u * 1.7f), top = sy - u * 2.4f - 5 * dp;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(0xA0101418);
+            c.drawRect(sx - half - dp, top - dp, sx + half + dp, top + 6 * dp, paint);
+            paint.setColor(p.hp * 3 <= p.health() ? 0xFFFF6A50 : 0xFF7ED36B);
+            c.drawRect(sx - half, top, sx + half * (2f * p.hp / p.health() - 1), top + 5 * dp, paint);
+            if (p.stall) shadowed(c, "Strömungsabriss!", sx, top - 6 * dp, 15 * dp, now / 150 % 2 == 0 ? 0xFFFF6A50 : 0xFFFFFFFF, Paint.Align.CENTER);
             return;
         }
         write(c, v.name(s), sx, sy - u * 2.7f, Math.max(9 * dp, u * 0.8f), p.side < 0 ? 0xFFFFFFFF : LIGHT[p.side], Paint.Align.CENTER);
@@ -992,16 +998,14 @@ final class FlightView extends View {
         Flight.Plane p = f.planes[v.slot];
         float lx = insetLeft + 114 * dp;
         if (p.base > 0) {
-            shadowed(c, "Flugzeug", lx, 19 * dp, 11 * dp, 0xFFE8EDF1, Paint.Align.LEFT);
-            bar(c, lx + 54 * dp, 10 * dp, 74 * dp, p.hp / (float) p.health(), p.hp * 3 <= p.health() ? 0xFFFF6A50 : 0xFF7ED36B);
-            shadowed(c, "Basis", lx, 36 * dp, 11 * dp, 0xFFE8EDF1, Paint.Align.LEFT);
-            bar(c, lx + 54 * dp, 27 * dp, 74 * dp, (p.base - (p.chip ? 0.5f : 0)) / f.full, p.base <= f.full / 3 ? 0xFFFF6A50 : p.side < 0 ? Figures.COLORS[v.slot] : 0xFFFFD45A);
+            shadowed(c, "Basis", lx, 23 * dp, 11 * dp, 0xFFE8EDF1, Paint.Align.LEFT);
+            bar(c, lx + 54 * dp, 14 * dp, 74 * dp, (p.base - (p.chip ? 0.5f : 0)) / f.full, p.base <= f.full / 3 ? 0xFFFF6A50 : p.side < 0 ? Figures.COLORS[v.slot] : 0xFFFFD45A);
             float slow = Flight.slow(p) / (Flight.top(p) * 1.3f); // Strich: darunter reisst die Stroemung ab
             boolean danger = p.v < Flight.slow(p) * 1.2f || p.stall;
-            shadowed(c, "Tempo", lx, 53 * dp, 11 * dp, 0xFFE8EDF1, Paint.Align.LEFT);
-            bar(c, lx + 54 * dp, 44 * dp, 74 * dp, p.v / (Flight.top(p) * 1.3f), danger ? 0xFFFF6A50 : 0xFF9FD8F5);
+            shadowed(c, "Tempo", lx, 42 * dp, 11 * dp, 0xFFE8EDF1, Paint.Align.LEFT);
+            bar(c, lx + 54 * dp, 33 * dp, 74 * dp, p.v / (Flight.top(p) * 1.3f), danger ? 0xFFFF6A50 : 0xFF9FD8F5);
             paint.setColor(0xFFFFFFFF);
-            c.drawRect(lx + (54 + 74 * slow) * dp, 42.5f * dp, lx + (55.5f + 74 * slow) * dp, 54.5f * dp, paint);
+            c.drawRect(lx + (54 + 74 * slow) * dp, 31.5f * dp, lx + (55.5f + 74 * slow) * dp, 43.5f * dp, paint);
             if (p.extraTime > 0) { // gefundenes Item mit Restzeit
                 float ex = lx + 150 * dp;
                 icon(c, p.extra, ex, 24 * dp, 13 * dp);
