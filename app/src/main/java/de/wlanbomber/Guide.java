@@ -32,12 +32,15 @@ final class Guide {
     private final LinearLayout page;
     private final ScrollView scroll;
     private final Button[] tabs = new Button[GuideArt.TITLES.length];
-    private int shown = -1;
+    private int shown = -1, variant;
+    /** Je Spiel der Modus, mit dem die Seite aufgeht: der eingestellte oder gerade gespielte. */
+    private final long sizes;
 
-    static void show(Activity a, int kind) { new Guide(a).open(kind); }
+    static void show(Activity a, int kind, long sizes) { new Guide(a, sizes).open(kind, GuideArt.mode(kind, sizes)); }
 
-    private Guide(Activity a) {
+    private Guide(Activity a, long sizes) {
         activity = a;
+        this.sizes = sizes;
         dp = a.getResources().getDisplayMetrics().density;
         dialog = new Dialog(a, android.R.style.Theme_Material_NoActionBar_Fullscreen);
         LinearLayout all = new LinearLayout(a);
@@ -49,7 +52,7 @@ final class Guide {
             int kind = i;
             tabs[i] = button(TABS[i]);
             tabs[i].setContentDescription(GuideArt.TITLES[i]);
-            tabs[i].setOnClickListener(v -> open(kind));
+            tabs[i].setOnClickListener(v -> open(kind, kind == shown ? variant : GuideArt.mode(kind, sizes)));
             bar.addView(tabs[i], share(i > 0 ? 8 : 0));
         }
         Button close = button("Schließen");
@@ -67,10 +70,11 @@ final class Guide {
         if (w != null) w.setLayout(-1, -1);
     }
 
-    private void open(int kind) {
+    private void open(int kind, int mode) {
         if (!dialog.isShowing()) dialog.show();
-        if (kind == shown) return;
+        if (kind == shown && mode == variant) return;
         shown = kind;
+        variant = mode;
         GuideArt fresh = art = new GuideArt(activity, Net.pad(activity), 100);
         for (int i = 0; i < tabs.length; i++) {
             tabs[i].setTextColor(i == kind ? ACCENT : TEXT);
@@ -79,16 +83,31 @@ final class Guide {
         page.removeAllViews();
         scroll.scrollTo(0, 0);
         page.addView(label("So geht " + NAMES[kind], 22, ACCENT));
-        page.addView(label(GuideArt.AIMS[kind], 15, TEXT), below(4));
-        if (kind != Game.PARTY) picture(kind, fresh);
+        String[] modes = GuideArt.MODES[kind];
+        if (modes.length > 0) {
+            LinearLayout row = new LinearLayout(activity);
+            for (int i = 0; i < modes.length; i++) {
+                int other = i;
+                Button b = button(modes[i]);
+                b.setTextColor(i == mode ? 0xFF14181C : TEXT);
+                if (i == mode) ((GradientDrawable) b.getBackground()).setColor(ACCENT);
+                b.setSelected(i == mode);
+                b.setContentDescription("Modus " + modes[i]);
+                b.setOnClickListener(v -> open(kind, other));
+                row.addView(b, share(i > 0 ? 8 : 0));
+            }
+            page.addView(row, below(8));
+        }
+        page.addView(label(GuideArt.aim(kind, mode), 15, TEXT), below(modes.length > 0 ? 8 : 4));
+        if (kind != Game.PARTY) picture(kind, mode, fresh);
         page.addView(label(kind == Game.PARTY ? "Was mitwandert" : "Was es alles gibt", 18, ACCENT), below(18));
         LinearLayout[] sides = columns(4);
-        GuideArt.Entry[] entries = GuideArt.ENTRIES[kind];
-        for (int i = 0; i < entries.length; i++) sides[i % 2].addView(row(kind, entries[i]), below(8));
+        int n = 0;
+        for (GuideArt.Entry e : GuideArt.ENTRIES[kind]) if ((e.modes >> mode & 1) != 0) sides[n++ % 2].addView(row(kind, e), below(8));
     }
 
     /** Szene mit Nummern und was sie bedeuten. */
-    private void picture(int kind, GuideArt fresh) {
+    private void picture(int kind, int mode, GuideArt fresh) {
         ImageView picture = new ImageView(activity);
         picture.setAdjustViewBounds(true);
         picture.setContentDescription("Spielszene mit nummerierten Bedienelementen");
@@ -100,16 +119,16 @@ final class Guide {
         new Thread(() -> {
             fresh.prepare(kind); // die Rennstrecke braucht einen Moment
             activity.runOnUiThread(() -> {
-                if (shown != kind || !dialog.isShowing()) return;
+                if (shown != kind || variant != mode || !dialog.isShowing()) return;
                 float scale = Math.min(1, 1400f / wide);
                 Bitmap b = Bitmap.createBitmap(Math.round(wide * scale), Math.round(tall * scale), Bitmap.Config.ARGB_8888);
                 Canvas c = new Canvas(b);
                 c.scale(scale, scale);
-                fresh.scene(c, kind, wide, tall);
+                fresh.scene(c, kind, mode, wide, tall);
                 picture.setImageBitmap(b);
             });
         }, "erklaerbild").start();
-        String[] legend = GuideArt.LEGENDS[kind];
+        String[] legend = GuideArt.legend(kind, mode);
         LinearLayout[] sides = columns(12);
         for (int i = 0; i < legend.length; i++) {
             TextView t = label(i + 1 + "  " + legend[i], 15, TEXT);

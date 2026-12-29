@@ -695,7 +695,12 @@ final class SeaView extends View {
     }
 
     /** Fuer die Erklaerseite. */
-    float[] spots() { return new float[] {padX - 2.3f * step(), padY - 30 * dp * size, fireX + 16 * dp, fireY - 34 * dp, dropX - 24 * dp, dropY - 20 * dp, chargeX + 24 * dp, chargeY - 22 * dp, itemX - 24 * dp, itemY - 22 * dp, insetLeft + 100 * dp, 30 * dp, getWidth() / 2f + 142 * dp, 56 * dp}; }
+    float[] spots() {
+        float left = insetLeft + 100 * dp, lookX = getWidth() * 0.62f, lookY = getHeight() * 0.42f, items = itemX - 24 * dp, itemsY = itemY - 22 * dp, pingX = sonarX - 22 * dp, pingY = sonarY - 20 * dp, chart = mapX - 4 * dp, chartY = mapY + mapH - 6 * dp;
+        if (current == null || !current.world.wide()) return new float[] {padX - 2.3f * step(), padY - 30 * dp * size, fireX + 16 * dp, fireY - 34 * dp, dropX - 24 * dp, dropY - 20 * dp, chargeX + 24 * dp, chargeY - 22 * dp, items, itemsY, left, 30 * dp, getWidth() / 2f + 142 * dp, 56 * dp, pingX, pingY};
+        if (((Sea) current.world).hunt()) return new float[] {deepX - 30 * dp * size, deepY - 24 * dp * size, depthX() + 30 * dp * size, deepY - 24 * dp * size, padX + 2.3f * step(), padY - 30 * dp * size, lookX, lookY, fireX + 16 * dp, fireY - 34 * dp, deckX - 20 * dp, deckY - 20 * dp, items, itemsY, pingX, pingY, left, 30 * dp, chart, chartY};
+        return new float[] {deepX - 30 * dp * size, deepY - 24 * dp * size, padX + 2.3f * step(), padY - 30 * dp * size, lookX, lookY, fireX + 16 * dp, fireY - 34 * dp, dropX - 24 * dp, dropY - 20 * dp, chargeX + 24 * dp, chargeY - 22 * dp, items, itemsY, pingX, pingY, left, 30 * dp, chart, chartY};
+    }
 
     // ---- Bild ----
 

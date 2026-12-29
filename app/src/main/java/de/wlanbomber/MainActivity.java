@@ -310,7 +310,8 @@ public final class MainActivity extends Activity {
         AlertDialog ask = new AlertDialog.Builder(this).setMessage("Zurück zum Menü? Die anderen spielen ohne dich weiter.").setView(holder)
                 .setPositiveButton("Zum Menü", (d, i) -> net.session.setJoined(false))
                 .setNeutralButton("Erklärung", (d, i) -> {
-                    if (net.session.view != null) Guide.show(this, net.session.view.world.kind());
+                    Session.View v = net.session.view;
+                    if (v != null) Guide.show(this, v.world.kind(), v.world.sizes);
                 })
                 .setNegativeButton("Weiterspielen", null).create();
         chat.setOnClickListener(v -> {

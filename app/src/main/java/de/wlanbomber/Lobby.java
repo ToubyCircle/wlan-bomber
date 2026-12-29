@@ -103,7 +103,7 @@ final class Lobby {
         guide.setText("So geht’s");
         guide.setOnClickListener(v -> {
             finishTyping();
-            Guide.show(a, Net.kind(a));
+            Guide.show(a, Net.kind(a), Net.sizes(a));
         });
         Button controls = button(a, 0xFF2B3640, TEXT);
         controls.setTextSize(15);

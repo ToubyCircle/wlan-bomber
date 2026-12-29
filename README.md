@@ -7,7 +7,7 @@ Sieben Spiele für bis zu 6 Spieler auf Android: ein Labyrinth mit Bomben, ein K
 1. `wlan-games.apk` aus **Releases** auf allen Geräten installieren und öffnen.
 2. Berechtigungen erlauben. Bluetooth, WLAN und Standort einschalten.
 3. Wer mag, trägt im Menü seinen Namen ein. Er bleibt gespeichert.
-4. Die Geräte finden sich von selbst. Im Menü „Bomben“, „Kart“, „Bogen“, „Flug“, „Schatz“, „Kanonen“, „See“ oder „Party“ wählen und auf „Bereit“ tippen. Spiel und Spielerzahlen sind auf allen Geräten gleich: Ändert sie jemand, ändern sie sich überall, und alle bestätigen noch einmal. Sind alle bereit, geht es los, spätestens 10 Sekunden nach dem Ersten. Nochmals tippen nimmt „Bereit“ zurück. „So geht’s“ erklärt jedes Spiel mit Bildern.
+4. Die Geräte finden sich von selbst. Im Menü „Bomben“, „Kart“, „Bogen“, „Flug“, „Schatz“, „Kanonen“, „See“ oder „Party“ wählen und auf „Bereit“ tippen. Spiel und Spielerzahlen sind auf allen Geräten gleich: Ändert sie jemand, ändern sie sich überall, und alle bestätigen noch einmal. Sind alle bereit, geht es los, spätestens 10 Sekunden nach dem Ersten. Nochmals tippen nimmt „Bereit“ zurück. „So geht’s“ erklärt jedes Spiel mit Bildern, bei Flug, Schatz, Kanonen und See für jeden Modus getrennt.
 
 ## Spielerzahl
 
