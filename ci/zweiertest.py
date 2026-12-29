@@ -451,6 +451,10 @@ if meet('', 90):
     anna.shell('input', 'tap', str(int(w - 90 * unit)), str(int(90 * unit)))
     time.sleep(1)
     anna.photo('see3d-karte')
+    anna.shell('input', 'tap', str(int(w / 2 - 60 * unit)), str(int(h / 2 - 40 * unit))) # Wegpunkt
+    check(anna.shows('Autopilot', 6) or 'versenkt' in anna.text(), 'See 3D: Autopilot')
+    chart = min(h - 104 * unit, (w - 60 * unit) / 1.6)
+    anna.shell('input', 'tap', str(int(w / 2 - min(118 * unit, (w - 24 * unit) / 5))), str(int(68 * unit + (h - 104 * unit + chart) / 2))) # Angreifen
     anna.shell('input', 'tap', str(int(w / 2)), str(int(h / 2))) # Befehl auf die Mitte der grossen Karte
     check(anna.shows('Befehl Angreifen', 6) or 'versenkt' in anna.text(), 'See 3D: Befehl auf der Karte')
     time.sleep(1)

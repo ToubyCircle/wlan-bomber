@@ -564,6 +564,68 @@ public class SeaTest {
         }
     }
 
+    @Test public void autopilotVisitsAllWaypointsAndStops() {
+        for (int mode = 0; mode < 2; mode++) for (int type = 0; type < Sea.TYPES; type++) for (int half = 0; half < 2; half++) for (int seed = 0; seed < 12; seed++) {
+            Random r = new Random(seed);
+            Sea w = new Sea();
+            w.count((mode == 1 ? Game.WIDE : 0) | Game.sized(Game.SEA, 2));
+            w.join(0).id = 1;
+            w.newRound(r);
+            while (w.phase == Game.COUNTDOWN) w.advance(r);
+            Sea.Ship p = w.ships[0];
+            p.type = type;
+            p.hp = Sea.HULL[type];
+            Route route = new Route();
+            float[] nearest = new float[3];
+            for (int i = 0; i < 3; i++) {
+                float z = mode == 1 ? r.nextInt(300) - 150 : 0;
+                assertTrue(route.add(80 + r.nextInt((int) w.width() - 160), z));
+                nearest[i] = 1e9f;
+            }
+            boolean there = false;
+            float speed = half == 1 ? 0.57f : 1;
+            int steps = 0;
+            for (; !there && steps < 40000; steps++) {
+                w.ships[1].down = 1 << 14; // ungestoert
+                w.clock = 100;
+                w.base[0] = w.base[1] = w.full;
+                p.hp = Sea.HULL[type];
+                java.util.Arrays.fill(p.broken, 0);
+                if (steps % 500 < 100) p.broken[Sea.RUDDER] = 50; // auch mit klemmendem Ruder
+                for (int i = 0; i < 3; i++) nearest[i] = Math.min(nearest[i], (float) p.far(route.x[i], route.z[i]));
+                there = route.steer(w, p, speed);
+                w.apply(0, mode == 1 ? Sea.helm(route.thrust, route.rudder, 0, 0, 0) : Sea.steer(there ? 0 : route.way * speed, 0, 0));
+                w.advance(r);
+                assertEquals(Game.PLAY, w.phase);
+            }
+            String what = mode + " " + type + " " + half + " " + seed + " " + steps;
+            assertTrue(what, there);
+            for (float n : nearest) assertTrue(what + " " + n, n < 30);
+            for (int i = 0; i < 400; i++) {
+                w.ships[1].down = 1 << 14;
+                w.clock = 100;
+                w.apply(0, mode == 1 ? Sea.helm(0, 0, 0, 0, 0) : Sea.steer(0, 0, 0));
+                w.advance(r);
+            }
+            assertTrue(what, Math.abs(p.v) < 0.01f && p.far(route.x[2], route.z[2]) < 30);
+        }
+    }
+
+    @Test public void routeKeepsRoomForNewWaypoints() {
+        Route route = new Route();
+        for (int i = 0; i < Route.MOST; i++) assertTrue(route.add(i, 0));
+        assertFalse(route.add(99, 0));
+        route.done = 3;
+        assertTrue(route.add(99, 0));
+        assertEquals(0, route.done);
+        assertEquals(3, route.x[0], 0);
+        assertEquals(99, route.x[route.size - 1], 0);
+        route.done = route.size;
+        assertFalse(route.on());
+        assertTrue(route.add(5, 0));
+        assertEquals(1, route.size);
+    }
+
     @Test public void theBaseFallsAndTheTeamWins() {
         Sea w = duel(Sea.BATTLESHIP, Sea.SUB);
         w.base[1] = 3;
