@@ -404,12 +404,24 @@ public class SeaTest {
     @Test public void tubesPointWhereTheyShould() {
         Sea w = wide(Sea.SUB, Sea.BATTLESHIP);
         w.ships[1].x = 250;
-        for (int deg : new int[] {20, 160}) step(w, 1, Sea.TORPEDO | Sea.helm(0, 0, 0, 31, deg * 256 / 180), 0);
+        for (int deg : new int[] {20, 160}) {
+            step(w, 1, Sea.TORPEDO | Sea.helm(0, 0, 0, 31, deg * 256 / 180), 0);
+            step(w, 15, 0, 0);
+        }
         assertEquals(2, w.torpedoes.size());
         assertEquals("genau nach vorn", 0, w.torpedoes.get(0).angle, 0.01);
         assertEquals("genau nach hinten", Math.PI, Math.abs(w.torpedoes.get(1).angle), 0.01);
-        step(w, 1, Sea.TORPEDO | Sea.helm(0, 0, 0, 31, 0), 0);
-        assertEquals("beide laden noch", 2, w.torpedoes.size());
+        assertEquals(1, w.primed(w.ships[0], false));
+        step(w, 5, Sea.TORPEDO | Sea.helm(0, 0, 0, 31, 0), 0);
+        assertEquals("vorn noch einer, aber nicht alle auf einmal", 3, w.torpedoes.size());
+        step(w, 60, Sea.TORPEDO | Sea.helm(0, 0, 0, 31, 0), 0);
+        assertEquals("vorn leer", 3, w.torpedoes.size());
+        assertEquals(1, w.primed(w.ships[0], true));
+        step(w, w.reload(Sea.SUB), 0, 0);
+        assertEquals("einer nachgeladen", 1, w.primed(w.ships[0], false));
+        assertEquals(2, w.primed(w.ships[0], true));
+        step(w, w.reload(Sea.SUB), 0, 0);
+        assertEquals(2, w.primed(w.ships[0], false));
         w = wide(Sea.DESTROYER, Sea.BATTLESHIP);
         w.ships[1].x = 250;
         for (int deg : new int[] {10, -120}) step(w, 1, Sea.TORPEDO | Sea.helm(0, 0, 0, 31, deg * 256 / 180), 0);
@@ -449,8 +461,8 @@ public class SeaTest {
             }
             lost[k] = Sea.HULL[Sea.BATTLESHIP] - w.ships[1].hp;
         }
-        assertEquals("alle drei treffen", 27, lost[0]);
-        assertEquals("ein Torpedo vom U-Boot", 96, lost[1]);
+        assertEquals("alle drei treffen", 45, lost[0]);
+        assertEquals("ein Torpedo vom U-Boot", 70, lost[1]);
     }
 
     @Test public void rocketsHitDistantShipsUnlessTheyHide() {

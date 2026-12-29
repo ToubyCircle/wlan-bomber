@@ -15,7 +15,7 @@ final class Sea extends Game {
     /** Eingabe in 3D: dieselben Tasten, dann je vier Bit mit Vorzeichen Fahrt, Ruder und Tiefe, fuenf Bit Schussweite und neun Bit Richtung; bei Weite 0 steht dort das Ziel + 1. */
     private static final int THRUST3 = 6, RUDDER3 = 10, DIVE3 = 14, REACH3 = 18, BEARING3 = 23;
     static final int BATTLESHIP = 0, DESTROYER = 1, SUB = 2, TYPES = 3;
-    static final int[] HULL = {190, 50, 32};
+    static final int[] HULL = {210, 50, 32};
     static final float[] LENGTH = {22, 8.5f, 7}, BEAM = {5.8f, 2.4f, 2}, TURN = {0.0042f, 0.009f, 0.0078f}, DRAUGHT = {4.4f, 1.8f, 1.4f}, RANGE = {95, 58, 0};
     private static final float[] SPEED = {0.14f, 0.23f, 0.17f}, AGILE = {0.009f, 0.02f, 0.015f};
     /** Nachladen: Geschuetz, Torpedo, Wasserbomben; 0 hat es nicht. */
@@ -56,6 +56,7 @@ final class Sea extends Game {
         float orderX, orderZ;
         boolean picked, gasp; // gasp: Luft ist aus, muss bis ganz nach oben
         boolean afloat() { return down == 0 && !left; }
+        int gap; // kurze Pause zwischen zwei Torpedos desselben U-Boots, nur beim Gastgeber
         /** So viele Torpedos sind gerade geladen; tube zaehlt die Nachladezeit aller Rohre zusammen. */
         int loaded() {
             int each = RELOAD[1][type];
@@ -351,9 +352,10 @@ final class Sea extends Game {
             if ((input & TORPEDO) != 0 && RELOAD[1][p.type] > 0) {
                 float view = bearing(slot, aim);
                 boolean second = second(p, view);
-                if ((second ? p.tube2 : p.tube) == 0 && (p.type != SUB || p.broken[second ? BACK : FRONT] == 0)) {
-                    if (second) p.tube2 = reload(p.type);
-                    else p.tube = reload(p.type);
+                if (primed(p, second) > 0 && p.gap == 0 && (p.type != SUB || p.broken[second ? BACK : FRONT] == 0)) {
+                    if (second) p.tube2 += reload(p.type);
+                    else p.tube += reload(p.type);
+                    if (p.type == SUB) p.gap = 15;
                     p.noisy = RATE;
                     launch(p, slot, p.type == DESTROYER ? 3 : p.talent == World.ARCHER ? 3 : 1, p.type != DESTROYER ? 0.13f : (aim & 31) == CARPET ? BROAD : TIGHT, muzzle(p, view));
                 }
@@ -546,7 +548,13 @@ final class Sea extends Game {
     static final int CARPET = 30;
 
     /** Nachladezeit eines Rohrs. Der Faecher des Zerstoerers in 3D braucht laenger. */
-    int reload(int type) { return wide() && type == DESTROYER ? 25 * RATE : RELOAD[1][type]; }
+    int reload(int type) { return !wide() ? RELOAD[1][type] : type == DESTROYER ? 32 * RATE : type == SUB ? 12 * RATE : 0; }
+
+    /** So viele Torpedos liegen in 3D auf dieser Seite bereit: beim U-Boot vorn und hinten je bis zu zwei, beim Zerstoerer ein Faecher je Seite. tube und tube2 zaehlen die Nachladezeit zusammen. */
+    int primed(Ship p, boolean second) {
+        int each = reload(p.type);
+        return each == 0 ? 0 : (p.type == SUB ? 2 : 1) - ((second ? p.tube2 : p.tube) + each - 1) / each;
+    }
 
     static float flight(float dx) { return 40 + Math.abs(dx) * 0.9f; }
 
@@ -825,8 +833,8 @@ final class Sea extends Game {
 
     /** Schaden eines Torpedos: Schlachtschiffe trifft er unter der Panzerung. In 3D trifft man seltener, dort ist der vom U-Boot viel staerker. */
     private int punch(Torpedo t, int type) {
-        if (t.light) return type == BATTLESHIP ? 9 : 7;
-        if (wide() && t.sub) return type == BATTLESHIP ? 96 : 27;
+        if (t.light) return type == BATTLESHIP ? 15 : 7;
+        if (wide() && t.sub) return type == BATTLESHIP ? 70 : 18;
         return type == BATTLESHIP ? 34 : t.sub && type == DESTROYER ? 6 : 12;
     }
 
@@ -1073,6 +1081,7 @@ final class Sea extends Game {
         for (Ship p : ships) {
             if (p == null) continue;
             p.gun = less(p.gun);
+            p.gap = less(p.gap);
             p.tube = less(p.tube);
             p.tube2 = less(p.tube2);
             p.aft = less(p.aft);

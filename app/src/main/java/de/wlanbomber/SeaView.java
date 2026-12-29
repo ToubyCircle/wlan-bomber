@@ -925,7 +925,7 @@ final class SeaView extends View {
         }
         if (Sea.RELOAD[1][p.type] == 0) return;
         float level = scene.under() ? p.y : 0, course = Sea.muzzle(p, gaze);
-        boolean loaded = (Sea.second(p, gaze) ? p.tube2 : p.tube) == 0;
+        boolean loaded = w.primed(p, Sea.second(p, gaze)) > 0;
         if (p.type == Sea.DESTROYER) { // Faecher; gehalten geht er auf
             boolean held = (second >= 0 || keyTorpedo) && now - loading >= HOLD;
             for (int i = -1; i <= 1; i++) scene.dots(c, ox, level, oz, course + i * (held ? Sea.BROAD : Sea.TIGHT), 4, 114, loaded ? held ? 0xFFFFD45A : 0xFF9FE8FF : 0xFF7F94A4);
@@ -1816,17 +1816,17 @@ final class SeaView extends View {
         int[] wait;
         if (sub) wait = wide3 ? new int[] {p.tube, p.tube2} : new int[] {p.tube, 0};
         else wait = new int[] {p.gun, p.aft};
-        int whole = Sea.RELOAD[sub ? 1 : 0][p.type];
+        int whole = sub ? w.reload(p.type) : Sea.RELOAD[0][p.type];
         int broken = turned ? Sea.BACK : Sea.FRONT;
         boolean jammed = p.broken[broken] > 0 && (sub || p.type != Sea.BATTLESHIP || !wide3 || p.broken[Sea.BACK] > 0);
         if (jammed) button(c, fireX, fireY, 43 * dp, "Klemmt", p.broken[broken], Sea.MENDING, false, 0);
-        else button(c, fireX, fireY, 43 * dp, sub ? "Torpedo" : lock >= 0 ? "Feuer halt" : wide3 ? "Feuer" : "Feuer frei", sub ? wide3 ? turned ? p.tube2 : p.tube : p.loaded() > 0 ? 0 : p.tube - whole : wide3 && p.type == Sea.BATTLESHIP ? Math.min(p.gun, p.aft) : p.gun, whole, trigger >= 0, !sub && lock >= 0 ? 0xFFD0561F : 0xFFB3352A);
-        if (wide3 && p.type != Sea.DESTROYER) gauge(c, fireX, fireY + 21 * dp, wait, whole, sub ? "Bug" : "vorn", sub ? "Heck" : "hinten");
+        else button(c, fireX, fireY, 43 * dp, sub ? "Torpedo" : lock >= 0 ? "Feuer halt" : wide3 ? "Feuer" : "Feuer frei", sub ? wide3 ? w.primed(p, turned) > 0 ? 0 : (turned ? p.tube2 : p.tube) - whole : p.loaded() > 0 ? 0 : p.tube - whole : wide3 && p.type == Sea.BATTLESHIP ? Math.min(p.gun, p.aft) : p.gun, whole, trigger >= 0, !sub && lock >= 0 ? 0xFFD0561F : 0xFFB3352A);
+        if (wide3 && p.type != Sea.DESTROYER) gauge(c, fireX, fireY + 21 * dp, wait, whole, sub ? "Bug" : "vorn", sub ? "Heck" : "hinten", sub ? 2 : 1);
         else if (sub) for (int i = 0; i < p.tubes(); i++) // zwei Rohre am Bug: eines nach dem anderen laedt
             fill(c, fireX + (i * 2 - 1) * 13 * dp, fireY + 21 * dp, i < p.loaded() ? 1 : i > p.loaded() ? 0 : 1 - (p.tube - (p.tubes() - 1 - i) * (float) whole) / whole);
         if (p.type == Sea.DESTROYER) {
             button(c, dropX, dropY, 35 * dp, !wide3 ? "Torpedo" : (second >= 0 || keyTorpedo) && now - loading >= HOLD ? "Teppich" : "Fächer", turned ? p.tube2 : p.tube, w.reload(p.type), second >= 0 || keyTorpedo, 0xFF2D6E9E);
-            if (wide3) gauge(c, dropX, dropY + 16 * dp, new int[] {p.tube2, p.tube}, w.reload(p.type), "links", "rechts");
+            if (wide3) gauge(c, dropX, dropY + 16 * dp, new int[] {p.tube2, p.tube}, w.reload(p.type), "links", "rechts", 1);
             button(c, chargeX, chargeY, 33 * dp, "Wasserb.", p.rack, Sea.RELOAD[2][p.type], third >= 0 || keyCharge, 0xFF56703E);
         }
         paint.setColor(p.usable() ? 0xFFF2A33A : 0x602B3640);
@@ -2082,9 +2082,9 @@ final class SeaView extends View {
     }
 
     /** Zwei Ladebalken mit Namen, denn jede Seite laedt fuer sich nach. */
-    private void gauge(Canvas c, float gx, float gy, int[] left, int whole, String one, String two) {
+    private void gauge(Canvas c, float gx, float gy, int[] left, int whole, String one, String two, int each) {
         for (int i = 0; i < 2; i++) {
-            fill(c, gx + (i * 2 - 1) * 13 * dp, gy, 1 - left[i] / (float) whole);
+            for (int k = 0; k < each; k++) fill(c, gx + (i * 2 - 1) * 13 * dp, gy - k * 7.5f * dp, 1 - (left[i] - (each - 1 - k) * whole) / (float) whole);
             write(c, i == 0 ? one : two, gx + (i * 2 - 1) * 13 * dp, gy + 11 * dp, 8.5f * dp, left[i] == 0 ? 0xFFFFFFFF : 0xB0FFD45A, Paint.Align.CENTER);
         }
     }

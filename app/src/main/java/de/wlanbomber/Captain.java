@@ -138,7 +138,7 @@ final class Captain {
         Sea.Ship f = foe < 0 ? null : w.ships[foe], d = deep < 0 ? null : w.ships[deep];
         if (f != null && p.type != Sea.BATTLESHIP) { // umkreisen, beim Laden der Rohre auf ihn zu
             double at = Math.atan2(p.z - f.z, p.x - f.x) + 0.5;
-            boolean ready = p.type == Sea.SUB && Math.min(p.tube, p.tube2) < 40;
+            boolean ready = p.type == Sea.SUB && Math.min(p.tube, p.tube2) < w.reload(Sea.SUB) + 40;
             gx = f.x + (ready ? f.v * f.cos() * 60 : (float) Math.cos(at) * 52);
             gz = f.z + (ready ? f.v * f.sin() * 60 : (float) Math.sin(at) * 52);
         }
@@ -228,7 +228,7 @@ final class Captain {
                 Sea.Ship q = w.ships[s];
                 hunter |= q != null && q.side != p.side && q.afloat() && q.type == Sea.DESTROYER && p.far(q.x, q.z) < 40;
             }
-            float level = f == null ? p.air > Sea.AIR / 3 ? 9 : 0 : Math.min(p.tube, p.tube2) < 25 && !hunter ? 2.2f : hunter ? 11 : 4;
+            float level = f == null ? p.air > Sea.AIR / 3 ? 9 : 0 : Math.min(p.tube, p.tube2) < w.reload(Sea.SUB) + 25 && !hunter ? 2.2f : hunter ? 11 : 4;
             if (d != null) level = Math.max(1, d.y);
             if (p.air < Sea.AIR / 6 || f == null && far < 24) level = 0;
             dive = Math.abs(level - p.y) < 0.3f ? 0 : Math.max(-1, Math.min(1, (level - p.y) / 1.5f));
@@ -244,7 +244,7 @@ final class Captain {
                 tz = prey.z + prey.v * prey.sin() * time;
             }
             float view = (float) Math.atan2(tz - p.z, tx - p.x), off = Math.abs(Sea.turn(Sea.muzzle(p, view) - view));
-            boolean ready = (Sea.second(p, view) ? p.tube2 : p.tube) == 0;
+            boolean ready = w.primed(p, Sea.second(p, view)) > 0;
             if (ready && (prey != null || p.type == Sea.SUB) && p.far((float) tx, (float) tz) < 95 && off < 0.08 && random.nextInt(8) == 0) {
                 bits = bits & ~Sea.FIRE | Sea.TORPEDO;
                 reach = p.type == Sea.DESTROYER && prey != null && (p.far(prey.x, prey.z) < 38 || prey.type == Sea.BATTLESHIP && p.far(prey.x, prey.z) < 60) ? 31 : Sea.CARPET;
