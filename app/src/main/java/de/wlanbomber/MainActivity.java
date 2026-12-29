@@ -140,7 +140,7 @@ public final class MainActivity extends Activity {
         sounds = new Sounds();
         net = new Net(this);
         byte[][] kept = Net.kept(this);
-        boolean back = kept != null && net.session.resume(kept[0]); // wartet angehalten
+        boolean paused = kept != null && net.session.resume(kept[0]); // wartet angehalten
         net.start();
         voice = new Voice(net.mesh);
         game = new GameView(this, net.session, sounds);
@@ -157,7 +157,7 @@ public final class MainActivity extends Activity {
         flight.setVisibility(View.GONE);
         root.addView(flight);
         treasure = new TreasureView(this, net.session, sounds);
-        treasure.recall(back ? kept[1] : explored);
+        treasure.recall(paused ? kept[1] : explored);
         treasure.setVisibility(View.GONE);
         root.addView(treasure);
         cannon = new CannonView(this, net.session, sounds);
@@ -297,10 +297,10 @@ public final class MainActivity extends Activity {
         handler.removeCallbacksAndMessages(null);
         // Mitten im Spiel nur kurz weg: Die anderen warten, bis die App wieder offen ist
         // Gegen den Computer geht es spaeter genau hier weiter, auch wenn Android die App inzwischen beendet
-        byte[] game = net.session.save();
+        byte[] saved = net.session.save();
         explored = treasure.remember();
-        Net.keep(this, game, explored);
-        net.stop(isFinishing() || net.session.view == null || game != null);
+        Net.keep(this, saved, explored);
+        net.stop(isFinishing() || net.session.view == null || saved != null);
         root.setOnApplyWindowInsetsListener(null);
         root.removeView(game);
         root.removeView(race);
