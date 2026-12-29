@@ -419,6 +419,75 @@ public class SeaTest {
         }
     }
 
+    private static Sea hunt(int mode, int size, Random r) {
+        Sea w = new Sea();
+        w.count(Game.sea(mode) | Game.sized(Game.SEA, size));
+        w.join(0).id = 1;
+        w.newRound(r);
+        return w;
+    }
+
+    @Test public void huntHasOnlySubmarinesAndNoTeams() {
+        for (int size = 2; size <= 6; size++) {
+            Sea w = hunt(2, size, random);
+            assertTrue(w.wide() && w.hunt());
+            int many = 0;
+            for (int s = 0; s < Game.SLOTS; s++) if (w.ships[s] != null) {
+                many++;
+                assertEquals(Sea.SUB, w.ships[s].type);
+                for (int t = 0; t < Game.SLOTS; t++) assertFalse(w.mates(s, t));
+                for (int t = 0; t < s; t++) if (w.ships[t] != null) assertTrue("weit genug auseinander", w.ships[s].far(w.ships[t].x, w.ships[t].z) > 60);
+            }
+            assertEquals("auch ungerade Zahlen", size, many);
+            w.apply(0, 1 << Sea.CHOOSE);
+            assertEquals("nichts anderes waehlbar", Sea.SUB, w.ships[0].type);
+            w.apply(0, Sea.deal(Sea.TURBO));
+            for (int i = 0; i < 4 * Game.RATE; i++) w.advance(random);
+            assertEquals("nur das Item ist zu waehlen", Game.PLAY, w.phase);
+            w.apply(0, w.command(Sea.ATTACK, 100, 0));
+            assertEquals("keine Befehle", 0, w.ships[0].order);
+        }
+    }
+
+    @Test public void huntEndsWhenSomeoneSankEnough() {
+        for (int mode = Game.HUNT; mode < Game.HUNT + Game.GOALS.length; mode++) {
+            Sea w = hunt(mode, 4, random);
+            assertEquals(Game.GOALS[mode - Game.HUNT], w.goal());
+            w.ships[0].bot = true;
+            int[] base = w.base.clone();
+            while (w.phase != Game.END) {
+                w.advance(random);
+                if (w.tick % 40 == 0) assertArrayEquals(w.encode(), Game.decode(w.encode()).encode());
+            }
+            assertArrayEquals("die Basen spielen nicht mit", base, w.base);
+            if (w.clock >= Sea.LIMIT) continue;
+            assertEquals(w.goal(), w.ships[w.winner].downs);
+            assertEquals("genau einer", 1 << w.winner, w.winners());
+        }
+    }
+
+    @Test public void huntersShopAndRepairAtAnyRig() {
+        Sea w = hunt(2, 2, random);
+        while (w.phase == Game.COUNTDOWN) w.advance(random);
+        Sea.Ship p = w.ships[0];
+        for (Sea.Ship q : w.ships) if (q != null && q != p) q.down = 1 << 14;
+        p.item = 0;
+        p.coins = 5;
+        p.x = w.home(0);
+        p.z = 0;
+        assertFalse("kein Hafen", w.shopping(p));
+        p.x = w.rig(2) + 10;
+        p.z = w.rigZ(2);
+        p.y = 0;
+        p.hp = 10;
+        assertTrue(w.shopping(p));
+        w.apply(0, Sea.deal(Sea.TURBO));
+        assertEquals(Sea.TURBO, p.item);
+        for (int i = 0; i < 200; i++) w.advance(random);
+        assertTrue(p.hp > 12);
+        assertEquals("gehoert niemandem", -1, w.holder[2]);
+    }
+
     @Test public void tubesPointWhereTheyShould() {
         Sea w = wide(Sea.SUB, Sea.BATTLESHIP);
         w.ships[1].x = 250;

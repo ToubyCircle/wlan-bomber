@@ -163,10 +163,10 @@ final class Net {
     /** Mit wie vielen dieses Spiel laeuft, wenn dieses Geraet startet; fehlende uebernimmt der Computer. Im Partymodus behaelt jedes Spiel seine Zahl. */
     static int players(Context c, int kind) { return Math.max(2, Math.min(Game.SLOTS, settings(c).getInt("spieler" + kind, settings(c).getInt("spieler", 4)))); }
     /** Die Zahlen aller Spiele samt Modus, siehe Game.sizes. */
-    static int sizes(Context c) {
-        int all = 0;
+    static long sizes(Context c) {
+        long all = 0;
         for (int k = 0; k < Game.ALL; k++) all |= Game.sized(k, players(c, k));
-        return all | (teams(c) ? Game.TEAMS : 0) | (lasting(c) ? Game.LASTING : 0) | (dry(c) ? Game.DRY : 0) | (wide(c) ? Game.WIDE : 0) | out(c) << Game.OUT;
+        return all | (teams(c) ? Game.TEAMS : 0) | (lasting(c) ? Game.LASTING : 0) | (dry(c) ? Game.DRY : 0) | Game.sea(sea(c)) | (long) out(c) << Game.OUT;
     }
 
     /** Je Spiel ein Bit: in der Party nicht dabei. */
@@ -177,9 +177,9 @@ final class Net {
     static boolean dry(Context c) { return settings(c).getBoolean("trocken", false); }
     static void setDry(Context c, boolean on) { settings(c).edit().putBoolean("trocken", on).apply(); }
 
-    /** Seeschlacht in 3D? */
-    static boolean wide(Context c) { return settings(c).getBoolean("raum", false); }
-    static void setWide(Context c, boolean on) { settings(c).edit().putBoolean("raum", on).apply(); }
+    /** Wie die Seeschlacht laeuft, siehe Game.VIEW. */
+    static int sea(Context c) { return Math.max(0, Math.min(Game.HUNT + Game.GOALS.length - 1, settings(c).getInt("see", settings(c).getBoolean("raum", false) ? 1 : 0))); }
+    static void setSea(Context c, int mode) { settings(c).edit().putInt("see", mode).apply(); }
 
     /** Luftkampf Team gegen Team? */
     static boolean teams(Context c) { return settings(c).getBoolean("teams", false); }
@@ -190,15 +190,15 @@ final class Net {
     static void setLasting(Context c, boolean on) { settings(c).edit().putBoolean("langzeit", on).apply(); }
 
     /** Merkt sich die gemeinsame Auswahl fuers naechste Mal; liefert, ob sie sich geaendert hat. */
-    static boolean remember(Context c, int kind, int sizes) {
+    static boolean remember(Context c, int kind, long sizes) {
         boolean changed = kind != kind(c);
         if (changed) setKind(c, kind);
         if (teams(c) != ((sizes & Game.TEAMS) != 0)) {
             setTeams(c, !teams(c));
             changed = true;
         }
-        if (wide(c) != ((sizes & Game.WIDE) != 0)) {
-            setWide(c, !wide(c));
+        if (sea(c) != Game.sea(sizes)) {
+            setSea(c, Game.sea(sizes));
             changed = true;
         }
         if (dry(c) != ((sizes & Game.DRY) != 0)) {
@@ -209,7 +209,7 @@ final class Net {
             setLasting(c, !lasting(c));
             changed = true;
         }
-        int out = sizes >> Game.OUT & (1 << Game.ALL) - 1;
+        int out = (int) (sizes >> Game.OUT) & (1 << Game.ALL) - 1;
         if (out != out(c)) {
             setOut(c, out);
             changed = true;

@@ -73,7 +73,7 @@ abstract class Game {
     /** So viele sollen mitspielen (2 bis 6); was an Mitspielern fehlt, uebernimmt der Computer. 0: jedes Spiel nach eigener Vorgabe. */
     int size;
     /** Eingestellte Spielerzahl aller Spiele, je drei Bit, damit im Partymodus jedes seine eigene hat; dann ab OUT, was in der Party fehlt, und TEAMS, LASTING und DRY. */
-    int sizes;
+    long sizes;
     /** Farbe und Kopf auf jedem Platz, siehe Looks. */
     int[] looks = Looks.plain();
     /** Nach jeder Runde ein anderes Spiel. */
@@ -96,29 +96,35 @@ abstract class Game {
 
     /** Diese Spielerzahl an ihrer Stelle in sizes. */
     static int sized(int kind, int players) { return players << 3 * kind; }
-    static int players(int sizes, int kind) { return sizes >> 3 * kind & 7; }
+    static int players(long sizes, int kind) { return (int) (sizes >> 3 * kind & 7); }
 
     /** In sizes ab diesem Bit: Spiele, die in der Party nicht drankommen. */
     static final int OUT = 3 * ALL;
-    static boolean takesPart(int sizes, int kind) { return (sizes >> OUT + kind & 1) == 0; }
+    static boolean takesPart(long sizes, int kind) { return (sizes >> OUT + kind & 1) == 0; }
 
     /** In sizes: Der Luftkampf geht Team gegen Team. */
-    static final int TEAMS = 1 << OUT + ALL;
+    static final long TEAMS = 1L << OUT + ALL;
     final boolean teams() { return kind() == FLIGHT && (sizes & TEAMS) != 0; }
 
     /** In sizes: Schatzinsel im Langzeitmodus. */
-    static final int LASTING = TEAMS << 1;
+    static final long LASTING = TEAMS << 1;
     final boolean lasting() { return kind() == TREASURE && (sizes & LASTING) != 0; }
 
     /** In sizes: Kanonen ohne Grundwasser. */
-    static final int DRY = TEAMS << 2;
+    static final long DRY = TEAMS << 2;
 
-    /** In sizes, das letzte freie Bit: Seeschlacht in 3D, die Schiffe fahren auch seitwaerts. */
-    static final int WIDE = TEAMS << 3;
-    final boolean wide() { return kind() == SEA && (sizes & WIDE) != 0; }
+    /** In sizes ab diesem Bit, drei Bit: wie die Seeschlacht laeuft. 0: 2D, 1: 3D, ab HUNT: 3D, nur U-Boote, jeder gegen jeden bis zu so vielen Versenkten, wie in GOALS steht. */
+    static final int VIEW = OUT + ALL + 3, HUNT = 2;
+    static final int[] GOALS = {3, 5, 10};
+    static final long WIDE = 1L << VIEW;
+    static long sea(int mode) { return (long) mode << VIEW; }
+    static int sea(long sizes) { return Math.min(HUNT + GOALS.length - 1, (int) (sizes >> VIEW & 7)); }
+    final boolean wide() { return kind() == SEA && sea(sizes) > 0; }
+    /** U-Boot-Jagd: So viele muss man versenken, 0 in den anderen Spielen. */
+    final int goal() { return kind() == SEA && sea(sizes) >= HUNT ? GOALS[sea(sizes) - HUNT] : 0; }
 
     /** Zufaelliges Spiel fuer die Party, nach Moeglichkeit ein anderes als das letzte. */
-    static int draw(int sizes, int last, Random random) {
+    static int draw(long sizes, int last, Random random) {
         int[] in = new int[ALL];
         int n = 0;
         for (int k = 0; k < ALL; k++) if (k != last && takesPart(sizes, k)) in[n++] = k;
@@ -137,7 +143,7 @@ abstract class Game {
     }
 
     /** Uebernimmt aus den Zahlen aller Spiele die eigene. */
-    final void count(int sizes) {
+    final void count(long sizes) {
         this.sizes = sizes;
         if (sizes != 0) size = Math.min(SLOTS, players(sizes, kind()));
     }
@@ -254,7 +260,7 @@ abstract class Game {
     final byte[] encode() {
         ByteBuffer b = ByteBuffer.allocate(Packet.MAX_STATE);
         b.put((byte) (kind() | (party ? 64 : 0) | next << 3)).putInt(game).putInt(epoch).putInt(tick).putShort((short) round).put((byte) phase).putInt(timer)
-                .put((byte) waiting).put((byte) hold).put((byte) size).putInt(sizes);
+                .put((byte) waiting).put((byte) hold).put((byte) size).putLong(sizes);
         for (int l : looks) b.put((byte) l);
         write(b);
         byte[] out = new byte[b.position()];
@@ -280,7 +286,7 @@ abstract class Game {
             g.waiting = b.get();
             g.hold = b.get();
             g.size = b.get();
-            g.sizes = b.getInt();
+            g.sizes = b.getLong();
             boolean fine = true;
             for (int s = 0; s < SLOTS; s++) fine &= Looks.valid(g.looks[s] = b.get() & 0xFF);
             fine &= g.timer >= 0 && g.size >= 0 && g.size <= SLOTS && g.waiting < SLOTS && g.phase >= COUNTDOWN && g.phase <= END && g.round >= 0;

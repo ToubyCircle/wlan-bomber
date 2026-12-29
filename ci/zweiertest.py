@@ -462,6 +462,18 @@ if meet('', 90):
     check('Seeschlacht 1' in anna.text() and 'Seeschlacht 1' in ben.text(), 'See 3D: laeuft weiter')
     for line in ben.shell('dumpsys', 'gfxinfo', APP).splitlines():
         if re.search('Total frames|Janky frames:|50th|90th', line): print('BILDER See3D', line.strip())
+    ben.tap('Menü'); ben.tap('ZUM MENÜ'); anna.tap('Menü'); anna.tap('ZUM MENÜ')
+    check(meet('', 90), 'Jagd: wieder gefunden')
+    ben.tap('Ansicht: 3D')
+    check(anna.shows('U-Boot-Jagd bis 3', 8), 'Jagd: auf beiden Geraeten')
+    ben.tap('Bereit'); anna.tap('Bereit')
+    check(ben.shows('Jeder gegen jeden', 20), 'Jagd: beide auf dem Meer')
+    for phone in (anna, ben): phone.shell('input', 'tap', str(int(w / 2 + 10 * unit)), str(int(h * .45)))
+    check(ben.shows('U-Boot-Jagd bis 3, versenkt', 25), 'Jagd: es geht los')
+    for phone in (anna, ben): phone.shell('input', 'tap', str(int(48 * unit)), str(int(h - 156 * unit))) # halbe Fahrt
+    time.sleep(8)
+    anna.photo('jagd-anna'); ben.photo('jagd-ben')
+    check('U-Boot-Jagd bis 3' in anna.text() and 'U-Boot-Jagd bis 3' in ben.text(), 'Jagd: laeuft weiter')
     ben.tap('Menü'); ben.tap('ZUM MENÜ')
     check(ben.shows('WLAN-Games', 10), 'See: zurueck ins Menue')
 else: check(False, 'See: wieder gefunden')

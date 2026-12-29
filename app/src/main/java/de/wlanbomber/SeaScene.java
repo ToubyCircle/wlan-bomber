@@ -13,7 +13,6 @@ import java.util.List;
  * Wie in den Regeln zeigt y nach unten, x laeuft von der blauen zur roten Basis und z von dort aus gesehen nach rechts.
  */
 final class SeaScene {
-    private static final int[] PAINT = {0xFF4A90E8, 0xFFE8574A}, DARK = {0xFF2F66B0, 0xFFAD3A30}, LIGHT = {0xFFA9D0FF, 0xFFFFB9B0};
     private static final int BITS = 260, MOST = 1400;
     private static final float NEAR = 0.6f;
 
@@ -277,7 +276,7 @@ final class SeaScene {
             if (right < 0 || left > width) continue;
             mean /= n;
             int color = m.colors.get(f);
-            if (color == 1 || color == 2) color = side < 0 ? 0xFFB9C4CE : color == 1 ? PAINT[side] : DARK[side];
+            if (color == 1 || color == 2) color = side < 0 ? 0xFFB9C4CE : color == 1 ? SeaView.PAINT[side] : SeaView.DARK[side];
             float size = (float) Math.sqrt(nx * nx + ny * ny + nz * nz) + 1e-6f, up = Math.abs(ny) / size, sun = Math.abs(nx * 0.55f + nz * 0.83f) / size; // Licht von oben und schraeg vorn
             color = mix(0xFF0E141A, color, 0.62f + 0.38f * Math.max(up, sun * 0.8f));
             outColor[faces] = haze(color, mean, wy0) & 0xFFFFFF | clear << 24;
@@ -352,7 +351,7 @@ final class SeaScene {
         int[] what = new int[90];
         float[] far = new float[90];
         for (int s = 0; s < Game.SLOTS; s++) if (shown(w, team, s)) n = put(what, far, n, s, x[s], z[s]);
-        for (int i = 0; i < 2; i++) n = put(what, far, n, 10 + i, w.home(i), 0);
+        if (!w.hunt()) for (int i = 0; i < 2; i++) n = put(what, far, n, 10 + i, w.home(i), 0);
         for (int i = 0; i < Sea.RIGS; i++) n = put(what, far, n, 20 + i, w.rig(i), w.rigZ(i));
         for (int i = 0; i < w.torpedoes.size(); i++) if (w.spies(team, w.torpedoes.get(i))) n = put(what, far, n, 100 + i, w.torpedoes.get(i).x, w.torpedoes.get(i).z);
         for (int i = 0; i < w.charges.size() && n < 80; i++) n = put(what, far, n, 200 + i, w.charges.get(i).x, w.charges.get(i).z);
@@ -419,7 +418,7 @@ final class SeaScene {
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(0xFF23292F);
             c.drawCircle(sx, sy, r, paint);
-            paint.setColor(LIGHT[b.side]);
+            paint.setColor(SeaView.LIGHT[b.side]);
             c.drawCircle(sx, sy, r * 0.5f, paint);
         }
         effects(c, w, since, passed);
@@ -560,6 +559,7 @@ final class SeaScene {
         if (under()) return new Mesh[] {m};
         Mesh hills = new Mesh();
         for (int i = -5; i <= 5; i++) if (i != 0) hills.post(mix(0xFF5E8F4A, theme[4], i % 2 == 0 ? 0.15f : 0.35f), w.home(side) - way * (26 + i * i % 3 * 9), i * 42, -9 - (i * i % 4) * 4, -1, 3, 22, 7);
+        if (w.hunt()) return new Mesh[] {m, hills};
         return new Mesh[] {m, hills, new Mesh().box(0xFF6B747D, w.home(side) - 11, -1.05f, -14.5f, w.home(side) + 11, 0.3f, 14.5f, 0)};
     }
 
@@ -574,11 +574,11 @@ final class SeaScene {
         if (w.base[side] == 0) return;
         float hurt = 1 - w.base[side] / (float) w.full, way = Sea.ahead(side);
         if (hurt > 0.45f && Math.random() < 0.3 * hurt) smoke(w.home(side) - way * 2.5f, -5, -way * 4, 0x80404349, 1.8f);
-        pennant(c, w.home(side) + way * 0.75f, -10.8f, way * 3.9f, 4, PAINT[side], now);
+        pennant(c, w.home(side) + way * 0.75f, -10.8f, way * 3.9f, 4, SeaView.PAINT[side], now);
         if (!at(w.home(side), -17, 0) || under()) return;
         float half = Math.max(24 * dp, focal / depth * 7), bar = Math.max(3 * dp, focal / depth * 0.4f);
         rect(c, 0xA014181C, sx - half - 1.5f * dp, sy - bar - 1.5f * dp, sx + half + 1.5f * dp, sy + bar + 1.5f * dp);
-        rect(c, PAINT[side], sx - half, sy - bar, sx - half + 2 * half * w.base[side] / w.full, sy + bar);
+        rect(c, SeaView.PAINT[side], sx - half, sy - bar, sx - half + 2 * half * w.base[side] / w.full, sy + bar);
     }
 
     private void rect(Canvas c, int color, float x1, float y1, float x2, float y2) {
@@ -608,12 +608,12 @@ final class SeaScene {
     private void flag(Canvas c, Sea w, int r, long now) {
         if (under()) return;
         float rx = w.rig(r), rz = w.rigZ(r);
-        pennant(c, rx - 3.6f, -7.2f, rz - 2.7f, 4, w.holder[r] < 0 ? 0xFFB9C4CE : PAINT[w.holder[r]], now);
+        pennant(c, rx - 3.6f, -7.2f, rz - 2.7f, 4, w.holder[r] < 0 ? 0xFFB9C4CE : SeaView.PAINT[w.holder[r]], now);
         int part = w.seized[r];
         if (part == 0 || Math.abs(part) == Sea.SEIZE || !at(rx, -15, rz)) return;
         float half = Math.max(16 * dp, focal / depth * 4.5f), bar = Math.max(2.5f * dp, focal / depth * 0.3f);
         rect(c, 0xA014181C, sx - half, sy - bar, sx + half, sy + bar);
-        rect(c, PAINT[part < 0 ? 0 : 1], sx - half, sy - bar, sx - half + 2 * half * Math.abs(part) / Sea.SEIZE, sy + bar);
+        rect(c, SeaView.PAINT[part < 0 ? 0 : 1], sx - half, sy - bar, sx - half + 2 * half * Math.abs(part) / Sea.SEIZE, sy + bar);
     }
 
     private void ship(Canvas c, Sea w, int s, float x, float y, float z, float a, long now) {

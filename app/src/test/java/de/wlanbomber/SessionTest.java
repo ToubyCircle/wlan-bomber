@@ -731,7 +731,8 @@ public class SessionTest {
             }
             if (i % 4 != 3) assertEquals(kind + " " + sizes, phones.get(1).session.kind() + " " + phones.get(1).session.sizes());
         }
-        int kind = phones.get(0).session.kind(), sizes = phones.get(0).session.sizes();
+        int kind = phones.get(0).session.kind();
+        long sizes = phones.get(0).session.sizes();
         phones.add(new Phone(3)); // wer dazukommt, uebernimmt die Auswahl der anderen
         phones.get(3).session.setup((kind + 2) % 5, 06666);
         run(4);
@@ -792,7 +793,7 @@ public class SessionTest {
     // ---- Spielerzahl ----
 
     /** Zwei, die gar nichts tun: Jedes Spiel der Party muss trotzdem von selbst enden und wechseln. */
-    private void idleParty(int sizes) {
+    private void idleParty(long sizes) {
         loss = 0.1;
         build(2);
         run(1);
@@ -811,7 +812,25 @@ public class SessionTest {
     private static int everywhere(int size) { return size * 01111111; }
 
     @Test public void partyGoesOnWithoutAnyInput() { idleParty(everywhere(2)); }
+    @Test public void allSettingsFitTogether() {
+        long all = everywhere(6) | Game.TEAMS | Game.LASTING | Game.DRY | 127L << Game.OUT;
+        for (int mode = 0; mode < Game.HUNT + Game.GOALS.length; mode++) {
+            long sizes = all | Game.sea(mode);
+            assertEquals(mode, Game.sea(sizes));
+            for (int k = 0; k < Game.ALL; k++) {
+                assertEquals(6, Game.players(sizes, k));
+                assertTrue(!Game.takesPart(sizes, k));
+            }
+            Game g = new Sea();
+            g.count(sizes);
+            assertEquals(sizes, Game.decode(g.encode()).sizes);
+            assertEquals(mode > 0, g.wide());
+        }
+        assertEquals("ohne Modus bleibt alles aus", 0, Game.sea(all));
+    }
+
     @Test public void partyWithTheWideSeaGoesOnWithoutAnyInput() { idleParty(everywhere(4) | Game.WIDE); }
+    @Test public void partyWithTheHuntGoesOnWithoutAnyInput() { idleParty(everywhere(4) | Game.sea(Game.HUNT)); }
     @Test public void partyWithTeamsGoesOnWithoutAnyInput() { idleParty(everywhere(4) | Game.TEAMS); }
 
     @Test public void computersHaveTheSameDifferentNamesEverywhere() {

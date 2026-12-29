@@ -42,7 +42,7 @@ final class Mesh {
         /** Stand der Auswahl: Die hoechste Nummer gilt fuer alle, bei Gleichstand die groessere Kennung dessen, der sie traf. */
         volatile int revision, author;
         /** Rest der Auswahl: Spielerzahlen und was in der Party fehlt, siehe Game.sizes. */
-        volatile int sizes;
+        volatile long sizes;
         /** Gewuenschtes Aussehen, siehe Looks, und seit wann das Geraet nach unserer Uhr online ist. */
         volatile int look;
         volatile long since = Long.MAX_VALUE;
@@ -61,7 +61,7 @@ final class Mesh {
         Node(int id) { this.id = id; }
         boolean joined() { return (status & JOINED) != 0; }
         int kind() { return status >> KIND & 7; }
-        int sizes() { return sizes; }
+        long sizes() { return sizes; }
         int choice() { return status >> CHOICE & 255; }
         boolean wishes() { return (status & WISH) != 0; }
     }
@@ -104,7 +104,8 @@ final class Mesh {
     volatile boolean playing;
     /** Solange eine Partie ungestoert laeuft, ruht jede Suche. Fehlt jemand, wird neu gesucht. */
     volatile boolean calm;
-    private volatile int status, game, revision, author, sizes;
+    private volatile int status, game, revision, author;
+    private volatile long sizes;
     private final LongSupplier clock;
     private final Map<Integer, Node> nodes = new ConcurrentHashMap<>();
     /** Abgemeldete Geraete: verspaetete Pakete duerfen sie nicht wieder auftauchen lassen. Kennungen gelten nur einmal. */
@@ -142,7 +143,7 @@ final class Mesh {
     /** Liefert, ob sich etwas geaendert hat und die Kennung sofort neu verbreitet werden sollte. */
     boolean setStatus(int status, int game) { return setStatus(status, game, revision, author, sizes); }
 
-    boolean setStatus(int status, int game, int revision, int author, int sizes) {
+    boolean setStatus(int status, int game, int revision, int author, long sizes) {
         if (this.status == status && this.game == game && this.revision == revision && this.author == author && this.sizes == sizes) return false;
         this.sizes = sizes;
         this.revision = revision;
@@ -350,9 +351,9 @@ final class Mesh {
             else ids.add(fast++, n.id); // die schnellen zuerst
         }
         byte[] n = name.getBytes(StandardCharsets.UTF_8);
-        ByteBuffer b = ByteBuffer.allocate(43 + ids.size() * 4 + n.length).put((byte) ids.size()).put((byte) fast);
+        ByteBuffer b = ByteBuffer.allocate(47 + ids.size() * 4 + n.length).put((byte) ids.size()).put((byte) fast);
         for (int i : ids) b.putInt(i);
-        emit(Packet.BEACON, b.putInt(status).putInt(game).putInt(revision).putInt(author).putInt(sizes).putInt(look).putInt((int) (now - since)).putInt(device).putInt(host).putInt(bad).put((byte) (ready ? 1 : 0)).put(n).array(), announce);
+        emit(Packet.BEACON, b.putInt(status).putInt(game).putInt(revision).putInt(author).putLong(sizes).putInt(look).putInt((int) (now - since)).putInt(device).putInt(host).putInt(bad).put((byte) (ready ? 1 : 0)).put(n).array(), announce);
     }
 
     synchronized void bye(Collection<? extends Link> announce) { emit(Packet.BYE, new byte[0], announce); }
@@ -466,7 +467,7 @@ final class Mesh {
     }
 
     private void readBeacon(Node n, byte[] payload) {
-        if (payload.length == 0 || payload[0] < 0 || payload.length < 43 + payload[0] * 4) return;
+        if (payload.length == 0 || payload[0] < 0 || payload.length < 47 + payload[0] * 4) return;
         ByteBuffer b = ByteBuffer.wrap(payload);
         Set<Integer> ids = new HashSet<>(), fast = new HashSet<>();
         int all = b.get(), quick = b.get();
@@ -481,7 +482,7 @@ final class Mesh {
         n.game = b.getInt();
         n.revision = b.getInt();
         n.author = b.getInt();
-        n.sizes = b.getInt();
+        n.sizes = b.getLong();
         n.look = b.getInt();
         // Laufzeiten schwanken; die Reihenfolge soll deshalb nicht hin und her springen
         long since = clock.getAsLong() - Math.max(0, b.getInt());

@@ -74,7 +74,8 @@ final class Session {
     /** So lange wird auf die gewartet, die noch nicht bereit sind. */
     long patience = 10_000;
     /** Gemeinsame Auswahl aller Geraete im Menue: Spiel, Spielerzahlen, laufende Nummer und wer sie zuletzt geaendert hat. */
-    private volatile int kind, sizes, revision, author;
+    private volatile int kind, revision, author;
+    private volatile long sizes;
     private volatile boolean ready, without;
     /** Auf wessen WLAN-Verbindung der Start wartet, sonst null. */
     private volatile String held;
@@ -128,13 +129,13 @@ final class Session {
     void dropBomb() { press(World.DROP); }
 
     /** Zuletzt hier benutzte Auswahl; gilt nur, solange niemand in der Naehe eine neuere hat. */
-    synchronized void setup(int kind, int sizes) {
+    synchronized void setup(int kind, long sizes) {
         this.kind = kind;
         this.sizes = sizes;
     }
 
     /** Neue Auswahl fuer alle: Spiel (oder Game.PARTY) und Spielerzahlen, je Spiel vier Bit. Wer schon bereit war, muss es noch einmal sagen. */
-    synchronized void select(int kind, int sizes) {
+    synchronized void select(int kind, long sizes) {
         if (kind == this.kind && sizes == this.sizes) return;
         int newest = revision;
         for (Mesh.Node n : mesh.all()) newest = Math.max(newest, n.revision);
@@ -146,7 +147,7 @@ final class Session {
     }
 
     int kind() { return kind; }
-    int sizes() { return sizes; }
+    long sizes() { return sizes; }
 
     /** Uebernimmt eine neuere Auswahl von den anderen. */
     private synchronized void adopt() {
@@ -186,7 +187,7 @@ final class Session {
     /** Auswaehlen und bereit sein in einem. */
     void start(int kind) { start(kind, 0); }
 
-    void start(int kind, int sizes) {
+    void start(int kind, long sizes) {
         select(kind, sizes);
         setReady(true);
     }
