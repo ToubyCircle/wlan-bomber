@@ -240,7 +240,7 @@ final class Captain {
             boolean ready = (Sea.second(p, view) ? p.tube2 : p.tube) == 0;
             if (ready && (prey != null || p.type == Sea.SUB) && p.far((float) tx, (float) tz) < 95 && off < 0.08 && random.nextInt(8) == 0) {
                 bits = bits & ~Sea.FIRE | Sea.TORPEDO;
-                reach = 31;
+                reach = p.type == Sea.DESTROYER && prey != null && (p.far(prey.x, prey.z) < 38 || prey.type == Sea.BATTLESHIP && p.far(prey.x, prey.z) < 60) ? 31 : Sea.CARPET;
                 bearing = (int) Math.round(view * 256 / Math.PI);
             } else if (ready && prey != null && p.type == Sea.SUB) error = Sea.turn((Sea.second(p, view) ? view + Math.PI : view) - p.angle);
         }

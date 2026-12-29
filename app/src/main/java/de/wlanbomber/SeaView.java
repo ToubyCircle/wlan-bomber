@@ -56,6 +56,10 @@ final class SeaView extends View {
     /** Fahrbefehl von -2 (volle Kraft nach links) bis 2 und Tiefenstufe; beides gilt, bis man es aendert. */
     private int course, level, stick = -1, lever = -1, trigger = -1, second = -1, third = -1, sight = -1, throttle = -1, lock = -1;
     private boolean keyTorpedo, keyCharge;
+    /** Faecher des Zerstoerers in 3D: seit wann der Knopf gehalten wird, bis wann der Schuss in der Eingabe steht und ob es der breite ist. */
+    private long loading, salvo;
+    private boolean carpet;
+    private static final int HOLD = 350;
     /** Von Hand zielen: die Stelle auf dem Meer und ob ein Schuss dorthin noch aussteht. lock: Schiff oder ab SLOTS Basis, auf die von selbst gefeuert wird. */
     private float sightAt;
     private boolean drawn, queued;
@@ -125,7 +129,9 @@ final class SeaView extends View {
             Sea w = (Sea) session.view.world;
             boolean sub = p.type == Sea.SUB;
             if (w.wide() && !sub && trigger >= 0) out |= Sea.FIRE;
-            if (sub && trigger >= 0 || second >= 0 || keyTorpedo) out |= Sea.TORPEDO;
+            if (w.wide() && p.type == Sea.DESTROYER) {
+                if (salvo > SystemClock.uptimeMillis()) out |= Sea.TORPEDO;
+            } else if (sub && trigger >= 0 || second >= 0 || keyTorpedo) out |= Sea.TORPEDO;
             if (third >= 0 || keyCharge) out |= Sea.CHARGE;
             if (!sub && lock >= 0 && w.wide()) {
                 if (p.far(lock < Game.SLOTS ? w.ships[lock].x : w.home(lock - Game.SLOTS), lock < Game.SLOTS ? w.ships[lock].z : 0) <= Sea.RANGE[p.type]) out |= Sea.FIRE;
@@ -141,7 +147,7 @@ final class SeaView extends View {
         if (p != null && session.view.world.wide()) {
             int at;
             if (Sea.RANGE[p.type] == 0 || (out & Sea.TORPEDO) != 0) { // der Torpedo folgt dem Blick, nicht dem Ziel der Geschuetze
-                at = 31 | (int) Math.round(gaze * 256 / Math.PI) << 5;
+                at = (p.type == Sea.DESTROYER && carpet ? Sea.CARPET : 31) | (int) Math.round(gaze * 256 / Math.PI) << 5;
                 out &= ~Sea.FIRE;
             } else if (lock >= 0 && !queued) at = lock + 1 << 5;
             else {
@@ -388,7 +394,10 @@ final class SeaView extends View {
                     else tell("Items gibt es bei eurer Basis zu kaufen", 2000);
                 } else if (on(px, py, itemX, itemY, 38 * dp)) use();
                 else if (p.type == Sea.DESTROYER && on(px, py, chargeX, chargeY, 40 * dp)) third = id;
-                else if (p.type == Sea.DESTROYER && on(px, py, dropX, dropY, 42 * dp)) second = id;
+                else if (p.type == Sea.DESTROYER && on(px, py, dropX, dropY, 42 * dp)) {
+                    second = id;
+                    loading = SystemClock.uptimeMillis();
+                }
                 else if (on(px, py, fireX, fireY, 56 * dp)) {
                     if (p.type == Sea.SUB || wide && lock < 0) trigger = id;
                     else if (p.afloat()) fire();
@@ -476,7 +485,10 @@ final class SeaView extends View {
         if (id == throttle) throttle = -1;
         if (id == lever) lever = -1;
         if (id == trigger) trigger = -1;
-        if (id == second) second = -1;
+        if (id == second) {
+            second = -1;
+            spread();
+        }
         if (id == third) third = -1;
         if (id != sight) return;
         sight = -1;
@@ -496,12 +508,26 @@ final class SeaView extends View {
         rudder = 0;
     }
 
+    /** Knopf losgelassen: kurz getippt ein enger Faecher, gehalten ein breiter Teppich. */
+    private void spread() {
+        Sea.Ship p = mine(session.view);
+        if (p == null || p.type != Sea.DESTROYER || !session.view.world.wide()) return;
+        long now = SystemClock.uptimeMillis();
+        carpet = now - loading >= HOLD;
+        salvo = now + 130;
+        send();
+    }
+
     private boolean weapon(int code, boolean down) {
         Sea.Ship p = mine(session.view);
         if (code == KeyEvent.KEYCODE_SPACE || code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_DPAD_CENTER) {
             if (p == null || p.type == Sea.SUB) keyTorpedo = down;
             else if (down) fire();
-        } else if (code == KeyEvent.KEYCODE_E || code == KeyEvent.KEYCODE_BUTTON_B) keyTorpedo = down;
+        } else if (code == KeyEvent.KEYCODE_E || code == KeyEvent.KEYCODE_BUTTON_B) {
+            if (down && !keyTorpedo) loading = SystemClock.uptimeMillis();
+            if (!down && keyTorpedo) spread();
+            keyTorpedo = down;
+        }
         else if (code == KeyEvent.KEYCODE_F && down) ping();
         else if (code == KeyEvent.KEYCODE_R || code == KeyEvent.KEYCODE_BUTTON_X) keyCharge = down;
         else return false;
@@ -888,7 +914,10 @@ final class SeaView extends View {
         if (Sea.RELOAD[1][p.type] == 0) return;
         float level = scene.under() ? p.y : 0, course = Sea.muzzle(p, gaze);
         boolean loaded = (Sea.second(p, gaze) ? p.tube2 : p.tube) == 0;
-        scene.dots(c, ox, level, oz, course, p.type == Sea.SUB ? p.half() + 2 : 4, 114, loaded ? 0xFF9FE8FF : 0xFF7F94A4);
+        if (p.type == Sea.DESTROYER) { // Faecher; gehalten geht er auf
+            boolean held = (second >= 0 || keyTorpedo) && now - loading >= HOLD;
+            for (int i = -1; i <= 1; i++) scene.dots(c, ox, level, oz, course + i * (held ? Sea.BROAD : Sea.TIGHT), 4, 114, loaded ? held ? 0xFFFFD45A : 0xFF9FE8FF : 0xFF7F94A4);
+        } else scene.dots(c, ox, level, oz, course, p.half() + 2, 114, loaded ? 0xFF9FE8FF : 0xFF7F94A4);
         int best = -1;
         double near = 1.2;
         for (int s = 0; s < Game.SLOTS; s++) {
@@ -1751,8 +1780,8 @@ final class SeaView extends View {
         else if (sub) for (int i = 0; i < p.tubes(); i++) // zwei Rohre am Bug: eines nach dem anderen laedt
             fill(c, fireX + (i * 2 - 1) * 13 * dp, fireY + 21 * dp, i < p.loaded() ? 1 : i > p.loaded() ? 0 : 1 - (p.tube - (p.tubes() - 1 - i) * (float) whole) / whole);
         if (p.type == Sea.DESTROYER) {
-            button(c, dropX, dropY, 35 * dp, "Torpedo", turned ? p.tube2 : p.tube, Sea.RELOAD[1][p.type], second >= 0 || keyTorpedo, 0xFF2D6E9E);
-            if (wide3) gauge(c, dropX, dropY + 16 * dp, new int[] {p.tube2, p.tube}, Sea.RELOAD[1][p.type], "links", "rechts");
+            button(c, dropX, dropY, 35 * dp, !wide3 ? "Torpedo" : (second >= 0 || keyTorpedo) && now - loading >= HOLD ? "Teppich" : "Fächer", turned ? p.tube2 : p.tube, w.reload(p.type), second >= 0 || keyTorpedo, 0xFF2D6E9E);
+            if (wide3) gauge(c, dropX, dropY + 16 * dp, new int[] {p.tube2, p.tube}, w.reload(p.type), "links", "rechts");
             button(c, chargeX, chargeY, 33 * dp, "Wasserb.", p.rack, Sea.RELOAD[2][p.type], third >= 0 || keyCharge, 0xFF56703E);
         }
         paint.setColor(p.usable() ? 0xFFF2A33A : 0x602B3640);

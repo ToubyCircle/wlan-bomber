@@ -413,8 +413,44 @@ public class SeaTest {
         w = wide(Sea.DESTROYER, Sea.BATTLESHIP);
         w.ships[1].x = 250;
         for (int deg : new int[] {10, -120}) step(w, 1, Sea.TORPEDO | Sea.helm(0, 0, 0, 31, deg * 256 / 180), 0);
-        assertEquals("hoechstens 50 Grad nach vorn", Math.PI / 2 - Sea.SIDE, w.torpedoes.get(0).angle, 0.02);
-        assertEquals("links nach hinten", -120 * Math.PI / 180, w.torpedoes.get(1).angle, 0.02);
+        assertEquals("hoechstens 50 Grad nach vorn", Math.PI / 2 - Sea.SIDE, w.torpedoes.get(1).angle, 0.02);
+        assertEquals("links nach hinten", -120 * Math.PI / 180, w.torpedoes.get(4).angle, 0.02);
+        assertEquals("je ein Faecher", 6, w.torpedoes.size());
+    }
+
+    @Test public void destroyerFiresTightOrBroadSpreads() {
+        int[] reach = {31, Sea.CARPET};
+        for (int broad = 0; broad < 2; broad++) {
+            Sea w = wide(Sea.DESTROYER, Sea.BATTLESHIP);
+            w.ships[1].x = 300;
+            step(w, 1, Sea.TORPEDO | Sea.helm(0, 0, 0, reach[broad], 128), 0);
+            assertEquals(3, w.torpedoes.size());
+            assertEquals(broad == 1 ? Sea.BROAD : Sea.TIGHT, w.torpedoes.get(1).angle - w.torpedoes.get(0).angle, 0.001);
+            assertTrue(w.torpedoes.get(0).light);
+            assertTrue(w.ships[0].tube > 24 * Game.RATE);
+            assertEquals("andere Seite bleibt geladen", 0, w.ships[0].tube2);
+            assertArrayEquals(w.encode(), Game.decode(w.encode()).encode());
+            step(w, 20, Sea.TORPEDO | Sea.helm(0, 0, 0, reach[broad], 128), 0);
+            assertEquals("ein Faecher je Ladung", 3, w.torpedoes.size());
+        }
+        int[] lost = new int[2]; // U-Boot gegen einen vollen Faecher auf dasselbe ruhende Schlachtschiff
+        for (int k = 0; k < 2; k++) {
+            Sea w = wide(k == 0 ? Sea.DESTROYER : Sea.SUB, Sea.BATTLESHIP);
+            w.ships[0].x = 250;
+            w.ships[0].z = -100;
+            w.ships[0].angle = k == 0 ? 0 : (float) Math.PI / 2;
+            w.ships[1].x = 250;
+            w.ships[1].z = -70;
+            w.ships[1].angle = 0;
+            step(w, 1, Sea.TORPEDO | Sea.helm(0, 0, 0, 31, 128), 0);
+            for (int i = 0; i < 100; i++) {
+                w.ships[0].hp = 30;
+                step(w, 1, 0, 0);
+            }
+            lost[k] = Sea.HULL[Sea.BATTLESHIP] - w.ships[1].hp;
+        }
+        assertEquals("alle drei treffen", 54, lost[0]);
+        assertEquals("ein Torpedo vom U-Boot", 76, lost[1]);
     }
 
     @Test public void torpedoesCanBeDodgedInThreeDimensions() {

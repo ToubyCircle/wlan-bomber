@@ -91,7 +91,7 @@ final class Sea extends Game {
     static final class Torpedo {
         float x, y, z, angle, goal; // goal: Tiefe, auf der er laufen will
         int owner, side, life;
-        boolean sub; // die vom U-Boot sind in 3D staerker
+        boolean sub, light; // die vom U-Boot sind in 3D staerker, die aus dem Faecher des Zerstoerers schwaecher
     }
 
     static final class Charge {
@@ -338,17 +338,17 @@ final class Sea extends Game {
                 float view = bearing(slot, aim);
                 boolean second = second(p, view);
                 if ((second ? p.tube2 : p.tube) == 0 && (p.type != SUB || p.broken[second ? BACK : FRONT] == 0)) {
-                    if (second) p.tube2 = RELOAD[1][p.type];
-                    else p.tube = RELOAD[1][p.type];
+                    if (second) p.tube2 = reload(p.type);
+                    else p.tube = reload(p.type);
                     p.noisy = RATE;
-                    launch(p, slot, p.talent == World.ARCHER, muzzle(p, view));
+                    launch(p, slot, p.type == DESTROYER ? 3 : p.talent == World.ARCHER ? 3 : 1, p.type != DESTROYER ? 0.13f : (aim & 31) == CARPET ? BROAD : TIGHT, muzzle(p, view));
                 }
             }
         } else if ((input & FIRE) != 0 && p.gun == 0 && p.broken[FRONT] == 0 && RELOAD[0][p.type] > 0) fire(p, slot, aim);
         if (!wide() && (input & TORPEDO) != 0 && p.loaded() > 0 && (p.type != SUB || p.broken[FRONT] == 0) && p.noisy <= RATE - 12) { // kurzer Abstand, damit nicht beide auf einmal hinausgehen
             p.tube += RELOAD[1][p.type];
             p.noisy = RATE;
-            launch(p, slot, p.talent == World.ARCHER, 0);
+            launch(p, slot, p.talent == World.ARCHER ? 3 : 1, 0, 0);
         }
         if ((input & CHARGE) != 0 && p.rack == 0 && RELOAD[2][p.type] > 0) {
             p.rack = RELOAD[2][p.type];
@@ -527,6 +527,13 @@ final class Sea extends Game {
         }
     }
 
+    /** Faecher des Zerstoerers in 3D: enger und breiter Winkel zwischen den Torpedos; CARPET steht als Weite in der Eingabe und waehlt den breiten. */
+    static final float TIGHT = 0.05f, BROAD = 0.15f;
+    static final int CARPET = 30;
+
+    /** Nachladezeit eines Rohrs. Der Faecher des Zerstoerers in 3D braucht laenger. */
+    int reload(int type) { return wide() && type == DESTROYER ? 25 * RATE : RELOAD[1][type]; }
+
     static float flight(float dx) { return 40 + Math.abs(dx) * 0.9f; }
 
     private void fire(Ship p, int slot, int aim) {
@@ -562,13 +569,13 @@ final class Sea extends Game {
     }
 
     /** Torpedo in Fahrtrichtung; er sucht sich die Tiefe des naechsten sichtbaren Ziels vor dem Bug, aber nur ein Stueck weit. */
-    private void launch(Ship p, int slot, boolean fan, float course) {
-        for (int i = 0; i < (fan ? 3 : 1); i++) {
-            if (torpedoes.size() >= 24) return;
+    private void launch(Ship p, int slot, int many, float spread, float course) {
+        for (int i = 0; i < many; i++) {
+            if (torpedoes.size() >= 40) return;
             Torpedo t = new Torpedo();
             if (wide()) {
                 float out = p.type == SUB ? p.half() + 0.6f : p.type == BATTLESHIP ? 5 : 2.4f;
-                t.angle = turn(course + (fan ? (i - 1) * 0.13f : 0));
+                t.angle = turn(course + (i - (many - 1) / 2f) * spread);
                 t.x = p.x + out * (float) Math.cos(course);
                 t.z = p.z + out * (float) Math.sin(course);
             } else {
@@ -579,8 +586,9 @@ final class Sea extends Game {
             t.owner = slot;
             t.side = p.side;
             t.sub = p.type == SUB;
+            t.light = wide() && p.type == DESTROYER;
             t.life = 360;
-            t.goal = fan && !wide() ? 1.2f + 5.5f * i : depth(t, p.type == SUB && p.y > 4 ? 3 : 20);
+            t.goal = many > 1 && !wide() ? 1.2f + 5.5f * i : depth(t, p.type == SUB && p.y > 4 ? 3 : 20);
             torpedoes.add(t);
         }
     }
@@ -687,7 +695,7 @@ final class Sea extends Game {
                 p.gasp = false;
                 java.util.Arrays.fill(p.broken, 0);
                 break;
-            case FAN: launch(p, slot, true, wide() ? bearing(slot, aim) : 0); break;
+            case FAN: launch(p, slot, wide() && p.type == DESTROYER ? 5 : 3, 0.13f, wide() ? bearing(slot, aim) : 0); break;
             case SMOKE:
                 Fog f = new Fog();
                 f.x = p.x;
@@ -801,6 +809,13 @@ final class Sea extends Game {
     /** So schnell laufen Torpedos. */
     float pace() { return wide() ? 0.36f : RUN; }
 
+    /** Schaden eines Torpedos: Schlachtschiffe trifft er unter der Panzerung. In 3D trifft man seltener, dort ist der vom U-Boot viel staerker. */
+    private int punch(Torpedo t, int type) {
+        if (t.light) return type == BATTLESHIP ? 18 : 7;
+        if (wide() && t.sub) return type == BATTLESHIP ? 76 : 27;
+        return type == BATTLESHIP ? 34 : 12;
+    }
+
     private boolean run(Torpedo t) {
         float run = pace();
         t.x += run * (float) Math.cos(t.angle);
@@ -815,7 +830,7 @@ final class Sea extends Game {
             if (q == null || q.side == t.side || !q.afloat() || !q.over(t.x, t.z, wide() ? 0.5f : 0)) continue;
             if (q.type == SUB ? Math.abs(q.y - t.y) > 1.6f : t.y > DRAUGHT[q.type]) continue;
             blast(t.x, t.y, t.z, Blast.DEEP);
-            hurt(q, (q.type == BATTLESHIP ? 34 : 12) * (wide() && t.sub ? 3 : 2) / 2, t.owner, t.x, t.z); // in 3D trifft man seltener
+            hurt(q, punch(t, q.type), t.owner, t.x, t.z);
             return true;
         }
         if (Math.abs(home(1 - t.side) - t.x) < FORT + 1) {
@@ -1043,7 +1058,7 @@ final class Sea extends Game {
         b.put((byte) shells.size());
         for (Shell p : shells) b.putShort(fine(p.x)).putShort(fine(p.y)).putShort((short) Math.round(p.vx * 10000)).putShort((short) Math.round(p.vy * 10000)).putShort(fine(p.z)).putShort((short) Math.round(p.vz * 10000)).put((byte) (p.owner | p.side << 3 | p.kind << 4));
         b.put((byte) torpedoes.size());
-        for (Torpedo p : torpedoes) b.putShort(fine(p.x)).putShort(fine(p.y)).putShort(fine(p.goal)).putShort(fine(p.z)).putShort((short) Math.round(p.angle * 5000)).put((byte) (p.owner | p.side << 3 | (p.sub ? 16 : 0))).putShort((short) p.life);
+        for (Torpedo p : torpedoes) b.putShort(fine(p.x)).putShort(fine(p.y)).putShort(fine(p.goal)).putShort(fine(p.z)).putShort((short) Math.round(p.angle * 5000)).put((byte) (p.owner | p.side << 3 | (p.sub ? 16 : 0) | (p.light ? 32 : 0))).putShort((short) p.life);
         b.put((byte) charges.size());
         for (Charge p : charges) b.putShort(fine(p.x)).putShort(fine(p.y)).putShort((short) Math.round(p.vx * 10000)).putShort(fine(p.z)).putShort((short) Math.round(p.vz * 10000)).put((byte) (p.owner | p.side << 3));
         b.put((byte) mines.size());
@@ -1160,6 +1175,7 @@ final class Sea extends Game {
             p.owner = more & 7;
             p.side = more >> 3 & 1;
             p.sub = (more & 16) != 0;
+            p.light = (more & 32) != 0;
             p.life = b.getShort();
             if (!sane(p.x, p.y)) return false;
             torpedoes.add(p);

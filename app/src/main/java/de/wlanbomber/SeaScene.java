@@ -382,7 +382,7 @@ final class SeaScene {
                 flag(c, w, r, now);
             } else if (k < 200) {
                 Sea.Torpedo t = w.torpedoes.get(k - 100);
-                add(TORPEDO, t.x + (float) Math.cos(t.angle) * w.pace() * since, t.y, t.z + (float) Math.sin(t.angle) * w.pace() * since, t.angle, 0, 1.4f, t.side);
+                add(TORPEDO, t.x + (float) Math.cos(t.angle) * w.pace() * since, t.y, t.z + (float) Math.sin(t.angle) * w.pace() * since, t.angle, 0, t.light ? 1.1f : t.sub ? 1.9f : 1.4f, t.side);
                 flush(c);
             } else if (k < 300) {
                 Sea.Charge b = w.charges.get(k - 200);
@@ -682,7 +682,7 @@ final class SeaScene {
 
     /** An der Blasenspur erkennt man einen Torpedo frueh genug, um abzudrehen. */
     private void trail(Canvas c, Sea.Torpedo t) {
-        strip(c, t.x, t.z, -(float) Math.cos(t.angle), -(float) Math.sin(t.angle), 28, 0.4f, 1.5f, under() ? t.y : 0, t.y > 3 && !under() ? 60 : 190);
+        strip(c, t.x, t.z, -(float) Math.cos(t.angle), -(float) Math.sin(t.angle), Math.min(28, 1 + (360 - t.life) * w.pace()), 0.4f, 1.5f, under() ? t.y : 0, t.y > 3 && !under() ? 60 : 190);
         if (Math.random() < 0.25) bit(t.x, t.y, t.z, 0, -1.2f, 0, 0.9f, 0, 0xA0E6F6FF);
     }
 
