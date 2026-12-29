@@ -449,8 +449,8 @@ public class SeaTest {
             }
             lost[k] = Sea.HULL[Sea.BATTLESHIP] - w.ships[1].hp;
         }
-        assertEquals("alle drei treffen", 54, lost[0]);
-        assertEquals("ein Torpedo vom U-Boot", 76, lost[1]);
+        assertEquals("alle drei treffen", 27, lost[0]);
+        assertEquals("ein Torpedo vom U-Boot", 96, lost[1]);
     }
 
     @Test public void rocketsHitDistantShipsUnlessTheyHide() {
@@ -482,6 +482,38 @@ public class SeaTest {
             step(w, 600, 0, mode == 1 ? Sea.helm(1, 0.5f, 0, 0, 0) : 0);
             assertEquals(0, w.missiles.size());
             if (hide == 0) assertEquals(mode + "", Sea.HULL[Sea.BATTLESHIP] - 60, w.ships[1].hp);
+        }
+    }
+
+    /** Zwei gegen zwei Computer, jedes Team mit nur einer Sorte: Wer wird oefter versenkt? */
+    @Test public void everyShipTypeBeatsOneAndFearsAnother() {
+        int[][] pairs = {{Sea.BATTLESHIP, Sea.DESTROYER}, {Sea.DESTROYER, Sea.SUB}, {Sea.SUB, Sea.BATTLESHIP}};
+        for (int mode = 0; mode < 2; mode++) for (int[] pair : pairs) {
+            int won = 0, lost = 0;
+            for (int seed = 0; seed < 14; seed++) {
+                Random r = new Random(seed);
+                Sea w = new Sea();
+                w.count((mode == 1 ? Game.WIDE : 0) | Game.sized(Game.SEA, 4));
+                w.join(0).id = 1;
+                w.newRound(r);
+                w.ships[0].bot = w.ships[0].picked = true;
+                int[] was = new int[Game.SLOTS];
+                while (w.phase != Game.END) {
+                    for (Sea.Ship p : w.ships) if (p != null && (p.down > 0 || w.phase == Game.COUNTDOWN)) {
+                        p.type = pair[(p.side + seed) % 2];
+                        if (w.phase == Game.COUNTDOWN) p.hp = Sea.HULL[p.type];
+                    }
+                    w.advance(r);
+                    for (int s = 0; s < Game.SLOTS; s++) if (w.ships[s] != null) {
+                        if (w.ships[s].down > 0 && was[s] == 0) {
+                            if ((w.ships[s].side + seed) % 2 == 0) lost++;
+                            else won++;
+                        }
+                        was[s] = w.ships[s].down;
+                    }
+                }
+            }
+            assertTrue(mode + ": " + pair[0] + " gegen " + pair[1] + " " + won + ":" + lost, won > lost);
         }
     }
 

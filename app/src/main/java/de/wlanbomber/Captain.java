@@ -162,6 +162,13 @@ final class Captain {
             }
         }
         Sea.Echo heard = f == null && d == null ? echo(w, p) : null;
+        if (p.type == Sea.SUB && d == null && (f == null || f.type != Sea.BATTLESHIP)) for (int s = 0; s < Game.SLOTS; s++) { // ein Schlachtschiff vor dem eigenen Hafen geht vor
+            Sea.Ship q = w.ships[s];
+            if (q == null || q.side == p.side || !q.afloat() || q.type != Sea.BATTLESHIP || !w.charted(p.side, s) || q.far(w.home(p.side), 0) > 140) continue;
+            gx = q.x;
+            gz = q.z;
+            hold = 0;
+        }
         if (heard != null && p.type != Sea.BATTLESHIP) {
             gx = heard.x;
             gz = heard.z;

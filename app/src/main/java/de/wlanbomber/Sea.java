@@ -780,7 +780,7 @@ final class Sea extends Game {
         q.down = PAUSE;
         q.held = 0;
         blast(q.x, q.y, q.z, Blast.SUNK);
-        bomb(q.side, LOSS, home(q.side), 0); // Ersatz kostet die Basis Kraft
+        bomb(q.side, wide() && q.type == BATTLESHIP ? 2 * LOSS : LOSS, home(q.side), 0); // Ersatz kostet die Basis Kraft
         if (by < SLOTS && ships[by] != null) {
             ships[by].downs++;
             ships[by].coins = Math.min(99, ships[by].coins + BOUNTY);
@@ -814,7 +814,7 @@ final class Sea extends Game {
         }
         if (best != null) {
             blast(b.x, -0.6f, b.z, Blast.HIT);
-            hurt(best, power(b.kind, best.type) + (wide() && b.kind == Shell.BIG ? 2 : 0), b.owner, b.x, b.z);
+            hurt(best, power(b.kind, best.type) + (!wide() ? 0 : (b.kind == Shell.BIG ? 2 : 0) + (b.kind != Shell.SMALL && best.type == DESTROYER ? 5 : 0)), b.owner, b.x, b.z);
         } else if (Math.abs(home(1 - b.side) - b.x) < FORT && Math.abs(b.z) < QUAY && b.kind != Shell.COAST) bomb(1 - b.side, b.kind == Shell.BIG ? 4 : b.kind == Shell.MID ? 2 : 1, b.x, b.z);
         else blast(b.x, 0, b.z, Blast.SPLASH);
         return true;
@@ -825,11 +825,12 @@ final class Sea extends Game {
 
     /** Schaden eines Torpedos: Schlachtschiffe trifft er unter der Panzerung. In 3D trifft man seltener, dort ist der vom U-Boot viel staerker. */
     private int punch(Torpedo t, int type) {
-        if (t.light) return type == BATTLESHIP ? 18 : 7;
-        if (wide() && t.sub) return type == BATTLESHIP ? 76 : 27;
-        return type == BATTLESHIP ? 34 : 12;
+        if (t.light) return type == BATTLESHIP ? 9 : 7;
+        if (wide() && t.sub) return type == BATTLESHIP ? 96 : 27;
+        return type == BATTLESHIP ? 34 : t.sub && type == DESTROYER ? 6 : 12;
     }
 
+    // Stein, Schere, Papier: Schlachtschiff schlaegt Zerstoerer, Zerstoerer schlaegt U-Boot, U-Boot schlaegt Schlachtschiff (SeaTest prueft es)
     private boolean run(Torpedo t) {
         float run = pace();
         t.x += run * (float) Math.cos(t.angle);
@@ -886,7 +887,7 @@ final class Sea extends Game {
         for (Ship q : ships) {
             if (q == null || q.side == c.side || q.type != SUB) continue;
             double far = gap(q, c);
-            if (far < 4.5) hurt(q, (int) Math.round(9 * (1 - far / 6)), c.owner, c.x, c.z);
+            if (far < 4.5) hurt(q, (int) Math.round((wide() ? 9 : 14) * (1 - far / 6)), c.owner, c.x, c.z);
         }
         return true;
     }
