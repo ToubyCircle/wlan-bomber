@@ -402,7 +402,7 @@ final class SeaView extends View {
                     if (sight >= 0 && a >= 0) { // ziehen dreht den Blick
                         if (Math.hypot(e.getX(a) - tapX, e.getY(a) - tapY) > 14 * dp) looking = true;
                         if (looking) {
-                            gaze = Sea.turn(gaze - (e.getX(a) - tapX) / getWidth() * 3.4f);
+                            gaze = Sea.turn(gaze + (e.getX(a) - tapX) / getWidth() * 3.4f);
                             distance = Math.max(0.12f, Math.min(1, distance - (e.getY(a) - tapY) / getHeight() * 1.2f)); // hoch und runter: Weite
                             tapX = e.getX(a);
                             tapY = e.getY(a);
