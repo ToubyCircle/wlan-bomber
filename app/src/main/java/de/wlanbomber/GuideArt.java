@@ -188,13 +188,13 @@ final class GuideArt {
             new Entry(LOSER, "Startitem", "Wer gewinnt, sucht sich eine Sorte aus und bekommt zwei davon. Nach drei Niederlagen in Folge gibt es zwei Sorten, aber auch eine Regenwolke."),
             new Entry(FLOOD, "Schluss", "Nach sieben Zügen je Team richten Treffer doppelten Schaden an. Nach fünfzehn gewinnt das Team mit mehr Leben.")
     }, {
-            new Entry(DEPTHS3, "3D-Ansicht", "Im Menü mit „Ansicht“ umschaltbar, für alle Geräte gemeinsam. Links stellst du die Fahrt ein und hältst das Ruder. Tippen weist ein Ziel zu, Ziehen dreht den Blick. Torpedos laufen geradeaus: Achte auf die Blasenspur und dreh ab. Die Karte von oben wird größer, wenn du sie antippst."),
+            new Entry(DEPTHS3, "3D-Ansicht", "Im Menü mit „Ansicht“ umschaltbar, für alle Geräte gemeinsam. Links stellst du die Fahrt ein und hältst das Ruder. Ziehen auf der rechten Seite dreht den Blick, die Geschütze drehen langsamer nach und reichen nur so weit wie die Bögen auf dem Wasser. Beim Schlachtschiff schießt quer alles zugleich, der Zerstörer wirft Torpedos nach beiden Seiten, das U-Boot nur genau nach vorn und hinten. Tippen weist ein Ziel zu. Vor Torpedos kannst du abdrehen. Die Karte von oben wird größer, wenn du sie antippst."),
             new Entry(FLEET, "Schlachtschiff", "Langsam und stark gepanzert. Es schießt am weitesten, seine Granaten schaden Basen und Zerstörern sehr. Gegen getauchte U-Boote ist es wehrlos."),
             new Entry(FLEET + 1, "Zerstörer", "Schnell und vielseitig: Torpedos gegen Schiffe und U-Boote, Wasserbomben gegen U-Boote. Sein Geschütz schadet der Basis nur wenig."),
             new Entry(FLEET + 2, "U-Boot", "Zwei Torpedorohre: Die Torpedos sind für Schlachtschiffe besonders gefährlich. Tief getaucht sehen es Schiffe nicht, nur U-Boote auf ähnlicher Tiefe. Wer schießt, verrät sich kurz, und wer mit voller Kraft taucht, ist zu hören. Die Luft reicht 80 Sekunden, dann taucht es von selbst auf."),
             new Entry(HARBOR, "Basis", "Ein Küstengeschütz beschützt sie. Jedes versenkte Schiff kostet sie etwas Kraft, und in der zweiten Hälfte zählen Treffer doppelt. Liegt ein gegnerisches Schlachtschiff davor, dauert es länger, bis neue Schiffe auslaufen."),
             new Entry(RIG, "Bohrinsel", "Lege dich sechs Sekunden lang davor, um sie einzunehmen, solange kein Gegner dabei ist. Eure Bohrinseln reparieren eure Schiffe. Wer mehr davon hält, schwächt nach und nach die gegnerische Basis."),
-            new Entry(FLOTSAM, "Treibgut", "In den Kisten stecken Items. Fahr einfach hindurch, wenn du noch keines an Bord hast. Von Sonar, Radar, Panzerung und Volle Kraft läuft immer nur eines."),
+            new Entry(FLOTSAM, "Items kaufen", "Zu Beginn suchst du dir eines gratis aus. Danach gibt es sie nur bei der eigenen Basis: Tipp dort auf „Kaufen“ oder nutze die Wartezeit nach dem Untergang. Jedes versenkte Schiff bringt 3 Münzen, ein Item kostet 1 bis 3. Es passt nur eines an Bord, und von Sonar, Radar, Panzerung und Volle Kraft läuft immer nur eines."),
             new Entry(Sea.SONAR, "Sonar", "Dein Team sieht 14 Sekunden lang getauchte U-Boote in deinem weiten Umkreis."),
             new Entry(Sea.RADAR, "Radarkarte", "30 Sekunden lang zeigt die Karte deinem Team alle Schiffe über Wasser."),
             new Entry(Sea.PLANE, "Wasserbombenflugzeug", "Fliegt über das ganze Meer und wirft Wasserbomben auf gegnerische U-Boote."),
@@ -454,12 +454,6 @@ final class GuideArt {
         put(w.ships[foe], Sea.BATTLESHIP, x + 27 * way, 0, -way);
         put(w.ships[deep], Sea.SUB, x + 7 * way, 5.5f, -way);
         me.item = Sea.SMOKE;
-        w.crates.clear();
-        Sea.Crate b = new Sea.Crate();
-        b.x = x + 13 * way;
-        b.kind = Sea.SONAR;
-        b.life = 900;
-        w.crates.add(b);
         w.apply(foe, Sea.FIRE);
         w.apply(0, Sea.CHARGE);
         w.apply(mate, Sea.TORPEDO);

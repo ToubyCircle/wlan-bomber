@@ -618,7 +618,7 @@ public class SessionTest {
     private void untilPlay() {
         for (int i = 0; phones.get(0).world().phase != World.PLAY || phones.get(1).world().phase != World.PLAY; i++) {
             run(0.1);
-            assertTrue(i < 300);
+            assertTrue(i < 400);
         }
     }
 
@@ -802,7 +802,7 @@ public class SessionTest {
             int kind = game(0).kind(), seconds = 0;
             assertEquals(n, game(0).round);
             while (game(0).round == n && seconds++ < 700) run(1);
-            assertTrue("Spiel " + kind + " dauerte " + seconds + " s", seconds < (kind == Game.TREASURE ? 640 : kind == Game.SEA ? 390 : 330));
+            assertTrue("Spiel " + kind + " dauerte " + seconds + " s", seconds < (kind == Game.TREASURE ? 640 : kind == Game.SEA ? 400 : 330));
             assertTrue(game(0).kind() != kind);
         }
     }
@@ -1000,7 +1000,7 @@ public class SessionTest {
     private void untilNext() {
         for (int i = 0; game(0).phase != Game.PLAY; i++) {
             run(0.1);
-            assertTrue(i < 300);
+            assertTrue(i < 400);
         }
         run(0.3);
     }

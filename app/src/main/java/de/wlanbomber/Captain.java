@@ -23,6 +23,10 @@ final class Captain {
 
     static int think(Sea w, int slot, Random random) {
         Sea.Ship p = w.ships[slot];
+        if (p.item == 0 && w.shopping(p) && random.nextInt(40) == 0) {
+            int kind = 1 + random.nextInt(Sea.ITEMS);
+            if (p.coins >= Sea.PRICES[kind]) return Sea.deal(kind);
+        }
         if (!p.afloat()) return 0;
         if (w.wide()) return roam(w, slot, random);
         int bits = 0, foe = near(w, slot, false, 70), deep = near(w, slot, true, 40), aim = 0;
@@ -44,8 +48,6 @@ final class Captain {
         }
         boolean weak = p.hp * 3 < Sea.HULL[p.type];
         if (weak && p.type != Sea.SUB) goal = Sea.home(p.side) + way * 22; // zurueck unter die eigenen Geschuetze
-        // Eine Kiste in der Naehe nimmt er mit
-        if (p.item == 0 && deep < 0) for (Sea.Crate c : w.crates) if (Math.abs(c.x - p.x) < 22 && (p.type != Sea.SUB || foe < 0 || p.air < Sea.AIR / 2)) goal = c.x;
         float thrust = Math.max(-1, Math.min(1, (goal - p.x) / 6));
         int mood = (w.clock / 45 + slot * 7) % 5; // keine ruhige Hand
         if (p.under() && (foe >= 0 || deep >= 0)) thrust *= 0.55f; // Schleichfahrt
@@ -116,7 +118,7 @@ final class Captain {
         Sea.Ship f = foe < 0 ? null : w.ships[foe], d = deep < 0 ? null : w.ships[deep];
         if (f != null && p.type != Sea.BATTLESHIP) { // umkreisen, beim Laden der Rohre auf ihn zu
             double at = Math.atan2(p.z - f.z, p.x - f.x) + 0.5;
-            boolean ready = (p.loaded() > 0 || p.tube < 40);
+            boolean ready = p.type == Sea.SUB && Math.min(p.tube, p.tube2) < 40;
             gx = f.x + (ready ? f.v * f.cos() * 60 : (float) Math.cos(at) * 34);
             gz = f.z + (ready ? f.v * f.sin() * 60 : (float) Math.sin(at) * 34);
         }
@@ -143,11 +145,6 @@ final class Captain {
             gx = Sea.home(p.side) + way * 24;
             gz = 0;
         }
-        if (p.item == 0 && d == null) for (Sea.Crate c : w.crates) if (p.far(c.x, c.z) < 30 && (p.type != Sea.SUB || foe < 0)) {
-            gx = c.x;
-            gz = c.z;
-            hold = 0;
-        }
         double far = p.far(gx, gz), want = Math.atan2(gz - p.z, gx - p.x);
         if (far < hold) thrust = 0;
         else if (hold > 0) thrust = Math.max(0.3f, Math.min(1, (float) (far - hold) / 12));
@@ -159,20 +156,30 @@ final class Captain {
             want = Math.abs(Sea.turn(t.angle - p.angle)) < Math.PI / 2 ? t.angle : t.angle + Math.PI; // laengs zum Torpedo ist der Rumpf schmal
             thrust = 1;
         }
+        boolean dodging = want != Math.atan2(gz - p.z, gx - p.x);
+        if (!dodging && p.type != Sea.SUB) { // Breitseite zeigen, wenn etwas in Reichweite ist
+            double tx = f != null ? f.x : fort, tz = f != null ? f.z : 0, away = p.far((float) tx, (float) tz);
+            if (away < (p.type == Sea.BATTLESHIP ? 56 : 30) && d == null && p.hp * 3 >= Sea.HULL[p.type] && (f != null || p.type == Sea.BATTLESHIP)) {
+                double to = Math.atan2(tz - p.z, tx - p.x), side = Sea.turn(to - p.angle) > 0 ? -1.35 : 1.35;
+                want = to + side;
+                thrust = p.type == Sea.BATTLESHIP ? 0.45f : 0.8f;
+            }
+        }
         double error = Sea.turn(want - p.angle);
         if (Math.abs(error) > 1.8 && thrust > 0.6f) thrust = 0.7f;
         if (Math.abs(p.z) > Sea.SPAN - 6 && p.sin() * p.z > 0) error = p.cos() > 0 == p.z > 0 ? -1 : 1;
 
         if (p.type != Sea.SUB) {
             int t = w.target(slot);
-            if (t >= 0 && p.gun == 0 && random.nextInt(p.type == Sea.BATTLESHIP ? 25 : 14) == 0) {
-                if (p.type == Sea.BATTLESHIP && p.far(fort, 0) < Sea.RANGE[0] && random.nextInt(3) > 0) t = Game.SLOTS + 1 - p.side;
+            if (t >= 0) { // die Tuerme folgen dem Ziel dauernd, er zielt dabei nie ganz genau
+                if (p.type == Sea.BATTLESHIP && p.far(fort, 0) < Sea.RANGE[0] && (w.clock / 300 + slot) % 3 > 0) t = Game.SLOTS + 1 - p.side;
                 float[] at = w.spot(slot, t + 1 << 5);
-                float off = t >= Game.SLOTS ? 2.5f : 2;
-                int aim = Sea.aimAt(p, at[0] + (float) random.nextGaussian() * off, at[1] + (float) random.nextGaussian() * off);
+                double shake = w.clock / 41.0 + slot * 2;
+                int aim = Sea.aimAt(p, at[0] + (float) Math.sin(shake) * 2.6f, at[1] + (float) Math.sin(shake * 1.7) * 2.6f);
                 reach = aim & 31;
                 bearing = aim >> 5;
-                bits |= Sea.FIRE;
+                float view = w.bearing(slot, aim & 0x3FFF);
+                if ((p.gun == 0 && Sea.aimed(p, false, view) || p.aft == 0 && Sea.aimed(p, true, view)) && random.nextInt(p.type == Sea.BATTLESHIP ? 25 : 14) == 0) bits |= Sea.FIRE;
             }
             if (p.type == Sea.DESTROYER && d != null && p.rack == 0 && p.far(d.x, d.z) < 6) bits |= Sea.CHARGE;
         } else {
@@ -181,7 +188,7 @@ final class Captain {
                 Sea.Ship q = w.ships[s];
                 hunter |= q != null && q.side != p.side && q.afloat() && q.type == Sea.DESTROYER && p.far(q.x, q.z) < 26;
             }
-            float level = f == null ? p.air > Sea.AIR / 3 ? 9 : 0 : (p.loaded() > 0 || p.tube < Sea.RELOAD[1][2] + 25) && !hunter ? 2.2f : hunter ? 11 : 4;
+            float level = f == null ? p.air > Sea.AIR / 3 ? 9 : 0 : Math.min(p.tube, p.tube2) < 25 && !hunter ? 2.2f : hunter ? 11 : 4;
             if (d != null) level = Math.max(1, d.y);
             if (p.air < Sea.AIR / 6 || f == null && far < 14) level = 0;
             dive = Math.abs(level - p.y) < 0.3f ? 0 : Math.max(-1, Math.min(1, (level - p.y) / 1.5f));
@@ -189,12 +196,20 @@ final class Captain {
         }
         // Torpedo, wenn der Bug auf den Vorhaltepunkt zeigt
         Sea.Ship prey = p.type == Sea.SUB ? d != null && Math.abs(d.y - p.y) < 2 ? d : p.y < 3 ? f : null : d != null ? d : f;
-        if (p.type != Sea.BATTLESHIP && p.loaded() > 0) {
+        if (p.type != Sea.BATTLESHIP) {
+            double tx = fort, tz = 0;
             if (prey != null) {
-                double time = p.far(prey.x, prey.z) / w.pace(), tx = prey.x + prey.v * prey.cos() * time, tz = prey.z + prey.v * prey.sin() * time;
-                error = Sea.turn(Math.atan2(tz - p.z, tx - p.x) - p.angle);
-                if (p.far((float) tx, (float) tz) < 60 && Math.abs(error) < 0.09 && random.nextInt(6) == 0) bits |= Sea.TORPEDO;
-            } else if (p.type == Sea.SUB && p.far(fort, 0) < 60 && Math.abs(Sea.turn(Math.atan2(-p.z, fort - p.x) - p.angle)) < 0.08) bits |= Sea.TORPEDO;
+                double time = p.far(prey.x, prey.z) / w.pace();
+                tx = prey.x + prey.v * prey.cos() * time;
+                tz = prey.z + prey.v * prey.sin() * time;
+            }
+            float view = (float) Math.atan2(tz - p.z, tx - p.x), off = Math.abs(Sea.turn(Sea.muzzle(p, view) - view));
+            boolean ready = (Sea.second(p, view) ? p.tube2 : p.tube) == 0;
+            if (ready && (prey != null || p.type == Sea.SUB) && p.far((float) tx, (float) tz) < 60 && off < 0.08 && random.nextInt(8) == 0) {
+                bits = bits & ~Sea.FIRE | Sea.TORPEDO;
+                reach = 31;
+                bearing = (int) Math.round(view * 256 / Math.PI);
+            } else if (ready && prey != null && p.type == Sea.SUB) error = Sea.turn((Sea.second(p, view) ? view + Math.PI : view) - p.angle);
         }
         if (wantsItem(w, p, foe, random)) bits |= Sea.USE;
         return bits | Sea.helm(thrust, (float) Math.max(-1, Math.min(1, error * 2.5)), dive, reach, bearing);

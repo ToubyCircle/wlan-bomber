@@ -27,11 +27,10 @@ public class SeaTest {
         w.apply(0, mine + 1 << Sea.CHOOSE);
         w.apply(1, other + 1 << Sea.CHOOSE);
         while (w.phase == Game.COUNTDOWN) w.advance(random);
-        for (Sea.Ship p : w.ships) if (p != null) p.safe = 0;
+        for (Sea.Ship p : w.ships) if (p != null) p.safe = p.item = p.item2 = p.item3 = 0;
         w.ships[0].x = 100;
         w.ships[1].x = 130;
         w.ships[1].dir = -1;
-        w.crates.clear();
         return w;
     }
 
@@ -61,6 +60,10 @@ public class SeaTest {
         for (int i = 0; i < 100; i++) w.advance(random);
         assertEquals("einer waehlt noch", Game.COUNTDOWN, w.phase);
         w.apply(1, Sea.BATTLESHIP + 1 << Sea.CHOOSE);
+        w.apply(0, Sea.deal(Sea.MINES));
+        w.apply(0, Sea.deal(Sea.RADAR));
+        w.apply(1, Sea.deal(Sea.SMOKE));
+        assertEquals("vor dem Start frei und aenderbar", Sea.RADAR, w.ships[0].item);
         for (int i = 0; i < 3 * Game.RATE + 1; i++) w.advance(random);
         assertEquals("alle haben gewaehlt", Game.PLAY, w.phase);
         assertEquals(Sea.HULL[Sea.BATTLESHIP], w.ships[1].hp);
@@ -217,7 +220,6 @@ public class SeaTest {
             w.ships[1].x = 105;
             w.ships[0].hp = 1;
             w.battery[0] = 100;
-            w.ships[1].item = w.ships[1].item2 = Sea.SONAR; // kein Platz fuer die Kiste
             step(w, 1, 0, Sea.FIRE);
             for (int i = 0; w.ships[0].down == 0; i++) {
                 step(w, 1, 0, 0);
@@ -225,7 +227,7 @@ public class SeaTest {
             }
             assertEquals("das kostet die Basis Kraft", w.full - Sea.LOSS, w.base[0]);
             assertEquals(1, w.ships[1].downs);
-            assertEquals("Wrackteile", 1, w.crates.size());
+            assertEquals(Sea.BOUNTY, w.ships[1].coins);
             w.shells.clear();
             w.ships[1].x = blocked == 1 ? Sea.home(0) + 50 : 150;
             w.apply(0, Sea.DESTROYER + 1 << Sea.CHOOSE);
@@ -241,13 +243,7 @@ public class SeaTest {
     @Test public void itemsDoWhatTheyPromise() {
         Sea w = duel(Sea.DESTROYER, Sea.BATTLESHIP);
         Sea.Ship me = w.ships[0], foe = w.ships[1];
-        Sea.Crate c = new Sea.Crate();
-        c.x = me.x;
-        c.kind = Sea.SMOKE;
-        c.life = 100;
-        w.crates.add(c);
-        step(w, 1, 0, 0);
-        assertEquals("aufgesammelt", Sea.SMOKE, me.item);
+        me.item = Sea.SMOKE;
         assertTrue(w.sees(1, 0));
         step(w, 1, Sea.USE, 0);
         assertEquals(0, me.item);
@@ -350,6 +346,66 @@ public class SeaTest {
         assertTrue("rueckwaerts langsamer", p.v < 0 && p.v > -0.6f * Sea.top(p));
     }
 
+    @Test public void itemsAreBoughtAtTheOwnBase() {
+        Sea w = duel(Sea.DESTROYER, Sea.BATTLESHIP);
+        Sea.Ship p = w.ships[0];
+        p.coins = 4;
+        w.apply(0, Sea.deal(Sea.PLANE));
+        assertEquals("mitten auf dem Meer nicht", 0, p.item);
+        p.x = 30;
+        w.apply(0, Sea.deal(Sea.PLANE));
+        w.apply(0, Sea.deal(Sea.SMOKE));
+        assertEquals("nur eines an Bord", Sea.PLANE, p.item);
+        assertEquals(1, p.coins);
+        assertEquals("kein Fahrbefehl", 0, p.v, 0);
+        p.item = 0;
+        w.apply(0, Sea.deal(Sea.FAN));
+        assertEquals("zu teuer", 0, p.item);
+        p.x = 150;
+        p.down = 50;
+        w.apply(0, Sea.deal(Sea.TURBO));
+        assertEquals("beim Warten auf das neue Schiff", Sea.TURBO, p.item);
+        assertEquals(0, p.coins);
+    }
+
+    @Test public void turretsTurnSlowlyAndOnlyInTheirArc() {
+        Sea w = wide(Sea.BATTLESHIP, Sea.SUB);
+        Sea.Ship p = w.ships[0];
+        w.ships[1].x = 250;
+        int right = Sea.aimAt(p, p.x, p.z + 40), fire = Sea.FIRE | Sea.helm(0, 0, 0, right & 31, right >> 5);
+        step(w, 60, fire, 0);
+        assertEquals("die Tuerme drehen noch", 0, w.shells.size());
+        int most = 0;
+        for (int i = 0; i < 90; i++) {
+            step(w, 1, fire, 0);
+            most = Math.max(most, w.shells.size());
+        }
+        assertEquals("quer schiessen beide Tuerme", 4, most);
+        int back = Sea.aimAt(p, p.x - 40, p.z);
+        p.gun = p.aft = 0;
+        for (int i = 0; i < 400; i++) step(w, 1, Sea.helm(0, 0, 0, back & 31, back >> 5), 0);
+        w.shells.clear();
+        step(w, 1, Sea.FIRE | Sea.helm(0, 0, 0, back & 31, back >> 5), 0);
+        assertEquals("nach hinten nur die hinteren", 2, w.shells.size());
+        assertTrue(p.aft > 0 && p.gun == 0);
+    }
+
+    @Test public void tubesPointWhereTheyShould() {
+        Sea w = wide(Sea.SUB, Sea.BATTLESHIP);
+        w.ships[1].x = 250;
+        for (int deg : new int[] {20, 160}) step(w, 1, Sea.TORPEDO | Sea.helm(0, 0, 0, 31, deg * 256 / 180), 0);
+        assertEquals(2, w.torpedoes.size());
+        assertEquals("genau nach vorn", 0, w.torpedoes.get(0).angle, 0.01);
+        assertEquals("genau nach hinten", Math.PI, Math.abs(w.torpedoes.get(1).angle), 0.01);
+        step(w, 1, Sea.TORPEDO | Sea.helm(0, 0, 0, 31, 0), 0);
+        assertEquals("beide laden noch", 2, w.torpedoes.size());
+        w = wide(Sea.DESTROYER, Sea.BATTLESHIP);
+        w.ships[1].x = 250;
+        for (int deg : new int[] {10, -120}) step(w, 1, Sea.TORPEDO | Sea.helm(0, 0, 0, 31, deg * 256 / 180), 0);
+        assertEquals("hoechstens 50 Grad nach vorn", Math.PI / 2 - Sea.SIDE, w.torpedoes.get(0).angle, 0.02);
+        assertEquals("links nach hinten", -120 * Math.PI / 180, w.torpedoes.get(1).angle, 0.02);
+    }
+
     @Test public void torpedoesCanBeDodgedInThreeDimensions() {
         for (int dodge = 0; dodge < 2; dodge++) {
             Sea w = wide(Sea.SUB, Sea.DESTROYER);
@@ -363,8 +419,8 @@ public class SeaTest {
     @Test public void gunsHitTheChosenTargetInThreeDimensions() {
         Sea w = wide(Sea.BATTLESHIP, Sea.DESTROYER);
         w.ships[1].z = 25;
-        step(w, 1, Sea.FIRE | Sea.helm(0, 0, 0, 0, 2), 0); // Ziel: Platz 1
-        assertEquals(3, w.shells.size());
+        for (int i = 0; i < 80 && w.shells.isEmpty(); i++) step(w, 1, Sea.FIRE | Sea.helm(0, 0, 0, 0, 2), 0); // Ziel: Platz 1
+        assertEquals("nur der vordere Turm reicht hin", 2, w.shells.size());
         step(w, 70, 0, 0);
         assertTrue(w.ships[1].hp < Sea.HULL[Sea.DESTROYER]);
         w.ships[0].gun = 0;
@@ -372,7 +428,8 @@ public class SeaTest {
         float[] at = w.spot(0, aim);
         assertEquals(80, at[0], 1.5);
         assertEquals(-30, at[1], 1.5);
-        step(w, 1, Sea.FIRE | Sea.helm(0, 0, 0, aim & 31, aim >> 5), 0);
+        w.ships[0].aft = 0;
+        step(w, 150, Sea.FIRE | Sea.helm(0, 0, 0, aim & 31, aim >> 5), 0);
         step(w, 70, 0, 0);
         assertEquals("daneben gezielt", had, w.ships[1].hp);
     }

@@ -417,7 +417,8 @@ if meet('', 90):
     anna.shell('input', 'tap', str(int(w / 2)), str(int(h * .68))) # Zerstoerer
     check(ben.shows('U-Boot gewählt', 5) or 'Basis Blau' in ben.text(), 'See: Schiff gewaehlt')
     ben.photo('see-wahl')
-    check(ben.shows('Basis Blau', 20), 'See: es geht los')
+    ben.shell('input', 'tap', str(int(w / 2)), str(int(h * .68 - 100 * unit))) # Item in der Mitte
+    check(ben.shows('Basis Blau', 25), 'See: es geht los')
     ben.shell('dumpsys', 'gfxinfo', APP, 'reset')
     for _ in range(5):
         for phone in (anna, ben):
@@ -437,7 +438,8 @@ if meet('', 90):
     check(ben.shows('Seeschlacht 1', 20), 'See 3D: beide auf dem Meer')
     ben.shell('input', 'tap', str(int(w / 2 + card * unit)), str(int(h * .68)))
     anna.shell('input', 'tap', str(int(w / 2)), str(int(h * .68)))
-    check(ben.shows('Basis Blau', 20), 'See 3D: es geht los')
+    ben.shell('input', 'tap', str(int(w / 2)), str(int(h * .68 - 100 * unit)))
+    check(ben.shows('Basis Blau', 25), 'See 3D: es geht los')
     ben.shell('dumpsys', 'gfxinfo', APP, 'reset')
     for phone in (anna, ben): phone.shell('input', 'tap', str(int(48 * unit)), str(int(h - 186 * unit))) # volle Fahrt
     ben.shell('input', 'tap', str(int(140 * unit)), str(int(h - 126 * unit))) # tief tauchen
