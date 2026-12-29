@@ -383,7 +383,7 @@ public class SeaTest {
         Sea w = wide(Sea.BATTLESHIP, Sea.SUB);
         Sea.Ship p = w.ships[0];
         w.ships[1].x = 250;
-        int right = Sea.aimAt(p, p.x, p.z + 40), fire = Sea.FIRE | Sea.helm(0, 0, 0, right & 31, right >> 5);
+        int right = w.aimAt(p, p.x, p.z + 40), fire = Sea.FIRE | Sea.helm(0, 0, 0, right & 31, right >> 5);
         step(w, 60, fire, 0);
         assertEquals("die Tuerme drehen noch", 0, w.shells.size());
         int most = 0;
@@ -392,13 +392,31 @@ public class SeaTest {
             most = Math.max(most, w.shells.size());
         }
         assertEquals("quer schiessen beide Tuerme", 4, most);
-        int back = Sea.aimAt(p, p.x - 40, p.z);
+        int back = w.aimAt(p, p.x - 40, p.z);
         p.gun = p.aft = 0;
         for (int i = 0; i < 700; i++) step(w, 1, Sea.helm(0, 0, 0, back & 31, back >> 5), 0);
         w.shells.clear();
         step(w, 1, Sea.FIRE | Sea.helm(0, 0, 0, back & 31, back >> 5), 0);
         assertEquals("nach hinten nur die hinteren", 2, w.shells.size());
         assertTrue(p.aft > 0 && p.gun == 0);
+    }
+
+    @Test public void battleshipOutrangesEveryoneInThreeDimensions() {
+        for (int type : new int[] {Sea.BATTLESHIP, Sea.DESTROYER}) {
+            Sea w = wide(type, Sea.BATTLESHIP);
+            assertTrue(w.range(Sea.BATTLESHIP) > 2 * w.range(Sea.DESTROYER));
+            w.ships[0].x = 150;
+            w.ships[0].angle = (float) Math.PI / 2; // Breitseite
+            w.ships[0].noisy = 0;
+            w.ships[1].x = 150 + 122;
+            w.ships[1].z = w.ships[0].z;
+            for (int i = 0; i < 400; i++) {
+                w.ships[0].hp = Sea.HULL[type];
+                w.ships[0].broken[0] = 0;
+                step(w, 1, Sea.FIRE | Sea.helm(0, 0, 0, w.aimAt(w.ships[0], w.ships[1].x, w.ships[1].z) & 31, w.aimAt(w.ships[0], w.ships[1].x, w.ships[1].z) >> 5), 0);
+            }
+            assertEquals(type == Sea.BATTLESHIP, w.ships[1].hp < Sea.HULL[Sea.BATTLESHIP]);
+        }
     }
 
     @Test public void tubesPointWhereTheyShould() {
@@ -547,7 +565,7 @@ public class SeaTest {
         step(w, 175, 0, 0);
         assertTrue(w.ships[1].hp < Sea.HULL[Sea.DESTROYER]);
         w.ships[0].gun = 0;
-        int had = w.ships[1].hp, aim = Sea.aimAt(w.ships[0], 80, -30);
+        int had = w.ships[1].hp, aim = w.aimAt(w.ships[0], 80, -30);
         float[] at = w.spot(0, aim);
         assertEquals(80, at[0], 1.5);
         assertEquals(-30, at[1], 1.5);

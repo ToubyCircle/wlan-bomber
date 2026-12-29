@@ -282,8 +282,8 @@ final class Sea extends Game {
     private static float four(int input, int at) { return (input << 28 - at >> 28) / 7f; }
 
     /** Zielangabe fuer helm: diese Stelle, von diesem Schiff aus. */
-    static int aimAt(Ship p, float x, float z) {
-        int reach = Math.max(1, Math.min(31, Math.round((float) p.far(x, z) * 31 / RANGE[p.type])));
+    int aimAt(Ship p, float x, float z) {
+        int reach = Math.max(1, Math.min(31, Math.round((float) p.far(x, z) * 31 / range(p.type))));
         return reach | (int) Math.round(Math.atan2(z - p.z, x - p.x) * 256 / Math.PI) << 5;
     }
 
@@ -439,7 +439,7 @@ final class Sea extends Game {
     int target(int slot) {
         Ship p = ships[slot];
         int best = -1;
-        float near = RANGE[p.type];
+        float near = range(p.type);
         for (int s = 0; s < SLOTS; s++) {
             Ship q = ships[s];
             if (q == null || q.side == p.side || !q.afloat() || q.y > 1.5f || q.safe > 0 || !sees(p.side, s)) continue;
@@ -448,7 +448,7 @@ final class Sea extends Game {
             near = far;
             best = s;
         }
-        return best >= 0 ? best : p.far(home(1 - p.side), 0) < RANGE[p.type] ? SLOTS + 1 - p.side : -1;
+        return best >= 0 ? best : p.far(home(1 - p.side), 0) < range(p.type) ? SLOTS + 1 - p.side : -1;
     }
 
     /** Wo dieses Schiff mit dieser Eingabe hinschiessen wuerde. */
@@ -459,9 +459,9 @@ final class Sea extends Game {
         Ship p = ships[slot];
         int t = -1;
         if (!wide()) {
-            if (aim != 0) return new float[] {p.x + aim * RANGE[p.type] / 127, 0};
+            if (aim != 0) return new float[] {p.x + aim * range(p.type) / 127, 0};
         } else if ((aim & 31) != 0) {
-            float far = (aim & 31) * RANGE[p.type] / 31;
+            float far = (aim & 31) * range(p.type) / 31;
             double at = (aim >> 5) * Math.PI / 256;
             return new float[] {p.x + (float) Math.cos(at) * far, p.z + (float) Math.sin(at) * far};
         } else {
@@ -469,7 +469,7 @@ final class Sea extends Game {
             if (t >= SLOTS + 2 || t >= 0 && t < SLOTS && (ships[t] == null || !ships[t].afloat())) t = -1;
         }
         if (t < 0) t = target(slot);
-        if (t < 0) return new float[] {p.x + p.dir * p.cos() * RANGE[p.type] * 0.6f, p.z + p.sin() * RANGE[p.type] * 0.6f};
+        if (t < 0) return new float[] {p.x + p.dir * p.cos() * range(p.type) * 0.6f, p.z + p.sin() * range(p.type) * 0.6f};
         if (t >= SLOTS) return new float[] {home(t - SLOTS), 0};
         Ship q = ships[t];
         float time = flight((float) p.far(q.x, q.z));
@@ -529,7 +529,7 @@ final class Sea extends Game {
             now += Math.max(-slew, Math.min(slew, want - now)); // nie ueber die Aufbauten hinweg
             if (aft) p.rear = now;
             else p.fore = now;
-            if (!fire || (aft ? p.aft : p.gun) > 0 || far > RANGE[p.type] + 2 || !aimed(p, aft, view)) continue;
+            if (!fire || (aft ? p.aft : p.gun) > 0 || far > range(p.type) + 2 || !aimed(p, aft, view)) continue;
             p.noisy = RATE; // das Muendungsfeuer sieht man weit
             if (aft) p.aft = RELOAD[0][p.type];
             else p.gun = RELOAD[0][p.type];
@@ -556,12 +556,15 @@ final class Sea extends Game {
         return each == 0 ? 0 : (p.type == SUB ? 2 : 1) - ((second ? p.tube2 : p.tube) + each - 1) / each;
     }
 
+    /** Reichweite der Geschuetze; in 3D schiesst das Schlachtschiff weiter, weiter als es selbst sieht. */
+    float range(int type) { return wide() && type == BATTLESHIP ? 130 : RANGE[type]; }
+
     static float flight(float dx) { return 40 + Math.abs(dx) * 0.9f; }
 
     private void fire(Ship p, int slot, int aim) {
         float[] at = spot(slot, aim);
         double far = p.far(at[0], at[1]);
-        if (far > RANGE[p.type] + 2) return; // das zugewiesene Ziel ist zu weit weg
+        if (far > range(p.type) + 2) return; // das zugewiesene Ziel ist zu weit weg
         float ox = far < 0.1 ? p.dir : (float) ((at[0] - p.x) / far), oz = far < 0.1 ? 0 : (float) ((at[1] - p.z) / far); // Richtung des Schusses
         boolean big = p.type == BATTLESHIP;
         for (int i = big ? -1 : 0; i <= (big ? 1 : 0); i++) {
@@ -788,7 +791,7 @@ final class Sea extends Game {
         q.down = PAUSE;
         q.held = 0;
         blast(q.x, q.y, q.z, Blast.SUNK);
-        bomb(q.side, wide() && q.type == BATTLESHIP ? 2 * LOSS : LOSS, home(q.side), 0); // Ersatz kostet die Basis Kraft
+        bomb(q.side, wide() && q.type == BATTLESHIP ? 12 : LOSS, home(q.side), 0); // Ersatz kostet die Basis Kraft
         if (by < SLOTS && ships[by] != null) {
             ships[by].downs++;
             ships[by].coins = Math.min(99, ships[by].coins + BOUNTY);

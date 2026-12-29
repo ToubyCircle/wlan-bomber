@@ -134,10 +134,10 @@ final class SeaView extends View {
             } else if (sub && trigger >= 0 || second >= 0 || keyTorpedo) out |= Sea.TORPEDO;
             if (third >= 0 || keyCharge) out |= Sea.CHARGE;
             if (!sub && lock >= 0 && w.wide()) {
-                if (p.far(lock < Game.SLOTS ? w.ships[lock].x : w.home(lock - Game.SLOTS), lock < Game.SLOTS ? w.ships[lock].z : 0) <= Sea.RANGE[p.type]) out |= Sea.FIRE;
+                if (p.far(lock < Game.SLOTS ? w.ships[lock].x : w.home(lock - Game.SLOTS), lock < Game.SLOTS ? w.ships[lock].z : 0) <= w.range(p.type)) out |= Sea.FIRE;
             } else if (!sub && lock >= 0 && !drawn && !queued) {
                 sightAt = locked(w);
-                if (Math.abs(sightAt - p.x) <= Sea.RANGE[p.type]) out |= Sea.FIRE;
+                if (Math.abs(sightAt - p.x) <= w.range(p.type)) out |= Sea.FIRE;
             }
             if (queued && !sub) out |= Sea.FIRE;
             if (route.on() && p.afloat() && w.phase == Game.PLAY && session.view.absent == null) pilot(w, p);
@@ -145,14 +145,15 @@ final class SeaView extends View {
             if (sub && Math.abs(gap) > 0.15f) dive = Math.signum(gap) * Math.max(0.3f, Math.min(1, Math.abs(gap) / 1.5f));
         }
         if (p != null && session.view.world.wide()) {
+            Sea w = (Sea) session.view.world;
             int at;
-            if (Sea.RANGE[p.type] == 0 || (out & Sea.TORPEDO) != 0) { // der Torpedo folgt dem Blick, nicht dem Ziel der Geschuetze
+            if (w.range(p.type) == 0 || (out & Sea.TORPEDO) != 0) { // der Torpedo folgt dem Blick, nicht dem Ziel der Geschuetze
                 at = (p.type == Sea.DESTROYER && carpet ? Sea.CARPET : 31) | (int) Math.round(gaze * 256 / Math.PI) << 5;
                 out &= ~Sea.FIRE;
             } else if (lock >= 0 && !queued) at = lock + 1 << 5;
             else {
                 float[] spot = aimed((Sea) session.view.world, p, session.view.slot);
-                at = Sea.aimAt(p, spot[0], spot[1]);
+                at = w.aimAt(p, spot[0], spot[1]);
             }
             session.hold(out | Sea.helm(route.on() ? route.thrust : course == 2 ? 1 : course == 1 ? 0.57f : course == 0 ? 0 : -1, keyRudder != 0 ? keyRudder : route.on() ? route.rudder : rudder, dive, at & 31, at >> 5));
             return;
@@ -175,8 +176,9 @@ final class SeaView extends View {
     }
 
     private int aim(Sea.Ship p) {
-        if (Sea.RANGE[p.type] == 0) return 0;
-        int n = Math.round(Math.max(-1, Math.min(1, (sightAt - p.x) / Sea.RANGE[p.type])) * 127);
+        Sea w = (Sea) session.view.world;
+        if (w.range(p.type) == 0) return 0;
+        int n = Math.round(Math.max(-1, Math.min(1, (sightAt - p.x) / w.range(p.type))) * 127);
         return n == 0 ? 1 : n;
     }
 
@@ -225,7 +227,7 @@ final class SeaView extends View {
         if (best >= 0) return;
         float[] at = scene.sea(tapX, tapY);
         if (at == null) return;
-        double far = p.far(at[0], at[1]), reach = Math.min(1, Sea.RANGE[p.type] / Math.max(1, far));
+        double far = p.far(at[0], at[1]), reach = Math.min(1, w.range(p.type) / Math.max(1, far));
         markX = p.x + (float) ((at[0] - p.x) * reach);
         markZ = p.z + (float) ((at[1] - p.z) * reach);
         queued = true;
@@ -474,7 +476,8 @@ final class SeaView extends View {
     }
 
     private void mark(Sea.Ship p, float px) {
-        float reach = Sea.RANGE[p.type];
+        Sea w = (Sea) session.view.world;
+        float reach = w.range(p.type);
         sightAt = Math.max(p.x - reach, Math.min(p.x + reach, camX + (px - getWidth() / 2f) / tile));
     }
 
@@ -905,8 +908,8 @@ final class SeaView extends View {
     /** Zielhilfen auf dem Wasser: Schwenkbereiche und Tuerme, der Einschlag, oder der Lauf des Torpedos und wohin man vorhalten muss. */
     private void drawHelp(Canvas c, Sea w, Sea.Ship p, int slot, long now) {
         float ox = x[slot], oz = z[slot], heading = a[slot];
-        if (Sea.RANGE[p.type] > 0) {
-            float reach = Sea.RANGE[p.type], most = Sea.arc(p);
+        if (w.range(p.type) > 0) {
+            float reach = w.range(p.type), most = Sea.arc(p);
             scene.arc(c, ox, oz, reach, heading - most, heading + most, 0x60FFFFFF, 2 * dp);
             if (p.type == Sea.BATTLESHIP) scene.arc(c, ox, oz, reach - 5, heading + (float) Math.PI - most, heading + (float) Math.PI + most, 0x60FFC27A, 2 * dp);
             float[] at = aimed(w, p, slot);
@@ -961,12 +964,12 @@ final class SeaView extends View {
             if (s < Game.SLOTS ? q == null || q.side == p.side || !q.afloat() || q.y > 1.5f || !w.sees(p.side, s) : s - Game.SLOTS == p.side) continue;
             float tx = q == null ? w.home(s - Game.SLOTS) : q.x, tz = q == null ? 0 : q.z;
             double far = p.far(tx, tz), off = Math.abs(Sea.turn(Math.atan2(tz - p.z, tx - p.x) - gaze)) / (0.08 + 8 / Math.max(8, far));
-            if (far > Sea.RANGE[p.type] || off >= near) continue;
+            if (far > w.range(p.type) || off >= near) continue;
             near = off;
             best = s;
         }
         if (best >= 0) return w.spot(slot, best + 1 << 5);
-        return new float[] {p.x + (float) Math.cos(gaze) * distance * Sea.RANGE[p.type], p.z + (float) Math.sin(gaze) * distance * Sea.RANGE[p.type]};
+        return new float[] {p.x + (float) Math.cos(gaze) * distance * w.range(p.type), p.z + (float) Math.sin(gaze) * distance * w.range(p.type)};
     }
 
     /** Warnt vor Torpedos, die auf das Schiff zulaufen, und zeigt die Richtung. */
@@ -1025,9 +1028,9 @@ final class SeaView extends View {
             float ox = left + x[v.slot] * k, oy = row(w, middle, high, k, z[v.slot], 0);
             double half = Math.atan(getWidth() / 2f / scene.focal);
             if (w.wide()) shape(c, 0x28FFFFFF, ox, oy, ox + (float) Math.cos(scene.yaw - half) * 85 * k, oy + (float) Math.sin(scene.yaw - half) * 85 * k, ox + (float) Math.cos(scene.yaw + half) * 85 * k, oy + (float) Math.sin(scene.yaw + half) * 85 * k);
-            if (large && w.wide() && Sea.RANGE[own.type] > 0) {
+            if (large && w.wide() && w.range(own.type) > 0) {
                 stroke(0x60FFFFFF, 1.5f * dp);
-                c.drawCircle(ox, oy, Sea.RANGE[own.type] * k, paint);
+                c.drawCircle(ox, oy, w.range(own.type) * k, paint);
                 paint.setStyle(Paint.Style.FILL);
             }
         }
@@ -1534,7 +1537,7 @@ final class SeaView extends View {
         c.drawLine(sx, sy - r * 1.2f, sx, sy + r * 1.2f, paint);
         paint.setStyle(Paint.Style.FILL);
         if (!hand) return;
-        float reach = Sea.RANGE[p.type];
+        float reach = w.range(p.type);
         if (Math.abs(at - p.x) > reach * 0.99f) write(c, lock >= 0 ? "außer Reichweite" : "weiter reicht es nicht", sx, sy - r * 1.6f, 12 * dp, 0xFFFFD45A, Paint.Align.CENTER);
     }
 
