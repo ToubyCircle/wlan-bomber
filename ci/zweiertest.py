@@ -239,7 +239,7 @@ check('Pause,' not in ben.text() and 'Runde 1' in ben.text(), 'Aufgehobenes Spie
 ben.tap('Menü'); ben.tap('ZUM MENÜ')
 check(ben.shows('Gegen Computer starten', 20), 'Zurueck fuer die Spielerzahl')
 ben.tap('Offline: Aus')
-check(ben.shows('Offline: An', 10) and ben.shows('werden nicht gesucht', 5), 'Offline-Modus an')
+check(ben.shows('Offline: An', 10) and ben.shows('Offline, es wird nicht gesucht', 5), 'Offline-Modus an')
 ben.photo('offline')
 ben.tap('Gegen Computer starten')
 check(ben.shows('2 übrig', 20), 'Offline gegen den Computer')

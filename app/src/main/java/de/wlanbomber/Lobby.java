@@ -568,7 +568,7 @@ final class Lobby {
         int chosen = Net.kind(activity), here = Math.max(1, net.session.ready()), all = Math.max(here, chosen == Game.PARTY ? 0 : Net.players(activity, chosen));
         int computers = all + (teams(chosen) ? all % 2 : 0) - here;
         Map<Integer, Integer> colors = session.colors();
-        SpannableStringBuilder s = new SpannableStringBuilder(computers == 0 ? "Hier sind:" : "Hier sind, dazu " + computers + " Computer:");
+        SpannableStringBuilder s = new SpannableStringBuilder(net.offline ? "Offline, es wird nicht gesucht. Gegen " + (computers > 0 ? computers + " " : "") + "Computer:" : computers == 0 ? "Hier sind:" : "Hier sind, dazu " + computers + " Computer:");
         dot(s, colors.get(net.mesh.id));
         s.append(net.mesh.name).append(session.isReady() ? " (du, bereit)" : " (du)");
         boolean running = false;
@@ -603,7 +603,7 @@ final class Lobby {
         start.setEnabled(can);
         start.setAlpha(can ? 1 : 0.5f);
         String h = net.hint();
-        set(hint, !session.notice.isEmpty() ? session.notice : h != null ? h : net.offline ? "Offline: Du spielst gegen den Computer. Andere Geräte werden nicht gesucht."
+        set(hint, !session.notice.isEmpty() ? session.notice : h != null ? h : net.offline ? ""
                 : !permitted ? "Ohne Berechtigungen klappt es nur im selben WLAN."
                 : ready > World.SLOTS ? "Sechs können spielen, die anderen schauen zu."
                 : nodes.isEmpty() && apart.isEmpty() ? "Öffne die App auf den anderen Geräten. Sie finden sich von selbst, mit und ohne WLAN."
