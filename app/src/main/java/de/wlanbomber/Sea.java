@@ -15,26 +15,26 @@ final class Sea extends Game {
     /** Eingabe in 3D: dieselben Tasten, dann je vier Bit mit Vorzeichen Fahrt, Ruder und Tiefe, fuenf Bit Schussweite und neun Bit Richtung; bei Weite 0 steht dort das Ziel + 1. */
     private static final int THRUST3 = 6, RUDDER3 = 10, DIVE3 = 14, REACH3 = 18, BEARING3 = 23;
     static final int BATTLESHIP = 0, DESTROYER = 1, SUB = 2, TYPES = 3;
-    static final int[] HULL = {80, 48, 30};
-    static final float[] LENGTH = {13, 8.5f, 7}, BEAM = {3.4f, 2.4f, 2}, TURN = {0.0085f, 0.0165f, 0.014f}, DRAUGHT = {2.6f, 1.8f, 1.4f}, RANGE = {62, 38, 0};
-    private static final float[] SPEED = {0.17f, 0.29f, 0.21f}, AGILE = {0.02f, 0.05f, 0.035f};
+    static final int[] HULL = {190, 50, 32};
+    static final float[] LENGTH = {22, 8.5f, 7}, BEAM = {5.8f, 2.4f, 2}, TURN = {0.0075f, 0.0165f, 0.014f}, DRAUGHT = {4.4f, 1.8f, 1.4f}, RANGE = {95, 58, 0};
+    private static final float[] SPEED = {0.28f, 0.45f, 0.33f}, AGILE = {0.018f, 0.04f, 0.03f};
     /** Nachladen: Geschuetz, Torpedo, Wasserbomben; 0 hat es nicht. */
     static final int[][] RELOAD = {{165, 42, 0}, {0, 210, 150}, {0, 150, 0}};
     static final int SONAR = 1, RADAR = 2, PLANE = 3, SMOKE = 4, REPAIR = 5, MINES = 6, ARMOR = 7, TURBO = 8, FAN = 9, ITEMS = 9;
     static final int[] GIFTS = {SONAR, RADAR, PLANE, SMOKE, REPAIR, MINES, ARMOR, TURBO, FAN};
     /** So lange wirken Sonar, Radar, Panzerung und Turbo. */
     static final int LISTEN = 14 * RATE, SCAN = 30 * RATE, PLATED = 14 * RATE, BOOSTED = 10 * RATE;
-    static final int W = 320, SPAN = 80, DEPTH = 17, CHOICE = 18 * RATE, LIMIT = 360 * RATE, LATE = 180 * RATE, AIR = 80 * RATE, PAUSE = 4 * RATE, BLOCKADE = 8 * RATE, FOG = 14 * RATE;
+    static final int SPAN = 200, DEPTH = 26, CHOICE = 18 * RATE, LIMIT = 420 * RATE, LATE = 210 * RATE, AIR = 80 * RATE, PAUSE = 4 * RATE, BLOCKADE = 8 * RATE, FOG = 14 * RATE;
     /** Getaucht ist, wer tiefer als UNDER liegt; ab HIDDEN sieht ihn kein Schiff mehr. */
-    static final float UNDER = 2.6f, HIDDEN = 7, HOME = 7, FORT = 6, SHORE = 16, FOGGY = 9, NEAR_BASE = 55, QUAY = 9, WATCH = 34;
+    static final float UNDER = 2.6f, HIDDEN = 7, HOME = 11, FORT = 9, SHORE = 28, FOGGY = 16, NEAR_BASE = 100, QUAY = 14, WATCH = 52;
     /** So viel verliert die Basis fuer jedes neue Schiff. */
     static final int LOSS = 5;
     /** So viele Schritte, bis eine Bohrinsel Vorsprung die gegnerische Basis einen Punkt kostet. */
     private static final int DRAIN = 8 * RATE;
-    static final float RUN = 0.4f, GRAVITY = 0.02f, MUZZLE = 1.8f;
-    private static final float SINK = 0.17f, LISTENS = 75, SIGHT = 52, HEARD = 32;
+    static final float RUN = 0.6f, GRAVITY = 0.02f, MUZZLE = 1.8f;
+    private static final float SINK = 0.26f, LISTENS = 120, SIGHT = 85, HEARD = 48;
     private static final int MAX_SHELLS = 45, MAX_BLASTS = 24, NOBODY = 7;
-    private static final float FINE = 80; // Ort im Paket: so passt das ganze Meer in zwei Byte
+    private static final float FINE = 40; // Ort im Paket: so passt das ganze Meer in zwei Byte
 
     static final class Ship extends Seat {
         float x, y, v; // y: Tiefe
@@ -118,13 +118,13 @@ final class Sea extends Game {
     final List<Blast> blasts = new ArrayList<>();
     /** Bohrinseln: Wer als Einziger Schiffe davor liegen hat, nimmt sie nach und nach ein. */
     static final int RIGS = 3, SEIZE = 6 * RATE;
-    static final float DOCK = 9;
+    static final float DOCK = 17;
     /** Fortschritt von -SEIZE (ganz Blau) bis SEIZE (ganz Rot) und wem sie gehoert, -1 niemandem. */
     final int[] seized = new int[RIGS], holder = new int[RIGS];
-    static float rig(int i) { return W * (0.3f + 0.2f * i); }
+    float rig(int i) { return width() * (0.3f + 0.2f * i); }
     /** In 3D liegen sie nicht auf einer Linie. */
-    float rigZ(int i) { return wide() ? (i - 1) * 42 : 0; }
-    private float dock() { return wide() ? DOCK + 5 : DOCK; }
+    float rigZ(int i) { return wide() ? (i - 1) * 110 : 0; }
+    private float dock() { return wide() ? DOCK + 9 : DOCK; }
 
     /** Zustand der beiden Basen und ihrer Kuestengeschuetze. */
     final int[] base = {1, 1}, battery = new int[2];
@@ -154,7 +154,9 @@ final class Sea extends Game {
 
     boolean mates(int a, int b) { return a != b && ships[a] != null && ships[b] != null && ships[a].side == ships[b].side; }
 
-    static float home(int side) { return side == 0 ? HOME : W - HOME; }
+    float home(int side) { return side == 0 ? HOME : width() - HOME; }
+    /** So weit liegen die Enden des Meeres auseinander; in 3D ist es viel groesser. */
+    float width() { return wide() ? 640 : 500; }
     static int ahead(int side) { return side == 0 ? 1 : -1; }
 
     // ---- Runde ----
@@ -177,7 +179,7 @@ final class Sea extends Game {
         int humans = 0, bots = 0;
         for (Ship p : ships) if (p != null && !p.bot) humans++;
         int each = (Math.max(2, humans + bots(humans, 3)) + 1) / 2, want = 2 * each - humans; // beide Teams gleich gross
-        full = 50 + 20 * each;
+        full = 60 + 24 * each;
         base[0] = base[1] = full;
         battery[0] = battery[1] = 0;
         for (int i = 0; i < RIGS; i++) {
@@ -215,11 +217,11 @@ final class Sea extends Game {
             if (q != null && q.side == p.side) before++;
         }
         p.dir = ahead(p.side);
-        p.x = home(p.side) + p.dir * (14 + 7 * before);
+        p.x = home(p.side) + p.dir * (26 + 13 * before);
         p.y = p.v = p.z = p.angle = 0;
         if (wide()) {
-            p.x = home(p.side) + p.dir * 22;
-            p.z = (before - 1) * 18;
+            p.x = home(p.side) + p.dir * 32;
+            p.z = (before - 1) * 28;
             p.angle = p.side == 0 ? 0 : (float) Math.PI;
             p.dir = 1;
         }
@@ -266,12 +268,12 @@ final class Sea extends Game {
             p.angle = turn(p.angle + four(input, RUDDER3) * bite * TURN[p.type] * (p.turbo > 0 ? 1.4f : 1));
             p.z = Math.max(-SPAN, Math.min(SPAN, p.z + p.v * p.sin()));
         } else if (Math.abs(want) > 0.25f) p.dir = want > 0 ? 1 : -1;
-        float low = p.side == 0 ? HOME + 6 : SHORE + HOME, high = p.side == 0 ? W - SHORE - HOME : W - HOME - 6;
+        float low = p.side == 0 ? HOME + 14 : SHORE + HOME, high = p.side == 0 ? width() - SHORE - HOME : width() - HOME - 14;
         p.x = Math.max(low, Math.min(high, p.x + p.v * p.cos()));
         if (p.type != SUB) return;
-        if (p.gasp) p.y -= 0.13f;
-        else if (Math.abs(dive) > 0.2f) p.y += dive * 0.12f;
-        else if (p.y < 0.7f) p.y -= 0.05f; // fast oben: ganz auftauchen
+        if (p.gasp) p.y -= 0.2f;
+        else if (Math.abs(dive) > 0.2f) p.y += dive * 0.18f;
+        else if (p.y < 0.7f) p.y -= 0.07f; // fast oben: ganz auftauchen
         p.y = Math.max(0, Math.min(DEPTH - 1.5f, p.y));
         if (p.y == 0) p.gasp = false;
         if (p.y <= UNDER) p.air = Math.min(AIR, p.air + 8);
@@ -345,10 +347,10 @@ final class Sea extends Game {
         for (Ship p : ships) {
             if (p == null || p.side != team || !p.afloat()) continue;
             double far = p.far(q.x, q.z);
-            if (fog && far < 14) return true;
+            if (fog && far < 22) return true;
             if (!hidden) continue;
             if (p.sonar > 0 && far < LISTENS || q.loud() && far < HEARD) return true;
-            if (p.type == SUB ? Math.abs(p.y - q.y) < 3.5f && far < 48 : q.y < HIDDEN && far < 18) return true;
+            if (p.type == SUB ? Math.abs(p.y - q.y) < 3.5f && far < 70 : q.y < HIDDEN && far < 28) return true;
         }
         return false;
     }
@@ -466,7 +468,7 @@ final class Sea extends Game {
             if (aft) p.aft = RELOAD[0][p.type];
             else p.gun = RELOAD[0][p.type];
             int many = p.type == BATTLESHIP ? 2 : 1, kind = p.type != BATTLESHIP ? Shell.SMALL : aft ? Shell.MID : Shell.BIG;
-            float ox = (float) Math.cos(view), oz = (float) Math.sin(view), from = p.type == BATTLESHIP ? aft ? -4.3f : 3.6f : 2.5f;
+            float ox = (float) Math.cos(view), oz = (float) Math.sin(view), from = p.type == BATTLESHIP ? aft ? -7.3f : 6 : 2.5f;
             for (int i = 0; i < many; i++) {
                 int hash = Math.abs((tick * 7919 + slot * 104729 + (i + 2 * k) * 31337 >>> 2) % 1000);
                 float off = (hash / 1000f - 0.5f) * 4, side = (hash / 7 % 100 / 100f - 0.5f) * 2.4f + (many == 1 ? 0 : i * 2 - 1);
@@ -475,7 +477,7 @@ final class Sea extends Game {
         }
     }
 
-    static float flight(float dx) { return 20 + Math.abs(dx) * 0.55f; }
+    static float flight(float dx) { return 20 + Math.abs(dx) * 0.48f; }
 
     private void fire(Ship p, int slot, int aim) {
         float[] at = spot(slot, aim);
@@ -486,7 +488,7 @@ final class Sea extends Game {
         for (int i = big ? -1 : 0; i <= (big ? 1 : 0); i++) {
             p.gun = RELOAD[0][p.type];
             int hash = (tick * 7919 + slot * 104729 + i * 31337 >>> 2) % 1000;
-            float from = p.dir * (big ? 2 + i * 2 : 2.2f), off = i * 2 * (oz == 0 ? 1 : Math.signum(ox)) + (Math.abs(hash) / 1000f - 0.5f) * (big ? 4 : 3), wide = wide() ? (Math.abs(hash / 7) % 100 / 100f - 0.5f) * 3 + i * 1.3f : 0;
+            float from = p.dir * (big ? 3.4f + i * 3.4f : 2.2f), off = i * 2 * (oz == 0 ? 1 : Math.signum(ox)) + (Math.abs(hash) / 1000f - 0.5f) * (big ? 4 : 3), wide = wide() ? (Math.abs(hash / 7) % 100 / 100f - 0.5f) * 3 + i * 1.3f : 0;
             if (oz == 0 && ox < 0) off = i * 2 + (Math.abs(hash) / 1000f - 0.5f) * (big ? 4 : 3);
             shell(p.x + from * p.cos(), -MUZZLE, p.z + from * p.sin(), at[0] + off * (oz == 0 ? 1 : ox) - oz * wide, at[1] + off * oz + ox * wide, big ? Shell.BIG : Shell.SMALL, slot, p.side);
         }
@@ -514,7 +516,7 @@ final class Sea extends Game {
             if (torpedoes.size() >= 24) return;
             Torpedo t = new Torpedo();
             if (wide()) {
-                float out = p.type == SUB ? p.half() + 0.6f : 2.4f;
+                float out = p.type == SUB ? p.half() + 0.6f : p.type == BATTLESHIP ? 5 : 2.4f;
                 t.angle = turn(course + (fan ? (i - 1) * 0.13f : 0));
                 t.x = p.x + out * (float) Math.cos(course);
                 t.z = p.z + out * (float) Math.sin(course);
@@ -533,7 +535,7 @@ final class Sea extends Game {
     }
 
     private float depth(Torpedo t, float reach) {
-        float near = 60, goal = t.y, cos = (float) Math.cos(t.angle), sin = wide() ? (float) Math.sin(t.angle) : 0;
+        float near = 100, goal = t.y, cos = (float) Math.cos(t.angle), sin = wide() ? (float) Math.sin(t.angle) : 0;
         for (int s = 0; s < SLOTS; s++) {
             Ship q = ships[s];
             float far = q == null ? -1 : (q.x - t.x) * cos + (q.z - t.z) * sin;
@@ -569,7 +571,7 @@ final class Sea extends Game {
     /** Preise der Items in Muenzen und was ein versenktes Schiff einbringt. */
     static final int[] PRICES = {0, 2, 2, 3, 1, 2, 2, 2, 1, 3};
     static final int BOUNTY = 3;
-    static final float MARKET = 40;
+    static final float MARKET = 62;
     private static final int DEAL = 0xA5C35A00;
 
     /** Eingabe, mit der dieses Item gewaehlt oder gekauft wird; sie steht allein, ohne Fahrbefehl. */
@@ -613,8 +615,8 @@ final class Sea extends Game {
             case MINES:
                 for (int i = 0; i < 3 && mines.size() < 18; i++) {
                     Mine m = new Mine();
-                    float off = (i - 1) * (wide() ? 8 : 6); // in 3D quer zur Fahrt
-                    m.x = Math.max(SHORE, Math.min(W - SHORE, p.x + (wide() ? -p.sin() * off : off)));
+                    float off = (i - 1) * (wide() ? 14 : 9); // in 3D quer zur Fahrt
+                    m.x = Math.max(SHORE, Math.min(width() - SHORE, p.x + (wide() ? -p.sin() * off : off)));
                     m.z = wide() ? Math.max(-SPAN, Math.min(SPAN, p.z + p.cos() * off)) : 0;
                     m.side = p.side;
                     m.owner = slot;
@@ -626,7 +628,7 @@ final class Sea extends Game {
                 Plane a = new Plane();
                 a.side = p.side;
                 a.owner = slot;
-                a.x = p.side == 0 ? -12 : W + 12;
+                a.x = p.side == 0 ? -12 : width() + 12;
                 a.load = 9;
                 a.z = p.z;
                 if (planes.size() < 6) planes.add(a);
@@ -672,7 +674,7 @@ final class Sea extends Game {
         blast(x, -1, z, base[side] == 0 ? Blast.BASE : Blast.HIT);
     }
 
-    private static int power(int kind, int type) { return kind == Shell.BIG ? type == BATTLESHIP ? 5 : 7 : kind == Shell.MID ? type == BATTLESHIP ? 3 : 4 : 2; }
+    private static int power(int kind, int type) { return kind == Shell.BIG ? type == BATTLESHIP ? 5 : 7 : kind == Shell.MID ? type == BATTLESHIP ? 3 : 4 : type == BATTLESHIP ? 1 : 2; }
 
     /** Liefert, ob das Geschoss am Ziel oder im Wasser ist. */
     private boolean fly(Shell b) {
@@ -699,7 +701,7 @@ final class Sea extends Game {
     }
 
     /** So schnell laufen Torpedos. */
-    float pace() { return wide() ? 0.48f : RUN; }
+    float pace() { return wide() ? 0.68f : RUN; }
 
     private boolean run(Torpedo t) {
         float run = pace();
@@ -709,13 +711,13 @@ final class Sea extends Game {
             t.goal = depth(t, 20);
             home(t);
         }
-        t.y += Math.max(-0.09f, Math.min(0.09f, t.goal - t.y));
+        t.y += Math.max(-0.14f, Math.min(0.14f, t.goal - t.y));
         for (int s = 0; s < SLOTS; s++) {
             Ship q = ships[s];
             if (q == null || q.side == t.side || !q.afloat() || !q.over(t.x, t.z, wide() ? 0.5f : 0)) continue;
             if (q.type == SUB ? Math.abs(q.y - t.y) > 1.6f : t.y > DRAUGHT[q.type]) continue;
             blast(t.x, t.y, t.z, Blast.DEEP);
-            hurt(q, (q.type == BATTLESHIP ? 17 : 12) * (wide() && t.sub ? 3 : 2) / 2, t.owner); // in 3D trifft man seltener
+            hurt(q, (q.type == BATTLESHIP ? 34 : 12) * (wide() && t.sub ? 3 : 2) / 2, t.owner); // in 3D trifft man seltener
             return true;
         }
         if (Math.abs(home(1 - t.side) - t.x) < FORT + 1) {
@@ -723,13 +725,13 @@ final class Sea extends Game {
             else blast(t.x, t.y, t.z, Blast.DEEP);
             return true;
         }
-        return --t.life <= 0 || t.x < 0 || t.x > W || Math.abs(t.z) > SPAN + 5;
+        return --t.life <= 0 || t.x < 0 || t.x > width() || Math.abs(t.z) > SPAN + 5;
     }
 
     /** Dreht langsam zum naechsten sichtbaren Ziel vor dem Bug. */
     private void home(Torpedo t) {
         if (!wide()) return;
-        double near = 70, want = t.angle;
+        double near = 110, want = t.angle;
         for (int s = 0; s < SLOTS; s++) {
             Ship q = ships[s];
             if (q == null || q.side == t.side || !q.afloat() || !sees(t.side, s)) continue;
@@ -766,7 +768,7 @@ final class Sea extends Game {
         for (Ship q : ships) {
             if (q == null || q.side == m.side || !q.afloat() || q.safe > 0 || q.y > UNDER || !q.over(m.x, m.z, wide() ? 0.6f : 0)) continue;
             blast(m.x, 1, m.z, Blast.DEEP);
-            hurt(q, 12, m.owner);
+            hurt(q, q.type == BATTLESHIP ? 30 : 12, m.owner);
             return true;
         }
         return --m.life <= 0;
@@ -774,32 +776,32 @@ final class Sea extends Game {
 
     private boolean cruise(Plane a) {
         int way = ahead(a.side);
-        a.x += way * 0.75f;
+        a.x += way * 1.2f;
         if (wide()) { // schwenkt zum naechsten U-Boot voraus
-            float near = 90, want = a.z;
+            float near = 140, want = a.z;
             for (Ship q : ships) {
                 float d = q == null ? -1 : (q.x - a.x) * way;
                 if (q == null || q.side == a.side || q.type != SUB || !q.afloat() || d < 0 || d >= near) continue;
                 near = d;
                 want = q.z;
             }
-            a.z += Math.max(-0.6f, Math.min(0.6f, want - a.z));
+            a.z += Math.max(-1, Math.min(1, want - a.z));
         }
         if (a.wait > 0) a.wait--;
         if (a.load > 0 && a.wait == 0) for (Ship q : ships) {
             if (q == null || q.side == a.side || q.type != SUB || !q.afloat() || q.y < 0.5f && q.safe > 0) continue;
             float d = (q.x - a.x) * way;
-            if (d < -4 || d > 7 || Math.abs(q.z - a.z) > 5) continue;
+            if (d < -5 || d > 11 || Math.abs(q.z - a.z) > 5) continue;
             charge(a.x, -8, a.z, way * 0.2f, 0, a.owner, a.side);
             a.load--;
             a.wait = 5;
             break;
         }
-        if (a.load > 6 && a.wait == 0 && ((int) a.x) % 40 == 0) { // auch ohne Ziel faellt ab und zu eine
+        if (a.load > 6 && a.wait == 0 && ((int) a.x) % 60 == 0) { // auch ohne Ziel faellt ab und zu eine
             charge(a.x, -8, a.z, way * 0.2f, 0, a.owner, a.side);
             a.wait = 12;
         }
-        return a.x < -14 || a.x > W + 14;
+        return a.x < -14 || a.x > width() + 14;
     }
 
     /** Das Kuestengeschuetz haelt Schiffe auf Abstand; ein Schlachtschiff schiesst weiter. */
@@ -923,7 +925,7 @@ final class Sea extends Game {
             b.put((byte) (p == null ? 0 : 1 | (p.left ? 2 : 0) | (p.bot ? 4 : 0) | (p.crown ? 8 : 0) | (p.picked ? 16 : 0) | (p.gasp ? 32 : 0) | (p.dir > 0 ? 64 : 0)));
             if (p == null) continue;
             b.putInt(p.id).putInt(p.ack).putShort((short) p.wins).put((byte) p.talent).put((byte) p.losses).put((byte) p.gift).put((byte) p.gift2)
-                    .putFloat(p.x).putFloat(p.y).putFloat(p.v).putFloat(p.z).putFloat(p.angle).put((byte) p.aft).putShort((short) p.tube2).putShort((short) Math.round(p.fore * 5000)).putShort((short) Math.round(p.rear * 5000)).put((byte) (p.side | p.type << 1)).put((byte) p.hp).putShort((short) p.air).put((byte) p.gun).putShort((short) p.tube).putShort((short) p.rack)
+                    .putFloat(p.x).putFloat(p.y).putFloat(p.v).putFloat(p.z).putFloat(p.angle).put((byte) p.aft).putShort((short) p.tube2).putShort((short) Math.round(p.fore * 5000)).putShort((short) Math.round(p.rear * 5000)).put((byte) (p.side | p.type << 1)).putShort((short) p.hp).putShort((short) p.air).put((byte) p.gun).putShort((short) p.tube).putShort((short) p.rack)
                     .put((byte) p.down).putShort((short) p.held).put((byte) p.safe).put((byte) p.noisy).put((byte) Math.min(99, p.downs)).put((byte) (p.item | p.item2 << 4)).put((byte) p.item3).put((byte) p.coins)
                     .putShort((short) p.sonar).putShort((short) p.radar).putShort((short) p.armor).putShort((short) p.turbo);
         }
@@ -943,7 +945,7 @@ final class Sea extends Game {
         for (Blast p : blasts) b.putShort(fine(p.x)).putShort(fine(p.y)).putShort(fine(p.z)).put((byte) (p.kind | p.age << 3));
     }
 
-    private static boolean sane(float x, float y) { return x > -100 && x < W + 100 && y > -120 && y < DEPTH + 5; }
+    private static boolean sane(float x, float y) { return x > -100 && x < 800 && y > -120 && y < DEPTH + 5; }
 
     @Override protected boolean read(ByteBuffer b) {
         number = b.getShort();
@@ -991,7 +993,7 @@ final class Sea extends Game {
             int what = b.get();
             p.side = what & 1;
             p.type = what >> 1 & 3;
-            p.hp = b.get();
+            p.hp = b.getShort();
             p.air = b.getShort();
             p.gun = b.get() & 0xFF;
             p.tube = b.getShort();

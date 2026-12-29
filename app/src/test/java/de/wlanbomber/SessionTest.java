@@ -802,7 +802,7 @@ public class SessionTest {
             int kind = game(0).kind(), seconds = 0;
             assertEquals(n, game(0).round);
             while (game(0).round == n && seconds++ < 700) run(1);
-            assertTrue("Spiel " + kind + " dauerte " + seconds + " s", seconds < (kind == Game.TREASURE ? 640 : kind == Game.SEA ? 400 : 330));
+            assertTrue("Spiel " + kind + " dauerte " + seconds + " s", seconds < (kind == Game.TREASURE ? 640 : kind == Game.SEA ? 460 : 330));
             assertTrue(game(0).kind() != kind);
         }
     }

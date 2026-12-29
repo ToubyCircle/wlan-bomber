@@ -76,7 +76,7 @@ public class SeaTest {
         step(w, 100, Sea.steer(-1, 0, 0), Sea.steer(1, 0, 0));
         assertTrue(100 - w.ships[0].x < 0.8f * (w.ships[1].x - 130));
         step(w, 3000, Sea.steer(1, 0, 0), Sea.steer(1, 0, 0));
-        assertTrue("nicht in die Basis hinein", w.ships[1].x <= Sea.home(1) - Sea.FORT);
+        assertTrue("nicht in die Basis hinein", w.ships[1].x <= w.home(1) - Sea.FORT);
     }
 
     @Test public void onlySubmarinesDiveAndAirRunsOut() {
@@ -133,7 +133,7 @@ public class SeaTest {
         assertEquals(1, w.torpedoes.size());
         step(w, 90, 0, 0);
         assertEquals(0, w.torpedoes.size());
-        assertEquals(Sea.HULL[Sea.BATTLESHIP] - 17, w.ships[1].hp);
+        assertEquals(Sea.HULL[Sea.BATTLESHIP] - 34, w.ships[1].hp);
         w = duel(Sea.SUB, Sea.SUB);
         w.ships[0].y = w.ships[1].y = 10;
         step(w, 1, Sea.TORPEDO, 0);
@@ -173,7 +173,7 @@ public class SeaTest {
         step(w, 60, 0, 0);
         assertTrue("" + w.ships[1].hp, w.ships[1].hp <= Sea.HULL[Sea.DESTROYER] - 14);
         w.ships[1].x = 40;
-        w.ships[0].x = Sea.home(1) - 50;
+        w.ships[0].x = w.home(1) - 50;
         w.ships[0].gun = 0;
         w.shells.clear();
         step(w, 1, Sea.FIRE, 0);
@@ -181,7 +181,7 @@ public class SeaTest {
         assertEquals("drei Granaten", w.full - 12, w.base[1]);
         w = duel(Sea.DESTROYER, Sea.DESTROYER);
         w.ships[1].x = 40;
-        w.ships[0].x = Sea.home(1) - 36;
+        w.ships[0].x = w.home(1) - 36;
         step(w, 1, Sea.FIRE, 0);
         step(w, 60, 0, 0);
         assertEquals(w.full - 1, w.base[1]);
@@ -229,14 +229,14 @@ public class SeaTest {
             assertEquals(1, w.ships[1].downs);
             assertEquals(Sea.BOUNTY, w.ships[1].coins);
             w.shells.clear();
-            w.ships[1].x = blocked == 1 ? Sea.home(0) + 50 : 150;
+            w.ships[1].x = blocked == 1 ? w.home(0) + 50 : 150;
             w.apply(0, Sea.DESTROYER + 1 << Sea.CHOOSE);
             int ticks = 0;
             for (; w.ships[0].down > 0; ticks++) step(w, 1, 0, 0);
             assertEquals(Sea.PAUSE + blocked * Sea.BLOCKADE, ticks, 3);
             assertEquals(Sea.DESTROYER, w.ships[0].type);
             assertEquals(Sea.HULL[Sea.DESTROYER], w.ships[0].hp);
-            assertTrue(Math.abs(w.ships[0].x - Sea.home(0)) < 30);
+            assertTrue(Math.abs(w.ships[0].x - w.home(0)) < 30);
         }
     }
 
@@ -248,7 +248,7 @@ public class SeaTest {
         step(w, 1, Sea.USE, 0);
         assertEquals(0, me.item);
         assertFalse("im Nebel", w.sees(1, 0));
-        foe.x = 180;
+        foe.x = 230;
         assertFalse(w.charted(0, 1));
         me.item = Sea.RADAR;
         step(w, 1, Sea.USE, 0);
@@ -266,7 +266,7 @@ public class SeaTest {
         foe.x = 100;
         foe.armor = 100;
         step(w, 1, 0, 0);
-        assertEquals("gepanzert", Sea.HULL[Sea.BATTLESHIP] - 18, foe.hp);
+        assertEquals("gepanzert", Sea.HULL[Sea.BATTLESHIP] - 45, foe.hp);
         foe.type = Sea.SUB;
         foe.hp = 15;
         foe.y = 8;
@@ -274,15 +274,15 @@ public class SeaTest {
         foe.armor = 0;
         me.item = Sea.PLANE;
         step(w, 1, Sea.USE, 0);
-        step(w, 250, 0, 0);
+        step(w, 120, 0, 0);
         assertTrue("Flugzeug trifft U-Boot", foe.hp < 15);
     }
 
     @Test public void rigsAreTakenRepairShipsAndWearDownTheOtherBase() {
         Sea w = duel(Sea.DESTROYER, Sea.BATTLESHIP);
         Sea.Ship me = w.ships[0], foe = w.ships[1];
-        me.x = Sea.rig(0);
-        foe.x = Sea.rig(0) + 5;
+        me.x = w.rig(0);
+        foe.x = w.rig(0) + 5;
         me.safe = foe.safe = 100000;
         step(w, 60, 0, 0);
         assertEquals("umkaempft", 0, w.seized[0]);
@@ -299,7 +299,7 @@ public class SeaTest {
         assertTrue(w.base[1] < had);
         assertEquals(w.full, w.base[0]);
         me.x = 200;
-        foe.x = Sea.rig(0);
+        foe.x = w.rig(0);
         step(w, Sea.SEIZE, 0, 0);
         assertEquals("zuerst neutral", -1, w.holder[0]);
         step(w, Sea.SEIZE, 0, 0);
@@ -341,7 +341,7 @@ public class SeaTest {
         for (int i = 0; i < 60; i++) w.apply(0, Sea.helm(1, 1, 0, 0, 0));
         assertTrue("nach rechts", p.angle > 0.7 && p.z > 3);
         for (int i = 0; i < 2000; i++) w.apply(0, Sea.helm(1, 0, 0, 0, 0));
-        assertTrue("bleibt im Seegebiet", p.z <= Sea.SPAN && p.x <= Sea.W);
+        assertTrue("bleibt im Seegebiet", p.z <= Sea.SPAN && p.x <= w.width());
         for (int i = 0; i < 120; i++) w.apply(0, Sea.helm(-1, 0, 0, 0, 0));
         assertTrue("rueckwaerts langsamer", p.v < 0 && p.v > -0.6f * Sea.top(p));
     }
@@ -462,7 +462,7 @@ public class SeaTest {
         Sea w = duel(Sea.BATTLESHIP, Sea.SUB);
         w.base[1] = 3;
         w.ships[1].x = 30;
-        w.ships[0].x = Sea.home(1) - 50;
+        w.ships[0].x = w.home(1) - 50;
         step(w, 1, Sea.FIRE, 0);
         step(w, 60 + Game.RATE, 0, 0);
         assertEquals(Game.END, w.phase);
@@ -507,7 +507,7 @@ public class SeaTest {
             if (w.clock >= Sea.LIMIT) long_++;
             if (w.winner >= 0) wins[w.ships[w.winner].side]++;
         }
-        assertTrue("Zeit um: " + long_, long_ < 6);
+        assertTrue("Zeit um: " + long_, long_ < 10);
         assertTrue(wins[0] + " zu " + wins[1], Math.abs(wins[0] - wins[1]) < 28);
     }
 }

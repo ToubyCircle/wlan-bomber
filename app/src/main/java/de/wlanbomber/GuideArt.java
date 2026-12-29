@@ -448,11 +448,11 @@ final class GuideArt {
         for (Sea.Ship p : w.ships) if (p != null) p.safe = 0;
         Sea.Ship me = w.ships[0];
         int way = Sea.ahead(me.side);
-        float x = Sea.W / 2f;
+        float x = w.width() / 2f;
         put(me, Sea.DESTROYER, x, 0, way);
-        put(w.ships[mate], Sea.SUB, x + 15 * way, 8, way);
-        put(w.ships[foe], Sea.BATTLESHIP, x + 27 * way, 0, -way);
-        put(w.ships[deep], Sea.SUB, x + 7 * way, 5.5f, -way);
+        put(w.ships[mate], Sea.SUB, x + 24 * way, 12, way);
+        put(w.ships[foe], Sea.BATTLESHIP, x + 46 * way, 0, -way);
+        put(w.ships[deep], Sea.SUB, x + 9 * way, 6.4f, -way);
         me.item = Sea.SMOKE;
         w.apply(foe, Sea.FIRE);
         w.apply(0, Sea.CHARGE);

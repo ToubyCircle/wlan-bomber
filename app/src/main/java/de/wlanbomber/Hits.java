@@ -55,7 +55,7 @@ final class Hits {
             if (f.planes[me] != null && f.planes[slot] != null) far = Math.abs(f.delta(f.planes[me].x, f.planes[slot].x)) / 60;
         } else if (me >= 0 && now instanceof Sea) {
             Sea w = (Sea) now;
-            if (w.ships[me] != null && w.ships[slot] != null) far = Math.abs(w.ships[me].x - w.ships[slot].x) / 60;
+            if (w.ships[me] != null && w.ships[slot] != null) far = Math.abs(w.ships[me].x - w.ships[slot].x) / 120;
         }
         return Math.max(0, 0.75f * (1 - far));
     }
