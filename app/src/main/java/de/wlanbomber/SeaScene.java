@@ -394,7 +394,7 @@ final class SeaScene {
                 flush(c);
             } else if (k < 600) {
                 Sea.Plane b = w.planes.get(k - 500);
-                add(PLANE, b.x + Sea.ahead(b.side) * 1.2f * since, -15, b.z, b.side == 0 ? 0 : (float) Math.PI, 0, 2, b.side);
+                add(PLANE, b.x + Sea.ahead(b.side) * 0.7f * since, -15, b.z, b.side == 0 ? 0 : (float) Math.PI, 0, 2, b.side);
                 flush(c);
             } else {
                 int b = k - 600;
@@ -647,14 +647,14 @@ final class SeaScene {
         // Rauch, Bugwelle, Blasen
         if (Math.random() < 0.35 && y < 1 && p.type != Sea.SUB && Math.abs(p.v) > 0.03f) smoke(x - cos * (p.type == Sea.BATTLESHIP ? 1.7f : 0.7f), p.type == Sea.BATTLESHIP ? -8 : -3, z - sin * (p.type == Sea.BATTLESHIP ? 1.7f : 0.7f), 0x38606870, 0.8f);
         if (p.hp * 2 <= Sea.HULL[p.type] && y < 1 && Math.random() < 0.3) smoke(x + (float) Math.random() * 2 - 1, -2, z, p.hp * 4 <= Sea.HULL[p.type] ? 0xA0303238 : 0x70808790, 1.3f);
-        if (y < 0.6f && Math.abs(p.v) > 0.08f && Math.random() < 0.5) for (int k = -1; k <= 1; k += 2)
+        if (y < 0.6f && Math.abs(p.v) > 0.05f && Math.random() < 0.5) for (int k = -1; k <= 1; k += 2)
             bit(x + cos * p.half() * 0.9f, -0.1f, z + sin * p.half() * 0.9f, -sin * k * 3, -2.4f, cos * k * 3, 0.45f, 12, 0xD0FFFFFF);
         if (p.under() && Math.random() < 0.15) bit(x - cos * 3.4f, y, z - sin * 3.4f, 0, -1.6f, 0, 1.4f, 0, 0xA0DDF3FF);
     }
 
     /** Schaumspur hinter einem Schiff. */
     private void wake(Canvas c, Sea.Ship p, float x, float z, float a) {
-        float speed = Math.abs(p.v) / 0.32f, long_ = speed * 18, cos = (float) Math.cos(a) * Math.signum(p.v), sin = (float) Math.sin(a) * Math.signum(p.v), half = p.half();
+        float speed = Math.abs(p.v) / 0.17f, long_ = speed * 18, cos = (float) Math.cos(a) * Math.signum(p.v), sin = (float) Math.sin(a) * Math.signum(p.v), half = p.half();
         if (speed < 0.15f) return;
         strip(c, x + cos * half * 0.7f, z + sin * half * 0.7f, -cos, -sin, half * 1.6f + long_, Sea.BEAM[p.type] * 0.35f, Sea.BEAM[p.type] * 0.9f + speed * 1.2f, 0, Math.min(75, Math.round(60 * speed)));
     }

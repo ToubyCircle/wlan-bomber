@@ -28,6 +28,7 @@ final class Captain {
             if (p.coins >= Sea.PRICES[kind]) return Sea.deal(kind);
         }
         if (!p.afloat()) return 0;
+        if (p.sonar == 0 && w.clock > 20 * Game.RATE && random.nextInt(p.type == Sea.DESTROYER ? 200 : 900) == 0) return Sea.deal(Sea.PINGS);
         if (w.wide()) return roam(w, slot, random);
         int bits = 0, foe = near(w, slot, false, 105), deep = near(w, slot, true, 60), aim = 0;
         float fort = w.home(1 - p.side), way = Sea.ahead(p.side), goal, dive = 0;
@@ -46,6 +47,8 @@ final class Captain {
                 goal = w.rig(i);
             }
         }
+        Sea.Echo heard = foe < 0 && deep < 0 ? echo(w, p) : null;
+        if (heard != null && p.type != Sea.BATTLESHIP) goal = heard.x;
         boolean weak = p.hp * 3 < Sea.HULL[p.type];
         if (weak && p.type != Sea.SUB) goal = w.home(p.side) + way * 36; // zurueck unter die eigenen Geschuetze
         float thrust = Math.max(-1, Math.min(1, (goal - p.x) / 9));
@@ -64,6 +67,7 @@ final class Captain {
             }
         }
         if (p.type == Sea.DESTROYER) {
+            if (heard != null && heard.y > Sea.UNDER && p.rack == 0 && Math.abs(heard.x - p.x) < 6) bits |= Sea.CHARGE; // blind auf das Echo
             if (deep >= 0 && p.rack == 0 && Math.abs(w.ships[deep].x - p.x) < 9) bits |= Sea.CHARGE;
             int prey = deep >= 0 ? deep : foe;
             if (prey >= 0 && p.loaded() > 0) {
@@ -93,6 +97,13 @@ final class Captain {
         }
         if (wantsItem(w, p, foe, random)) bits |= Sea.USE;
         return bits | Sea.steer(thrust, dive, aim);
+    }
+
+    /** Das naechste frische Echo eines Gegners. */
+    private static Sea.Echo echo(Sea w, Sea.Ship p) {
+        Sea.Echo best = null;
+        for (Sea.Echo e : w.echoes) if (e.team == p.side && e.kind < 4 && (best == null || p.far(e.x, e.z) < p.far(best.x, best.z))) best = e;
+        return best;
     }
 
     private static boolean wantsItem(Sea w, Sea.Ship p, int foe, Random random) {
@@ -141,6 +152,12 @@ final class Captain {
                 hold = 12;
             }
         }
+        Sea.Echo heard = f == null && d == null ? echo(w, p) : null;
+        if (heard != null && p.type != Sea.BATTLESHIP) {
+            gx = heard.x;
+            gz = heard.z;
+            hold = 0;
+        }
         if (p.hp * 3 < Sea.HULL[p.type] && p.type != Sea.SUB) {
             gx = w.home(p.side) + way * 40;
             gz = 0;
@@ -181,6 +198,7 @@ final class Captain {
                 float view = w.bearing(slot, aim & 0x3FFF);
                 if ((p.gun == 0 && Sea.aimed(p, false, view) || p.aft == 0 && Sea.aimed(p, true, view)) && random.nextInt(p.type == Sea.BATTLESHIP ? 25 : 14) == 0) bits |= Sea.FIRE;
             }
+            if (p.type == Sea.DESTROYER && heard != null && heard.y > Sea.UNDER && p.rack == 0 && p.far(heard.x, heard.z) < 7) bits |= Sea.CHARGE;
             if (p.type == Sea.DESTROYER && d != null && p.rack == 0 && p.far(d.x, d.z) < 8) bits |= Sea.CHARGE;
         } else {
             boolean hunter = false;

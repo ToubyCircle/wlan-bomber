@@ -467,7 +467,7 @@ anna.tap('Menü'); anna.tap('ZUM MENÜ')
 if meet('', 90):
     ben.tap('Party: Spiele')
     check('Weniger Spieler' not in ben.text() and 'Kart, 2 Spieler' in ben.text(), 'Party: Zahlen der einzelnen Spiele gelten')
-    # Ohne Insel und Seeschlacht, dort dauert es zehn und sieben Minuten, bis ohne Zutun Schluss ist
+    # Ohne Insel und Seeschlacht, dort dauert es zehn und fuenfzehn Minuten, bis ohne Zutun Schluss ist
     ben.tap('Dabei: alle')
     ben.photo('dabei')
     ben.tap('Schatz ist dabei'); ben.tap('See ist dabei')
