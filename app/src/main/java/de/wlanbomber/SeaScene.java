@@ -358,6 +358,7 @@ final class SeaScene {
         for (int i = 0; i < w.charges.size() && n < 80; i++) n = put(what, far, n, 200 + i, w.charges.get(i).x, w.charges.get(i).z);
         for (int i = 0; i < w.mines.size() && n < 80; i++) n = put(what, far, n, 400 + i, w.mines.get(i).x, w.mines.get(i).z);
         for (int i = 0; i < w.planes.size() && n < 80; i++) n = put(what, far, n, 500 + i, w.planes.get(i).x, w.planes.get(i).z);
+        for (int i = 0; i < w.missiles.size() && n < 80; i++) n = put(what, far, n, 700 + i, w.missiles.get(i).x, w.missiles.get(i).z);
         for (int i = 0; i < 2 * (int) (w.width() / 40) && n < 88; i++) { // Bojen an den Seiten des Seegebiets
             float bx = (i / 2 + 0.5f) * 40, bz = (Sea.SPAN + 3) * (i % 2 == 0 ? 1 : -1);
             if (Math.hypot(bx - cx, bz - cz) < 170) n = put(what, far, n, 600 + i, bx, bz);
@@ -392,6 +393,11 @@ final class SeaScene {
                 Sea.Mine b = w.mines.get(k - 400);
                 add(MINE, b.x, 0.3f + 0.1f * (float) Math.sin(now / 500.0 + b.x), b.z, b.x, 0, 2, b.side);
                 flush(c);
+            } else if (k >= 700) {
+                Sea.Missile b = w.missiles.get(k - 700);
+                add(TORPEDO, b.x + (float) Math.cos(b.angle) * Sea.SOAR * since, b.y, b.z + (float) Math.sin(b.angle) * Sea.SOAR * since, b.angle, 0, 2, b.side);
+                flush(c);
+                smoke(b.x - (float) Math.cos(b.angle) * 3, b.y, b.z - (float) Math.sin(b.angle) * 3, Math.random() < 0.3 ? 0xD0FFB04A : 0xA0F2EFE8, 0.9f);
             } else if (k < 600) {
                 Sea.Plane b = w.planes.get(k - 500);
                 add(PLANE, b.x + Sea.ahead(b.side) * 0.7f * since, -15, b.z, b.side == 0 ? 0 : (float) Math.PI, 0, 2, b.side);

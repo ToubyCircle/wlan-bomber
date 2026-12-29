@@ -453,6 +453,38 @@ public class SeaTest {
         assertEquals("ein Torpedo vom U-Boot", 76, lost[1]);
     }
 
+    @Test public void rocketsHitDistantShipsUnlessTheyHide() {
+        for (int mode = 0; mode < 2; mode++) for (int hide = 0; hide < 2; hide++) {
+            Sea w = mode == 1 ? wide(Sea.SUB, Sea.BATTLESHIP) : duel(Sea.SUB, Sea.BATTLESHIP);
+            w.ships[1].x = 300;
+            if (mode == 1) w.ships[1].z = 90;
+            w.apply(0, Sea.rocket(1));
+            assertEquals("ohne die Gabe nichts", 0, w.missiles.size());
+            w.ships[0].talent = World.SEEKER;
+            w.apply(0, Sea.rocket(1));
+            assertEquals("Ziel unbekannt", 0, w.missiles.size());
+            w.ships[0].radar = 100;
+            w.ships[0].y = 8;
+            w.apply(0, Sea.rocket(1));
+            assertEquals("nur aufgetaucht", 0, w.missiles.size());
+            w.ships[0].y = 0;
+            w.apply(0, Sea.rocket(1));
+            w.apply(0, Sea.rocket(1));
+            assertEquals("eine je Ladung", 1, w.missiles.size());
+            assertArrayEquals(w.encode(), Game.decode(w.encode()).encode());
+            if (hide == 1) {
+                Sea.Fog f = new Sea.Fog();
+                f.x = 300;
+                f.z = w.ships[1].z;
+                f.life = 2000;
+                w.fogs.add(f);
+            }
+            step(w, 600, 0, mode == 1 ? Sea.helm(1, 0.5f, 0, 0, 0) : 0);
+            assertEquals(0, w.missiles.size());
+            if (hide == 0) assertEquals(mode + "", Sea.HULL[Sea.BATTLESHIP] - 60, w.ships[1].hp);
+        }
+    }
+
     @Test public void torpedoesCanBeDodgedInThreeDimensions() {
         for (int dodge = 0; dodge < 2; dodge++) {
             Sea w = wide(Sea.SUB, Sea.DESTROYER);
