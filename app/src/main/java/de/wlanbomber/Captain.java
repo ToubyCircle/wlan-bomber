@@ -60,12 +60,12 @@ final class Captain {
 
         if (p.type != Sea.SUB) {
             int t = w.target(slot);
-            if (t >= 0 && p.gun == 0 && random.nextInt(p.type == Sea.BATTLESHIP ? 25 : 14) == 0) {
+            if (t >= 0 && w.charge(p) == 0 && random.nextInt(p.type == Sea.BATTLESHIP ? 25 : 14) == 0) {
                 if (p.type == Sea.BATTLESHIP && gap < w.range(0) && random.nextInt(3) > 0) t = Game.SLOTS; // zuerst die Basis
                 float off = (float) random.nextGaussian() * (t >= Game.SLOTS ? 3 : 4.5f);
                 aim = Math.round(((t >= Game.SLOTS ? fort : w.impact(slot, 0)) + off - p.x) * 127 / w.range(p.type));
                 if (aim == 0) aim = 1;
-                bits |= Sea.FIRE;
+                bits |= p.type == Sea.BATTLESHIP ? Sea.FIRE | Sea.ALL : Sea.FIRE;
             }
         }
         if (p.type == Sea.DESTROYER) {
@@ -233,7 +233,8 @@ final class Captain {
                 reach = aim & 31;
                 bearing = aim >> 5;
                 float view = w.bearing(slot, aim & 0x3FFF);
-                if ((p.gun == 0 && Sea.aimed(p, false, view) || p.aft == 0 && Sea.aimed(p, true, view)) && random.nextInt(p.type == Sea.BATTLESHIP ? 25 : 14) == 0) bits |= Sea.FIRE;
+                boolean fore = p.guns[0] == 0 && Sea.aimed(p, false, view), rear = p.type == Sea.BATTLESHIP && p.guns[2] == 0 && Sea.aimed(p, true, view);
+                if ((fore || rear) && random.nextInt(p.type == Sea.BATTLESHIP ? 25 : 14) == 0) bits |= p.type == Sea.BATTLESHIP ? Sea.FIRE | Sea.ALL : Sea.FIRE;
             }
             if (p.type == Sea.DESTROYER && heard != null && heard.y > Sea.UNDER && p.rack == 0 && p.far(heard.x, heard.z) < 7) bits |= Sea.CHARGE;
             if (p.type == Sea.DESTROYER && d != null && p.rack == 0 && p.far(d.x, d.z) < 8) bits |= Sea.CHARGE;
@@ -248,6 +249,10 @@ final class Captain {
             if (p.air < Sea.AIR / 6 || f == null && far < 24 && (!w.hunt() || d == null && hold > 0)) level = 0;
             dive = Math.abs(level - p.y) < 0.3f ? 0 : Math.max(-1, Math.min(1, (level - p.y) / 1.5f));
             if (p.under() && (f != null || d != null)) thrust = Math.min(thrust, 0.57f); // Schleichfahrt
+            if (f != null && Sea.ready(p) && p.far(f.x, f.z) < w.range(Sea.SUB)) { // aufgetaucht mit dem Deckgeschuetz
+                bearing = foe + 1;
+                if (p.guns[0] == 0 && random.nextInt(20) == 0) bits |= Sea.FIRE;
+            }
         }
         // Torpedo, wenn der Bug auf den Vorhaltepunkt zeigt
         Sea.Ship prey = p.type == Sea.SUB ? d != null && Math.abs(d.y - p.y) < 2 ? d : p.y < 3 ? f : null : d != null ? d : f;

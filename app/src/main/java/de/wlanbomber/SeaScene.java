@@ -628,6 +628,7 @@ final class SeaScene {
             add(BIG, x + cos * 2.6f * big, y + bob - 2.1f * big, z + sin * 2.6f * big, a + p.fore, 0, 0.9f * big, p.side);
             add(MIDDLE, x - cos * 4.3f * big, y + bob - 1.1f * big, z - sin * 4.3f * big, a + (float) Math.PI + p.rear, 0, big, p.side);
         } else if (p.type == Sea.DESTROYER) add(LITTLE, x + cos * 2.5f, y + bob - 0.95f, z + sin * 2.5f, a + p.fore, 0, 1, p.side);
+        else add(LITTLE, x + cos * 1.8f, y + bob - 0.2f, z + sin * 1.8f, a + p.fore, 0, 0.55f, p.side); // Deckgeschuetz
         flush(c);
         // Kapitaen auf der Bruecke; getaucht hinter dem Bullauge am Bug
         boolean dived = p.type == Sea.SUB && y > 0.6f;

@@ -16,10 +16,10 @@ final class Sea extends Game {
     private static final int THRUST3 = 6, RUDDER3 = 10, DIVE3 = 14, REACH3 = 18, BEARING3 = 23;
     static final int BATTLESHIP = 0, DESTROYER = 1, SUB = 2, TYPES = 3;
     static final int[] HULL = {210, 50, 32};
-    static final float[] LENGTH = {22, 8.5f, 7}, BEAM = {5.8f, 2.4f, 2}, TURN = {0.0042f, 0.009f, 0.0078f}, DRAUGHT = {4.4f, 1.8f, 1.4f}, RANGE = {95, 58, 0};
+    static final float[] LENGTH = {22, 8.5f, 7}, BEAM = {5.8f, 2.4f, 2}, TURN = {0.0042f, 0.009f, 0.0078f}, DRAUGHT = {4.4f, 1.8f, 1.4f}, RANGE = {95, 58, 45};
     private static final float[] SPEED = {0.14f, 0.23f, 0.17f}, AGILE = {0.009f, 0.02f, 0.015f};
     /** Nachladen: Geschuetz, Torpedo, Wasserbomben; 0 hat es nicht. */
-    static final int[][] RELOAD = {{300, 95, 0}, {0, 400, 270}, {0, 300, 0}};
+    static final int[][] RELOAD = {{300, 95, 120}, {0, 400, 270}, {0, 300, 0}};
     static final int RADAR = 1, PLANE = 2, SMOKE = 3, REPAIR = 4, MINES = 5, ARMOR = 6, TURBO = 7, FAN = 8, ITEMS = 8, SONAR = 9; // Sonar ist kein Item, jedes Schiff hat eines
     static final int[] GIFTS = {RADAR, PLANE, SMOKE, REPAIR, MINES, ARMOR, TURBO, FAN};
     /** So lange wirken Radar, Panzerung und Turbo. */
@@ -41,10 +41,13 @@ final class Sea extends Game {
 
     static final class Ship extends Seat {
         float x, y, v; // y: Tiefe
-        int aft, tube2; // nur in 3D: Nachladen der hinteren Geschuetze und des zweiten Rohrs (U-Boot: Heck, Zerstoerer: links)
+        /** Nachladen jeder einzelnen Kanone. Schlachtschiff in 3D: zwei vorn, zwei hinten, in 2D drei; die anderen haben nur die erste. */
+        final int[] guns = new int[BARRELS];
+        boolean latch; // ein Schuss je Knopfdruck, nur beim Gastgeber
+        int tube2; // nur in 3D: Nachladen des zweiten Rohrs (U-Boot: Heck, Zerstoerer: links)
         float fore, rear; // nur in 3D: Drehung der Tuerme, vorn gegen den Bug, hinten gegen das Heck gemessen
         float z, angle; // nur in 3D: seitlich und Kurs; in 2D bleibt beides 0, und dir sagt, wohin der Bug zeigt
-        int side, dir = 1, type = DESTROYER, hp, air = AIR, gun, tube, rack, down, held, safe, noisy, downs, item, item2, item3, coins; // item2 und item3 ruecken nach
+        int side, dir = 1, type = DESTROYER, hp, air = AIR, tube, rack, down, held, safe, noisy, downs, item, item2, item3, coins; // item2 und item3 ruecken nach
         int sonar, radar, armor, turbo;
         /** Beschaedigte Teile, je Schritte bis zur Reparatur; die Mannschaft arbeitet nur an einem, naemlich fixing. */
         final int[] broken = new int[PARTS];
@@ -86,7 +89,7 @@ final class Sea extends Game {
     static final int ATTACK = 1, DEFEND = 2, GATHER = 3, STANDING = 60 * RATE;
 
     static final class Shell {
-        static final int BIG = 0, SMALL = 1, COAST = 2, MID = 3;
+        static final int BIG = 0, SMALL = 1, COAST = 2, MID = 3, TINY = 4;
         float x, y, z, vx, vy, vz;
         int kind, owner, side;
     }
@@ -265,9 +268,10 @@ final class Sea extends Game {
         if (hunt()) scatter(p);
         p.hp = HULL[p.type];
         p.air = AIR;
-        p.aft = p.tube2 = 0;
+        p.tube2 = 0;
+        java.util.Arrays.fill(p.guns, 0);
         p.fore = p.rear = 0;
-        p.gun = p.tube = p.rack = p.down = p.held = p.noisy = p.radar = p.armor = p.turbo = 0;
+        p.tube = p.rack = p.down = p.held = p.noisy = p.radar = p.armor = p.turbo = 0;
         p.gasp = false;
         java.util.Arrays.fill(p.broken, 0);
         p.safe = (hunt() ? 4 : 3) * RATE; // hoechstens 127, es reist als Byte
@@ -374,7 +378,7 @@ final class Sea extends Game {
         if (!p.afloat()) return;
         int aim = wide() ? input >>> REACH3 : (byte) (input >> AIM);
         if (wide()) {
-            train(p, slot, aim, (input & FIRE) != 0);
+            train(p, slot, aim, (input & FIRE) != 0, (input & ALL) != 0);
             if ((input & TORPEDO) != 0 && RELOAD[1][p.type] > 0) {
                 float view = bearing(slot, aim);
                 boolean second = second(p, view);
@@ -386,7 +390,8 @@ final class Sea extends Game {
                     launch(p, slot, p.type == DESTROYER ? 3 : p.talent == World.ARCHER ? 3 : 1, p.type != DESTROYER ? 0.13f : (aim & 31) == CARPET ? BROAD : TIGHT, muzzle(p, view));
                 }
             }
-        } else if ((input & FIRE) != 0 && p.gun == 0 && p.broken[FRONT] == 0 && RELOAD[0][p.type] > 0) fire(p, slot, aim);
+        } else if ((input & FIRE) == 0) p.latch = false;
+        else if (!p.latch && charge(p) == 0 && !jammed(p, false) && ready(p)) fire(p, slot, aim, (input & ALL) != 0);
         if (!wide() && (input & TORPEDO) != 0 && p.loaded() > 0 && (p.type != SUB || p.broken[FRONT] == 0) && p.noisy <= RATE - 12) { // kurzer Abstand, damit nicht beide auf einmal hinausgehen
             p.tube += RELOAD[1][p.type];
             p.noisy = RATE;
@@ -474,7 +479,7 @@ final class Sea extends Game {
             near = far;
             best = s;
         }
-        return best >= 0 ? best : p.far(home(1 - p.side), 0) < range(p.type) ? SLOTS + 1 - p.side : -1;
+        return best >= 0 || hunt() ? best : p.far(home(1 - p.side), 0) < range(p.type) ? SLOTS + 1 - p.side : -1;
     }
 
     /** Wo dieses Schiff mit dieser Eingabe hinschiessen wuerde. */
@@ -532,9 +537,27 @@ final class Sea extends Game {
 
     static float arc(Ship p) { return p.type == BATTLESHIP ? ARC : ARC_SMALL; }
 
+    /** Schlachtschiff: Mit diesem Bit feuern alle Kanonen zusammen, ohne nur eine. */
+    static final int ALL = CHARGE, BARRELS = 4;
+    /** Bis zu dieser Tiefe gilt ein U-Boot als ganz aufgetaucht, nur dann ist sein Deckgeschuetz zu gebrauchen. */
+    static final float AWASH = 0.4f;
+
+    int barrels(int type) { return type != BATTLESHIP ? 1 : wide() ? 4 : 3; }
+
+    /** Schritte, bis wieder eine Kanone geladen ist. */
+    int charge(Ship p) {
+        int least = p.guns[0];
+        for (int i = 1; i < barrels(p.type); i++) least = Math.min(least, p.guns[i]);
+        return least;
+    }
+
+    static boolean ready(Ship p) { return p.type != SUB || p.y <= AWASH; }
+    /** Beim U-Boot treffen Schaeden nur die Rohre. */
+    private static boolean jammed(Ship p, boolean aft) { return p.type != SUB && p.broken[aft ? BACK : FRONT] > 0; }
+
     /** Reicht der vordere oder hintere Turm in diese Richtung? */
     static boolean covers(Ship p, boolean aft, float view) {
-        return (p.type == BATTLESHIP || p.type == DESTROYER && !aft) && Math.abs(turn(view - p.angle - (aft ? Math.PI : 0))) <= arc(p);
+        return (p.type == BATTLESHIP || !aft) && Math.abs(turn(view - p.angle - (aft ? Math.PI : 0))) <= arc(p);
     }
 
     /** Zeigt der Turm schon dorthin? */
@@ -542,30 +565,35 @@ final class Sea extends Game {
         return covers(p, aft, view) && Math.abs(turn(view - p.angle - (aft ? Math.PI : 0)) - (aft ? p.rear : p.fore)) < AIMED;
     }
 
-    /** Dreht die Tuerme Stueck fuer Stueck zum Ziel und feuert mit denen, die schon hinzeigen und geladen sind. */
-    private void train(Ship p, int slot, int aim, boolean fire) {
-        if (RELOAD[0][p.type] == 0) return;
+    /** Dreht die Tuerme Stueck fuer Stueck zum Ziel. Gefeuert wird, was geladen ist und schon hinzeigt: beim Schlachtschiff eine Kanone je Knopfdruck oder mit all alle zusammen. */
+    private void train(Ship p, int slot, int aim, boolean fire, boolean all) {
         float[] at = spot(slot, aim);
         double far = p.far(at[0], at[1]);
-        float view = far < 0.1 ? p.angle : (float) Math.atan2(at[1] - p.z, at[0] - p.x), most = arc(p), slew = p.type == BATTLESHIP ? SLEW : SLEW_SMALL;
-        for (int k = 0; k < (p.type == BATTLESHIP ? 2 : 1); k++) {
+        boolean big = p.type == BATTLESHIP;
+        float view = far < 0.1 ? p.angle : (float) Math.atan2(at[1] - p.z, at[0] - p.x), most = arc(p), slew = big ? SLEW : SLEW_SMALL;
+        for (int k = 0; k < (big ? 2 : 1); k++) {
             boolean aft = k == 1;
-            if (p.broken[aft ? BACK : FRONT] > 0) continue; // klemmt
+            if (jammed(p, aft)) continue;
             float now = aft ? p.rear : p.fore, want = Math.max(-most, Math.min(most, turn(view - p.angle - (aft ? Math.PI : 0))));
             now += Math.max(-slew, Math.min(slew, want - now)); // nie ueber die Aufbauten hinweg
             if (aft) p.rear = now;
             else p.fore = now;
-            if (!fire || (aft ? p.aft : p.gun) > 0 || far > range(p.type) + 2 || !aimed(p, aft, view)) continue;
+        }
+        if (!fire) p.latch = false;
+        if (!fire || p.latch || far > range(p.type) + 2 || !ready(p)) return;
+        if (big && all) for (int i = 0; i < BARRELS; i++) // warten, bis auch der langsamere Turm hinzeigt
+            if (p.guns[i] == 0 && !jammed(p, i > 1) && covers(p, i > 1, view) && !aimed(p, i > 1, view)) return;
+        float ox = (float) Math.cos(view), oz = (float) Math.sin(view);
+        for (int i = 0; i < barrels(p.type); i++) {
+            boolean aft = i > 1;
+            if (p.guns[i] > 0 || jammed(p, aft) || !aimed(p, aft, view)) continue;
             p.noisy = RATE; // das Muendungsfeuer sieht man weit
-            if (aft) p.aft = RELOAD[0][p.type];
-            else p.gun = RELOAD[0][p.type];
-            int many = p.type == BATTLESHIP ? 2 : 1, kind = p.type != BATTLESHIP ? Shell.SMALL : aft ? Shell.MID : Shell.BIG;
-            float ox = (float) Math.cos(view), oz = (float) Math.sin(view), from = p.type == BATTLESHIP ? aft ? -7.3f : 6 : 2.5f;
-            for (int i = 0; i < many; i++) {
-                int hash = Math.abs((tick * 7919 + slot * 104729 + (i + 2 * k) * 31337 >>> 2) % 1000);
-                float off = (hash / 1000f - 0.5f) * 4, side = (hash / 7 % 100 / 100f - 0.5f) * 2.4f + (many == 1 ? 0 : i * 2 - 1);
-                shell(p.x + from * p.cos() + ox * 2, -MUZZLE, p.z + from * p.sin() + oz * 2, at[0] + ox * off - oz * side, at[1] + oz * off + ox * side, kind, slot, p.side);
-            }
+            p.guns[i] = RELOAD[0][p.type];
+            p.latch = big;
+            int kind = p.type == SUB ? Shell.TINY : !big ? Shell.SMALL : aft ? Shell.MID : Shell.BIG, hash = Math.abs((tick * 7919 + slot * 104729 + i * 31337 >>> 2) % 1000);
+            float from = p.type == SUB ? 1.8f : !big ? 2.5f : aft ? -7.3f : 6, off = (hash / 1000f - 0.5f) * 4, side = (hash / 7 % 100 / 100f - 0.5f) * 2.4f + (big ? i % 2 * 2 - 1 : 0);
+            shell(p.x + from * p.cos() + ox * 2, -MUZZLE, p.z + from * p.sin() + oz * 2, at[0] + ox * off - oz * side, at[1] + oz * off + ox * side, kind, slot, p.side);
+            if (!all) return;
         }
     }
 
@@ -587,19 +615,20 @@ final class Sea extends Game {
 
     static float flight(float dx) { return 40 + Math.abs(dx) * 0.9f; }
 
-    private void fire(Ship p, int slot, int aim) {
-        float[] at = spot(slot, aim);
-        double far = p.far(at[0], at[1]);
-        if (far > range(p.type) + 2) return; // das zugewiesene Ziel ist zu weit weg
-        float ox = far < 0.1 ? p.dir : (float) ((at[0] - p.x) / far), oz = far < 0.1 ? 0 : (float) ((at[1] - p.z) / far); // Richtung des Schusses
+    /** In 2D: eine Kanone, beim Schlachtschiff mit all alle geladenen als kleiner Teppich. */
+    private void fire(Ship p, int slot, int aim, boolean all) {
+        float at = impact(slot, aim);
+        if (Math.abs(at - p.x) > range(p.type) + 2) return; // das zugewiesene Ziel ist zu weit weg
         boolean big = p.type == BATTLESHIP;
-        for (int i = big ? -1 : 0; i <= (big ? 1 : 0); i++) {
-            p.gun = RELOAD[0][p.type];
+        for (int i = 0; i < barrels(p.type); i++) {
+            if (p.guns[i] > 0) continue;
+            p.guns[i] = RELOAD[0][p.type];
             p.noisy = RATE;
-            int hash = (tick * 7919 + slot * 104729 + i * 31337 >>> 2) % 1000;
-            float from = p.dir * (big ? 3.4f + i * 3.4f : 2.2f), off = i * 2 * (oz == 0 ? 1 : Math.signum(ox)) + (Math.abs(hash) / 1000f - 0.5f) * (big ? 4 : 3), wide = wide() ? (Math.abs(hash / 7) % 100 / 100f - 0.5f) * 3 + i * 1.3f : 0;
-            if (oz == 0 && ox < 0) off = i * 2 + (Math.abs(hash) / 1000f - 0.5f) * (big ? 4 : 3);
-            shell(p.x + from * p.cos(), -MUZZLE, p.z + from * p.sin(), at[0] + off * (oz == 0 ? 1 : ox) - oz * wide, at[1] + off * oz + ox * wide, big ? Shell.BIG : Shell.SMALL, slot, p.side);
+            p.latch = big;
+            int hash = Math.abs((tick * 7919 + slot * 104729 + (i - 1) * 31337 >>> 2) % 1000);
+            float from = p.dir * (big ? i * 3.4f : 2.2f), off = (hash / 1000f - 0.5f) * (big ? 4 : 3) + (big && all ? (i - 1) * 2 : 0);
+            shell(p.x + from, -MUZZLE, p.z, at + off, p.z, big ? Shell.BIG : p.type == SUB ? Shell.TINY : Shell.SMALL, slot, p.side);
+            if (!all) return;
         }
     }
 
@@ -837,7 +866,7 @@ final class Sea extends Game {
         blast(x, -1, z, base[side] == 0 ? Blast.BASE : Blast.HIT);
     }
 
-    private static int power(int kind, int type) { return kind == Shell.BIG ? type == BATTLESHIP ? 5 : 7 : kind == Shell.MID ? type == BATTLESHIP ? 3 : 4 : type == BATTLESHIP ? 1 : 2; }
+    private static int power(int kind, int type) { return kind == Shell.TINY ? type == SUB ? 2 : 1 : kind == Shell.BIG ? type == BATTLESHIP ? 5 : 7 : kind == Shell.MID ? type == BATTLESHIP ? 3 : 4 : type == BATTLESHIP ? 1 : 2; }
 
     /** Liefert, ob das Geschoss am Ziel oder im Wasser ist. */
     private boolean fly(Shell b) {
@@ -857,8 +886,8 @@ final class Sea extends Game {
         }
         if (best != null) {
             blast(b.x, -0.6f, b.z, Blast.HIT);
-            hurt(best, power(b.kind, best.type) + (!wide() ? 0 : (b.kind == Shell.BIG ? 2 : 0) + (b.kind != Shell.SMALL && best.type == DESTROYER ? 5 : 0)), b.owner, b.x, b.z);
-        } else if (Math.abs(home(1 - b.side) - b.x) < FORT && Math.abs(b.z) < QUAY && b.kind != Shell.COAST) bomb(1 - b.side, b.kind == Shell.BIG ? 4 : b.kind == Shell.MID ? 2 : 1, b.x, b.z);
+            hurt(best, power(b.kind, best.type) + (!wide() ? 0 : (b.kind == Shell.BIG ? 2 : 0) + (b.kind != Shell.SMALL && b.kind != Shell.TINY && best.type == DESTROYER ? 5 : 0)), b.owner, b.x, b.z);
+        } else if (!hunt() && Math.abs(home(1 - b.side) - b.x) < FORT && Math.abs(b.z) < QUAY && b.kind != Shell.COAST) bomb(1 - b.side, b.kind == Shell.BIG ? 4 : b.kind == Shell.MID ? 2 : 1, b.x, b.z);
         else blast(b.x, 0, b.z, Blast.SPLASH);
         return true;
     }
@@ -1120,11 +1149,10 @@ final class Sea extends Game {
         clock++;
         for (Ship p : ships) {
             if (p == null) continue;
-            p.gun = less(p.gun);
+            for (int i = 0; i < BARRELS; i++) p.guns[i] = less(p.guns[i]);
             p.gap = less(p.gap);
             p.tube = less(p.tube);
             p.tube2 = less(p.tube2);
-            p.aft = less(p.aft);
             p.rack = less(p.rack);
             p.safe = less(p.safe);
             p.noisy = less(p.noisy);
@@ -1197,7 +1225,7 @@ final class Sea extends Game {
             b.put((byte) (p == null ? 0 : 1 | (p.left ? 2 : 0) | (p.bot ? 4 : 0) | (p.crown ? 8 : 0) | (p.picked ? 16 : 0) | (p.gasp ? 32 : 0) | (p.dir > 0 ? 64 : 0)));
             if (p == null) continue;
             b.putInt(p.id).putInt(p.ack).putShort((short) p.wins).put((byte) p.talent).put((byte) p.losses).put((byte) p.gift).put((byte) p.gift2)
-                    .putFloat(p.x).putFloat(p.y).putFloat(p.v).putFloat(p.z).putFloat(p.angle).putShort((short) p.aft).putShort((short) p.tube2).putShort((short) Math.round(p.fore * 5000)).putShort((short) Math.round(p.rear * 5000)).put((byte) (p.side | p.type << 3)).putShort((short) p.hp).putShort((short) p.air).putShort((short) p.gun).putShort((short) p.tube).putShort((short) p.rack)
+                    .putFloat(p.x).putFloat(p.y).putFloat(p.v).putFloat(p.z).putFloat(p.angle).putShort((short) p.guns[1]).putShort((short) p.guns[2]).putShort((short) p.guns[3]).putShort((short) p.tube2).putShort((short) Math.round(p.fore * 5000)).putShort((short) Math.round(p.rear * 5000)).put((byte) (p.side | p.type << 3)).putShort((short) p.hp).putShort((short) p.air).putShort((short) p.guns[0]).putShort((short) p.tube).putShort((short) p.rack)
                     .put((byte) p.down).putShort((short) p.held).put((byte) p.safe).put((byte) p.noisy).put((byte) Math.min(99, p.downs)).put((byte) (p.item | p.item2 << 4)).putShort((short) p.broken[0]).putShort((short) p.broken[1]).putShort((short) p.broken[2]).putShort((short) p.broken[3]).put((byte) (p.fixing | p.order << 2)).putShort((short) p.orderLeft).putShort(fine(p.orderX)).putShort(fine(p.orderZ)).putShort((short) p.rocket).put((byte) p.item3).put((byte) p.coins)
                     .putShort((short) p.sonar).putShort((short) p.radar).putShort((short) p.armor).putShort((short) p.turbo);
         }
@@ -1262,7 +1290,7 @@ final class Sea extends Game {
             p.v = b.getFloat();
             p.z = b.getFloat();
             p.angle = b.getFloat();
-            p.aft = b.getShort();
+            for (int i = 1; i < BARRELS; i++) p.guns[i] = b.getShort();
             p.tube2 = b.getShort();
             p.fore = b.getShort() / 5000f;
             p.rear = b.getShort() / 5000f;
@@ -1272,7 +1300,7 @@ final class Sea extends Game {
             if (p.side > (hunt() ? SLOTS - 1 : 1)) return false;
             p.hp = b.getShort();
             p.air = b.getShort();
-            p.gun = b.getShort();
+            p.guns[0] = b.getShort();
             p.tube = b.getShort();
             p.rack = b.getShort();
             p.down = b.get() & 0xFF;
@@ -1310,7 +1338,7 @@ final class Sea extends Game {
             int more = b.get();
             p.owner = more & 7;
             p.side = side(more >> 3, p.owner);
-            p.kind = more >> 4 & 3;
+            p.kind = more >> 4 & 7;
             if (!sane(p.x, p.y)) return false;
             shells.add(p);
         }
