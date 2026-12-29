@@ -127,6 +127,9 @@ final class RaceView extends View {
         return v == null || v.slot < 0 || !(v.world instanceof Race) ? null : ((Race) v.world).racer(v.slot);
     }
 
+    /** mine darf in einer Pruefung nur einmal gefragt werden: Der Stand wechselt auf einem anderen Faden. */
+    private static boolean rockets(Race.Kart k) { return k != null && k.talent == World.SEEKER; }
+
     private boolean onQueue(float x, float y) {
         Race.Kart k = mine();
         return k != null && k.item2 > 0 && Math.abs(x - useX) < 58 * dp && Math.abs(y - queueY()) < 25 * dp;
@@ -155,7 +158,7 @@ final class RaceView extends View {
             case MotionEvent.ACTION_POINTER_DOWN:
                 requestUnbufferedDispatch(e);
                 if (onQueue(x, y)) press(Race.NEXT);
-                else if (mine() != null && mine().talent == World.SEEKER && Math.hypot(x - rocketX, y - rocketY) < 36 * dp) press(Race.ROCKETS);
+                else if (rockets(mine()) && Math.hypot(x - rocketX, y - rocketY) < 36 * dp) press(Race.ROCKETS);
                 else if (x >= getWidth() / 2f) {
                     if (Math.hypot(x - driftX, y - driftY) < Math.hypot(x - useX, y - useY)) driftFinger = e.getPointerId(i);
                     else use();

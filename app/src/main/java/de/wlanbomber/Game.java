@@ -72,7 +72,7 @@ abstract class Game {
     int hold;
     /** So viele sollen mitspielen (2 bis 6); was an Mitspielern fehlt, uebernimmt der Computer. 0: jedes Spiel nach eigener Vorgabe. */
     int size;
-    /** Eingestellte Spielerzahl aller Spiele, je drei Bit, damit im Partymodus jedes seine eigene hat; dann ab OUT, was in der Party fehlt, und TEAMS, LASTING und DRY. */
+    /** Eingestellte Spielerzahl aller Spiele, je drei Bit, damit im Partymodus jedes seine eigene hat; dann ab OUT, was in der Party fehlt, TEAMS, LASTING, DRY und ab VIEW die Art der Seeschlacht. */
     long sizes;
     /** Farbe und Kopf auf jedem Platz, siehe Looks. */
     int[] looks = Looks.plain();
@@ -116,7 +116,6 @@ abstract class Game {
     /** In sizes ab diesem Bit, drei Bit: wie die Seeschlacht laeuft. 0: 2D, 1: 3D, ab HUNT: 3D, nur U-Boote, jeder gegen jeden bis zu so vielen Versenkten, wie in GOALS steht. */
     static final int VIEW = OUT + ALL + 3, HUNT = 2;
     static final int[] GOALS = {3, 5, 10};
-    static final long WIDE = 1L << VIEW;
     static long sea(int mode) { return (long) mode << VIEW; }
     static int sea(long sizes) { return Math.min(HUNT + GOALS.length - 1, (int) (sizes >> VIEW & 7)); }
     final boolean wide() { return kind() == SEA && sea(sizes) > 0; }

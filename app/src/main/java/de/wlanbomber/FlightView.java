@@ -196,8 +196,9 @@ final class FlightView extends View {
             case MotionEvent.ACTION_DOWN:
             case MotionEvent.ACTION_POINTER_DOWN:
                 requestUnbufferedDispatch(e);
-                if (choosing(session.view)) {
-                    int many = cards(((Flight) session.view.world).planes[session.view.slot]), card = -1;
+                Session.View v = session.view; // wechselt auf einem anderen Faden
+                if (choosing(v)) {
+                    int many = cards(((Flight) v.world).planes[v.slot]), card = -1;
                     for (int k = 0; k < many; k++) if (Math.abs(px - cardX(k, many)) < cardWidth(many) / 2 + 4 * dp && Math.abs(py - cardY()) < 50 * dp) card = k;
                     if (card >= 0) {
                         session.press(card + 1 << Flight.CHOOSE);

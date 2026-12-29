@@ -129,10 +129,11 @@ final class CannonView extends View {
     private static int kind(int place) { return place == Cannon.KINDS + 4 ? Cannon.GUNSHIP : place == Cannon.KINDS + 3 ? Cannon.GUARD : place == 0 ? Cannon.SHELL : place == 1 ? Cannon.PORT : place == Cannon.KINDS + 2 ? Cannon.ARROW : place > Cannon.KINDS ? Cannon.BAT : place - 1; }
 
     private void choose(int kind) {
-        Cannon.Gun g = mine(session.view);
+        Session.View v = session.view; // wechselt auf einem anderen Faden
+        Cannon.Gun g = mine(v);
         if (g == null || !g.can(kind)) return;
         if (kind == Cannon.STRIKE && weapon != kind) { // Vorschlag: der naechste Gegner
-            Cannon w = (Cannon) session.view.world;
+            Cannon w = (Cannon) v.world;
             mark = Cannon.W / 2f;
             float best = 1e9f;
             for (Cannon.Gun f : w.guns) if (f != null && f.alive() && f.side != g.side && Math.abs(f.x - g.x) < best) best = Math.abs((mark = f.x) - g.x);

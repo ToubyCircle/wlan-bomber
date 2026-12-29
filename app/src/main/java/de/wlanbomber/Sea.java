@@ -124,13 +124,13 @@ final class Sea extends Game {
         int side, owner, load, wait;
     }
 
-    /** Fuer Anzeige und Klang. */
     /** Langstreckenrakete: steigt, fliegt niedrig zum Ziel und taucht es unter oder verschwindet es im Nebel, geradeaus weiter. */
     static final class Missile {
         float x, y, z, angle;
         int target, owner, side, life = 1000;
     }
 
+    /** Fuer Anzeige und Klang. */
     static final class Blast {
         static final int SPLASH = 0, HIT = 1, SUNK = 2, DEEP = 3, BASE = 4;
         float x, y, z;
@@ -270,7 +270,7 @@ final class Sea extends Game {
         p.gun = p.tube = p.rack = p.down = p.held = p.noisy = p.radar = p.armor = p.turbo = 0;
         p.gasp = false;
         java.util.Arrays.fill(p.broken, 0);
-        p.safe = (hunt() ? 5 : 3) * RATE;
+        p.safe = (hunt() ? 4 : 3) * RATE; // hoechstens 127, es reist als Byte
     }
 
     /** Setzt ein U-Boot getaucht irgendwo ab, moeglichst weit weg von allen anderen. */
@@ -313,6 +313,10 @@ final class Sea extends Game {
 
     static float top(Ship p) { return SPEED[p.type] * (p.under() ? 0.8f : 1) * (p.turbo > 0 ? 1.6f : 1) * (p.talent == World.RUNNER ? 1.25f : 1) * (p.broken[ENGINE] > 0 ? 0.45f : 1); }
 
+    /** So weit kann dieses Schiff nach links und rechts fahren. */
+    float west(Ship p) { return p.side == 0 && !hunt() ? HOME + 14 : SHORE + HOME; }
+    float east(Ship p) { return p.side == 0 || hunt() ? width() - SHORE - HOME : width() - HOME - 14; }
+
     private void sail(Ship p, int input) {
         if (!p.afloat()) return;
         boolean wide = wide();
@@ -324,8 +328,7 @@ final class Sea extends Game {
             p.angle = turn(p.angle + four(input, RUDDER3) * bite * TURN[p.type] * (p.turbo > 0 ? 1.4f : 1) * (p.broken[RUDDER] > 0 ? 0.25f : 1));
             p.z = Math.max(-SPAN, Math.min(SPAN, p.z + p.v * p.sin()));
         } else if (Math.abs(want) > 0.25f) p.dir = want > 0 ? 1 : -1;
-        float low = p.side == 0 && !hunt() ? HOME + 14 : SHORE + HOME, high = p.side == 0 || hunt() ? width() - SHORE - HOME : width() - HOME - 14;
-        p.x = Math.max(low, Math.min(high, p.x + p.v * p.cos()));
+        p.x = Math.max(west(p), Math.min(east(p), p.x + p.v * p.cos()));
         if (p.type != SUB) return;
         if (p.gasp) p.y -= 0.12f;
         else if (Math.abs(dive) > 0.2f) p.y += dive * 0.1f;
@@ -1182,7 +1185,7 @@ final class Sea extends Game {
 
     /** Zwei Teams passen in ein Bit; bei der Jagd ist die Seite der Besitzer. */
     private int bit(int side) { return side & 1; }
-    private int side(int bit, int owner) { return hunt() ? owner : bit & 1; }
+    private int side(int bit, int owner) { return hunt() ? Math.min(owner, SLOTS - 1) : bit & 1; }
 
     private static short fine(float v) { return (short) Math.round(v * FINE); }
 
@@ -1355,7 +1358,7 @@ final class Sea extends Game {
             p.x = b.getShort() / FINE;
             p.z = b.getShort() / FINE;
             p.life = b.getShort();
-            p.side = b.get() & 7;
+            p.side = Math.min(b.get() & 7, SLOTS - 1);
             fogs.add(p);
         }
         for (int n = b.get(); n > 0; n--) {
@@ -1367,7 +1370,7 @@ final class Sea extends Game {
             int more = b.get();
             p.team = more & 7;
             p.kind = more >> 3 & 7;
-            if (p.life < 0 || (p.kind & 3) >= TYPES) return false;
+            if (p.life < 0 || (p.kind & 3) >= TYPES || p.team >= (hunt() ? SLOTS : 2)) return false;
             echoes.add(p);
         }
         for (int n = b.get(); n > 0; n--) {

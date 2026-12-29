@@ -10,7 +10,7 @@ final class Gunner {
 
     static int think(Cannon w, int slot, Random random) {
         Cannon.Gun g = w.guns[slot];
-        if (g.goalAngle < 0) plan(w, g, slot, random);
+        if (g.goalAngle < 0) plan(w, g, random);
         int angle = g.angle + step(g.goalAngle - g.angle, 9), power = g.power + step(g.goalPower - g.power, 4);
         int input = Cannon.AIMED | angle | power << Cannon.POWER | Cannon.bits(g.goalWeapon);
         if (g.delay > 0) g.delay--;
@@ -36,7 +36,7 @@ final class Gunner {
 
     private static int step(int d, int most) { return Math.max(-most, Math.min(most, d)); }
 
-    private static void plan(Cannon w, Cannon.Gun g, int slot, Random random) {
+    private static void plan(Cannon w, Cannon.Gun g, Random random) {
         g.delay = 50 + random.nextInt(70);
         g.goalWeapon = Cannon.SHELL;
         if (random.nextInt(100) < 35) {

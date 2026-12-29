@@ -334,7 +334,7 @@ public class SeaTest {
     /** Wie duel, aber in 3D; 0 schaut nach rechts, 1 liegt 30 davor quer. */
     private Sea wide(int mine, int other) {
         Sea w = duel(mine, other);
-        w.count(Game.WIDE | Game.sized(Game.SEA, 2));
+        w.count(Game.sea(1) | Game.sized(Game.SEA, 2));
         w.ships[0].angle = 0;
         w.ships[0].dir = w.ships[1].dir = 1;
         w.ships[1].angle = (float) Math.PI / 2;
@@ -466,6 +466,44 @@ public class SeaTest {
         }
     }
 
+    @Test public void everyNumberSurvivesTheTrip() throws Exception {
+        for (int mode = 0; mode < Game.HUNT + 1; mode++) {
+            Sea w = hunt(mode, 6, random);
+            w.ships[0].bot = true;
+            for (int i = 0; i < 6000 && w.phase != Game.END; i++) {
+                w.advance(random);
+                if (i % 7 > 0) continue;
+                Sea back = (Sea) Game.decode(w.encode());
+                for (int s = 0; s < Game.SLOTS; s++) if (w.ships[s] != null) for (java.lang.reflect.Field f : Sea.Ship.class.getDeclaredFields()) {
+                    if (f.isSynthetic() || f.getType() != int.class || f.getName().equals("gap")) continue; // gap braucht nur der Gastgeber
+                    assertEquals(mode + " " + f.getName(), f.getInt(w.ships[s]), f.getInt(back.ships[s]));
+                }
+            }
+        }
+    }
+
+    @Test public void shipsReachEveryWaypointTheMapOffers() {
+        for (int mode = 0; mode < Game.HUNT + 1; mode++) for (int side = 0; side < 2; side++) for (int edge = 0; edge < 2; edge++) {
+            Sea w = hunt(mode, 2, random);
+            while (w.phase == Game.COUNTDOWN) w.advance(random);
+            Sea.Ship p = w.ships[0];
+            for (Sea.Ship q : w.ships) if (q != null && q != p) q.down = 1 << 14;
+            if (mode < Game.HUNT) p.side = side;
+            Route route = new Route();
+            route.add(edge == 0 ? w.west(p) : w.east(p), mode == 0 ? 0 : 4 - Sea.SPAN);
+            boolean there = false;
+            for (int i = 0; i < 9000 && !there; i++) {
+                p.hp = Sea.HULL[p.type];
+                w.base[0] = w.base[1] = w.full;
+                there = route.steer(w, p, 1);
+                w.apply(0, mode > 0 ? Sea.helm(route.thrust, route.rudder, 0, 0, 0) : Sea.steer(there ? 0 : route.way, 0, 0));
+                w.clock = 50;
+                w.advance(random);
+            }
+            assertTrue(mode + " " + side + " " + edge, there);
+        }
+    }
+
     @Test public void huntersShopAndRepairAtAnyRig() {
         Sea w = hunt(2, 2, random);
         while (w.phase == Game.COUNTDOWN) w.advance(random);
@@ -592,7 +630,7 @@ public class SeaTest {
             for (int seed = 0; seed < 14; seed++) {
                 Random r = new Random(seed);
                 Sea w = new Sea();
-                w.count((mode == 1 ? Game.WIDE : 0) | Game.sized(Game.SEA, 4));
+                w.count((mode == 1 ? Game.sea(1) : 0) | Game.sized(Game.SEA, 4));
                 w.join(0).id = 1;
                 w.newRound(r);
                 w.ships[0].bot = w.ships[0].picked = true;
@@ -649,7 +687,7 @@ public class SeaTest {
         for (int seed = 0; seed < 25; seed++) {
             Random r = new Random(seed);
             Sea w = new Sea();
-            w.count(Game.WIDE | Game.sized(Game.SEA, 6));
+            w.count(Game.sea(1) | Game.sized(Game.SEA, 6));
             w.join(0).id = 1;
             w.newRound(r);
             w.ships[0].picked = w.ships[0].bot = true;
@@ -736,7 +774,7 @@ public class SeaTest {
     @Test public void ordersReachTheTeamAndComputersFollow() {
         for (int mode = 0; mode < 2; mode++) {
             Sea w = new Sea();
-            w.count((mode == 1 ? Game.WIDE : 0) | Game.sized(Game.SEA, 4));
+            w.count((mode == 1 ? Game.sea(1) : 0) | Game.sized(Game.SEA, 4));
             w.join(0).id = 1;
             w.newRound(random);
             while (w.phase == Game.COUNTDOWN) w.advance(random);
@@ -767,7 +805,7 @@ public class SeaTest {
         for (int mode = 0; mode < 2; mode++) for (int type = 0; type < Sea.TYPES; type++) for (int half = 0; half < 2; half++) for (int seed = 0; seed < 12; seed++) {
             Random r = new Random(seed);
             Sea w = new Sea();
-            w.count((mode == 1 ? Game.WIDE : 0) | Game.sized(Game.SEA, 2));
+            w.count((mode == 1 ? Game.sea(1) : 0) | Game.sized(Game.SEA, 2));
             w.join(0).id = 1;
             w.newRound(r);
             while (w.phase == Game.COUNTDOWN) w.advance(r);

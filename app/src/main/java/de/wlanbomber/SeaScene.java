@@ -332,7 +332,7 @@ final class SeaScene {
     }
 
     /** Alles ausser den Anzeigen. x, y, z, a: geglaettete Lage der Schiffe. */
-    void draw(Canvas c, SeaView view, Sea w, int team, int me, float[] x, float[] y, float[] z, float[] a, int[] theme, float since, float passed, long now) {
+    void draw(Canvas c, Sea w, int team, float[] x, float[] y, float[] z, float[] a, int[] theme, float since, float passed, long now) {
         if (this.w == null || this.w.width() != w.width()) landTheme = null;
         this.w = w;
         skyLow = theme[1];

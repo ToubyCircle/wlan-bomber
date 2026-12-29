@@ -829,7 +829,7 @@ public class SessionTest {
         assertEquals("ohne Modus bleibt alles aus", 0, Game.sea(all));
     }
 
-    @Test public void partyWithTheWideSeaGoesOnWithoutAnyInput() { idleParty(everywhere(4) | Game.WIDE); }
+    @Test public void partyWithTheWideSeaGoesOnWithoutAnyInput() { idleParty(everywhere(4) | Game.sea(1)); }
     @Test public void partyWithTheHuntGoesOnWithoutAnyInput() { idleParty(everywhere(4) | Game.sea(Game.HUNT)); }
     @Test public void partyWithTeamsGoesOnWithoutAnyInput() { idleParty(everywhere(4) | Game.TEAMS); }
 

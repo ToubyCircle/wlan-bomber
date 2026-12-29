@@ -154,14 +154,12 @@ final class Net {
     static boolean pad(Context c) { return settings(c).getBoolean("kreuz", true); }
     /** Zuletzt gewaehltes Spiel, siehe Game. */
     static int kind(Context c) {
-        int old = settings(c).getInt("auswahl", Game.BOMBER); // aus der Zeit mit fuenf Spielen, damals war 5 die Party
-        old = settings(c).getInt("wahl", old == 5 ? 6 : old); // mit sechs Spielen war es die 6
-        return settings(c).getInt("spiel", old == 6 ? Game.PARTY : old) % (Game.PARTY + 1);
+        return settings(c).getInt("spiel", Game.BOMBER) % (Game.PARTY + 1);
     }
     static void setKind(Context c, int kind) { settings(c).edit().putInt("spiel", kind).apply(); }
 
     /** Mit wie vielen dieses Spiel laeuft, wenn dieses Geraet startet; fehlende uebernimmt der Computer. Im Partymodus behaelt jedes Spiel seine Zahl. */
-    static int players(Context c, int kind) { return Math.max(2, Math.min(Game.SLOTS, settings(c).getInt("spieler" + kind, settings(c).getInt("spieler", 4)))); }
+    static int players(Context c, int kind) { return Math.max(2, Math.min(Game.SLOTS, settings(c).getInt("spieler" + kind, 4))); }
     /** Die Zahlen aller Spiele samt Modus, siehe Game.sizes. */
     static long sizes(Context c) {
         long all = 0;
@@ -178,7 +176,7 @@ final class Net {
     static void setDry(Context c, boolean on) { settings(c).edit().putBoolean("trocken", on).apply(); }
 
     /** Wie die Seeschlacht laeuft, siehe Game.VIEW. */
-    static int sea(Context c) { return Math.max(0, Math.min(Game.HUNT + Game.GOALS.length - 1, settings(c).getInt("see", settings(c).getBoolean("raum", false) ? 1 : 0))); }
+    static int sea(Context c) { return Math.max(0, Math.min(Game.HUNT + Game.GOALS.length - 1, settings(c).getInt("see", 0))); }
     static void setSea(Context c, int mode) { settings(c).edit().putInt("see", mode).apply(); }
 
     /** Luftkampf Team gegen Team? */
