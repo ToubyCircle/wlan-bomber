@@ -811,6 +811,7 @@ public class SessionTest {
     private static int everywhere(int size) { return size * 01111111; }
 
     @Test public void partyGoesOnWithoutAnyInput() { idleParty(everywhere(2)); }
+    @Test public void partyWithTheWideSeaGoesOnWithoutAnyInput() { idleParty(everywhere(4) | Game.WIDE); }
     @Test public void partyWithTeamsGoesOnWithoutAnyInput() { idleParty(everywhere(4) | Game.TEAMS); }
 
     @Test public void computersHaveTheSameDifferentNamesEverywhere() {

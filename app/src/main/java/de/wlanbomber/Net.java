@@ -166,7 +166,7 @@ final class Net {
     static int sizes(Context c) {
         int all = 0;
         for (int k = 0; k < Game.ALL; k++) all |= Game.sized(k, players(c, k));
-        return all | (teams(c) ? Game.TEAMS : 0) | (lasting(c) ? Game.LASTING : 0) | (dry(c) ? Game.DRY : 0) | out(c) << Game.OUT;
+        return all | (teams(c) ? Game.TEAMS : 0) | (lasting(c) ? Game.LASTING : 0) | (dry(c) ? Game.DRY : 0) | (wide(c) ? Game.WIDE : 0) | out(c) << Game.OUT;
     }
 
     /** Je Spiel ein Bit: in der Party nicht dabei. */
@@ -176,6 +176,10 @@ final class Net {
     /** Kanonen ohne Grundwasser? */
     static boolean dry(Context c) { return settings(c).getBoolean("trocken", false); }
     static void setDry(Context c, boolean on) { settings(c).edit().putBoolean("trocken", on).apply(); }
+
+    /** Seeschlacht in 3D? */
+    static boolean wide(Context c) { return settings(c).getBoolean("raum", false); }
+    static void setWide(Context c, boolean on) { settings(c).edit().putBoolean("raum", on).apply(); }
 
     /** Luftkampf Team gegen Team? */
     static boolean teams(Context c) { return settings(c).getBoolean("teams", false); }
@@ -191,6 +195,10 @@ final class Net {
         if (changed) setKind(c, kind);
         if (teams(c) != ((sizes & Game.TEAMS) != 0)) {
             setTeams(c, !teams(c));
+            changed = true;
+        }
+        if (wide(c) != ((sizes & Game.WIDE) != 0)) {
+            setWide(c, !wide(c));
             changed = true;
         }
         if (dry(c) != ((sizes & Game.DRY) != 0)) {

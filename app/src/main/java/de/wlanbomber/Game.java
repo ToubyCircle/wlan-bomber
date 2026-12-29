@@ -113,6 +113,10 @@ abstract class Game {
     /** In sizes: Kanonen ohne Grundwasser. */
     static final int DRY = TEAMS << 2;
 
+    /** In sizes, das letzte freie Bit: Seeschlacht in 3D, die Schiffe fahren auch seitwaerts. */
+    static final int WIDE = TEAMS << 3;
+    final boolean wide() { return kind() == SEA && (sizes & WIDE) != 0; }
+
     /** Zufaelliges Spiel fuer die Party, nach Moeglichkeit ein anderes als das letzte. */
     static int draw(int sizes, int last, Random random) {
         int[] in = new int[ALL];

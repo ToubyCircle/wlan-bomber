@@ -164,6 +164,7 @@ Von der Seite: zwei Teams, deren Basen weit auseinander an den Enden des Meeres 
 
 **Steuerung:** unten links der Maschinentelegraf mit Stopp, halber und voller Kraft in beide Richtungen; das Schiff hält den Befehl. Das U-Boot hat dazu einen Hebel mit vier Tiefen. Gegner oder Basis antippen weist den Geschützen ein Ziel zu, sie schießen dann von selbst weiter; „Feuer frei“ nimmt das nächste. Ein Tipp aufs Meer gibt einen einzelnen Schuss dorthin ab. Tasten: Pfeile oder WASD stufenweise, Leertaste Feuer, E Torpedo, R Wasserbomben, Q Item.
 
+- **3D-Ansicht:** Im Menü schaltet „Ansicht“ für alle Geräte gemeinsam zwischen 2D und 3D um. In 3D folgt die Kamera dem Schiff, beim getauchten U-Boot auch unter Wasser. Links sind Fahrhebel und Ruder, Tippen weist ein Ziel zu, Ziehen dreht den Blick. Torpedos laufen geradeaus, an der Blasenspur erkennt man sie und kann abdrehen; ein Kreis zeigt, wohin man selbst vorhalten muss. Die Karte in Draufsicht wird größer, wenn man sie antippt. Tasten: W und S Fahrt, A und D Ruder, Pfeile hoch und runter Tiefe, M Karte.
 - **Schlachtschiff:** langsam, stark gepanzert, größte Reichweite. Viel Schaden an Basen und Zerstörern, wehrlos gegen getauchte U-Boote.
 - **Zerstörer:** schnell. Torpedos gegen Schiffe und U-Boote, Wasserbomben gegen U-Boote, nur leichter Schaden an der Basis.
 - **U-Boot:** Torpedos, die vor allem Schlachtschiffen schaden. Tief getaucht sehen es Schiffe nicht, nur U-Boote auf ähnlicher Tiefe oder ein Sonar. Ein Torpedo verrät es kurz, und mit mehr als halber Kraft getaucht ist es zu hören. Die Luft reicht für 26 Sekunden, dann taucht es von selbst auf.
@@ -209,7 +210,7 @@ Gespielt und gesprochen wird nur über WLAN: im gemeinsamen Netz, über einen Ho
 - `Treasure.java`, `Island.java`, `Digger.java`, `TreasureView.java`: Schatzinsel (Regeln, Insel, Computergegner, Ansicht)
 - `Sounds.java`, `Tunes.java`, `Hits.java`: Klänge, alle selbst berechnet
 - `Cannon.java`, `Gunner.java`, `CannonView.java`: Kanonen (Regeln, Computergegner, Ansicht)
-- `Sea.java`, `Captain.java`, `SeaView.java`: Seeschlacht (Regeln, Computergegner, Ansicht)
+- `Sea.java`, `Captain.java`, `SeaView.java`, `SeaScene.java`: Seeschlacht (Regeln, Computergegner, Ansicht und 3D-Bild)
 - `Chat.java`, `ChatDialog.java`: Nachrichten, jede geht fünfmal hinaus, weil Funk Pakete verliert
 - `Voice.java`, `Speech.java`, `TalkKey.java`, `Adpcm.java`, `JitterBuffer.java`: Sprechfunk, aus WLAN-Funk übernommen (etwa 8 kB/s je Sprecher)
 - `Guide.java`, `GuideArt.java`: Erklärseiten

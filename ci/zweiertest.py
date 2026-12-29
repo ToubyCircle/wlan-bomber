@@ -429,6 +429,29 @@ if meet('', 90):
     check('Seeschlacht 1' in anna.text() and 'Seeschlacht 1' in ben.text(), 'See: laeuft weiter')
     for line in ben.shell('dumpsys', 'gfxinfo', APP).splitlines():
         if re.search('Total frames|Janky frames:|50th|90th', line): print('BILDER See', line.strip())
+    ben.tap('Menü'); ben.tap('ZUM MENÜ'); anna.tap('Menü'); anna.tap('ZUM MENÜ')
+    check(meet('', 90), 'See: fuer 3D wieder gefunden')
+    ben.tap('Ansicht: 2D')
+    check(anna.shows('Ansicht: 3D', 8), 'See: 3D auf beiden Geraeten')
+    ben.tap('Bereit'); anna.tap('Bereit')
+    check(ben.shows('Seeschlacht 1', 20), 'See 3D: beide auf dem Meer')
+    ben.shell('input', 'tap', str(int(w / 2 + card * unit)), str(int(h * .68)))
+    anna.shell('input', 'tap', str(int(w / 2)), str(int(h * .68)))
+    check(ben.shows('Basis Blau', 20), 'See 3D: es geht los')
+    ben.shell('dumpsys', 'gfxinfo', APP, 'reset')
+    for phone in (anna, ben): phone.shell('input', 'tap', str(int(48 * unit)), str(int(h - 186 * unit))) # volle Fahrt
+    ben.shell('input', 'tap', str(int(140 * unit)), str(int(h - 126 * unit))) # tief tauchen
+    for _ in range(4):
+        anna.shell('input', 'swipe', str(int(126 * unit)), str(int(h - 40 * unit)), str(int(190 * unit)), str(int(h - 40 * unit)), '1500')
+        ben.shell('input', 'tap', str(int(w - 64 * unit)), str(int(h - 66 * unit)))
+        anna.shell('input', 'tap', str(int(w - 64 * unit)), str(int(h - 66 * unit)))
+        ben.photo('see3d-uboot'); anna.photo('see3d-zerstoerer')
+    anna.shell('input', 'tap', str(int(w - 90 * unit)), str(int(90 * unit)))
+    time.sleep(1)
+    anna.photo('see3d-karte')
+    check('Seeschlacht 1' in anna.text() and 'Seeschlacht 1' in ben.text(), 'See 3D: laeuft weiter')
+    for line in ben.shell('dumpsys', 'gfxinfo', APP).splitlines():
+        if re.search('Total frames|Janky frames:|50th|90th', line): print('BILDER See3D', line.strip())
     ben.tap('Menü'); ben.tap('ZUM MENÜ')
     check(ben.shows('WLAN-Games', 10), 'See: zurueck ins Menue')
 else: check(False, 'See: wieder gefunden')

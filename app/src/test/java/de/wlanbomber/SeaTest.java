@@ -306,6 +306,83 @@ public class SeaTest {
         assertFalse("zu weit weg", w.sees(1, 0));
     }
 
+    /** Wie duel, aber in 3D; 0 schaut nach rechts, 1 liegt 30 davor quer. */
+    private Sea wide(int mine, int other) {
+        Sea w = duel(mine, other);
+        w.count(Game.WIDE | Game.sized(Game.SEA, 2));
+        w.ships[0].angle = 0;
+        w.ships[0].dir = w.ships[1].dir = 1;
+        w.ships[1].angle = (float) Math.PI / 2;
+        w.ships[0].z = w.ships[1].z = 0;
+        return w;
+    }
+
+    @Test public void inThreeDimensionsShipsSteerWithTheRudder() {
+        Sea w = wide(Sea.DESTROYER, Sea.BATTLESHIP);
+        Sea.Ship p = w.ships[0];
+        for (int i = 0; i < 60; i++) w.apply(0, Sea.helm(0, 1, 0, 0, 0));
+        assertEquals("ohne Fahrt dreht nichts", 0, p.angle, 0.001);
+        for (int i = 0; i < 90; i++) w.apply(0, Sea.helm(1, 0, 0, 0, 0));
+        assertTrue(p.x > 110 && p.z == 0);
+        for (int i = 0; i < 60; i++) w.apply(0, Sea.helm(1, 1, 0, 0, 0));
+        assertTrue("nach rechts", p.angle > 0.7 && p.z > 3);
+        for (int i = 0; i < 2000; i++) w.apply(0, Sea.helm(1, 0, 0, 0, 0));
+        assertTrue("bleibt im Seegebiet", p.z <= Sea.SPAN && p.x <= Sea.W);
+        for (int i = 0; i < 120; i++) w.apply(0, Sea.helm(-1, 0, 0, 0, 0));
+        assertTrue("rueckwaerts langsamer", p.v < 0 && p.v > -0.6f * Sea.top(p));
+    }
+
+    @Test public void torpedoesCanBeDodgedInThreeDimensions() {
+        for (int dodge = 0; dodge < 2; dodge++) {
+            Sea w = wide(Sea.SUB, Sea.DESTROYER);
+            w.ships[1].x = 140;
+            step(w, 1, Sea.TORPEDO, 0);
+            for (int i = 0; i < 120; i++) step(w, 1, 0, dodge == 1 ? Sea.helm(1, 0, 0, 0, 0) : 0);
+            assertEquals(dodge == 0, w.ships[1].hp < Sea.HULL[Sea.DESTROYER]);
+        }
+    }
+
+    @Test public void gunsHitTheChosenTargetInThreeDimensions() {
+        Sea w = wide(Sea.BATTLESHIP, Sea.DESTROYER);
+        w.ships[1].z = 25;
+        step(w, 1, Sea.FIRE | Sea.helm(0, 0, 0, 0, 2), 0); // Ziel: Platz 1
+        assertEquals(3, w.shells.size());
+        step(w, 70, 0, 0);
+        assertTrue(w.ships[1].hp < Sea.HULL[Sea.DESTROYER]);
+        w.ships[0].gun = 0;
+        int had = w.ships[1].hp, aim = Sea.aimAt(w.ships[0], 80, -30);
+        float[] at = w.spot(0, aim);
+        assertEquals(80, at[0], 1.5);
+        assertEquals(-30, at[1], 1.5);
+        step(w, 1, Sea.FIRE | Sea.helm(0, 0, 0, aim & 31, aim >> 5), 0);
+        step(w, 70, 0, 0);
+        assertEquals("daneben gezielt", had, w.ships[1].hp);
+    }
+
+    @Test public void computersPlayThreeDimensionsAndPacketsFit() {
+        int ended = 0;
+        for (int seed = 0; seed < 25; seed++) {
+            Random r = new Random(seed);
+            Sea w = new Sea();
+            w.count(Game.WIDE | Game.sized(Game.SEA, 6));
+            w.join(0).id = 1;
+            w.newRound(r);
+            w.ships[0].picked = w.ships[0].bot = true;
+            for (int i = 0; w.phase != Game.END; i++) {
+                w.advance(r);
+                if (i % 200 != 0) continue;
+                byte[] data = w.encode();
+                assertTrue("" + data.length, data.length < 1300);
+                Game back = Game.decode(data);
+                assertNotNull(back);
+                assertTrue(back.wide());
+                assertArrayEquals(data, back.encode());
+            }
+            if (w.clock < Sea.LIMIT) ended++;
+        }
+        assertTrue("" + ended, ended > 18);
+    }
+
     @Test public void theBaseFallsAndTheTeamWins() {
         Sea w = duel(Sea.BATTLESHIP, Sea.SUB);
         w.base[1] = 3;

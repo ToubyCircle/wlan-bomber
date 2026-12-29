@@ -49,7 +49,7 @@ final class GuideArt {
                     "Karte mit beiden Basen, Rauten sind Bohrinseln. Gegner stehen nur darauf, wenn sie in der Nähe sind oder euer Radar läuft"}};
 
     static final int CRATE = 100, SPIRIT = 101, BOX = 102, RAMP = 103, HOLE = 104, CUT = 105, PAD = 106, ROLLER = 107, ICE = 108, DRIFT = 109,
-            QUIVER = 110, STEPS = 111, BARREL = 112, WEIGHT = 113, TORCH = 114, TARGET = 115, SPRING = 116, LIGHT = 117, FLOOD = 118, POINTER = 119, LOSER = 120, HEART = 121, CROWN = 122, DICE = 123, CLOUD = 124, MIST = 125, GUN = 126, HOME = 127, CRASH = 128, CHUTE = 129, TYPE = 130, STALLED = 134, HILL = 135, POOL = 136, FLEET = 137, HARBOR = 140, FLOTSAM = 141, RIG = 142;
+            QUIVER = 110, STEPS = 111, BARREL = 112, WEIGHT = 113, TORCH = 114, TARGET = 115, SPRING = 116, LIGHT = 117, FLOOD = 118, POINTER = 119, LOSER = 120, HEART = 121, CROWN = 122, DICE = 123, CLOUD = 124, MIST = 125, GUN = 126, HOME = 127, CRASH = 128, CHUTE = 129, TYPE = 130, STALLED = 134, HILL = 135, POOL = 136, FLEET = 137, HARBOR = 140, FLOTSAM = 141, RIG = 142, DEPTHS3 = 143;
 
     static final Entry[][] ENTRIES = {{
             new Entry(CRATE, "Kisten", "Sprengen macht den Weg frei. In manchen steckt etwas zum Aufsammeln."),
@@ -188,6 +188,7 @@ final class GuideArt {
             new Entry(LOSER, "Startitem", "Wer gewinnt, sucht sich eine Sorte aus und bekommt zwei davon. Nach drei Niederlagen in Folge gibt es zwei Sorten, aber auch eine Regenwolke."),
             new Entry(FLOOD, "Schluss", "Nach sieben Zügen je Team richten Treffer doppelten Schaden an. Nach fünfzehn gewinnt das Team mit mehr Leben.")
     }, {
+            new Entry(DEPTHS3, "3D-Ansicht", "Im Menü mit „Ansicht“ umschaltbar, für alle Geräte gemeinsam. Links stellst du die Fahrt ein und hältst das Ruder. Tippen weist ein Ziel zu, Ziehen dreht den Blick. Torpedos laufen geradeaus: Achte auf die Blasenspur und dreh ab. Die Karte von oben wird größer, wenn du sie antippst."),
             new Entry(FLEET, "Schlachtschiff", "Langsam und stark gepanzert. Es schießt am weitesten, seine Granaten schaden Basen und Zerstörern sehr. Gegen getauchte U-Boote ist es wehrlos."),
             new Entry(FLEET + 1, "Zerstörer", "Schnell und vielseitig: Torpedos gegen Schiffe und U-Boote, Wasserbomben gegen U-Boote. Sein Geschütz schadet der Basis nur wenig."),
             new Entry(FLEET + 2, "U-Boot", "Seine Torpedos sind für Schlachtschiffe besonders gefährlich. Tief getaucht sehen es Schiffe nicht, nur U-Boote auf ähnlicher Tiefe. Wer schießt, verrät sich kurz, und wer mit voller Kraft taucht, ist zu hören. Ist die Luft aus, taucht es von selbst auf."),
@@ -523,6 +524,13 @@ final class GuideArt {
                 break;
             case HARBOR:
                 icon(c, page, HOME, x, y, r);
+                break;
+            case DEPTHS3: // Seekarte mit zwei Schiffen
+                box(c, x, y, r * 0.95f, r * 0.75f, 0xFF1F5673);
+                box(c, x - r * 0.85f, y, r * 0.12f, r * 0.75f, 0xFFC9B27A);
+                box(c, x + r * 0.85f, y, r * 0.12f, r * 0.75f, 0xFFC9B27A);
+                shape(c, 0xFF4A90E8, x + r * 0.05f, y - r * 0.35f, x - r * 0.55f, y - r * 0.1f, x - r * 0.4f, y - r * 0.55f);
+                shape(c, 0xFFE8574A, x - r * 0.1f, y + r * 0.35f, x + r * 0.5f, y + r * 0.55f, x + r * 0.5f, y + r * 0.12f);
                 break;
             case RIG:
                 sea.sampleRig(c, x, y, r);
