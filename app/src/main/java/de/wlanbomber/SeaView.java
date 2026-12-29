@@ -1451,9 +1451,9 @@ final class SeaView extends View {
         button(c, fireX, fireY, 43 * dp, sub ? "Torpedo" : lock >= 0 ? "Feuer halt" : "Feuer frei", sub ? p.loaded() > 0 ? 0 : p.tube - Sea.RELOAD[1][p.type] : p.gun, Sea.RELOAD[sub ? 1 : 0][p.type], trigger >= 0, !sub && lock >= 0 ? 0xFFD0561F : 0xFFB3352A);
         if (sub) for (int i = 0; i < p.tubes(); i++) { // Rohre: voll, leer oder am Nachladen
             float bx = fireX + (i * 2 - 1) * 13 * dp, by = fireY + 21 * dp, each = Sea.RELOAD[1][p.type];
-            float part = i < p.loaded() ? 1 : i > p.loaded() ? 0 : 1 - (p.tube - (p.tubes() - 1 - i) * each) / each;
+            float filled = i < p.loaded() ? 1 : i > p.loaded() ? 0 : 1 - (p.tube - (p.tubes() - 1 - i) * each) / each;
             rect(c, 0x70000000, bx - 10 * dp, by - 3 * dp, bx + 10 * dp, by + 3 * dp);
-            rect(c, part == 1 ? 0xFFFFFFFF : 0xFFFFD45A, bx - 10 * dp, by - 3 * dp, bx + (-10 + 20 * Math.max(0, Math.min(1, part))) * dp, by + 3 * dp);
+            rect(c, filled == 1 ? 0xFFFFFFFF : 0xFFFFD45A, bx - 10 * dp, by - 3 * dp, bx + (-10 + 20 * Math.max(0, Math.min(1, filled))) * dp, by + 3 * dp);
         }
         if (p.type == Sea.DESTROYER) {
             button(c, dropX, dropY, 35 * dp, "Torpedo", p.tube, Sea.RELOAD[1][p.type], second >= 0 || keyTorpedo, 0xFF2D6E9E);
