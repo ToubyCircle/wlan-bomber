@@ -37,6 +37,7 @@ final class Installer {
             }
             if (!genuine(c, file)) return "Das ist keine echte neuere Version dieser App. Sie wurde nicht installiert.";
             PackageInstaller installer = c.getPackageManager().getPackageInstaller();
+            for (PackageInstaller.SessionInfo old : installer.getMySessions()) installer.abandonSession(old.getSessionId()); // nie beantwortete Rueckfragen, Android erlaubt nur 50
             PackageInstaller.SessionParams p = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
             p.setAppPackageName(c.getPackageName());
             p.setSize(apk.length);

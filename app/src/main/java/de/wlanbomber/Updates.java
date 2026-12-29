@@ -207,8 +207,9 @@ final class Updates {
     private Mesh.Link link(Peer p) {
         Mesh.Link best = null;
         long seen = 0;
-        for (Map.Entry<Mesh.Link, Long> e : p.links.entrySet()) {
-            if (clock.getAsLong() - e.getValue() > ALIVE) continue;
+        // Jeder mit derselben Datei hilft, auch dasselbe Geraet, wenn es die App inzwischen neu geoeffnet hat und anders heisst
+        for (Peer q : peers.values()) for (Map.Entry<Mesh.Link, Long> e : q.links.entrySet()) {
+            if (q != p && !Arrays.equals(q.hash, wanted) || clock.getAsLong() - e.getValue() > ALIVE) continue;
             boolean better = best == null || (best.slow() == e.getKey().slow() ? e.getValue() > seen : best.slow());
             if (!better) continue;
             best = e.getKey();
@@ -230,7 +231,7 @@ final class Updates {
         byte[] b = ByteBuffer.allocate(22).putInt(MAGIC).put(REQUEST).put((byte) 0).putLong(ByteBuffer.wrap(wanted).getLong())
                 .putInt(first).putInt(count).array();
         l.send(b);
-        if (silent) for (Mesh.Link other : source.links.keySet()) if (other != l) other.send(b);
+        if (silent) for (Peer p : peers.values()) if (p == source || Arrays.equals(p.hash, wanted)) for (Mesh.Link other : p.links.keySet()) if (other != l) other.send(b);
     }
 
     private void fail(String why) {

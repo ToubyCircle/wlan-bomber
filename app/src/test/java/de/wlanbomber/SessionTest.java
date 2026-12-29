@@ -1407,4 +1407,64 @@ public class SessionTest {
         assertTrue(!c.resume(null) && !c.resume(new byte[] {0}) && !c.resume(new byte[300]));
         assertNull(c.view);
     }
+
+    /** Alles durcheinander: Funkloecher, neu geoeffnete Apps, Pausen, Ausstiege. Danach finden sich immer alle wieder. */
+    @Test public void nobodyGetsStuckWhateverHappens() {
+        for (int seed = 0; seed < 12; seed++) {
+            Random dice = new Random(seed);
+            phones.clear();
+            links.clear();
+            air.clear();
+            cut.clear();
+            loss = 0.05;
+            build(4);
+            int fresh = 1000 * (seed + 1);
+            for (int i = 0; i < 120; i++) {
+                int nr = dice.nextInt(4);
+                Phone p = phones.get(nr);
+                int what = dice.nextInt(9);
+                if (what == 0) p.on = !p.on;
+                else if (what == 1) p.session.setJoined(false);
+                else if (what == 2) p.session.setJoined(true);
+                else if (what == 3 && p.session.view == null) p.session.start(dice.nextInt(Game.ALL), Game.sized(0, 4) | Game.sized(3, 5));
+                else if (what == 4) p.session.halt(dice.nextInt(3) > 0);
+                else if (what == 5) {
+                    String pair = Math.min(nr, (nr + 1) % 4) + "-" + Math.max(nr, (nr + 1) % 4);
+                    if (!cut.remove(pair)) cut.add(pair);
+                } else if (what == 6) { // App zu und wieder auf
+                    byte[] saved = p.session.save();
+                    int id = fresh++, device = p.mesh.device;
+                    Phone again = new Phone(nr) {
+                        @Override int id() { return id; }
+                    };
+                    again.mesh.device = device;
+                    if (saved != null) assertTrue(again.session.resume(saved));
+                    phones.set(nr, again);
+                } else if (what == 7) p.session.goOn();
+                run(0.5 + dice.nextInt(3));
+                for (Phone q : phones) {
+                    Session.View v = q.session.view;
+                    if (v != null && v.halted) assertTrue("nur allein " + seed, v.solo && v.absent != null);
+                }
+            }
+            cut.clear();
+            for (Phone p : phones) {
+                p.on = true;
+                p.session.halt(false);
+                p.session.setJoined(false);
+            }
+            run(3);
+            for (Phone p : phones) assertNull(p.session.view);
+            for (Phone p : phones) p.session.setJoined(true);
+            run(4);
+            for (Phone p : phones) assertEquals("alle da " + seed, 4, p.session.ready());
+            phones.get(dice.nextInt(4)).session.start(Game.BOMBER);
+            run(3);
+            for (Phone p : phones) {
+                assertNotNull(p.session.view);
+                assertEquals("ein Spiel fuer alle " + seed, phones.get(0).session.view.world.game, p.session.view.world.game);
+                assertTrue(p.session.view.slot >= 0 && p.session.view.absent == null);
+            }
+        }
+    }
 }

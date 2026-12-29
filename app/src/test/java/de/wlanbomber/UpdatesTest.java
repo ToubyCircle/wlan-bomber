@@ -27,10 +27,11 @@ public class UpdatesTest {
     private final class Way implements Mesh.Link {
         final Mesh to;
         Mesh.Link back;
+        boolean dead;
         Way(Mesh to) { this.to = to; }
         @Override public boolean slow() { return false; }
         @Override public void send(byte[] d) {
-            if (cut || random.nextDouble() < loss) return;
+            if (cut || dead || random.nextDouble() < loss) return;
             byte[] copy = d.clone();
             if (spoil && copy.length > 500) copy[100] ^= 1;
             air.add(() -> to.receive(copy, 0, copy.length, back));
@@ -167,6 +168,31 @@ public class UpdatesTest {
         old.fetch(old.newest(), b -> result = b);
         run(60);
         assertNotNull(result);
+    }
+
+    /** Oeffnet das andere Geraet die App mittendrin neu, geht es unter der neuen Kennung nahtlos weiter. */
+    @Test public void goesOnWhenTheOtherReopensTheApp() {
+        byte[] apk = prepare(300_000);
+        loss = 0.3;
+        old.fetch(old.newest(), b -> result = b);
+        run(1);
+        assertTrue(old.loading() && old.percent() > 0);
+        Mesh again = new Mesh(77, "Neu", () -> now);
+        Updates reopened = new Updates(again, 11, "6.11", () -> now);
+        reopened.offer(apk);
+        Way way = new Way(again), home = new Way(oldMesh);
+        way.back = home;
+        home.back = way;
+        there.dead = here.dead = true; // die alte Adresse gibt es nicht mehr
+        run(2);
+        long began = now;
+        for (int i = 0; i < 40 && old.loading(); i++) {
+            reopened.announce(Collections.singletonList(home));
+            deliver();
+            run(1);
+        }
+        assertArrayEquals(apk, result);
+        assertTrue("nicht erst nach einem Abbruch", now - began < 40_000);
     }
 
     @Test public void worksOverBluetoothBundles() {
