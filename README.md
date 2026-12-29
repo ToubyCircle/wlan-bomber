@@ -160,16 +160,17 @@ Von der Seite: Zwei Teams stehen links und rechts eines Hügels und schießen ab
 
 ## Seeschlacht
 
-Von der Seite: zwei Teams, deren Basen weit auseinander an den Enden des Meeres liegen. Wer die gegnerische Basis zerstört, gewinnt; nach fünf Minuten gewinnt das Team mit der heileren.
+Von der Seite: zwei Teams, deren Basen weit auseinander an den Enden des Meeres liegen. Wer die gegnerische Basis zerstört, gewinnt; nach sechs Minuten gewinnt das Team mit der heileren.
 
-**Steuerung:** links der Joystick zum Fahren, beim U-Boot nach unten und oben zum Tauchen. „Feuer“ zielt von selbst auf das nächste Ziel; wer irgendwo rechts über das Bild zieht, zielt selbst, Loslassen schießt. Tasten: Pfeile oder WASD, Leertaste feuert, E Torpedo, R Wasserbomben, Q Item.
+**Steuerung:** unten links der Maschinentelegraf mit Stopp, halber und voller Kraft in beide Richtungen; das Schiff hält den Befehl. Das U-Boot hat dazu einen Hebel mit vier Tiefen. Gegner oder Basis antippen weist den Geschützen ein Ziel zu, sie schießen dann von selbst weiter; „Feuer frei“ nimmt das nächste. Ein Tipp aufs Meer gibt einen einzelnen Schuss dorthin ab. Tasten: Pfeile oder WASD stufenweise, Leertaste Feuer, E Torpedo, R Wasserbomben, Q Item.
 
 - **Schlachtschiff:** langsam, stark gepanzert, größte Reichweite. Viel Schaden an Basen und Zerstörern, wehrlos gegen getauchte U-Boote.
 - **Zerstörer:** schnell. Torpedos gegen Schiffe und U-Boote, Wasserbomben gegen U-Boote, nur leichter Schaden an der Basis.
-- **U-Boot:** Torpedos, die vor allem Schlachtschiffen schaden. Tief getaucht sehen es Schiffe nicht, nur U-Boote auf ähnlicher Tiefe oder ein Sonar. Ein Torpedo verrät es kurz. Die Luft reicht für 26 Sekunden, dann taucht es von selbst auf.
+- **U-Boot:** Torpedos, die vor allem Schlachtschiffen schaden. Tief getaucht sehen es Schiffe nicht, nur U-Boote auf ähnlicher Tiefe oder ein Sonar. Ein Torpedo verrät es kurz, und mit mehr als halber Kraft getaucht ist es zu hören. Die Luft reicht für 26 Sekunden, dann taucht es von selbst auf.
+- **Bohrinseln:** Drei stehen im Meer. Wer sechs Sekunden davor liegt, ohne dass ein Gegner dabei ist, nimmt sie ein. Eigene reparieren Schiffe, und das Team mit mehr Bohrinseln schwächt nach und nach die gegnerische Basis.
 - **Untergang:** Man wählt ein neues Schiff und startet an der eigenen Basis. Liegt ein gegnerisches Schlachtschiff davor, dauert das bis zu acht Sekunden länger. Jedes versenkte Schiff kostet die eigene Basis etwas Kraft.
 - **Basis:** Ein Küstengeschütz beschießt Schiffe, die zu nahe kommen. Ab der Hälfte der Zeit zählen Treffer auf Basen doppelt.
-- **Items** stecken in Kisten auf dem Wasser, zwei passen an Bord: Sonar, Radarkarte, Wasserbombenflugzeug, Nebelwand, Reparatur, Seeminen, Panzerung, Volle Kraft, Torpedofächer. Alle stehen auch als Startitem zur Wahl.
+- **Items** stecken in Kisten auf dem Wasser, eines passt an Bord, und von Sonar, Radarkarte, Panzerung und Volle Kraft läuft immer nur eines: Sonar, Radarkarte, Wasserbombenflugzeug, Nebelwand, Reparatur, Seeminen, Panzerung, Volle Kraft, Torpedofächer. Alle stehen auch als Startitem zur Wahl.
 - Die Teams sind immer gleich groß und werden vor jeder Runde neu ausgelost.
 
 ## Chat

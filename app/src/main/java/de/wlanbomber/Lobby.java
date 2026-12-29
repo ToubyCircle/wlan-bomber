@@ -415,7 +415,7 @@ final class Lobby {
                 : kind == Game.CANNON ? "Zwei Teams schießen abwechselnd mit Kanonen über den Hügel. Zieh irgendwo, um zu zielen: Richtung und Länge des Pfeils bestimmen Winkel und Kraft. Achte auf den Wind.\n"
                 + "Explosionen sprengen die Landschaft weg. Schieß durch Wolken, um Spezialgeschosse oder Leben zu bekommen." + (special ? "" : " Wer im Grundwasser versinkt, ertrinkt.")
                 : kind == Game.SEA ? "Zwei Teams, zwei Basen an den Enden des Meeres. Wähle Schlachtschiff, Zerstörer oder U-Boot, nach jedem Untergang neu.\n"
-                + "Schlachtschiffe beschießen die Basis, U-Boote lauern ihnen getaucht mit Torpedos auf, Zerstörer jagen U-Boote mit Wasserbomben. In den Kisten auf dem Wasser stecken Items."
+                + "Schlachtschiffe beschießen die Basis, U-Boote lauern ihnen getaucht auf, Zerstörer jagen U-Boote. Wer mehr der drei Bohrinseln hält, schwächt die gegnerische Basis."
                 : teams(kind) ? "Team Blau gegen Team Rot, jedes hat eine gemeinsame Basis. Die Teams werden vor jeder Runde neu ausgelost.\n"
                 + "In Wolken stecken Bomben: Zerstört damit die Basis der anderen. Der Joystick bestimmt Richtung und Tempo; zu steil oder zu langsam kippt das Flugzeug ab."
                 : kind == Game.FLIGHT ? "Das Flugzeug fliegt dorthin, wohin der Joystick zeigt, je weiter, desto schneller. Zu steil oder zu langsam kippt es ab. Das MG wird heiß und muss abkühlen.\n"

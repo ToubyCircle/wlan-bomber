@@ -422,7 +422,8 @@ if meet('', 90):
     for _ in range(5):
         for phone in (anna, ben):
             way = 1 if 'Team Blau' in phone.text() else -1
-            phone.shell('input', 'swipe', str(int(82 * unit)), str(int(h - 78 * unit)), str(int((82 + 38 * way) * unit)), str(int(h - 60 * unit)), '2500')
+            phone.shell('input', 'swipe', str(int(126 * unit)), str(int(h - 40 * unit)), str(int((126 + 92 * way) * unit)), str(int(h - 40 * unit)), '600')
+            time.sleep(2)
             phone.shell('input', 'swipe', str(int(w - 64 * unit)), str(int(h - 66 * unit)), str(int(w - 64 * unit)), str(int(h - 66 * unit)), '400')
         ben.photo('see-uboot'); anna.photo('see-zerstoerer')
     check('Seeschlacht 1' in anna.text() and 'Seeschlacht 1' in ben.text(), 'See: laeuft weiter')
@@ -441,7 +442,7 @@ anna.tap('Menü'); anna.tap('ZUM MENÜ')
 if meet('', 90):
     ben.tap('Party: Spiele')
     check('Weniger Spieler' not in ben.text() and 'Kart, 2 Spieler' in ben.text(), 'Party: Zahlen der einzelnen Spiele gelten')
-    # Ohne Insel und Seeschlacht, dort dauert es zehn und fuenf Minuten, bis ohne Zutun Schluss ist
+    # Ohne Insel und Seeschlacht, dort dauert es zehn und sechs Minuten, bis ohne Zutun Schluss ist
     ben.tap('Dabei: alle')
     ben.photo('dabei')
     ben.tap('Schatz ist dabei'); ben.tap('See ist dabei')

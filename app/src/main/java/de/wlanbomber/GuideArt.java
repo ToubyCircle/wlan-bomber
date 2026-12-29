@@ -44,12 +44,12 @@ final class GuideArt {
                     "Dein Holz, deine Steine und Münzen", "Übersichtskarte mit allem, was du erkundet hast"},
             {"Fahren: in jedem Zug ein kleines Stück, der Balken zeigt den Rest", "Zielen: Zieh irgendwo auf dem Bild, die Spitze des Pfeils folgt. Länger heißt stärker. Die Punkte zeigen den Anfang der Flugbahn", "Geschoss wählen. Die Zahl sagt, wie viele du noch hast", "Feuer: ein Schuss je Zug",
                     "Welches Team dran ist und wie lange noch", "Wind: Je länger der Pfeil, desto stärker treibt er Geschosse ab. Er dreht mit jedem Zug"},
-            {"Joystick: nach links und rechts fahren. Mit dem U-Boot nach unten tauchen und nach oben auftauchen", "Feuer: Das Geschütz zielt von selbst auf das nächste Ziel. Zieh irgendwo rechts über das Bild, um selbst zu zielen, Loslassen schießt. Beim U-Boot sitzt hier der Torpedo",
-                    "Torpedo: läuft in Fahrtrichtung. Haben Zerstörer und U-Boot", "Wasserbomben: treffen U-Boote unter dir. Hat nur der Zerstörer", "Item einsetzen. Zwei passen an Bord", "Zustand deines Schiffs, beim U-Boot auch die Luft und ob man dich sieht",
-                    "Karte mit beiden Basen. Gegner stehen nur darauf, wenn sie in der Nähe sind oder euer Radar läuft"}};
+            {"Maschinentelegraf: volle oder halbe Kraft nach links und rechts oder Stopp. Das Schiff hält den Befehl von selbst. Beim U-Boot sitzt darüber ein Hebel für vier Tiefen", "Feuer frei: weist das nächste Ziel zu, die Geschütze schießen dann von selbst weiter. Du kannst auch einen Gegner antippen oder eine Stelle im Meer, dorthin fällt ein einzelner Schuss. Beim U-Boot sitzt hier der Torpedo",
+                    "Torpedo: läuft in Fahrtrichtung. Haben Zerstörer und U-Boot", "Wasserbomben: treffen U-Boote unter dir. Hat nur der Zerstörer", "Item einsetzen. Es passt nur eines an Bord", "Zustand deines Schiffs, beim U-Boot auch die Luft und ob man dich sieht",
+                    "Karte mit beiden Basen, Rauten sind Bohrinseln. Gegner stehen nur darauf, wenn sie in der Nähe sind oder euer Radar läuft"}};
 
     static final int CRATE = 100, SPIRIT = 101, BOX = 102, RAMP = 103, HOLE = 104, CUT = 105, PAD = 106, ROLLER = 107, ICE = 108, DRIFT = 109,
-            QUIVER = 110, STEPS = 111, BARREL = 112, WEIGHT = 113, TORCH = 114, TARGET = 115, SPRING = 116, LIGHT = 117, FLOOD = 118, POINTER = 119, LOSER = 120, HEART = 121, CROWN = 122, DICE = 123, CLOUD = 124, MIST = 125, GUN = 126, HOME = 127, CRASH = 128, CHUTE = 129, TYPE = 130, STALLED = 134, HILL = 135, POOL = 136, FLEET = 137, HARBOR = 140, FLOTSAM = 141;
+            QUIVER = 110, STEPS = 111, BARREL = 112, WEIGHT = 113, TORCH = 114, TARGET = 115, SPRING = 116, LIGHT = 117, FLOOD = 118, POINTER = 119, LOSER = 120, HEART = 121, CROWN = 122, DICE = 123, CLOUD = 124, MIST = 125, GUN = 126, HOME = 127, CRASH = 128, CHUTE = 129, TYPE = 130, STALLED = 134, HILL = 135, POOL = 136, FLEET = 137, HARBOR = 140, FLOTSAM = 141, RIG = 142;
 
     static final Entry[][] ENTRIES = {{
             new Entry(CRATE, "Kisten", "Sprengen macht den Weg frei. In manchen steckt etwas zum Aufsammeln."),
@@ -190,9 +190,10 @@ final class GuideArt {
     }, {
             new Entry(FLEET, "Schlachtschiff", "Langsam und stark gepanzert. Es schießt am weitesten, seine Granaten schaden Basen und Zerstörern sehr. Gegen getauchte U-Boote ist es wehrlos."),
             new Entry(FLEET + 1, "Zerstörer", "Schnell und vielseitig: Torpedos gegen Schiffe und U-Boote, Wasserbomben gegen U-Boote. Sein Geschütz schadet der Basis nur wenig."),
-            new Entry(FLEET + 2, "U-Boot", "Seine Torpedos sind für Schlachtschiffe besonders gefährlich. Tief getaucht sehen es Schiffe nicht, nur U-Boote auf ähnlicher Tiefe. Wer schießt, verrät sich kurz. Ist die Luft aus, taucht es von selbst auf."),
+            new Entry(FLEET + 2, "U-Boot", "Seine Torpedos sind für Schlachtschiffe besonders gefährlich. Tief getaucht sehen es Schiffe nicht, nur U-Boote auf ähnlicher Tiefe. Wer schießt, verrät sich kurz, und wer mit voller Kraft taucht, ist zu hören. Ist die Luft aus, taucht es von selbst auf."),
             new Entry(HARBOR, "Basis", "Ein Küstengeschütz beschützt sie. Jedes versenkte Schiff kostet sie etwas Kraft, und in der zweiten Hälfte zählen Treffer doppelt. Liegt ein gegnerisches Schlachtschiff davor, dauert es länger, bis neue Schiffe auslaufen."),
-            new Entry(FLOTSAM, "Treibgut", "In den Kisten stecken Items. Fahr einfach hindurch. Auch versenkte Schiffe lassen eine zurück."),
+            new Entry(RIG, "Bohrinsel", "Lege dich sechs Sekunden lang davor, um sie einzunehmen, solange kein Gegner dabei ist. Eure Bohrinseln reparieren eure Schiffe. Wer mehr davon hält, schwächt nach und nach die gegnerische Basis."),
+            new Entry(FLOTSAM, "Treibgut", "In den Kisten stecken Items. Fahr einfach hindurch, wenn du noch keines an Bord hast. Von Sonar, Radar, Panzerung und Volle Kraft läuft immer nur eines."),
             new Entry(Sea.SONAR, "Sonar", "Dein Team sieht 14 Sekunden lang getauchte U-Boote in deinem weiten Umkreis."),
             new Entry(Sea.RADAR, "Radarkarte", "30 Sekunden lang zeigt die Karte deinem Team alle Schiffe über Wasser."),
             new Entry(Sea.PLANE, "Wasserbombenflugzeug", "Fliegt über das ganze Meer und wirft Wasserbomben auf gegnerische U-Boote."),
@@ -234,7 +235,7 @@ final class GuideArt {
         treasure = new TreasureView(c, session, null);
         cannon = new CannonView(c, session, null);
         sea = new SeaView(c, session, null);
-        sea.setControls(pad, size);
+        sea.setControls(size);
         treasure.setControls(pad, size);
         game.setControls(pad, size);
         race.setControls(pad, size, Race.FULL);
@@ -452,7 +453,6 @@ final class GuideArt {
         put(w.ships[foe], Sea.BATTLESHIP, x + 27 * way, 0, -way);
         put(w.ships[deep], Sea.SUB, x + 7 * way, 5.5f, -way);
         me.item = Sea.SMOKE;
-        me.item2 = Sea.REPAIR;
         w.crates.clear();
         Sea.Crate b = new Sea.Crate();
         b.x = x + 13 * way;
@@ -523,6 +523,9 @@ final class GuideArt {
                 break;
             case HARBOR:
                 icon(c, page, HOME, x, y, r);
+                break;
+            case RIG:
+                sea.sampleRig(c, x, y, r);
                 break;
             case FLOTSAM:
                 sea.icon(c, Sea.REPAIR, x, y - r * 0.15f, r * 0.7f);

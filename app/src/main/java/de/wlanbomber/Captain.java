@@ -32,12 +32,22 @@ final class Captain {
             goal = foe >= 0 && Math.abs(w.ships[foe].x - p.x) < 45 ? w.ships[foe].x - way * 22 : fort - way * 36;
             if (deep >= 0) goal = w.ships[deep].x + w.ships[deep].v * 40;
         } else goal = foe >= 0 ? w.ships[foe].x - way * 26 : fort - way * 40;
+        if (foe < 0 && deep < 0) { // unterwegs Bohrinseln einnehmen; der Zerstoerer sucht sie, die anderen halten nur an
+            float most = p.type == Sea.DESTROYER ? 1e9f : p.type == Sea.SUB ? 90 : 26;
+            for (int i = 0; i < Sea.RIGS; i++) {
+                float far = Math.abs(Sea.rig(i) - p.x) + (Math.abs(Sea.rig(i) - fort) < Sea.W * 0.4f ? 40 : 0);
+                if (w.holder[i] == p.side || far >= most) continue;
+                most = far;
+                goal = Sea.rig(i);
+            }
+        }
         boolean weak = p.hp * 3 < Sea.HULL[p.type];
         if (weak && p.type != Sea.SUB) goal = Sea.home(p.side) + way * 22; // zurueck unter die eigenen Geschuetze
         // Eine Kiste in der Naehe nimmt er mit
-        if (p.item2 == 0 && deep < 0) for (Sea.Crate c : w.crates) if (Math.abs(c.x - p.x) < 22 && (p.type != Sea.SUB || foe < 0 || p.air < Sea.AIR / 2)) goal = c.x;
+        if (p.item == 0 && deep < 0) for (Sea.Crate c : w.crates) if (Math.abs(c.x - p.x) < 22 && (p.type != Sea.SUB || foe < 0 || p.air < Sea.AIR / 2)) goal = c.x;
         float thrust = Math.max(-1, Math.min(1, (goal - p.x) / 6));
         int mood = (w.clock / 45 + slot * 7) % 5; // keine ruhige Hand
+        if (p.under() && (foe >= 0 || deep >= 0)) thrust *= 0.55f; // Schleichfahrt
         if (Math.abs(goal - p.x) < 6) thrust = mood < 2 ? 0.5f : mood < 4 ? -0.5f : 0;
 
         if (p.type != Sea.SUB) {
@@ -68,7 +78,7 @@ final class Captain {
             float want = foe < 0 && p.air > Sea.AIR / 3 ? 9 : 0;
             if (foe >= 0) want = p.tube < 25 && !hunter && Math.abs(w.ships[foe].x - p.x) < 52 ? 2.2f : hunter ? 11 : 4;
             if (deep >= 0 && Math.abs(w.ships[deep].x - p.x) < 40) want = Math.max(1, w.ships[deep].y);
-            if (p.air < Sea.AIR / 6) want = 0;
+            if (p.air < Sea.AIR / 6 || goal != fort - way * 40 && foe < 0 && Math.abs(goal - p.x) < Sea.DOCK) want = 0;
             dive = Math.max(-1, Math.min(1, (want - p.y) / 1.5f));
             if (Math.abs(want - p.y) < 0.3f) dive = 0;
             int prey = deep >= 0 && Math.abs(w.ships[deep].y - p.y) < 2 ? deep : p.y < 3 ? foe : -1;
@@ -78,7 +88,7 @@ final class Captain {
                 else if (p.tube == 0 && Math.abs(d) < 55 && random.nextInt(18) == 0) bits |= Sea.TORPEDO;
             } else if (gap < 50 && p.tube == 0 && p.dir == way && random.nextInt(30) == 0) bits |= Sea.TORPEDO;
         }
-        if (p.item != 0 && random.nextInt(30) == 0) {
+        if (p.usable() && random.nextInt(30) == 0) {
             boolean good;
             switch (p.item) {
                 case Sea.REPAIR: good = p.hp * 2 < Sea.HULL[p.type] || p.type == Sea.SUB && p.air < Sea.AIR / 5; break;

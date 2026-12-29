@@ -13,23 +13,26 @@ final class Sea extends Game {
     /** Eingabe: Tasten, ab CHOOSE das gewaehlte Schiff + 1, dann je ein Byte mit Vorzeichen: Fahrt, Tiefe (unten positiv) und Schussweite (0: von selbst zielen). */
     static final int FIRE = 1, TORPEDO = 2, CHARGE = 4, USE = 8, CHOOSE = 4, THRUST = 8, DIVE = 16, AIM = 24;
     static final int BATTLESHIP = 0, DESTROYER = 1, SUB = 2, TYPES = 3;
-    static final int[] HULL = {42, 26, 15};
+    static final int[] HULL = {80, 48, 30};
     static final float[] LENGTH = {13, 8.5f, 7}, DRAUGHT = {2.6f, 1.8f, 1.4f}, RANGE = {62, 38, 0};
     private static final float[] SPEED = {0.17f, 0.29f, 0.21f}, AGILE = {0.02f, 0.05f, 0.035f};
     /** Nachladen: Geschuetz, Torpedo, Wasserbomben; 0 hat es nicht. */
-    static final int[][] RELOAD = {{105, 22, 0}, {0, 150, 110}, {0, 95, 0}};
+    static final int[][] RELOAD = {{165, 42, 0}, {0, 210, 150}, {0, 150, 0}};
     static final int SONAR = 1, RADAR = 2, PLANE = 3, SMOKE = 4, REPAIR = 5, MINES = 6, ARMOR = 7, TURBO = 8, FAN = 9, ITEMS = 9;
     static final int[] GIFTS = {SONAR, RADAR, PLANE, SMOKE, REPAIR, MINES, ARMOR, TURBO, FAN};
     /** So lange wirken Sonar, Radar, Panzerung und Turbo. */
     static final int LISTEN = 14 * RATE, SCAN = 30 * RATE, PLATED = 14 * RATE, BOOSTED = 10 * RATE;
-    static final int W = 230, DEPTH = 17, CHOICE = 12 * RATE, LIMIT = 300 * RATE, LATE = 150 * RATE, AIR = 26 * RATE, PAUSE = 4 * RATE, BLOCKADE = 8 * RATE, FOG = 14 * RATE;
+    static final int W = 320, DEPTH = 17, CHOICE = 12 * RATE, LIMIT = 360 * RATE, LATE = 180 * RATE, AIR = 26 * RATE, PAUSE = 4 * RATE, BLOCKADE = 8 * RATE, FOG = 14 * RATE;
     /** Getaucht ist, wer tiefer als UNDER liegt; ab HIDDEN sieht ihn kein Schiff mehr. */
     static final float UNDER = 2.6f, HIDDEN = 7, HOME = 7, FORT = 6, SHORE = 16, FOGGY = 9, NEAR_BASE = 55, WATCH = 34;
     /** So viel verliert die Basis fuer jedes neue Schiff. */
     static final int LOSS = 5;
-    static final float GRAVITY = 0.02f, MUZZLE = 1.8f;
-    private static final float RUN = 0.5f, SINK = 0.17f, LISTENS = 75, SIGHT = 52;
-    private static final int MAX_SHELLS = 45, MAX_BLASTS = 24, MAX_CRATES = 6, NOBODY = 7;
+    /** So viele Schritte, bis eine Bohrinsel Vorsprung die gegnerische Basis einen Punkt kostet. */
+    private static final int DRAIN = 8 * RATE;
+    static final float RUN = 0.4f, GRAVITY = 0.02f, MUZZLE = 1.8f;
+    private static final float SINK = 0.17f, LISTENS = 75, SIGHT = 52, HEARD = 32;
+    private static final int MAX_SHELLS = 45, MAX_BLASTS = 24, MAX_CRATES = 3, NOBODY = 7;
+    private static final float FINE = 80; // Ort im Paket: so passt das ganze Meer in zwei Byte
 
     static final class Ship extends Seat {
         float x, y, v; // y: Tiefe
@@ -38,6 +41,11 @@ final class Sea extends Game {
         boolean picked, gasp; // gasp: Luft ist aus, muss bis ganz nach oben
         boolean afloat() { return down == 0 && !left; }
         boolean under() { return type == SUB && y > UNDER; }
+        /** Von Sonar, Radar, Panzerung und Turbo laeuft immer nur eines. */
+        boolean busy() { return sonar + radar + armor + turbo > 0; }
+        /** Getaucht mit mehr als halber Kraft: zu hoeren. */
+        boolean loud() { return under() && Math.abs(v) > 0.62f * top(this); }
+        boolean usable() { return item != 0 && !(busy() && (item == SONAR || item == RADAR || item == ARMOR || item == TURBO)); }
         float half() { return LENGTH[type] / 2; }
     }
 
@@ -94,6 +102,13 @@ final class Sea extends Game {
     final List<Fog> fogs = new ArrayList<>();
     final List<Plane> planes = new ArrayList<>();
     final List<Blast> blasts = new ArrayList<>();
+    /** Bohrinseln: Wer als Einziger Schiffe davor liegen hat, nimmt sie nach und nach ein. */
+    static final int RIGS = 3, SEIZE = 6 * RATE;
+    static final float DOCK = 9;
+    /** Fortschritt von -SEIZE (ganz Blau) bis SEIZE (ganz Rot) und wem sie gehoert, -1 niemandem. */
+    final int[] seized = new int[RIGS], holder = new int[RIGS];
+    static float rig(int i) { return W * (0.3f + 0.2f * i); }
+
     /** Zustand der beiden Basen und ihrer Kuestengeschuetze. */
     final int[] base = {1, 1}, battery = new int[2];
     int number, clock, winner = -1, ending, full = 1;
@@ -149,6 +164,10 @@ final class Sea extends Game {
         full = 50 + 20 * each;
         base[0] = base[1] = full;
         battery[0] = battery[1] = 0;
+        for (int i = 0; i < RIGS; i++) {
+            seized[i] = 0;
+            holder[i] = -1;
+        }
         for (int s = 0; s < SLOTS; s++) if (ships[s] != null && ships[s].bot && ++bots > want) ships[s] = null;
         for (int s = 0; s < SLOTS && bots < want; s++)
             if (ships[s] == null) {
@@ -170,7 +189,7 @@ final class Sea extends Game {
             ships[s] = p;
         }
         for (Ship p : ships) if (p != null) launch(p);
-        for (int i = 0; i < 3; i++) crate(random, W * (i + 1) / 4f);
+        for (int i = 0; i < 2; i++) crate(random, W * (i + 1) / 3f);
     }
 
     private void launch(Ship p) {
@@ -242,7 +261,7 @@ final class Sea extends Game {
             int many = p.talent == World.TINKERER ? 4 : 2;
             for (int i = 0; i < many; i++) charge(p.x - p.dir * (i - (many - 1) / 2f) * 3.4f, 0.5f, p.v * 0.5f, slot, p.side);
         }
-        if ((input & USE) != 0 && p.item != 0) use(p, slot);
+        if ((input & USE) != 0 && p.usable()) use(p, slot);
     }
 
     // ---- Sehen ----
@@ -263,7 +282,7 @@ final class Sea extends Game {
             float far = Math.abs(p.x - q.x);
             if (fog && far < 14) return true;
             if (!hidden) continue;
-            if (p.sonar > 0 && far < LISTENS) return true;
+            if (p.sonar > 0 && far < LISTENS || q.loud() && far < HEARD) return true;
             if (p.type == SUB ? Math.abs(p.y - q.y) < 3.5f && far < 48 : q.y < HIDDEN && far < 18) return true;
         }
         return false;
@@ -350,7 +369,7 @@ final class Sea extends Game {
             t.dir = p.dir;
             t.owner = slot;
             t.side = p.side;
-            t.life = 150;
+            t.life = 190;
             t.goal = fan ? 1.2f + 5.5f * i : depth(t, p.type == SUB && p.y > 4 ? 3 : 20);
             torpedoes.add(t);
         }
@@ -542,9 +561,8 @@ final class Sea extends Game {
 
     private boolean drift(Crate c) {
         for (Ship p : ships) {
-            if (p == null || !p.afloat() || p.y > 1.5f || p.item2 != 0 || Math.abs(p.x - c.x) > p.half() + 0.8f) continue;
-            if (p.item == 0) p.item = c.kind;
-            else p.item2 = c.kind;
+            if (p == null || !p.afloat() || p.y > 1.5f || p.item != 0 || Math.abs(p.x - c.x) > p.half() + 0.8f) continue;
+            p.item = c.kind;
             return true;
         }
         return --c.life <= 0;
@@ -585,7 +603,7 @@ final class Sea extends Game {
             best = q;
         }
         if (best == null) return;
-        battery[side] = 36;
+        battery[side] = 55;
         shell(home(side), -4, best.x + best.v * flight(best.x - home(side)) + (tick % 7 - 3) * 0.9f, Shell.COAST, NOBODY, side);
     }
 
@@ -593,6 +611,28 @@ final class Sea extends Game {
     boolean blocked(int side) {
         for (Ship q : ships) if (q != null && q.side != side && q.type == BATTLESHIP && q.afloat() && Math.abs(q.x - home(side)) < NEAR_BASE) return true;
         return false;
+    }
+
+    private void seize(int i) {
+        int blue = 0, red = 0;
+        for (Ship q : ships) if (q != null && q.afloat() && q.y < 1.5f && Math.abs(q.x - rig(i)) < DOCK) {
+            if (q.side == 0) blue++;
+            else red++;
+            if (holder[i] == q.side && clock % 20 == 0) q.hp = Math.min(HULL[q.type], q.hp + 1); // eigene flicken Schiffe
+        }
+        if (blue > 0 && red > 0) return; // umkaempft
+        int want = blue > 0 ? -SEIZE : red > 0 ? SEIZE : holder[i] == 0 ? -SEIZE : holder[i] == 1 ? SEIZE : 0;
+        seized[i] += Integer.signum(want - seized[i]);
+        if (seized[i] == -SEIZE) holder[i] = 0;
+        else if (seized[i] == SEIZE) holder[i] = 1;
+        else if (holder[i] == 0 && seized[i] >= 0 || holder[i] == 1 && seized[i] <= 0) holder[i] = -1;
+    }
+
+    /** So viele Bohrinseln hat dieses Team mehr als das andere. */
+    int lead(int side) {
+        int n = 0;
+        for (int h : holder) if (h >= 0) n += h == side ? 1 : -1;
+        return n;
     }
 
     private static int less(int n) { return Math.max(0, n - 1); }
@@ -634,7 +674,12 @@ final class Sea extends Game {
         }
         for (int i = mines.size() - 1; i >= 0; i--) if (lurk(mines.get(i))) mines.remove(i);
         crates.removeIf(this::drift);
-        if (clock % (6 * RATE) == 0) crate(random, SHORE + 20 + random.nextFloat() * (W - 2 * SHORE - 40));
+        if (clock % (15 * RATE) == 0) crate(random, SHORE + 20 + random.nextFloat() * (W - 2 * SHORE - 40));
+        for (int i = 0; i < RIGS; i++) seize(i);
+        for (int side = 0; side < 2; side++) if (lead(side) > 0 && clock % (DRAIN / lead(side)) == 0) { // der Nachschub bleibt aus
+            if (base[1 - side] > 2) base[1 - side] -= clock < LATE ? 1 : 2;
+            else bomb(1 - side, 1, home(1 - side));
+        }
         defend(0);
         defend(1);
         if (base[0] > 0 && base[1] > 0 && clock < LIMIT) return;
@@ -650,11 +695,12 @@ final class Sea extends Game {
 
     // ---- Uebertragung ----
 
-    private static short fine(float v) { return (short) Math.round(v * 100); }
+    private static short fine(float v) { return (short) Math.round(v * FINE); }
 
     @Override protected void write(ByteBuffer b) {
         b.putShort((short) number).putShort((short) clock).put((byte) winner).put((byte) ending).putShort((short) full);
         for (int i = 0; i < 2; i++) b.putShort((short) base[i]).put((byte) battery[i]);
+        for (int i = 0; i < RIGS; i++) b.putShort((short) seized[i]).put((byte) holder[i]);
         for (Ship p : ships) {
             b.put((byte) (p == null ? 0 : 1 | (p.left ? 2 : 0) | (p.bot ? 4 : 0) | (p.crown ? 8 : 0) | (p.picked ? 16 : 0) | (p.gasp ? 32 : 0) | (p.dir > 0 ? 64 : 0)));
             if (p == null) continue;
@@ -695,6 +741,11 @@ final class Sea extends Game {
             battery[i] = b.get();
             if (base[i] < 0 || base[i] > full) return false;
         }
+        for (int i = 0; i < RIGS; i++) {
+            seized[i] = b.getShort();
+            holder[i] = b.get();
+            if (Math.abs(seized[i]) > SEIZE || holder[i] < -1 || holder[i] > 1) return false;
+        }
         for (int s = 0; s < SLOTS; s++) {
             int flags = b.get();
             if ((flags & 1) == 0) continue;
@@ -720,7 +771,7 @@ final class Sea extends Game {
             p.type = what >> 1 & 3;
             p.hp = b.get();
             p.air = b.getShort();
-            p.gun = b.get();
+            p.gun = b.get() & 0xFF;
             p.tube = b.getShort();
             p.rack = b.getShort();
             p.down = b.get() & 0xFF;
@@ -739,8 +790,8 @@ final class Sea extends Game {
         }
         for (int n = b.get(); n > 0; n--) {
             Shell p = new Shell();
-            p.x = b.getShort() / 100f;
-            p.y = b.getShort() / 100f;
+            p.x = b.getShort() / FINE;
+            p.y = b.getShort() / FINE;
             p.vx = b.getShort() / 10000f;
             p.vy = b.getShort() / 10000f;
             int more = b.get();
@@ -752,9 +803,9 @@ final class Sea extends Game {
         }
         for (int n = b.get(); n > 0; n--) {
             Torpedo p = new Torpedo();
-            p.x = b.getShort() / 100f;
-            p.y = b.getShort() / 100f;
-            p.goal = b.getShort() / 100f;
+            p.x = b.getShort() / FINE;
+            p.y = b.getShort() / FINE;
+            p.goal = b.getShort() / FINE;
             int more = b.get();
             p.owner = more & 7;
             p.side = more >> 3 & 1;
@@ -765,8 +816,8 @@ final class Sea extends Game {
         }
         for (int n = b.get(); n > 0; n--) {
             Charge p = new Charge();
-            p.x = b.getShort() / 100f;
-            p.y = b.getShort() / 100f;
+            p.x = b.getShort() / FINE;
+            p.y = b.getShort() / FINE;
             p.vx = b.getShort() / 10000f;
             int more = b.get();
             p.owner = more & 7;
@@ -776,7 +827,7 @@ final class Sea extends Game {
         }
         for (int n = b.get(); n > 0; n--) {
             Mine p = new Mine();
-            p.x = b.getShort() / 100f;
+            p.x = b.getShort() / FINE;
             p.life = b.getShort();
             int more = b.get();
             p.owner = more & 7;
@@ -785,7 +836,7 @@ final class Sea extends Game {
         }
         for (int n = b.get(); n > 0; n--) {
             Crate p = new Crate();
-            p.x = b.getShort() / 100f;
+            p.x = b.getShort() / FINE;
             p.life = b.getShort();
             p.kind = b.get();
             if (!sane(p.x, 0) || p.kind < 1 || p.kind > ITEMS) return false;
@@ -793,14 +844,14 @@ final class Sea extends Game {
         }
         for (int n = b.get(); n > 0; n--) {
             Fog p = new Fog();
-            p.x = b.getShort() / 100f;
+            p.x = b.getShort() / FINE;
             p.life = b.getShort();
             p.side = b.get() & 1;
             fogs.add(p);
         }
         for (int n = b.get(); n > 0; n--) {
             Plane p = new Plane();
-            p.x = b.getShort() / 100f;
+            p.x = b.getShort() / FINE;
             int more = b.get();
             p.owner = more & 7;
             p.side = more >> 3 & 1;
@@ -810,8 +861,8 @@ final class Sea extends Game {
         }
         for (int n = b.get(); n > 0; n--) {
             Blast p = new Blast();
-            p.x = b.getShort() / 100f;
-            p.y = b.getShort() / 100f;
+            p.x = b.getShort() / FINE;
+            p.y = b.getShort() / FINE;
             int more = b.get() & 0xFF;
             p.kind = more & 7;
             p.age = more >> 3;

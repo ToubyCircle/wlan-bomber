@@ -71,7 +71,7 @@ public final class MainActivity extends Activity {
                 treasure.reset();
                 cannon.reset();
                 sea.reset();
-                sea.setControls(Net.pad(MainActivity.this), Net.size(MainActivity.this));
+                sea.setControls(Net.size(MainActivity.this));
                 treasure.setControls(Net.pad(MainActivity.this), Net.size(MainActivity.this));
                 flight.setControls(Net.pad(MainActivity.this), Net.size(MainActivity.this));
                 arena.setControls(Net.pad(MainActivity.this), Net.size(MainActivity.this));

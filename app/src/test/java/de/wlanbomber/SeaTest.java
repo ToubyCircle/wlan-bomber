@@ -148,6 +148,7 @@ public class SeaTest {
         Sea w = duel(Sea.BATTLESHIP, Sea.DESTROYER);
         step(w, 1, Sea.FIRE, 0);
         assertEquals(3, w.shells.size());
+        assertEquals("Nachladen passt ins Paket", w.ships[0].gun, ((Sea) Game.decode(w.encode())).ships[0].gun);
         step(w, 60, 0, 0);
         assertTrue("" + w.ships[1].hp, w.ships[1].hp <= Sea.HULL[Sea.DESTROYER] - 14);
         w.ships[1].x = 40;
@@ -238,6 +239,9 @@ public class SeaTest {
         me.item = Sea.RADAR;
         step(w, 1, Sea.USE, 0);
         assertTrue("Radarkarte", w.charted(0, 1));
+        me.item = Sea.ARMOR;
+        step(w, 1, Sea.USE, 0);
+        assertEquals("immer nur eines auf einmal", Sea.ARMOR, me.item);
         me.item = Sea.MINES;
         me.item2 = Sea.REPAIR;
         step(w, 1, Sea.USE, 0);
@@ -258,6 +262,48 @@ public class SeaTest {
         step(w, 1, Sea.USE, 0);
         step(w, 250, 0, 0);
         assertTrue("Flugzeug trifft U-Boot", foe.hp < 15);
+    }
+
+    @Test public void rigsAreTakenRepairShipsAndWearDownTheOtherBase() {
+        Sea w = duel(Sea.DESTROYER, Sea.BATTLESHIP);
+        Sea.Ship me = w.ships[0], foe = w.ships[1];
+        me.x = Sea.rig(0);
+        foe.x = Sea.rig(0) + 5;
+        me.safe = foe.safe = 100000;
+        step(w, 60, 0, 0);
+        assertEquals("umkaempft", 0, w.seized[0]);
+        foe.x = 290;
+        step(w, Sea.SEIZE - 1, 0, 0);
+        assertEquals(-1, w.holder[0]);
+        step(w, 1, 0, 0);
+        assertEquals(0, w.holder[0]);
+        assertEquals(1, w.lead(0));
+        int had = w.base[1];
+        me.hp = 10;
+        step(w, 20 * Game.RATE, 0, 0);
+        assertTrue("repariert", me.hp > 30);
+        assertTrue(w.base[1] < had);
+        assertEquals(w.full, w.base[0]);
+        me.x = 200;
+        foe.x = Sea.rig(0);
+        step(w, Sea.SEIZE, 0, 0);
+        assertEquals("zuerst neutral", -1, w.holder[0]);
+        step(w, Sea.SEIZE, 0, 0);
+        assertEquals(1, w.holder[0]);
+    }
+
+    @Test public void fastSubmarinesAreHeard() {
+        Sea w = duel(Sea.SUB, Sea.DESTROYER);
+        Sea.Ship sub = w.ships[0];
+        sub.y = 12;
+        step(w, 60, Sea.steer(-0.5f, 0, 0), 0);
+        w.ships[1].x = sub.x + 25;
+        assertFalse("Schleichfahrt", w.sees(1, 0));
+        step(w, 60, Sea.steer(-1, 0, 0), 0);
+        w.ships[1].x = sub.x + 25;
+        assertTrue("volle Kraft", w.sees(1, 0));
+        w.ships[1].x = sub.x + 50;
+        assertFalse("zu weit weg", w.sees(1, 0));
     }
 
     @Test public void theBaseFallsAndTheTeamWins() {

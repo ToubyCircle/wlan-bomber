@@ -23,7 +23,7 @@ final class SeaView extends View {
             {0xFF5D4A91, 0xFFFFB27A, 0xFF3C6E91, 0xFF141F40, 0xFFC79A6B, 0xFF6E5248, 0xFFB07F96},
             {0xFF0B1230, 0xFF38497F, 0xFF1D4C70, 0xFF050F22, 0xFF6C7A78, 0xFF3A4148, 0xFF2A376A}};
     private static final int BITS = 240;
-    private static final float KNOB = 40, BELOW = 18.6f;
+    private static final float BELOW = 18.6f;
     static final String[] SHIPS = {"Schlachtschiff", "Zerstörer", "U-Boot"};
     private static final String[] TRAITS = {"stark gegen Basis und Zerstörer", "jagt U-Boote, Torpedos", "taucht, Torpedos"};
     private static final float[] TALL = {37, 33, 30};
@@ -33,18 +33,16 @@ final class SeaView extends View {
     private final Session session;
     private final Sounds sounds;
     private final Figures figures = new Figures();
-    private final Controls controls;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
     private final float dp;
 
-    private boolean pad = true;
-    private float size = 1, padX, padY, fireX, fireY, dropX, dropY, chargeX, chargeY, itemX, itemY, insetLeft, insetRight;
-    private int stick = -1, trigger = -1, second = -1, third = -1, sight = -1, keys;
-    private boolean pointing, keyFire, keyTorpedo, keyCharge;
-    private float originX, originY, fingerX, fingerY, thrust, dive;
-    /** Von Hand zielen: wo der Finger aufsetzte, das Ziel auf dem Meer und ob ein Schuss dorthin noch aussteht. */
-    private float sightX, sightAt, sightBase;
+    private float size = 1, padX, padY, deepX, deepY, fireX, fireY, dropX, dropY, chargeX, chargeY, itemX, itemY, insetLeft, insetRight;
+    /** Fahrbefehl von -2 (volle Kraft nach links) bis 2 und Tiefenstufe; beides gilt, bis man es aendert. */
+    private int course, level, stick = -1, lever = -1, trigger = -1, second = -1, third = -1, sight = -1, lock = -1;
+    private boolean keyTorpedo, keyCharge;
+    /** Von Hand zielen: die Stelle auf dem Meer und ob ein Schuss dorthin noch aussteht. lock: Schiff oder ab SLOTS Basis, auf die von selbst gefeuert wird. */
+    private float sightAt;
     private boolean drawn, queued;
     private long queuedUntil, used;
 
@@ -66,7 +64,6 @@ final class SeaView extends View {
         this.session = session;
         this.sounds = sounds;
         dp = getResources().getDisplayMetrics().density;
-        controls = new Controls(dp);
         text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         setFocusable(true);
         setFocusableInTouchMode(true);
@@ -74,16 +71,17 @@ final class SeaView extends View {
         setKeepScreenOn(true);
     }
 
-    /** Gefahren wird immer mit dem Joystick; wer sonst das Steuerkreuz nutzt, bekommt ihn an fester Stelle. */
-    void setControls(boolean pad, int percent) {
-        this.pad = pad;
-        size = percent / 100f;
-    }
+    static final float[] LEVELS = {0, 2.2f, 7.8f, 13.5f};
+    private static final String[] ORDERS = {"Voll", "Halb", "Stopp", "Halb", "Voll"}, DEPTHS = {"Oben", "Flach", "Tief", "Grund"};
+
+    /** Wie gross Telegraf und Tiefenhebel sind. */
+    void setControls(int percent) { size = Math.max(0.8f, Math.min(1.25f, percent / 100f)); }
 
     void reset() {
         stick = trigger = second = third = sight = -1;
-        keys = 0;
-        pointing = keyFire = keyTorpedo = keyCharge = drawn = queued = false;
+        lever = lock = -1;
+        course = level = 0;
+        keyTorpedo = keyCharge = drawn = queued = false;
         before = null;
         fresh = true;
         send();
@@ -96,19 +94,35 @@ final class SeaView extends View {
     private void send() {
         Sea.Ship p = mine(session.view);
         int out = 0;
+        float dive = 0;
         if (p != null) {
-            boolean main = trigger >= 0 || keyFire, sub = p.type == Sea.SUB;
-            if (main) out |= sub ? Sea.TORPEDO : Sea.FIRE;
-            if (second >= 0 || keyTorpedo) out |= Sea.TORPEDO;
+            Sea w = (Sea) session.view.world;
+            boolean sub = p.type == Sea.SUB;
+            if (sub && trigger >= 0 || second >= 0 || keyTorpedo) out |= Sea.TORPEDO;
             if (third >= 0 || keyCharge) out |= Sea.CHARGE;
+            if (!sub && lock >= 0 && !drawn && !queued) {
+                sightAt = locked(w);
+                if (Math.abs(sightAt - p.x) <= Sea.RANGE[p.type]) out |= Sea.FIRE;
+            }
             if (queued && !sub) out |= Sea.FIRE;
+            float gap = LEVELS[level] - p.y;
+            if (sub && Math.abs(gap) > 0.15f) dive = Math.signum(gap) * Math.max(0.3f, Math.min(1, Math.abs(gap) / 1.5f));
         }
-        float dx = (keys & 1) - (keys >> 1 & 1), dy = (keys >> 2 & 1) - (keys >> 3 & 1);
-        if (pointing) {
-            dx = thrust;
-            dy = dive;
-        }
-        session.hold(out | Sea.steer(dx, dy, p != null && (drawn || queued) ? aim(p) : 0));
+        session.hold(out | Sea.steer(course / 2f, dive, p != null && (drawn || queued || lock >= 0) ? aim(p) : 0));
+    }
+
+    /** Wohin man auf das zugewiesene Ziel schiessen muss; bewegte Schiffe mit Vorhalt. */
+    private float locked(Sea w) {
+        if (lock >= Game.SLOTS) return Sea.home(lock - Game.SLOTS);
+        Sea.Ship q = w.ships[lock];
+        return q.x + q.v * Sea.flight(q.x - w.ships[session.view.slot].x);
+    }
+
+    /** Darf das zugewiesene Ziel noch bleiben? */
+    private boolean valid(Sea w, Sea.Ship p) {
+        if (lock >= Game.SLOTS) return true;
+        Sea.Ship q = w.ships[lock];
+        return q != null && q.side != p.side && q.afloat() && q.y < 1.5f && w.sees(p.side, lock);
     }
 
     private int aim(Sea.Ship p) {
@@ -117,18 +131,46 @@ final class SeaView extends View {
         return n == 0 ? 1 : n;
     }
 
-    private void point(float px, float py) {
-        fingerX = px;
-        fingerY = py;
-        float dx = px - originX, dy = py - originY, far = (float) Math.hypot(dx, dy), limit = KNOB * dp * size;
-        if (far > 7 * dp * size) {
-            pointing = true;
-            thrust = Math.max(-1, Math.min(1, dx / limit * 1.15f));
-            dive = Math.max(-1, Math.min(1, dy / limit * 1.15f));
-        } else thrust = dive = 0;
-        if (pad || far <= limit) return;
-        originX = px - dx / far * limit; // wandert mit, dadurch wirken Richtungswechsel sofort
-        originY = py - dy / far * limit;
+    private float step() { return 46 * dp * size; }
+
+    /** Stellung des Telegrafen unter dem Finger. */
+    private void order(float px) {
+        int n = Math.max(-2, Math.min(2, Math.round((px - padX) / step())));
+        if (n != course) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+        course = n;
+    }
+
+    private void sink(float py) {
+        int n = Math.max(0, Math.min(LEVELS.length - 1, Math.round((py - deepY) / (30 * dp * size))));
+        if (n != level) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+        level = n;
+    }
+
+    /** Knopf unter dem Geschuetz: das naechste Ziel zuweisen oder das Feuer einstellen. */
+    private void fire() {
+        Session.View v = session.view;
+        Sea w = (Sea) v.world;
+        int t = lock >= 0 ? -1 : w.target(v.slot);
+        if (lock < 0 && t < 0) tell("Kein Ziel in Reichweite. Tipp aufs Meer, um dorthin zu schießen", 2000);
+        queued = drawn = false;
+        lock = t;
+        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+    }
+
+    /** Welches Ziel liegt unter dem Finger? */
+    private int spot(Sea w, Sea.Ship p, float px, float py) {
+        int best = -1;
+        float near = 1e9f;
+        for (int s = 0; s < Game.SLOTS; s++) {
+            Sea.Ship q = w.ships[s];
+            if (q == null || q.side == p.side || !q.afloat() || q.y > 1.5f || !w.sees(p.side, s)) continue;
+            float far = Math.abs(px(x[s]) - px);
+            if (far > (q.half() + 1) * tile + 8 * dp || far >= near || py < py(-9) || py > py(4)) continue;
+            near = far;
+            best = s;
+        }
+        if (best < 0 && Math.abs(px(Sea.home(1 - p.side)) - px) < 9 * tile && py > py(-10) && py < py(4)) best = Game.SLOTS + 1 - p.side;
+        return best;
     }
 
     private static int color(Sea.Ship p) { return PAINT[p.side]; }
@@ -178,6 +220,11 @@ final class SeaView extends View {
     }
 
     private void use() {
+        Sea.Ship p = mine(session.view);
+        if (p != null && p.item != 0 && p.down == 0 && !p.usable()) {
+            tell("Erst muss das laufende Item enden", 1500);
+            return;
+        }
         used = SystemClock.uptimeMillis();
         performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
         session.press(Sea.USE);
@@ -203,35 +250,39 @@ final class SeaView extends View {
                         break;
                     }
                 }
-                if (px < getWidth() * 0.45f) {
-                    if (stick >= 0) break;
+                if (p == null) break;
+                if (Math.abs(px - padX) < step() * 2.8f && Math.abs(py - padY) < 34 * dp * size) {
                     stick = id;
-                    originX = pad ? padX : px;
-                    originY = pad ? padY : py;
-                    point(px, py);
-                } else if (p == null) break;
-                else if (p.item != 0 && on(px, py, itemX, itemY, 38 * dp)) use();
+                    order(px);
+                } else if (p.type == Sea.SUB && Math.abs(px - deepX) < 44 * dp * size && py > deepY - 22 * dp * size && py < deepY + 112 * dp * size) {
+                    lever = id;
+                    sink(py);
+                } else if (p.item != 0 && on(px, py, itemX, itemY, 38 * dp)) use();
                 else if (p.type == Sea.DESTROYER && on(px, py, chargeX, chargeY, 40 * dp)) third = id;
                 else if (p.type == Sea.DESTROYER && on(px, py, dropX, dropY, 42 * dp)) second = id;
                 else if (on(px, py, fireX, fireY, 56 * dp)) {
-                    trigger = id;
+                    if (p.type == Sea.SUB) trigger = id;
+                    else if (p.afloat()) fire();
+                } else if (p.type != Sea.SUB && p.afloat() && sight < 0 && session.view.world.phase == Game.PLAY) { // aufs Meer getippt
+                    Sea w = (Sea) session.view.world;
+                    int t = spot(w, p, px, py);
                     queued = false;
-                } else if (p.type != Sea.SUB && sight < 0) { // irgendwo rechts ziehen: von Hand zielen
-                    sight = id;
-                    sightX = px;
-                    drawn = queued = false;
-                    sightBase = ((Sea) session.view.world).impact(session.view.slot, 0);
+                    if (t >= 0) {
+                        lock = t;
+                        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                    } else {
+                        lock = -1;
+                        sight = id;
+                        drawn = true;
+                        mark(p, px);
+                    }
                 }
                 break;
             case MotionEvent.ACTION_MOVE:
-                int s = e.findPointerIndex(stick), a = e.findPointerIndex(sight);
-                if (stick >= 0 && s >= 0) point(e.getX(s), e.getY(s));
-                if (sight >= 0 && a >= 0 && p != null) {
-                    float dx = e.getX(a) - sightX;
-                    if (Math.abs(dx) > 10 * dp) drawn = true;
-                    float reach = Sea.RANGE[p.type];
-                    if (drawn) sightAt = Math.max(p.x - reach, Math.min(p.x + reach, sightBase + dx / tile * 1.4f));
-                }
+                int s = e.findPointerIndex(stick), l = e.findPointerIndex(lever), a = e.findPointerIndex(sight);
+                if (stick >= 0 && s >= 0) order(e.getX(s));
+                if (lever >= 0 && l >= 0) sink(e.getY(l));
+                if (sight >= 0 && a >= 0 && p != null) mark(p, e.getX(a));
                 break;
             case MotionEvent.ACTION_POINTER_UP:
                 lift(id);
@@ -251,11 +302,14 @@ final class SeaView extends View {
         return true;
     }
 
+    private void mark(Sea.Ship p, float px) {
+        float reach = Sea.RANGE[p.type];
+        sightAt = Math.max(p.x - reach, Math.min(p.x + reach, camX + (px - getWidth() / 2f) / tile));
+    }
+
     private void lift(int id) {
-        if (id == stick) {
-            stick = -1;
-            pointing = false;
-        }
+        if (id == stick) stick = -1;
+        if (id == lever) lever = -1;
         if (id == trigger) trigger = -1;
         if (id == second) second = -1;
         if (id == third) third = -1;
@@ -263,46 +317,42 @@ final class SeaView extends View {
         sight = -1;
         if (drawn) { // der Schuss faellt, sobald geladen ist
             queued = true;
-            queuedUntil = SystemClock.uptimeMillis() + 4000;
+            queuedUntil = SystemClock.uptimeMillis() + 7000;
         }
         drawn = false;
     }
 
     private void letGo() {
-        stick = trigger = second = third = sight = -1;
-        pointing = false;
-    }
-
-    private static int key(int code) {
-        switch (code) {
-            case KeyEvent.KEYCODE_DPAD_RIGHT: case KeyEvent.KEYCODE_D: return 1;
-            case KeyEvent.KEYCODE_DPAD_LEFT: case KeyEvent.KEYCODE_A: return 2;
-            case KeyEvent.KEYCODE_DPAD_DOWN: case KeyEvent.KEYCODE_S: return 4;
-            case KeyEvent.KEYCODE_DPAD_UP: case KeyEvent.KEYCODE_W: return 8;
-            default: return 0;
-        }
+        stick = lever = trigger = second = third = sight = -1;
     }
 
     private boolean weapon(int code, boolean down) {
-        if (code == KeyEvent.KEYCODE_SPACE || code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_DPAD_CENTER) keyFire = down;
-        else if (code == KeyEvent.KEYCODE_E || code == KeyEvent.KEYCODE_BUTTON_B) keyTorpedo = down;
+        Sea.Ship p = mine(session.view);
+        if (code == KeyEvent.KEYCODE_SPACE || code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_DPAD_CENTER) {
+            if (p == null || p.type == Sea.SUB) keyTorpedo = down;
+            else if (down) fire();
+        } else if (code == KeyEvent.KEYCODE_E || code == KeyEvent.KEYCODE_BUTTON_B) keyTorpedo = down;
         else if (code == KeyEvent.KEYCODE_R || code == KeyEvent.KEYCODE_BUTTON_X) keyCharge = down;
         else return false;
         return true;
     }
 
     @Override public boolean onKeyDown(int code, KeyEvent e) {
-        if (key(code) != 0) keys |= key(code);
-        else if (code == KeyEvent.KEYCODE_Q || code == KeyEvent.KEYCODE_BUTTON_Y) {
-            if (e.getRepeatCount() == 0) use();
-        } else if (!weapon(code, true)) return super.onKeyDown(code, e);
+        boolean first = e.getRepeatCount() == 0;
+        switch (code) {
+            case KeyEvent.KEYCODE_DPAD_RIGHT: case KeyEvent.KEYCODE_D: if (first) course = Math.min(2, course + 1); break;
+            case KeyEvent.KEYCODE_DPAD_LEFT: case KeyEvent.KEYCODE_A: if (first) course = Math.max(-2, course - 1); break;
+            case KeyEvent.KEYCODE_DPAD_DOWN: case KeyEvent.KEYCODE_S: if (first) level = Math.min(LEVELS.length - 1, level + 1); break;
+            case KeyEvent.KEYCODE_DPAD_UP: case KeyEvent.KEYCODE_W: if (first) level = Math.max(0, level - 1); break;
+            case KeyEvent.KEYCODE_Q: case KeyEvent.KEYCODE_BUTTON_Y: if (first) use(); break;
+            default: if (first && !weapon(code, true)) return super.onKeyDown(code, e);
+        }
         send();
         return true;
     }
 
     @Override public boolean onKeyUp(int code, KeyEvent e) {
-        if (key(code) != 0) keys &= ~key(code);
-        else if (!weapon(code, false)) return super.onKeyUp(code, e);
+        if (!weapon(code, false)) return super.onKeyUp(code, e);
         send();
         return true;
     }
@@ -316,7 +366,7 @@ final class SeaView extends View {
     }
 
     /** Fuer die Erklaerseite. */
-    float[] spots() { return new float[] {padX, padY, fireX + 16 * dp, fireY - 34 * dp, dropX - 24 * dp, dropY - 20 * dp, chargeX + 24 * dp, chargeY - 22 * dp, itemX - 24 * dp, itemY - 22 * dp, insetLeft + 100 * dp, 30 * dp, getWidth() / 2f + 142 * dp, 56 * dp}; }
+    float[] spots() { return new float[] {padX - 2.3f * step(), padY - 30 * dp * size, fireX + 16 * dp, fireY - 34 * dp, dropX - 24 * dp, dropY - 20 * dp, chargeX + 24 * dp, chargeY - 22 * dp, itemX - 24 * dp, itemY - 22 * dp, insetLeft + 100 * dp, 30 * dp, getWidth() / 2f + 142 * dp, 56 * dp}; }
 
     // ---- Bild ----
 
@@ -354,7 +404,10 @@ final class SeaView extends View {
         }
         Sea.Ship own = mine(v);
         if (queued && (own == null || !own.afloat() || now > queuedUntil)) queued = false;
-        if (drawn || queued) send(); // das Ziel bleibt an seiner Stelle, auch wenn das Schiff faehrt
+        if (own == null || !own.afloat()) drawn = false;
+        if (lock >= 0 && (own == null || !own.afloat() || own.type == Sea.SUB || !valid(w, own))) lock = -1;
+        if (own != null && own.gasp) level = 0;
+        if (own != null) send(); // Tiefe und Ziel stimmen nur, solange jemand nachregelt
         int me = v.slot;
         if (me < 0) for (int s = 0; s < Game.SLOTS; s++) if (w.ships[s] != null && (me < 0 || w.ships[s].downs > w.ships[me].downs)) me = s;
         if (me >= 0) {
@@ -363,8 +416,7 @@ final class SeaView extends View {
             tall += (TALL[p.type] - tall) * ease;
             tile = getHeight() / tall;
             float half = getWidth() / tile / 2, look = Math.min(half - Sea.LENGTH[p.type] / 2 - 3, half * 0.42f) * p.dir;
-            if (drawn || queued) look = Math.max(-half * 0.7f, Math.min(half * 0.7f, (sightAt - x[me]) * 0.62f));
-            ahead += (look - ahead) * ease;
+            if (!drawn) ahead += (look - ahead) * ease; // beim Zielen bleibt das Bild ruhig
             float want = p.down > 0 ? Sea.home(p.side) + Sea.ahead(p.side) * half * 0.55f : x[me] + ahead;
             if (w.phase == Game.END && w.winner >= 0 && (w.base[0] == 0 || w.base[1] == 0)) want = Sea.home(w.base[0] == 0 ? 0 : 1); // am Schluss die zerstoerte Basis zeigen
             want = Math.max(half - 5, Math.min(Sea.W + 5 - half, want));
@@ -376,6 +428,7 @@ final class SeaView extends View {
         int[] theme = THEMES[w.number % THEMES.length];
         drawBack(c, w, theme, now);
         for (Sea.Plane p : w.planes) drawPlane(c, p, now);
+        for (int i = 0; i < Sea.RIGS; i++) drawRig(c, w, i, 5, now);
         smoke += passed;
         boolean puff = smoke > 0.06f;
         if (puff) smoke = 0;
@@ -558,7 +611,7 @@ final class SeaView extends View {
             c.drawLine(kx + way * 3.1f * u, g - 5.5f * u, kx + way * 3.1f * u, g - 3.9f * u, paint);
             float qx = sx + way * 4.6f * u; // Geschuetz
             stroke(0xFF3B434C, 0.32f * u);
-            float kick = Math.max(0, w.battery[side] - 30) * 0.07f * u;
+            float kick = Math.max(0, w.battery[side] - 49) * 0.07f * u;
             c.drawLine(qx, g - 1.1f * u, qx + way * (2 * u - kick), g - 2 * u + kick * 0.4f, paint);
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(0xFF59636E);
@@ -752,7 +805,7 @@ final class SeaView extends View {
     private void drawWeapons(Canvas c, Sea w, boolean puff, long now) {
         float t = Math.min(1.2f, (now - arrived) / 33f), u = tile;
         for (Sea.Torpedo b : w.torpedoes) {
-            float sx = px(b.x + b.dir * 0.5f * t);
+            float sx = px(b.x + b.dir * Sea.RUN * t);
             if (!seen(sx)) continue;
             torpedo(c, sx, py(b.y), 0.72f * u, b.dir, PAINT[b.side]);
             if (puff) bit(b.x - b.dir * 1.3f, b.y, 0, -1.2f, 0.9f, 0, 0xA0E6F6FF);
@@ -818,8 +871,8 @@ final class SeaView extends View {
     /** Wohin das Geschuetz schiesst: von selbst auf das naechste Ziel, beim Ziehen dorthin, wo der Finger es will. */
     private void drawAim(Canvas c, Sea w, int slot, long now) {
         Sea.Ship p = w.ships[slot];
-        boolean hand = drawn || queued;
-        if (!hand && w.target(slot) < 0) return;
+        boolean hand = drawn || queued || lock >= 0;
+        if (!hand) return;
         float at = w.impact(slot, hand ? aim(p) : 0), from = x[slot] + p.dir * 2, dx = at - from, t = Sea.flight(dx), vy = -Sea.GRAVITY * t / 2 + Sea.MUZZLE / t;
         int color = hand ? 0xFFFFD45A : 0xFFFFFFFF;
         paint.setStyle(Paint.Style.FILL);
@@ -836,7 +889,7 @@ final class SeaView extends View {
         paint.setStyle(Paint.Style.FILL);
         if (!hand) return;
         float reach = Sea.RANGE[p.type];
-        if (Math.abs(at - p.x) > reach * 0.99f) write(c, "weiter reicht es nicht", sx, sy - r * 1.6f, 12 * dp, 0xFFFFD45A, Paint.Align.CENTER);
+        if (Math.abs(at - p.x) > reach * 0.99f) write(c, lock >= 0 ? "außer Reichweite" : "weiter reicht es nicht", sx, sy - r * 1.6f, 12 * dp, 0xFFFFD45A, Paint.Align.CENTER);
     }
 
     /** Alle Ballen in einem Zug, damit sich halbdurchsichtige nicht ueberlagern. */
@@ -1006,6 +1059,12 @@ final class SeaView extends View {
             float full = bar * w.base[side] / w.full;
             rect(c, PAINT[side], side == 0 ? sx : sx + bar - full, my + 8 * dp, side == 0 ? sx + full : sx + bar, my + 12 * dp);
         }
+        for (int i = 0; i < Sea.RIGS; i++) { // Bohrinseln als Rauten
+            float qx = left + Sea.rig(i) * part, r = 6.5f * dp;
+            shape(c, 0xFF14181C, qx - r, my, qx, my - r, qx + r, my, qx, my + r);
+            r -= 1.5f * dp;
+            shape(c, w.holder[i] < 0 ? 0xFFB9C4CE : PAINT[w.holder[i]], qx - r, my, qx, my - r, qx + r, my, qx, my + r);
+        }
         for (Sea.Fog f : w.fogs) {
             paint.setColor(0x70DDE3E8);
             c.drawCircle(left + f.x * part, my, 7 * dp, paint);
@@ -1045,7 +1104,7 @@ final class SeaView extends View {
             if (p.type == Sea.SUB) {
                 shadowed(c, "Luft", lx, 36 * dp, 11 * dp, 0xFFE8EDF1, Paint.Align.LEFT);
                 bar(c, lx + 38 * dp, 27 * dp, 74 * dp, p.air / (float) Sea.AIR, p.gasp || p.air * 4 < Sea.AIR ? now / 200 % 2 == 0 ? 0xFFFF4A30 : 0xFFFFA08C : 0xFF9FD8F5);
-                shadowed(c, p.gasp ? "Auftauchen!" : p.noisy > 0 && p.under() ? "Verraten durch den Schuss" : p.y >= Sea.HIDDEN ? "Unsichtbar für Schiffe" : p.under() ? "Nur aus der Nähe zu sehen" : "Zu sehen", lx, 53 * dp, 11 * dp, p.gasp ? 0xFFFF9A7C : p.y >= Sea.HIDDEN && p.noisy == 0 ? 0xFF7FF0D8 : 0xFFE8EDF1, Paint.Align.LEFT);
+                shadowed(c, p.gasp ? "Auftauchen!" : p.loud() ? "Zu laut: Man hört dich!" : p.noisy > 0 && p.under() ? "Verraten durch den Schuss" : p.y >= Sea.HIDDEN ? "Unsichtbar für Schiffe" : p.under() ? "Nur aus der Nähe zu sehen" : "Zu sehen", lx, 53 * dp, 11 * dp, p.gasp || p.loud() ? 0xFFFF9A7C : p.y >= Sea.HIDDEN && p.noisy == 0 ? 0xFF7FF0D8 : 0xFFE8EDF1, Paint.Align.LEFT);
                 ey = 60 * dp;
             }
             int n = 0; // laufende Items mit Restzeit
@@ -1057,9 +1116,11 @@ final class SeaView extends View {
             }
         }
         // Bedienung
-        float radius = controls.radius(true, size) * 0.8f;
-        padX = insetLeft + Math.max(82 * dp, radius + 16 * dp);
-        padY = h - Math.max(78 * dp, radius + 16 * dp);
+        padX = insetLeft + 2.75f * step();
+        padY = h - 40 * dp * size;
+        deepX = insetLeft + 48 * dp * size;
+        deepY = h - 186 * dp * size;
+        deepY = Math.max(96 * dp, deepY);
         fireX = wide - insetRight - 64 * dp;
         fireY = h - 66 * dp;
         dropX = fireX - 98 * dp;
@@ -1068,25 +1129,108 @@ final class SeaView extends View {
         chargeY = fireY - 92 * dp;
         itemX = p.type == Sea.DESTROYER ? dropX - 18 * dp : fireX - 100 * dp;
         itemY = p.type == Sea.DESTROYER ? dropY - 84 * dp : fireY - 24 * dp;
-        boolean held = stick >= 0;
-        float dx = held ? fingerX - originX : 0, dy = held ? fingerY - originY : 0, far = (float) Math.hypot(dx, dy), limit = KNOB * dp * size;
-        if (far > limit) {
-            dx *= limit / far;
-            dy *= limit / far;
-        }
-        controls.drawStick(c, held ? originX : padX, held ? originY : padY, size, dx, dy);
         if (p.down > 0 || w.phase == Game.COUNTDOWN) return;
         boolean sub = p.type == Sea.SUB;
-        button(c, fireX, fireY, 43 * dp, sub ? "Torpedo" : "Feuer", sub ? p.tube : p.gun, Sea.RELOAD[sub ? 1 : 0][p.type], trigger >= 0 || keyFire, 0xFFB3352A);
+        drawTelegraph(c, p);
+        if (sub) drawDepth(c, p);
+        button(c, fireX, fireY, 43 * dp, sub ? "Torpedo" : lock >= 0 ? "Feuer halt" : "Feuer frei", sub ? p.tube : p.gun, Sea.RELOAD[sub ? 1 : 0][p.type], trigger >= 0, !sub && lock >= 0 ? 0xFFD0561F : 0xFFB3352A);
         if (p.type == Sea.DESTROYER) {
             button(c, dropX, dropY, 35 * dp, "Torpedo", p.tube, Sea.RELOAD[1][p.type], second >= 0 || keyTorpedo, 0xFF2D6E9E);
             button(c, chargeX, chargeY, 33 * dp, "Wasserb.", p.rack, Sea.RELOAD[2][p.type], third >= 0 || keyCharge, 0xFF56703E);
         }
-        paint.setColor(p.item != 0 ? 0xFFF2A33A : 0x602B3640);
+        paint.setColor(p.usable() ? 0xFFF2A33A : 0x602B3640);
         c.drawCircle(itemX, itemY, (now - used < 130 ? 29 : 32) * dp, paint);
         if (p.item != 0) icon(c, p.item, itemX, itemY, 17 * dp);
         else write(c, "Item", itemX, itemY + 4 * dp, 12 * dp, 0x90E8EDF1, Paint.Align.CENTER);
         if (p.item2 != 0) icon(c, p.item2, itemX - 29 * dp, itemY - 24 * dp, 11 * dp);
+    }
+
+    /** Maschinentelegraf: fuenf Stellungen, die gewaehlte leuchtet; der Zeiger darueber zeigt die wirkliche Fahrt. */
+    private void drawTelegraph(Canvas c, Sea.Ship p) {
+        float w = step(), r = 25 * dp * size;
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0xD0B08A3C);
+        c.drawRoundRect(padX - 2.6f * w - 3 * dp, padY - r - 3 * dp, padX + 2.6f * w + 3 * dp, padY + r + 3 * dp, r, r, paint);
+        paint.setColor(0xF01B242C);
+        c.drawRoundRect(padX - 2.6f * w, padY - r, padX + 2.6f * w, padY + r, r, r, paint);
+        for (int i = -2; i <= 2; i++) {
+            float cx = padX + i * w;
+            if (i == course) {
+                paint.setColor(i == 0 ? 0xFFE8574A : 0xFFF2A33A);
+                c.drawRoundRect(cx - w * 0.46f, padY - r + 4 * dp, cx + w * 0.46f, padY + r - 4 * dp, r * 0.7f, r * 0.7f, paint);
+            }
+            int ink = i == course ? 0xFF14181C : 0xFFE8D9A8;
+            for (int k = 0; k < Math.abs(i); k++) {
+                int way = i > 0 ? 1 : -1;
+                float ax = cx + (k - (Math.abs(i) - 1) / 2f) * 8 * dp * size, ay = padY - 6 * dp * size, a = 6 * dp * size;
+                shape(c, ink, ax + way * a * 0.7f, ay, ax - way * a * 0.6f, ay - a, ax - way * a * 0.6f, ay + a);
+            }
+            if (i == 0) rect(c, ink, cx - 5 * dp * size, padY - 11 * dp * size, cx + 5 * dp * size, padY - dp * size);
+            fit(c, ORDERS[i + 2], cx, padY + 15 * dp * size, 11 * dp * size, w * 0.86f, ink);
+        }
+        float at = padX + Math.max(-1.15f, Math.min(1.15f, p.v / Sea.top(p))) * 2 * w;
+        shape(c, 0xFFFFFFFF, at - 6 * dp, padY - r - 9 * dp, at + 6 * dp, padY - r - 9 * dp, at, padY - r + dp);
+    }
+
+    /** Tiefenhebel des U-Boots; der Zeiger daneben zeigt, wo es gerade ist. */
+    private void drawDepth(Canvas c, Sea.Ship p) {
+        float gap = 30 * dp * size, half = 33 * dp * size, top = deepY - gap * 0.6f, low = deepY + gap * 3.6f;
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0xD0B08A3C);
+        c.drawRoundRect(deepX - half - 3 * dp, top - 3 * dp, deepX + half + 3 * dp, low + 3 * dp, 14 * dp, 14 * dp, paint);
+        paint.setColor(0xF01B242C);
+        c.drawRoundRect(deepX - half, top, deepX + half, low, 12 * dp, 12 * dp, paint);
+        for (int i = 0; i < LEVELS.length; i++) {
+            if (i == level) {
+                paint.setColor(0xFFF2A33A);
+                c.drawRoundRect(deepX - half + 4 * dp, deepY + (i - 0.45f) * gap, deepX + half - 4 * dp, deepY + (i + 0.45f) * gap, 9 * dp, 9 * dp, paint);
+            }
+            write(c, DEPTHS[i], deepX, deepY + i * gap + 5 * dp * size, 13 * dp * size, i == level ? 0xFF14181C : 0xFFE8D9A8, Paint.Align.CENTER);
+        }
+        float at = LEVELS.length - 1;
+        for (int i = 0; i + 1 < LEVELS.length; i++) if (p.y < LEVELS[i + 1]) {
+            at = i + (p.y - LEVELS[i]) / (LEVELS[i + 1] - LEVELS[i]);
+            break;
+        }
+        float ax = deepX + half + 12 * dp, ay = deepY + at * gap;
+        shape(c, 0xFFFFFFFF, ax, ay - 6 * dp, ax, ay + 6 * dp, ax - 10 * dp, ay);
+    }
+
+    /** Bohrinsel auf Stelzen; Fahne und Balken zeigen, wem sie gehoert und wie weit sie eingenommen ist. */
+    private void drawRig(Canvas c, Sea w, int i, int braces, long now) {
+        float sx = px(Sea.rig(i)), u = tile, deck = py(-2.6f);
+        if (!seen(sx)) return;
+        int[] theme = THEMES[w.number % THEMES.length];
+        int steel = 0xFF6D7780, h = w.holder[i], color = h < 0 ? 0xFFB9C4CE : PAINT[h];
+        for (int e = -1; e <= 1; e += 2) {
+            stroke(mix(steel, theme[3], 0.55f), 0.45f * u);
+            c.drawLine(sx + e * 3 * u, py(0), sx + e * 3.8f * u, py(braces * 3.4f + 0.4f), paint);
+            stroke(steel, 0.45f * u);
+            c.drawLine(sx + e * 2.7f * u, deck, sx + e * 3 * u, py(0), paint);
+        }
+        for (int k = 0; k < braces; k++) {
+            stroke(mix(steel, theme[3], 0.6f), 0.16f * u);
+            float a = k * 3.4f, b = a + 3.4f;
+            c.drawLine(sx - (3 + a * 0.047f) * u, py(a), sx + (3 + b * 0.047f) * u, py(b), paint);
+            c.drawLine(sx + (3 + a * 0.047f) * u, py(a), sx - (3 + b * 0.047f) * u, py(b), paint);
+        }
+        rect(c, 0xFFE0A63A, sx - 4.3f * u, deck - 0.3f * u, sx + 4.3f * u, deck + 0.35f * u);
+        rect(c, 0xFF8794A0, sx - 3.7f * u, deck - 1.9f * u, sx - 1.1f * u, deck - 0.3f * u);
+        for (int k = 0; k < 3; k++) rect(c, 0xFFFFE9A8, sx + (-3.4f + k * 0.8f) * u, deck - 1.5f * u, sx + (-2.95f + k * 0.8f) * u, deck - 1.05f * u);
+        stroke(0xFF4A545D, 0.2f * u); // Bohrturm
+        c.drawLine(sx + 0.1f * u, deck - 0.3f * u, sx + 1.3f * u, deck - 5 * u, paint);
+        c.drawLine(sx + 2.7f * u, deck - 0.3f * u, sx + 1.5f * u, deck - 5 * u, paint);
+        for (int k = 0; k < 3; k++) c.drawLine(sx + (0.45f + k * 0.35f) * u, deck - (1.6f + k * 1.3f) * u, sx + (2.35f - k * 0.35f) * u, deck - (1.6f + k * 1.3f) * u, paint);
+        stroke(0xFFDCE4EA, 0.1f * u);
+        c.drawLine(sx - 2.4f * u, deck - 1.9f * u, sx - 2.4f * u, deck - 4.6f * u, paint);
+        float flap = (float) Math.sin(now / 200.0 + i) * 0.15f * u;
+        shape(c, color, sx - 2.4f * u, deck - 4.6f * u, sx - 4 * u, deck - 4.2f * u + flap, sx - 2.4f * u, deck - 3.5f * u);
+        if (Math.abs(w.seized[i]) > 0 && Math.abs(w.seized[i]) < Sea.SEIZE) {
+            float part = w.seized[i] / (float) Sea.SEIZE, top = deck - 6 * u;
+            rect(c, 0xA014181C, sx - 3 * u, top, sx + 3 * u, top + 0.6f * u);
+            rect(c, PAINT[part < 0 ? 0 : 1], sx - 3 * u, top, sx + (-3 + 6 * Math.abs(part)) * u, top + 0.6f * u);
+        }
+        paint.setStyle(Paint.Style.FILL);
     }
 
     /** Runder Knopf, dessen Ring sich beim Nachladen fuellt. */
@@ -1243,6 +1387,8 @@ final class SeaView extends View {
         if (old == null || !(old.world instanceof Sea) || old.world.game != w.game || old.world.round != w.round) {
             fresh = true;
             queued = drawn = false;
+            course = level = 0;
+            lock = -1;
             for (float[] b : bits) b[4] = 0;
             return;
         }
@@ -1286,7 +1432,12 @@ final class SeaView extends View {
         boolean launched = p.down == 0 && q.down > 0;
         if (o.phase == Game.COUNTDOWN || launched) {
             queued = drawn = false;
-            tell(p.type == Sea.BATTLESHIP ? "Fahr zur gegnerischen Basis und beschieß sie. Zieh rechts über das Meer, um selbst zu zielen" : p.type == Sea.DESTROYER ? "Halte dein Team frei: Torpedos gegen alles, Wasserbomben, wenn ein U-Boot unter dir ist" : "Zieh den Joystick nach unten, um zu tauchen. Torpedos laufen in Fahrtrichtung", 5500);
+            lock = -1;
+            if (launched) course = level = 0;
+            tell(p.type == Sea.BATTLESHIP ? "Stell unten links die Fahrt ein. Tipp ein Ziel an, dann feuern deine Geschütze von selbst" : p.type == Sea.DESTROYER ? "Stell unten links die Fahrt ein. Nimm Bohrinseln ein und jag U-Boote mit Wasserbomben" : "Links wählst du Fahrt und Tiefe. Getaucht nur mit halber Kraft fahren, sonst hört man dich", 5500);
+        } else if (rigs(w, o, p.side) != 0) {
+            sounds.play(rigs(w, o, p.side) > 0 ? Sounds.PICKUP : Sounds.CONFUSED);
+            tell(rigs(w, o, p.side) > 0 ? "Bohrinsel erobert!" : "Ihr habt eine Bohrinsel verloren", 2500);
         } else if (p.downs > q.downs) {
             sounds.play(Sounds.PICKUP);
             tell("Versenkt! Das kostet auch ihre Basis Kraft", 2500);
@@ -1300,6 +1451,30 @@ final class SeaView extends View {
             sounds.play(Sounds.PICKUP);
             tell(Picker.title(Game.SEA, p.item2 != 0 ? p.item2 : p.item) + " gefunden!", 1800);
         } else if (w.base[p.side] * 4 < w.full && o.base[p.side] * 4 >= w.full) tell("Eure Basis hält nicht mehr viel aus!", 2500);
+    }
+
+    /** 1: Bohrinsel dazugewonnen, -1: eine verloren. */
+    private static int rigs(Sea w, Sea o, int side) {
+        for (int i = 0; i < Sea.RIGS; i++) if (w.holder[i] != o.holder[i]) {
+            if (w.holder[i] == side) return 1;
+            if (o.holder[i] == side) return -1;
+        }
+        return 0;
+    }
+
+    /** Fuer die Erklaerseite. */
+    void sampleRig(Canvas c, float ix, float iy, float r) {
+        float t = tile, cam = camX;
+        Sea w = new Sea();
+        w.holder[0] = 0;
+        tile = r * 0.15f;
+        camX = Sea.rig(0) + (getWidth() / 2f - ix) / tile;
+        c.save();
+        c.translate(0, iy + r * 0.35f - py(0));
+        drawRig(c, w, 0, 1, 0);
+        c.restore();
+        tile = t;
+        camX = cam;
     }
 
     /** Ist das Item verbraucht und nicht nur mit dem Schiff untergegangen? */
