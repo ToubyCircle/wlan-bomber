@@ -144,6 +144,24 @@ public class SeaTest {
         assertEquals(Sea.HULL[Sea.SUB], w.ships[1].hp);
     }
 
+    @Test public void submarinesHaveTwoTubes() {
+        Sea w = duel(Sea.SUB, Sea.BATTLESHIP);
+        w.ships[1].x = 280;
+        assertEquals(2, w.ships[0].loaded());
+        step(w, 1, Sea.TORPEDO, 0);
+        assertEquals(1, w.torpedoes.size());
+        step(w, 20, Sea.TORPEDO, 0);
+        assertEquals("gehalten: der zweite folgt kurz darauf", 2, w.torpedoes.size());
+        assertEquals(0, w.ships[0].loaded());
+        step(w, 100, Sea.TORPEDO, 0);
+        assertEquals(2, w.torpedoes.size());
+        step(w, 60, 0, 0);
+        assertEquals("eines ist nachgeladen", 1, w.ships[0].loaded());
+        w = duel(Sea.DESTROYER, Sea.BATTLESHIP);
+        step(w, 1, Sea.TORPEDO, 0);
+        assertEquals(0, w.ships[0].loaded());
+    }
+
     @Test public void battleshipShellsHurtBasesAndDestroyersMost() {
         Sea w = duel(Sea.BATTLESHIP, Sea.DESTROYER);
         step(w, 1, Sea.FIRE, 0);

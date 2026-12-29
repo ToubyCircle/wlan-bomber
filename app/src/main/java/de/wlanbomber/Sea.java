@@ -24,7 +24,7 @@ final class Sea extends Game {
     static final int[] GIFTS = {SONAR, RADAR, PLANE, SMOKE, REPAIR, MINES, ARMOR, TURBO, FAN};
     /** So lange wirken Sonar, Radar, Panzerung und Turbo. */
     static final int LISTEN = 14 * RATE, SCAN = 30 * RATE, PLATED = 14 * RATE, BOOSTED = 10 * RATE;
-    static final int W = 320, SPAN = 80, DEPTH = 17, CHOICE = 12 * RATE, LIMIT = 360 * RATE, LATE = 180 * RATE, AIR = 26 * RATE, PAUSE = 4 * RATE, BLOCKADE = 8 * RATE, FOG = 14 * RATE;
+    static final int W = 320, SPAN = 80, DEPTH = 17, CHOICE = 12 * RATE, LIMIT = 360 * RATE, LATE = 180 * RATE, AIR = 80 * RATE, PAUSE = 4 * RATE, BLOCKADE = 8 * RATE, FOG = 14 * RATE;
     /** Getaucht ist, wer tiefer als UNDER liegt; ab HIDDEN sieht ihn kein Schiff mehr. */
     static final float UNDER = 2.6f, HIDDEN = 7, HOME = 7, FORT = 6, SHORE = 16, FOGGY = 9, NEAR_BASE = 55, QUAY = 9, WATCH = 34;
     /** So viel verliert die Basis fuer jedes neue Schiff. */
@@ -43,6 +43,12 @@ final class Sea extends Game {
         int sonar, radar, armor, turbo;
         boolean picked, gasp; // gasp: Luft ist aus, muss bis ganz nach oben
         boolean afloat() { return down == 0 && !left; }
+        /** So viele Torpedos sind gerade geladen; tube zaehlt die Nachladezeit aller Rohre zusammen. */
+        int loaded() {
+            int each = RELOAD[1][type];
+            return each == 0 ? 0 : tubes() - (tube + each - 1) / each;
+        }
+        int tubes() { return type == SUB ? 2 : 1; }
         boolean under() { return type == SUB && y > UNDER; }
         /** Von Sonar, Radar, Panzerung und Turbo laeuft immer nur eines. */
         boolean busy() { return sonar + radar + armor + turbo > 0; }
@@ -270,7 +276,7 @@ final class Sea extends Game {
         else if (p.y < 0.7f) p.y -= 0.05f; // fast oben: ganz auftauchen
         p.y = Math.max(0, Math.min(DEPTH - 1.5f, p.y));
         if (p.y == 0) p.gasp = false;
-        if (p.y <= UNDER) p.air = Math.min(AIR, p.air + 4);
+        if (p.y <= UNDER) p.air = Math.min(AIR, p.air + 8);
         else if (p.talent != World.PHASER && --p.air <= 0) {
             p.air = 0;
             p.gasp = true;
@@ -292,8 +298,8 @@ final class Sea extends Game {
         sail(p, input);
         if (!p.afloat()) return;
         if ((input & FIRE) != 0 && p.gun == 0 && RELOAD[0][p.type] > 0) fire(p, slot, wide() ? input >>> REACH3 : (byte) (input >> AIM));
-        if ((input & TORPEDO) != 0 && p.tube == 0 && RELOAD[1][p.type] > 0) {
-            p.tube = RELOAD[1][p.type];
+        if ((input & TORPEDO) != 0 && p.loaded() > 0 && p.noisy <= RATE - 12) { // kurzer Abstand, damit nicht beide auf einmal hinausgehen
+            p.tube += RELOAD[1][p.type];
             p.noisy = RATE;
             launch(p, slot, p.talent == World.ARCHER);
         }

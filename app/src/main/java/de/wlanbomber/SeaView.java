@@ -641,7 +641,7 @@ final class SeaView extends View {
         }
         if (Sea.RELOAD[1][p.type] == 0) return;
         float level = scene.under() ? p.y : 0;
-        scene.dots(c, x[slot], level, z[slot], a[slot], p.half() + 2, 72, p.tube == 0 ? 0xFFFFFFFF : 0xFF9FB4C4);
+        scene.dots(c, x[slot], level, z[slot], a[slot], p.half() + 2, 72, p.loaded() > 0 ? 0xFFFFFFFF : 0xFF9FB4C4);
         int best = -1;
         double near = 66;
         for (int s = 0; s < Game.SLOTS; s++) {
@@ -1448,7 +1448,13 @@ final class SeaView extends View {
             drawLever(c, deepX, THROTTLE, 2 - course, speed > 0.5f ? 1 - (speed - 0.5f) * 2 : speed >= 0 ? 2 - speed * 2 : 2 - speed * 2);
         } else drawTelegraph(c, p);
         if (sub) drawDepth(c, p);
-        button(c, fireX, fireY, 43 * dp, sub ? "Torpedo" : lock >= 0 ? "Feuer halt" : "Feuer frei", sub ? p.tube : p.gun, Sea.RELOAD[sub ? 1 : 0][p.type], trigger >= 0, !sub && lock >= 0 ? 0xFFD0561F : 0xFFB3352A);
+        button(c, fireX, fireY, 43 * dp, sub ? "Torpedo" : lock >= 0 ? "Feuer halt" : "Feuer frei", sub ? p.loaded() > 0 ? 0 : p.tube - Sea.RELOAD[1][p.type] : p.gun, Sea.RELOAD[sub ? 1 : 0][p.type], trigger >= 0, !sub && lock >= 0 ? 0xFFD0561F : 0xFFB3352A);
+        if (sub) for (int i = 0; i < p.tubes(); i++) { // Rohre: voll, leer oder am Nachladen
+            float bx = fireX + (i * 2 - 1) * 13 * dp, by = fireY + 21 * dp, each = Sea.RELOAD[1][p.type];
+            float part = i < p.loaded() ? 1 : i > p.loaded() ? 0 : 1 - (p.tube - (p.tubes() - 1 - i) * each) / each;
+            rect(c, 0x70000000, bx - 10 * dp, by - 3 * dp, bx + 10 * dp, by + 3 * dp);
+            rect(c, part == 1 ? 0xFFFFFFFF : 0xFFFFD45A, bx - 10 * dp, by - 3 * dp, bx + (-10 + 20 * Math.max(0, Math.min(1, part))) * dp, by + 3 * dp);
+        }
         if (p.type == Sea.DESTROYER) {
             button(c, dropX, dropY, 35 * dp, "Torpedo", p.tube, Sea.RELOAD[1][p.type], second >= 0 || keyTorpedo, 0xFF2D6E9E);
             button(c, chargeX, chargeY, 33 * dp, "Wasserb.", p.rack, Sea.RELOAD[2][p.type], third >= 0 || keyCharge, 0xFF56703E);

@@ -64,7 +64,7 @@ final class Captain {
         if (p.type == Sea.DESTROYER) {
             if (deep >= 0 && p.rack == 0 && Math.abs(w.ships[deep].x - p.x) < 7) bits |= Sea.CHARGE;
             int prey = deep >= 0 ? deep : foe;
-            if (prey >= 0 && p.tube == 0) {
+            if (prey >= 0 && p.loaded() > 0) {
                 float d = w.ships[prey].x - p.x;
                 if (d * p.dir < 0) thrust = Math.signum(d); // erst wenden
                 else if (Math.abs(d) < 45 && random.nextInt(25) == 0) bits |= Sea.TORPEDO;
@@ -77,7 +77,7 @@ final class Captain {
                 hunter |= q != null && q.side != p.side && q.afloat() && q.type == Sea.DESTROYER && Math.abs(q.x - p.x) < 24;
             }
             float want = foe < 0 && p.air > Sea.AIR / 3 ? 9 : 0;
-            if (foe >= 0) want = p.tube < 25 && !hunter && Math.abs(w.ships[foe].x - p.x) < 52 ? 2.2f : hunter ? 11 : 4;
+            if (foe >= 0) want = (p.loaded() > 0 || p.tube < Sea.RELOAD[1][2] + 25) && !hunter && Math.abs(w.ships[foe].x - p.x) < 52 ? 2.2f : hunter ? 11 : 4;
             if (deep >= 0 && Math.abs(w.ships[deep].x - p.x) < 40) want = Math.max(1, w.ships[deep].y);
             if (p.air < Sea.AIR / 6 || goal != fort - way * 40 && foe < 0 && Math.abs(goal - p.x) < Sea.DOCK) want = 0;
             dive = Math.max(-1, Math.min(1, (want - p.y) / 1.5f));
@@ -85,9 +85,9 @@ final class Captain {
             int prey = deep >= 0 && Math.abs(w.ships[deep].y - p.y) < 2 ? deep : p.y < 3 ? foe : -1;
             if (prey >= 0) {
                 float d = w.ships[prey].x - p.x;
-                if (d * p.dir < 0 && p.tube < 30) thrust = Math.signum(d);
-                else if (p.tube == 0 && Math.abs(d) < 55 && random.nextInt(18) == 0) bits |= Sea.TORPEDO;
-            } else if (gap < 50 && p.tube == 0 && p.dir == way && random.nextInt(30) == 0) bits |= Sea.TORPEDO;
+                if (d * p.dir < 0 && (p.loaded() > 0 || p.tube < Sea.RELOAD[1][2] + 30)) thrust = Math.signum(d);
+                else if (p.loaded() > 0 && Math.abs(d) < 55 && random.nextInt(18) == 0) bits |= Sea.TORPEDO;
+            } else if (gap < 50 && p.loaded() > 0 && p.dir == way && random.nextInt(30) == 0) bits |= Sea.TORPEDO;
         }
         if (wantsItem(w, p, foe, random)) bits |= Sea.USE;
         return bits | Sea.steer(thrust, dive, aim);
@@ -116,7 +116,7 @@ final class Captain {
         Sea.Ship f = foe < 0 ? null : w.ships[foe], d = deep < 0 ? null : w.ships[deep];
         if (f != null && p.type != Sea.BATTLESHIP) { // umkreisen, beim Laden der Rohre auf ihn zu
             double at = Math.atan2(p.z - f.z, p.x - f.x) + 0.5;
-            boolean ready = p.tube < 40;
+            boolean ready = (p.loaded() > 0 || p.tube < 40);
             gx = f.x + (ready ? f.v * f.cos() * 60 : (float) Math.cos(at) * 34);
             gz = f.z + (ready ? f.v * f.sin() * 60 : (float) Math.sin(at) * 34);
         }
@@ -181,7 +181,7 @@ final class Captain {
                 Sea.Ship q = w.ships[s];
                 hunter |= q != null && q.side != p.side && q.afloat() && q.type == Sea.DESTROYER && p.far(q.x, q.z) < 26;
             }
-            float level = f == null ? p.air > Sea.AIR / 3 ? 9 : 0 : p.tube < 25 && !hunter ? 2.2f : hunter ? 11 : 4;
+            float level = f == null ? p.air > Sea.AIR / 3 ? 9 : 0 : (p.loaded() > 0 || p.tube < Sea.RELOAD[1][2] + 25) && !hunter ? 2.2f : hunter ? 11 : 4;
             if (d != null) level = Math.max(1, d.y);
             if (p.air < Sea.AIR / 6 || f == null && far < 14) level = 0;
             dive = Math.abs(level - p.y) < 0.3f ? 0 : Math.max(-1, Math.min(1, (level - p.y) / 1.5f));
@@ -189,7 +189,7 @@ final class Captain {
         }
         // Torpedo, wenn der Bug auf den Vorhaltepunkt zeigt
         Sea.Ship prey = p.type == Sea.SUB ? d != null && Math.abs(d.y - p.y) < 2 ? d : p.y < 3 ? f : null : d != null ? d : f;
-        if (p.type != Sea.BATTLESHIP && p.tube == 0) {
+        if (p.type != Sea.BATTLESHIP && p.loaded() > 0) {
             if (prey != null) {
                 double time = p.far(prey.x, prey.z) / w.pace(), tx = prey.x + prey.v * prey.cos() * time, tz = prey.z + prey.v * prey.sin() * time;
                 error = Sea.turn(Math.atan2(tz - p.z, tx - p.x) - p.angle);
