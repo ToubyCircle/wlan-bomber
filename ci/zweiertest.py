@@ -1,5 +1,5 @@
 """Zwei Exemplare der App spielen gegeneinander, erst im WLAN, dann ohne."""
-import os, re, subprocess, sys, time
+import os, re, subprocess, sys, threading, time
 
 from emu import APP, Device
 
@@ -509,10 +509,13 @@ if meet('', 90):
     ben.photo('traeger-ben')
     ben.shell('input', 'keyevent', 'KEYCODE_2')
     check(ben.shows('fliegt Bomber', 8), 'Traeger: Bomber gestartet')
-    time.sleep(3)
+    # Ruder rechts halten: Er kreist beim Traeger, sonst ist er nach sechs Sekunden zu weit weg
+    circle = threading.Thread(target=lambda: ben.shell('input', 'swipe', str(int(188 * unit)), str(int(h - 40 * unit)), str(int(194 * unit)), str(int(h - 40 * unit)), '20000'))
+    circle.start()
     ben.photo('traeger-bomber'); anna.photo('traeger-anna')
-    check(ben.shows('Landen möglich', 10), 'Traeger: Landen angeboten')
+    check(ben.shows('Landen möglich', 12), 'Traeger: Landen angeboten')
     ben.shell('input', 'keyevent', 'KEYCODE_L')
+    circle.join()
     check(ben.shows('Schiff 1', 45) and 'fliegt' not in ben.text(), 'Traeger: gelandet')
     ben.shell('input', 'keyevent', 'KEYCODE_1')
     check(ben.shows('fliegt Jäger', 8), 'Traeger: neuer Start als Jaeger')
