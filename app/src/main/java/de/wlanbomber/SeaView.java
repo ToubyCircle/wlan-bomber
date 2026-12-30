@@ -848,6 +848,11 @@ final class SeaView extends View {
             if (e.kind >= 4 && own != null && own.sonar > Sea.CHARGING - Sea.ECHO - 5 && own.far(e.x, e.z) < 25) continue; // der eigene Ping verdeckt sonst das Schiff
             if (scene.at(e.x, scene.under() ? e.y : 0, e.z)) mark(c, w, e, scene.sx, scene.sy, Math.max(9 * dp, 5 * scene.focal / scene.depth), Math.round(255 * Math.min(1, e.life / 60f)) << 24, true);
         }
+        if (own != null && own.type == Sea.DESTROYER && own.afloat() && !scene.under()) for (int s = 0; s < Game.SLOTS; s++) { // an der Oberflaeche: hierhin fahren
+            Sea.Ship q = w.ships[s];
+            if (q == null || q.side == own.side || !q.afloat() || !q.under() || !w.sees(own.side, s) || own.far(q.x, q.z) > Sea.KEEL * 2) continue;
+            scene.ring(c, q.x, 0, q.z, 4, w.over(own, q) ? 0xFF7ED36B : 0xFFFFE24A, 3 * dp);
+        }
         for (int s = 0; s < Game.SLOTS; s++) { // Namen und Zustand
             Sea.Ship q = w.ships[s];
             if (q == null || !q.afloat() || !w.sees(team, s) || !scene.at(x[s], y[s] - (q.type == Sea.BATTLESHIP ? 13 : q.type == Sea.DESTROYER ? 6.5f : 4), z[s])) continue;
@@ -873,6 +878,15 @@ final class SeaView extends View {
         drawMessage(c, v, w);
         if (big) drawBig(c, v, w, team, now);
         postInvalidateOnAnimation();
+    }
+
+    /** Ist gerade ein geortetes U-Boot dort, wo die Wasserbomben hinfallen? */
+    private static boolean below(Sea w, Sea.Ship p) {
+        for (int s = 0; s < Game.SLOTS; s++) {
+            Sea.Ship q = w.ships[s];
+            if (q != null && q.side != p.side && q.afloat() && w.sees(p.side, s) && w.over(p, q)) return true;
+        }
+        return false;
     }
 
     // ---- Autopilot ----
@@ -1972,7 +1986,7 @@ final class SeaView extends View {
         if (p.type == Sea.DESTROYER) {
             button(c, dropX, dropY, 35 * dp, !wide3 ? "Torpedo" : (second >= 0 || keyTorpedo) && now - loading >= HOLD ? "Teppich" : "Fächer", turned ? p.tube2 : p.tube, w.reload(p.type), second >= 0 || keyTorpedo, 0xFF2D6E9E);
             if (wide3) gauge(c, dropX, dropY + 16 * dp, new int[] {p.tube2, p.tube}, w.reload(p.type), "links", "rechts", 1);
-            button(c, chargeX, chargeY, 33 * dp, "Wasserb.", p.rack, Sea.RELOAD[2][p.type], third >= 0 || keyCharge, 0xFF56703E);
+            button(c, chargeX, chargeY, 33 * dp, "Wasserb.", p.rack, Sea.RELOAD[2][p.type], third >= 0 || keyCharge, below(w, p) ? 0xFF3FAE4A : 0xFF56703E);
         }
         paint.setColor(p.usable() ? 0xFFF2A33A : 0x602B3640);
         c.drawCircle(itemX, itemY, (now - used < 130 ? 29 : 32) * dp, paint);

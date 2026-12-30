@@ -19,7 +19,7 @@ final class Sea extends Game {
     static final float[] LENGTH = {22, 8.5f, 7}, BEAM = {5.8f, 2.4f, 2}, TURN = {0.0042f, 0.009f, 0.0078f}, DRAUGHT = {4.4f, 1.8f, 1.4f}, RANGE = {95, 58, 45};
     private static final float[] SPEED = {0.14f, 0.23f, 0.17f}, AGILE = {0.009f, 0.02f, 0.015f};
     /** Nachladen: Geschuetz, Torpedo, Wasserbomben; 0 hat es nicht. */
-    static final int[][] RELOAD = {{300, 95, 120}, {0, 400, 270}, {0, 300, 0}};
+    static final int[][] RELOAD = {{300, 95, 120}, {0, 400, 270}, {0, 360, 0}};
     static final int RADAR = 1, PLANE = 2, SMOKE = 3, REPAIR = 4, MINES = 5, ARMOR = 6, TURBO = 7, FAN = 8, ITEMS = 8, SONAR = 9; // Sonar ist kein Item, jedes Schiff hat eines
     static final int[] GIFTS = {RADAR, PLANE, SMOKE, REPAIR, MINES, ARMOR, TURBO, FAN};
     /** So lange wirken Radar, Panzerung und Turbo. */
@@ -36,6 +36,8 @@ final class Sea extends Game {
     private static final int DRAIN = 15 * RATE;
     static final float RUN = 0.32f, GRAVITY = 0.007f, MUZZLE = 1.8f;
     private static final float SINK = 0.15f, HEARD = 48;
+    /** So weit im Umkreis ortet ein Zerstoerer getauchte U-Boote in jeder Tiefe: genug fuer seine Wasserbomben. */
+    static final float KEEL = 24;
     private static final int MAX_SHELLS = 45, MAX_BLASTS = 24, NOBODY = 7;
     private static final float FINE = 40; // Ort im Paket: so passt das ganze Meer in zwei Byte
 
@@ -449,7 +451,7 @@ final class Sea extends Game {
             if (fog && far < 22) return true;
             if (!hidden) continue;
             if (q.loud() && far < HEARD) return true;
-            if (hunt() ? Math.abs(p.y - q.y) < 6 && far < 80 : p.type == SUB ? Math.abs(p.y - q.y) < 3.5f && far < 70 : q.y < HIDDEN && far < 28) return true;
+            if (hunt() ? Math.abs(p.y - q.y) < 6 && far < 80 : p.type == SUB ? Math.abs(p.y - q.y) < 3.5f && far < 70 : q.y < HIDDEN && far < 28 || p.type == DESTROYER && far < KEEL) return true;
         }
         return false;
     }
@@ -945,6 +947,17 @@ final class Sea extends Game {
 
     /** Abstand eines getauchten Rumpfs zur Wasserbombe. */
     private static double gap(Ship q, Charge c) { return Math.hypot(Math.max(0, q.far(c.x, c.z) - 2), q.y - c.y); }
+
+    /** Trifft eine Wasserbombe, die p jetzt abwirft, dieses U-Boot, wenn beide weiterfahren wie bisher? */
+    boolean over(Ship p, Ship q) {
+        if (q.type != SUB || !q.under()) return false;
+        float time = q.y / SINK, drift = 12 * p.v;
+        for (int i = -1; i <= 1; i += 2) { // zwei fallen kurz hintereinander
+            float at = drift + 1.7f * i;
+            if (Math.hypot(q.x + q.v * q.cos() * time - p.x - at * p.cos(), q.z + q.v * q.sin() * time - p.z - at * p.sin()) < 3.5) return true;
+        }
+        return false;
+    }
 
     private boolean fall(Charge c) {
         c.y += c.y < 0 ? 0.35f : SINK;

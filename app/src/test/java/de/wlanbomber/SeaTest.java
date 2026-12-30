@@ -685,6 +685,44 @@ public class SeaTest {
         }
     }
 
+    /** Nur der Zerstoerer ortet, was tief unter ihm liegt, und die Anzeige verspricht nur echte Treffer. */
+    @Test public void destroyerFindsSubmarinesBelow() {
+        for (boolean wide : new boolean[] {false, true}) for (int hunter = 0; hunter < 3; hunter++) {
+            Sea w = wide ? wide(hunter, Sea.SUB) : duel(hunter, Sea.SUB);
+            Sea.Ship p = w.ships[0], q = w.ships[1];
+            w.fogs.clear();
+            p.x = 200;
+            p.y = p.z = q.z = p.v = q.v = 0;
+            q.x = 200 + Sea.KEEL - 1;
+            q.y = 12;
+            q.noisy = q.safe = 0;
+            assertEquals(hunter == Sea.DESTROYER, w.sees(0, 1));
+            q.x += 2;
+            assertFalse("zu weit weg", w.sees(0, 1));
+        }
+        int promised = 0;
+        Random r = new Random(3);
+        for (int i = 0; i < 400; i++) {
+            Sea w = i % 2 == 0 ? wide(Sea.DESTROYER, Sea.SUB) : duel(Sea.DESTROYER, Sea.SUB);
+            Sea.Ship p = w.ships[0], q = w.ships[1];
+            p.x = 200;
+            p.z = 0;
+            q.x = 200 + r.nextFloat() * 12 - 6;
+            q.z = i % 2 == 0 ? r.nextFloat() * 12 - 6 : 0;
+            q.y = 3 + r.nextFloat() * 8;
+            p.v = q.v = 0;
+            q.safe = 0;
+            int hp = q.hp;
+            if (!w.over(p, q)) continue;
+            promised++;
+            p.rack = 0;
+            w.apply(0, Sea.CHARGE);
+            for (int t = 0; t < 120; t++) w.advance(r);
+            assertTrue("versprochen, aber daneben", q.hp < hp || q.down > 0);
+        }
+        assertTrue(promised > 60);
+    }
+
     /** Zwei gegen zwei Computer, jedes Team mit nur einer Sorte: Wer wird oefter versenkt? */
     @Test public void everyShipTypeBeatsOneAndFearsAnother() {
         int[][] pairs = {{Sea.BATTLESHIP, Sea.DESTROYER}, {Sea.DESTROYER, Sea.SUB}, {Sea.SUB, Sea.BATTLESHIP}};
