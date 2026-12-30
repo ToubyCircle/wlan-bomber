@@ -2783,6 +2783,23 @@ final class SeaView extends View {
     private static final String[] USES = {"", "Radarkarte: Oben siehst du alle Schiffe über Wasser", "Wasserbombenflugzeug ist unterwegs!", "Nebelwand: Aus der Ferne sieht euch darin niemand", "Repariert!",
             "Drei Minen gelegt", "Panzerung: nur halber Schaden", "Volle Kraft voraus!", "Drei Torpedos!"};
 
+    /** Bordwaffen der Flugzeuge: das eigene laut, andere je nach Entfernung. */
+    private void planes(Sea o, Sea w, int me) {
+        Sea.Ship own = me < 0 ? null : w.ships[me];
+        Flyer mine = me >= 0 && w.piloting(me) ? w.flyers[me] : null;
+        float hx = mine != null ? mine.x : own != null ? own.x : camX, hz = mine != null ? mine.z : own != null ? own.z : 0, rattle = 0;
+        for (int s = 0; s < Game.SLOTS; s++) {
+            Flyer a = o.flyers[s], b = w.flyers[s];
+            if (b == null || !w.sees(own == null ? -1 : own.side, b)) continue;
+            float loud = b == mine ? 1 : 0.7f * (1 - (float) b.far(hx, hz) / 110);
+            if (loud < 0.05f) continue;
+            if (b.kind == Flyer.FIGHTER) {
+                if (b.burst > 0) rattle = Math.max(rattle, loud);
+            } else if (a != null && a.kind == b.kind && b.load < a.load) sounds.play(b.kind == Flyer.TORPEDO ? Sounds.HISS : Sounds.LAY, loud);
+        }
+        if (rattle > 0) sounds.gun(rattle);
+    }
+
     private void react(Session.View v, Sea w) {
         Session.View old = before;
         before = v;
@@ -2806,6 +2823,7 @@ final class SeaView extends View {
         }
         Sea o = (Sea) old.world;
         sounds.hits(o, w, v.slot);
+        if (w.phase == Game.PLAY && w.tick != o.tick) planes(o, w, v.slot);
         boolean boom = false;
         for (Sea.Blast b : w.blasts) {
             if (b.age > w.tick - o.tick) continue; // schon gesehen

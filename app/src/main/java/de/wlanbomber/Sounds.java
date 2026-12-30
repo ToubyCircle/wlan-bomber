@@ -140,6 +140,8 @@ final class Sounds {
 
     void play(int which) { play(which, 1, 1); }
 
+    void play(int which, float volume) { play(which, volume, 1); }
+
     private synchronized void play(int which, float volume, float speed) {
         AudioTrack t = tracks[which];
         if (t == null) return;
