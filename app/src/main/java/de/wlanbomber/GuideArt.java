@@ -26,19 +26,19 @@ final class GuideArt {
 
     static final String[] TITLES = {"Bomben", "Kart-Rennen", "Bogenkampf", "Luftkampf", "Schatzinsel", "Kanonen", "Seeschlacht", "Party"};
     /** Spiele mit mehreren Modi, der erste gilt auch, wenn im Menue nichts umgestellt ist. */
-    static final String[][] MODES = {{}, {}, {}, {"Jeder gegen jeden", "Zwei Teams"}, {"Normal", "Langzeit"}, {"Mit Grundwasser", "Ohne Grundwasser"}, {"2D", "3D", "U-Boot-Jagd"}, {}};
+    static final String[][] MODES = {{}, {}, {}, {"Jeder gegen jeden", "Zwei Teams"}, {"Normal", "Langzeit"}, {"Mit Grundwasser", "Ohne Grundwasser"}, {"2D", "3D", "U-Boot-Jagd", "3D mit Trägern"}, {}};
     /** Fuer Entry.modes. */
-    private static final int FIRST = 1, SECOND = 2, THIRD = 4;
+    private static final int FIRST = 1, SECOND = 2, THIRD = 4, FOURTH = 8;
 
     /** Welcher Modus aus MODES in diesen Einstellungen steckt. */
     static int mode(int kind, long sizes) {
-        return kind == Game.SEA ? Math.min(Game.HUNT, Game.sea(sizes)) : (sizes & flag(kind)) != 0 ? 1 : 0;
+        return kind == Game.SEA ? Game.sea(sizes) == Game.CARRIERS ? 3 : Math.min(Game.HUNT, Game.sea(sizes)) : (sizes & flag(kind)) != 0 ? 1 : 0;
     }
 
     private static long flag(int kind) { return kind == Game.FLIGHT ? Game.TEAMS : kind == Game.TREASURE ? Game.LASTING : kind == Game.CANNON ? Game.DRY : 0; }
 
     /** Einstellungen, mit denen dieses Spiel in diesem Modus laeuft. */
-    private static long sizes(int kind, int mode, int players) { return Game.sized(kind, players) | (kind == Game.SEA ? Game.sea(mode) : mode > 0 ? flag(kind) : 0); }
+    private static long sizes(int kind, int mode, int players) { return Game.sized(kind, players) | (kind == Game.SEA ? Game.sea(mode == 3 ? Game.CARRIERS : mode) : mode > 0 ? flag(kind) : 0); }
 
     static String aim(int kind, int mode) {
         if (kind == Game.FLIGHT && mode == 1) return "Blau gegen Rot: Jedes Team verteidigt eine gemeinsame Basis und bombardiert die andere. Welche Basis zuerst fällt, deren Team hat verloren.";
@@ -46,6 +46,7 @@ final class GuideArt {
         if (kind == Game.CANNON && mode == 1) return AIMS[kind] + " Hier kann niemand ertrinken.";
         if (kind == Game.SEA && mode == 1) return AIMS[kind] + " Du fährst hinter deinem Schiff her, kannst seitlich ausweichen und in alle Richtungen zielen.";
         if (kind == Game.SEA && mode == 2) return "Alle fahren U-Boot, jeder gegen jeden in 3D, ohne Teams und ohne Basen. Wer zuerst 3, 5 oder 10 Gegner versenkt hat, gewinnt. Die Zahl stellst du im Menü ein.";
+        if (kind == Game.SEA && mode == 3) return AIMS[kind] + " In 3D, und jedes Team kann einen Flugzeugträger haben, von dem alle im Team starten und auf dem alle landen dürfen.";
         return AIMS[kind];
     }
 
@@ -58,7 +59,9 @@ final class GuideArt {
                     "Deine Münzen und beschädigte Teile, beim U-Boot auch die Luft. Der Balken über deinem Schiff zeigt dessen Zustand", "Karte von oben. Hell ist, was dein Team sieht. Antippen öffnet sie groß, dort setzt du Wegpunkte und gibst Befehle"},
             {"Fahrhebel: volle oder halbe Kraft, Stopp oder zurück. Mit halber Kraft hört man dich nicht", "Tiefe: oben, flach, tief oder am Grund", "Ruder: halten zum Lenken, beim Loslassen fährst du geradeaus weiter", "Ziehen dreht den Blick. Davon hängt ab, ob Bug oder Heck schießt",
                     "Torpedo: je zwei liegen vorn und hinten bereit. Sie laufen geradeaus, der Kreis zeigt, wohin du vorhalten musst", "Deckgeschütz: nur ganz aufgetaucht, wenig Schaden", "Item einsetzen, an einer Bohrinsel kaufen", "Sonar: zeigt kurz, wo alle in der Nähe sind, und verrät dich",
-                    "Luft, Münzen und ob man dich sieht oder hört", "Karte von oben. Hell ist, was du siehst. Antippen öffnet sie groß, dort setzt du Wegpunkte für den Autopiloten"}};
+                    "Luft, Münzen und ob man dich sieht oder hört", "Karte von oben. Hell ist, was du siehst. Antippen öffnet sie groß, dort setzt du Wegpunkte für den Autopiloten"},
+            {"Tempo: schnell, mittel oder langsam. Langsam fliegt man engere Kurven", "Ruder: halten für eine Kurve. Die Höhe hält das Flugzeug selbst", "Ziehen dreht den Blick", "Waffe: beim Jäger halten, sonst einmal tippen. Die Punkte zeigen, was noch an Bord ist",
+                    "Landen: erscheint in der Nähe eures Trägers. Danach ist das Flugzeug wieder voll", "Welches Flugzeug du fliegst und ob auf dich geschossen wird", "Karte von oben, Flugzeuge sind Kreuze. Antippen öffnet sie groß, dort gibst du deinem Träger eine Route"}};
 
     static final String[] AIMS = {
             "Bis zu 6 Spieler sprengen sich durch ein Labyrinth. Wer als Letzter übrig ist, gewinnt die Runde.",
@@ -86,7 +89,7 @@ final class GuideArt {
                     "Karte mit beiden Basen, Rauten sind Bohrinseln. Hell ist, was dein Team sieht, Gegner im dunklen Teil siehst du nur mit Radar. Weiße Punkte mit Spur sind Torpedos. Antippen öffnet sie groß, dort setzt du Wegpunkte und gibst Befehle", "Sonar: zeigt kurz, wo Gegner sind, und verrät dich"}};
 
     static final int CRATE = 100, SPIRIT = 101, BOX = 102, RAMP = 103, HOLE = 104, CUT = 105, PAD = 106, ROLLER = 107, ICE = 108, DRIFT = 109,
-            QUIVER = 110, STEPS = 111, BARREL = 112, WEIGHT = 113, TORCH = 114, TARGET = 115, SPRING = 116, LIGHT = 117, FLOOD = 118, POINTER = 119, LOSER = 120, HEART = 121, CROWN = 122, DICE = 123, CLOUD = 124, MIST = 125, GUN = 126, HOME = 127, CRASH = 128, CHUTE = 129, TYPE = 130, STALLED = 134, HILL = 135, POOL = 136, FLEET = 137, HARBOR = 140, FLOTSAM = 141, RIG = 142, DEPTHS3 = 143, MURK = 144, WRECK = 145, FLAG = 146, COURSE = 147;
+            QUIVER = 110, STEPS = 111, BARREL = 112, WEIGHT = 113, TORCH = 114, TARGET = 115, SPRING = 116, LIGHT = 117, FLOOD = 118, POINTER = 119, LOSER = 120, HEART = 121, CROWN = 122, DICE = 123, CLOUD = 124, MIST = 125, GUN = 126, HOME = 127, CRASH = 128, CHUTE = 129, TYPE = 130, STALLED = 134, HILL = 135, POOL = 136, FLEET = 137, HARBOR = 140, FLOTSAM = 141, RIG = 142, DEPTHS3 = 143, MURK = 144, WRECK = 145, FLAG = 146, COURSE = 147, WING = 150, DECK = 154;
 
     static final Entry[][] ENTRIES = {{
             new Entry(CRATE, "Kisten", "Sprengen macht den Weg frei. In manchen steckt etwas zum Aufsammeln."),
@@ -233,45 +236,53 @@ final class GuideArt {
             new Entry(FLOOD, "Schluss", "Nach sieben Zügen je Team richten Treffer doppelten Schaden an. Nach fünfzehn gewinnt das Team mit mehr Leben.")
     }, {
             new Entry(DEPTHS3, FIRST, "Zielen", "Tipp einen Gegner oder die Basis an, dann ist sie das Ziel. Tippen aufs Meer schießt dorthin, ziehen verschiebt die Stelle vorher. Die Punkte zeigen die Flugbahn."),
-            new Entry(DEPTHS3, SECOND, "Zielen und ausweichen", "Die Geschütze drehen langsamer als der Blick und reichen nur so weit wie die Bögen auf dem Wasser. Schlachtschiff: vorn und hinten je zwei Kanonen, quer zum Ziel schießen alle. Zerstörer: Torpedos nach beiden Seiten. U-Boot: nur genau nach vorn und hinten. Torpedos laufen geradeaus, an der Blasenspur siehst du sie und kannst abdrehen."),
-            new Entry(FLEET, FIRST | SECOND, "Schiffe", "Schlachtschiff schlägt Zerstörer, Zerstörer schlägt U-Boot, U-Boot schlägt Schlachtschiff. Nach jedem Untergang wählst du neu."),
+            new Entry(DEPTHS3, SECOND | FOURTH, "Zielen und ausweichen", "Die Geschütze drehen langsamer als der Blick und reichen nur so weit wie die Bögen auf dem Wasser. Schlachtschiff: vorn und hinten je zwei Kanonen, quer zum Ziel schießen alle. Zerstörer: Torpedos nach beiden Seiten. U-Boot: nur genau nach vorn und hinten. Torpedos laufen geradeaus, an der Blasenspur siehst du sie und kannst abdrehen."),
+            new Entry(DECK, FOURTH, "Flugzeugträger", "Jedes Team hat höchstens einen, und nur einmal pro Runde. Nimmt ihn kein Mensch, fährt ihn ein Computer im Team. Er ist langsam und träge und hat nur leichte Geschütze gegen Flugzeuge. Rechts unten startest du ein Flugzeug. Solange du fliegst, fährt er von allein: Auf der großen Karte gibst du ihm eine Route."),
+            new Entry(WING, FOURTH, "Jäger", "Schnell und wendig, stark gegen Flugzeuge. Schiffen schadet er kaum. Seine Munition geht nicht aus."),
+            new Entry(WING + 1, FOURTH, "Bomber", "Vier leichte Bomben gegen Schiffe und Basis. Der Ring auf dem Wasser zeigt, wo die nächste einschlägt."),
+            new Entry(WING + 2, FOURTH, "Torpedobomber", "Ein schwerer Torpedo, der großen Schiffen sehr schadet. Er läuft geradeaus: Flieg auf den Vorhaltepunkt zu und wirf ihn nah am Ziel ab."),
+            new Entry(WING + 3, FOURTH, "Aufklärer", "Sieht am weitesten und findet getauchte U-Boote, wenn er nah dran ist, nur nicht am Grund. Dreimal Wasserbomben an Bord."),
+            new Entry(FLAG, FOURTH, "Starten und landen", "Wer auf ein neues Schiff wartet, kann statt dessen ein Flugzeug vom Träger des Teams nehmen. Nah am Träger erscheint in der Mitte „Landen“, der Rest geht von selbst. Nur dort gibt es neue Bomben und Torpedos. Danach startest du wieder oder wählst etwas anderes."),
+            new Entry(CRASH, FOURTH, "Träger versenkt", "Dann gibt es keinen neuen. Wer in der Luft ist, darf seine Bomben noch abwerfen und fliegt danach aus dem Seegebiet, Jäger schon nach wenigen Sekunden. Dann wählst du wieder ein Schiff."),
+            new Entry(GUN, FOURTH, "Flugabwehr", "Alle Schiffe und beide Basen schießen mit leichten Geschützen von selbst auf Flugzeuge in der Nähe, U-Boote nur aufgetaucht. Der Träger schießt am besten."),
+            new Entry(FLEET, FIRST | SECOND | FOURTH, "Schiffe", "Schlachtschiff schlägt Zerstörer, Zerstörer schlägt U-Boot, U-Boot schlägt Schlachtschiff. Nach jedem Untergang wählst du neu."),
             new Entry(FLEET, FIRST, "Schlachtschiff", "Langsam und stark gepanzert. Kurz auf „Feuer“ tippen schießt eine der drei Kanonen ab, lang halten alle zusammen, und jede lädt für sich nach. Es schießt am weitesten, seine Granaten schaden Basen und Zerstörern sehr. Gegen getauchte U-Boote ist es wehrlos."),
-            new Entry(FLEET, SECOND, "Schlachtschiff", "Langsam und stark gepanzert. Kurz auf „Feuer“ tippen schießt eine der vier Kanonen ab, lang halten alle, die das Ziel erreichen, und jede lädt für sich nach. Es schießt weiter, als es sieht: Späher, Radar und Sonar helfen ihm. Gegen getauchte U-Boote ist es wehrlos."),
+            new Entry(FLEET, SECOND | FOURTH, "Schlachtschiff", "Langsam und stark gepanzert. Kurz auf „Feuer“ tippen schießt eine der vier Kanonen ab, lang halten alle, die das Ziel erreichen, und jede lädt für sich nach. Es schießt weiter, als es sieht: Späher, Radar und Sonar helfen ihm. Gegen getauchte U-Boote ist es wehrlos."),
             new Entry(FLEET + 1, FIRST, "Zerstörer", "Schnell und vielseitig: Torpedos gegen Schiffe und U-Boote, Wasserbomben gegen U-Boote. Getauchte U-Boote ortet er, wenn er fast darüber ist; leuchtet „Wasserb.“ grün, triffst du. Sein Geschütz schießt auf das Ziel von selbst weiter, schadet der Basis aber nur wenig."),
-            new Entry(FLEET + 1, SECOND, "Zerstörer", "Schnell und vielseitig. Nach jeder Seite schießt er einen Fächer aus drei leichten Torpedos: kurz tippen für einen engen, halten und loslassen für einen breiten Teppich. Dazu Wasserbomben: Getauchte U-Boote ortet er, wenn er fast darüber ist. Ein gelber Ring zeigt die Stelle, wird er grün, triffst du. Sein Geschütz schadet der Basis nur wenig."),
+            new Entry(FLEET + 1, SECOND | FOURTH, "Zerstörer", "Schnell und vielseitig. Nach jeder Seite schießt er einen Fächer aus drei leichten Torpedos: kurz tippen für einen engen, halten und loslassen für einen breiten Teppich. Dazu Wasserbomben: Getauchte U-Boote ortet er, wenn er fast darüber ist. Ein gelber Ring zeigt die Stelle, wird er grün, triffst du. Sein Geschütz schadet der Basis nur wenig."),
             new Entry(FLEET + 2, FIRST, "U-Boot", "Zwei Torpedos, für Schlachtschiffe besonders gefährlich. Tief getaucht sehen es nur U-Boote auf ähnlicher Tiefe und Zerstörer, die fast darüber sind. Wer schießt, verrät sich kurz, und wer mit voller Kraft taucht, ist zu hören. Die Luft reicht 150 Sekunden, dann taucht es von selbst auf. Das kleine Deckgeschütz geht nur ganz aufgetaucht und richtet wenig Schaden an."),
-            new Entry(FLEET + 2, SECOND, "U-Boot", "Vorn und hinten je zwei Torpedos, drei Treffer versenken ein Schlachtschiff. Tief getaucht sehen es nur U-Boote auf ähnlicher Tiefe und Zerstörer, die fast darüber sind. Wer schießt, verrät sich kurz, und wer mit voller Kraft taucht, ist zu hören. Die Luft reicht 150 Sekunden, dann taucht es von selbst auf. Das kleine Deckgeschütz geht nur ganz aufgetaucht und richtet wenig Schaden an."),
+            new Entry(FLEET + 2, SECOND | FOURTH, "U-Boot", "Vorn und hinten je zwei Torpedos, drei Treffer versenken ein Schlachtschiff. Tief getaucht sehen es nur U-Boote auf ähnlicher Tiefe und Zerstörer, die fast darüber sind. Wer schießt, verrät sich kurz, und wer mit voller Kraft taucht, ist zu hören. Die Luft reicht 150 Sekunden, dann taucht es von selbst auf. Das kleine Deckgeschütz geht nur ganz aufgetaucht und richtet wenig Schaden an."),
             new Entry(FLEET + 2, THIRD, "Dein U-Boot", "Vorn und hinten je zwei Torpedos, zwei Treffer versenken ein anderes U-Boot. Die Luft reicht 150 Sekunden, dann taucht es von selbst auf. Das kleine Deckgeschütz geht nur ganz aufgetaucht und richtet wenig Schaden an."),
             new Entry(MURK, THIRD, "Suchen und verstecken", "Andere siehst du nur aus der Nähe und auf ähnlicher Tiefe. Wer schießt, verrät sich kurz, und wer mit voller Kraft taucht, ist zu hören. Schleich dich mit halber Kraft an und wechsle die Tiefe. Torpedos anderer fallen erst auf, wenn sie nah sind."),
             new Entry(FLAG, THIRD, "Wieder auftauchen", "Wer versenkt wird, bekommt nach 4 Sekunden ein neues Boot, weit weg von den anderen und kurz geschützt."),
-            new Entry(Sea.SONAR, FIRST | SECOND, "Sonar", "Hat jedes Schiff, ein Ping lädt 45 Sekunden. Er zeigt deinem Team alle Gegner im weiten Umkreis, auch getauchte, aber nur dort, wo sie in diesem Moment waren. Vorsicht: Er verrät auch, wo du bist."),
+            new Entry(Sea.SONAR, FIRST | SECOND | FOURTH, "Sonar", "Hat jedes Schiff, ein Ping lädt 45 Sekunden. Er zeigt deinem Team alle Gegner im weiten Umkreis, auch getauchte, aber nur dort, wo sie in diesem Moment waren. Vorsicht: Er verrät auch, wo du bist."),
             new Entry(Sea.SONAR, THIRD, "Sonar", "Ein Ping lädt 45 Sekunden. Er zeigt dir alle im weiten Umkreis, aber nur dort, wo sie in diesem Moment waren. Vorsicht: Er verrät allen, wo du bist."),
-            new Entry(MURK, FIRST | SECOND, "Nebel des Krieges", "Gegner siehst du nur in der Nähe eines Schiffs, der Basis oder einer Bohrinsel deines Teams. Auf der Karte ist dieser Bereich hell. Wer schießt, ist weiter zu sehen, und fremde Torpedos fallen erst auf, wenn sie nah sind. Spähe, bevor du losfährst."),
-            new Entry(WRECK, FIRST | SECOND, "Trefferzonen", "Treffer können Teile beschädigen: am Heck Ruder und Maschine, in der Mitte die Maschine, am Bug die Waffen. Dann lenkt das Schiff träge, fährt langsam oder kann nicht schießen. Die Mannschaft repariert eines nach dem anderen in 22 Sekunden, bei Basis und eigenen Bohrinseln dreimal so schnell. Antippen bestimmt, was zuerst drankommt."),
+            new Entry(MURK, FIRST | SECOND | FOURTH, "Nebel des Krieges", "Gegner siehst du nur in der Nähe eines Schiffs, der Basis oder einer Bohrinsel deines Teams. Auf der Karte ist dieser Bereich hell. Wer schießt, ist weiter zu sehen, und fremde Torpedos fallen erst auf, wenn sie nah sind. Spähe, bevor du losfährst."),
+            new Entry(WRECK, FIRST | SECOND | FOURTH, "Trefferzonen", "Treffer können Teile beschädigen: am Heck Ruder und Maschine, in der Mitte die Maschine, am Bug die Waffen. Dann lenkt das Schiff träge, fährt langsam oder kann nicht schießen. Die Mannschaft repariert eines nach dem anderen in 22 Sekunden, bei Basis und eigenen Bohrinseln dreimal so schnell. Antippen bestimmt, was zuerst drankommt."),
             new Entry(WRECK, THIRD, "Trefferzonen", "Treffer können Ruder, Maschine, Bug- oder Heckrohre beschädigen. Die Mannschaft repariert eines nach dem anderen in 22 Sekunden, an einer Bohrinsel dreimal so schnell. Antippen bestimmt, was zuerst drankommt."),
             new Entry(COURSE, "Autopilot", "Öffne die große Karte, wähle „Route“ und tipp bis zu acht Wegpunkte nacheinander an. Dein Schiff fährt sie ab und hält am letzten. Tempo, Tiefe und Waffen bedienst du weiter selbst. Sobald du selbst lenkst oder stoppst, schaltet er sich ab."),
-            new Entry(FLAG, FIRST | SECOND, "Befehle", "Öffne die große Karte, wähle „Angreifen“, „Verteidigen“ oder „Sammeln“ und tipp eine Stelle an. Dein Team sieht dort eine Minute lang eine Fahne, und Computer im Team fahren hin."),
-            new Entry(HARBOR, FIRST | SECOND, "Basis", "Ein Küstengeschütz beschützt sie. Jedes versenkte Schiff kostet sie etwas Kraft. Liegt ein gegnerisches Schlachtschiff davor, dauert es länger, bis neue Schiffe auslaufen."),
-            new Entry(RIG, FIRST | SECOND, "Bohrinsel", "Lege dich zehn Sekunden lang davor, um sie einzunehmen, solange kein Gegner dabei ist. Eure Bohrinseln reparieren eure Schiffe. Wer mehr davon hält, schwächt nach und nach die gegnerische Basis."),
+            new Entry(FLAG, FIRST | SECOND | FOURTH, "Befehle", "Öffne die große Karte, wähle „Angreifen“, „Verteidigen“ oder „Sammeln“ und tipp eine Stelle an. Dein Team sieht dort eine Minute lang eine Fahne, und Computer im Team fahren hin."),
+            new Entry(HARBOR, FIRST | SECOND | FOURTH, "Basis", "Ein Küstengeschütz beschützt sie. Jedes versenkte Schiff kostet sie etwas Kraft. Liegt ein gegnerisches Schlachtschiff davor, dauert es länger, bis neue Schiffe auslaufen."),
+            new Entry(RIG, FIRST | SECOND | FOURTH, "Bohrinsel", "Lege dich zehn Sekunden lang davor, um sie einzunehmen, solange kein Gegner dabei ist. Eure Bohrinseln reparieren eure Schiffe. Wer mehr davon hält, schwächt nach und nach die gegnerische Basis."),
             new Entry(RIG, THIRD, "Bohrinsel", "Gehört niemandem. In ihrer Nähe kannst du einkaufen, und beschädigte Teile sind schneller repariert. Liegst du aufgetaucht direkt daneben, wird auch der Rumpf geflickt."),
-            new Entry(FLOTSAM, FIRST | SECOND, "Items kaufen", "Zu Beginn suchst du dir eines gratis aus. Danach gibt es sie nur bei der eigenen Basis: Tipp dort auf „Kaufen“ oder nutze die Wartezeit nach dem Untergang. Jedes versenkte Schiff bringt 3 Münzen, ein Item kostet 1 bis 3. Von Radar, Panzerung und Volle Kraft läuft immer nur eines."),
+            new Entry(FLOTSAM, FIRST | SECOND | FOURTH, "Items kaufen", "Zu Beginn suchst du dir eines gratis aus. Danach gibt es sie nur bei der eigenen Basis: Tipp dort auf „Kaufen“ oder nutze die Wartezeit nach dem Untergang. Jedes versenkte Schiff bringt 3 Münzen, ein Item kostet 1 bis 3. Von Radar, Panzerung und Volle Kraft läuft immer nur eines."),
             new Entry(FLOTSAM, THIRD, "Items kaufen", "Zu Beginn suchst du dir eines gratis aus. Danach gibt es sie an jeder Bohrinsel: Tipp dort auf „Kaufen“ oder nutze die Wartezeit nach dem Untergang. Jedes versenkte Boot bringt 3 Münzen, ein Item kostet 1 bis 3. Von Radar, Panzerung und Volle Kraft läuft immer nur eines."),
-            new Entry(Sea.RADAR, FIRST | SECOND, "Radarkarte", "50 Sekunden lang zeigt die Karte deinem Team alle Schiffe über Wasser."),
+            new Entry(Sea.RADAR, FIRST | SECOND | FOURTH, "Radarkarte", "50 Sekunden lang zeigt die Karte deinem Team alle Schiffe über Wasser."),
             new Entry(Sea.RADAR, THIRD, "Radarkarte", "50 Sekunden lang zeigt dir die Karte jeden, der gerade aufgetaucht ist."),
             new Entry(Sea.PLANE, "Wasserbombenflugzeug", "Fliegt über das ganze Meer und wirft Wasserbomben auf gegnerische U-Boote."),
             new Entry(Sea.SMOKE, "Nebelwand", "Wer darin steckt, ist nur aus der Nähe zu sehen."),
             new Entry(Sea.REPAIR, "Reparatur", "Flickt mehr als die Hälfte des Schiffs und alle beschädigten Teile und füllt beim U-Boot die Luft auf."),
-            new Entry(Sea.MINES, FIRST | SECOND, "Seeminen", "Drei Minen knapp unter der Oberfläche. Eigene Schiffe fahren gefahrlos darüber."),
+            new Entry(Sea.MINES, FIRST | SECOND | FOURTH, "Seeminen", "Drei Minen knapp unter der Oberfläche. Eigene Schiffe fahren gefahrlos darüber."),
             new Entry(Sea.MINES, THIRD, "Seeminen", "Drei Minen knapp unter der Oberfläche. Dir selbst tun sie nichts."),
             new Entry(Sea.ARMOR, "Panzerung", "25 Sekunden lang nur halber Schaden."),
             new Entry(Sea.TURBO, "Volle Kraft", "20 Sekunden lang viel schneller."),
             new Entry(Sea.FAN, FIRST, "Torpedofächer", "Drei Torpedos auf verschiedenen Tiefen, auch vom Schlachtschiff aus."),
-            new Entry(Sea.FAN, SECOND, "Torpedofächer", "Drei Torpedos auf einmal, auch vom Schlachtschiff aus. Der Zerstörer schießt damit fünf."),
+            new Entry(Sea.FAN, SECOND | FOURTH, "Torpedofächer", "Drei Torpedos auf einmal, auch vom Schlachtschiff aus. Der Zerstörer schießt damit fünf."),
             new Entry(Sea.FAN, THIRD, "Torpedofächer", "Drei Torpedos auf einmal, ohne die Rohre zu leeren."),
-            new Entry(CROWN, FIRST | SECOND, "Krone", "Tragen alle im Siegerteam, auch in einem anderen Spiel."),
+            new Entry(CROWN, FIRST | SECOND | FOURTH, "Krone", "Tragen alle im Siegerteam, auch in einem anderen Spiel."),
             new Entry(CROWN, THIRD, "Krone", "Trägt, wer zuletzt gewonnen hat, auch in einem anderen Spiel."),
             new Entry(LOSER, "Startitem", "Wer gewinnt, sucht sich eins aus und hat es in der nächsten Runde zusätzlich an Bord. Nach drei Niederlagen in Folge gibt es zwei, aber auch eine Regenwolke."),
-            new Entry(FLOOD, FIRST | SECOND, "Schluss", "Nach sechseinhalb Minuten zählen Treffer auf Basen doppelt, nach zehneinhalb vierfach. Nach 15 Minuten gewinnt das Team, dessen Basis mehr Kraft hat."),
+            new Entry(FLOOD, FIRST | SECOND | FOURTH, "Schluss", "Nach sechseinhalb Minuten zählen Treffer auf Basen doppelt, nach zehneinhalb vierfach. Nach 15 Minuten gewinnt das Team, dessen Basis mehr Kraft hat."),
             new Entry(FLOOD, THIRD, "Schluss", "Hat nach 15 Minuten niemand genug versenkt, gewinnt, wer die meisten hat. Bei Gleichstand gewinnt niemand.")}, {
             new Entry(DICE, "Zufall", "Nie zweimal hintereinander dasselbe Spiel. Am Ende jeder Runde steht unten, was als Nächstes kommt. Mit „Dabei“ im Menü lässt du Spiele weg, mindestens zwei bleiben."),
             new Entry(CROWN, "Krone und Siege", "Der Sieger trägt die Krone im nächsten Spiel, und alle Siege zählen zusammen. Beim Kart gewinnt der beste Mitspieler, auch wenn der Computer vorneweg fährt."),
@@ -563,11 +574,34 @@ final class GuideArt {
             p.v = 0.1f;
             p.downs = s % 3;
         }
+        if (mode == 3) { // im Bomber ueber dem Schlachtschiff, der eigene Traeger ist nah
+            me.type = Sea.CARRIER;
+            me.hp = Sea.HULL[Sea.CARRIER];
+            me.x = x - 30 * way;
+            me.z = 24;
+            Flyer f = w.flyers[0] = new Flyer();
+            f.kind = Flyer.BOMBER;
+            f.side = me.side;
+            f.x = x + 5 * way;
+            f.y = -17;
+            f.angle = me.angle;
+            f.v = Flyer.SPEED[f.kind];
+            f.thrust = 1;
+            f.hp = Flyer.HULL[f.kind];
+            f.load = 3;
+            f.safe = 60;
+            for (int s = 1; s < 4; s++) if (!w.mates(0, s)) {
+                w.ships[s].x = x + 44 * way;
+                w.ships[s].z = 2;
+                break;
+            }
+        }
         me.item = mode == 2 ? Sea.MINES : Sea.SMOKE;
         me.coins = 3;
         me.broken[Sea.ENGINE] = 300;
         me.fixing = Sea.ENGINE;
         for (int i = 0; i < 12; i++) w.advance(random);
+        if (w.flyers[0] != null) w.flyers[0].safe = 0; // sonst blinkt es
         return w;
     }
 
@@ -620,6 +654,8 @@ final class GuideArt {
             case TYPE + 3:
                 flight.sample(c, 10 + kind - TYPE, x, y, r);
                 break;
+            case DECK: sea.sample(c, Sea.CARRIER, x, y, r); break;
+            case WING: case WING + 1: case WING + 2: case WING + 3: sea.sampleWing(c, kind - WING, x, y, r); break;
             case FLEET:
             case FLEET + 1:
             case FLEET + 2:

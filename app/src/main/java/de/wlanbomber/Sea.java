@@ -14,12 +14,12 @@ final class Sea extends Game {
     static final int FIRE = 1, TORPEDO = 2, CHARGE = 4, USE = 8, CHOOSE = 4, THRUST = 8, DIVE = 16, AIM = 24;
     /** Eingabe in 3D: dieselben Tasten, dann je vier Bit mit Vorzeichen Fahrt, Ruder und Tiefe, fuenf Bit Schussweite und neun Bit Richtung; bei Weite 0 steht dort das Ziel + 1. */
     private static final int THRUST3 = 6, RUDDER3 = 10, DIVE3 = 14, REACH3 = 18, BEARING3 = 23;
-    static final int BATTLESHIP = 0, DESTROYER = 1, SUB = 2, TYPES = 3;
-    static final int[] HULL = {210, 50, 32};
-    static final float[] LENGTH = {22, 8.5f, 7}, BEAM = {5.8f, 2.4f, 2}, TURN = {0.0042f, 0.009f, 0.0078f}, DRAUGHT = {4.4f, 1.8f, 1.4f}, RANGE = {95, 58, 45};
-    private static final float[] SPEED = {0.14f, 0.23f, 0.17f}, AGILE = {0.009f, 0.02f, 0.015f};
+    static final int BATTLESHIP = 0, DESTROYER = 1, SUB = 2, TYPES = 3, CARRIER = 3; // TYPES: was es in jedem Modus gibt
+    static final int[] HULL = {210, 50, 32, 170};
+    static final float[] LENGTH = {22, 8.5f, 7, 25}, BEAM = {5.8f, 2.4f, 2, 7}, TURN = {0.0042f, 0.009f, 0.0078f, 0.0034f}, DRAUGHT = {4.4f, 1.8f, 1.4f, 4.4f}, RANGE = {95, 58, 45, 1};
+    private static final float[] SPEED = {0.14f, 0.23f, 0.17f, 0.115f}, AGILE = {0.009f, 0.02f, 0.015f, 0.006f};
     /** Nachladen: Geschuetz, Torpedo, Wasserbomben; 0 hat es nicht. */
-    static final int[][] RELOAD = {{300, 95, 120}, {0, 400, 270}, {0, 360, 0}};
+    static final int[][] RELOAD = {{300, 95, 120, 0}, {0, 400, 270, 0}, {0, 360, 0, 0}};
     static final int RADAR = 1, PLANE = 2, SMOKE = 3, REPAIR = 4, MINES = 5, ARMOR = 6, TURBO = 7, FAN = 8, ITEMS = 8, SONAR = 9; // Sonar ist kein Item, jedes Schiff hat eines
     static final int[] GIFTS = {RADAR, PLANE, SMOKE, REPAIR, MINES, ARMOR, TURBO, FAN};
     /** So lange wirken Radar, Panzerung und Turbo. */
@@ -59,6 +59,11 @@ final class Sea extends Game {
         /** Schritte, bis die naechste Rakete bereit ist. */
         int rocket;
         float orderX, orderZ;
+        /** Nur mit Traegern: gewaehltes Flugzeug + 1 (0: ein Schiff) und wie lange schon auf eine Wahl gewartet wird. */
+        int wish, idle;
+        /** Route des Traegers; sie gilt, solange niemand am Steuer steht. */
+        final float[] wayX = new float[WAYS], wayZ = new float[WAYS];
+        int ways;
         boolean picked, gasp; // gasp: Luft ist aus, muss bis ganz nach oben
         boolean afloat() { return down == 0 && !left; }
         int gap; // kurze Pause zwischen zwei Torpedos desselben U-Boots, nur beim Gastgeber
@@ -67,6 +72,8 @@ final class Sea extends Game {
             int each = RELOAD[1][type];
             return each == 0 ? 0 : tubes() - (tube + each - 1) / each;
         }
+        /** Schlachtschiff oder Traeger. */
+        boolean big() { return type == BATTLESHIP || type == CARRIER; }
         int tubes() { return type == SUB ? 2 : 1; }
         boolean under() { return type == SUB && y > UNDER; }
         /** Von Radar, Panzerung und Turbo laeuft immer nur eines. */
@@ -91,7 +98,7 @@ final class Sea extends Game {
     static final int ATTACK = 1, DEFEND = 2, GATHER = 3, STANDING = 60 * RATE;
 
     static final class Shell {
-        static final int BIG = 0, SMALL = 1, COAST = 2, MID = 3, TINY = 4;
+        static final int BIG = 0, SMALL = 1, COAST = 2, MID = 3, TINY = 4, BOMB = 5;
         float x, y, z, vx, vy, vz;
         int kind, owner, side;
     }
@@ -99,7 +106,7 @@ final class Sea extends Game {
     static final class Torpedo {
         float x, y, z, angle, goal; // goal: Tiefe, auf der er laufen will
         int owner, side, life;
-        boolean sub, light; // die vom U-Boot sind in 3D staerker, die aus dem Faecher des Zerstoerers schwaecher
+        boolean sub, light, heavy; // heavy: vom Torpedobomber; die vom U-Boot sind in 3D staerker, die aus dem Faecher des Zerstoerers schwaecher
     }
 
     static final class Charge {
@@ -137,12 +144,16 @@ final class Sea extends Game {
 
     /** Fuer Anzeige und Klang. */
     static final class Blast {
-        static final int SPLASH = 0, HIT = 1, SUNK = 2, DEEP = 3, BASE = 4;
+        static final int SPLASH = 0, HIT = 1, SUNK = 2, DEEP = 3, BASE = 4, FLAK = 5;
         float x, y, z;
         int kind, age;
     }
 
     final Ship[] ships = new Ship[SLOTS];
+    /** Wer gerade fliegt; das Schiff desselben Platzes ist dann der Traeger ohne ihn am Steuer oder nicht auf See. */
+    final Flyer[] flyers = new Flyer[SLOTS];
+    /** Hatte dieses Team in dieser Runde schon seinen Traeger? */
+    final boolean[] spent = new boolean[2];
     final List<Shell> shells = new ArrayList<>();
     final List<Torpedo> torpedoes = new ArrayList<>();
     final List<Charge> charges = new ArrayList<>();
@@ -173,7 +184,10 @@ final class Sea extends Game {
         return out;
     }
     @Override Seat join(int slot) { return ships[slot] = new Ship(); }
-    @Override void vacate(int slot) { ships[slot] = null; }
+    @Override void vacate(int slot) {
+        ships[slot] = null;
+        flyers[slot] = null;
+    }
     @Override boolean listens() { return phase != END; } // Schiffswahl vor dem Start
     @Override int champion() { return winner; }
     @Override int winners() {
@@ -185,6 +199,7 @@ final class Sea extends Game {
     @Override void drop(int slot) {
         Ship p = ships[slot];
         if (p.afloat()) blast(p.x, p.y, p.z, Blast.SUNK);
+        flyers[slot] = null;
         p.down = PAUSE;
     }
 
@@ -217,6 +232,8 @@ final class Sea extends Game {
         missiles.clear();
         echoes.clear();
         blasts.clear();
+        java.util.Arrays.fill(flyers, null);
+        spent[0] = spent[1] = false;
         int humans = 0, bots = 0;
         for (Ship p : ships) if (p != null && !p.bot) humans++;
         int each = (Math.max(2, humans + bots(humans, 3)) + 1) / 2, want = hunt() ? Math.max(2, humans + bots(humans, 3)) - humans : 2 * each - humans; // beide Teams gleich gross
@@ -242,7 +259,7 @@ final class Sea extends Game {
             p.inherit(ships[s]);
             p.crown = (king >> s & 1) != 0;
             p.side = hunt() ? s : i % 2; // siehe mix
-            p.type = hunt() ? SUB : p.bot ? (turn + i / 2) % TYPES : ships[s].type;
+            p.type = hunt() ? SUB : p.bot ? (turn + i / 2) % TYPES : ships[s].type == CARRIER ? DESTROYER : ships[s].type;
             p.picked = p.bot || hunt();
             p.item = p.bot ? 1 + random.nextInt(ITEMS) : 0; // eines waehlt jeder gratis, siehe buy
             p.item2 = p.gift;
@@ -258,12 +275,13 @@ final class Sea extends Game {
             if (q == p) break;
             if (q != null && q.side == p.side) before++;
         }
+        p.ways = p.wish = p.idle = 0;
         p.dir = ahead(p.side);
         p.x = home(p.side) + p.dir * (26 + 13 * before);
         p.y = p.v = p.z = p.angle = 0;
         if (wide()) {
             p.x = home(p.side) + p.dir * 32;
-            p.z = (before - 1) * 28;
+            p.z = (before - 1) * (air() ? 34 : 28);
             p.angle = p.side == 0 ? 0 : (float) Math.PI;
             p.dir = 1;
         }
@@ -348,7 +366,14 @@ final class Sea extends Game {
         }
     }
 
-    @Override void predict(int slot, int input) { if (phase == PLAY && (input & 0xFFFFFF0F) != deal(0) && (input & 0xFF00000F) != ORDER && (input & 0xFFFFFF0F) != ROCKET) sail(ships[slot], input); }
+    @Override void predict(int slot, int input) { if (phase == PLAY && (input & 0xFFFFFF0F) != deal(0) && (input & 0xFF00000F) != ORDER && (input & 0xFFFFFF0F) != ROCKET) {
+        if (flyers[slot] == null) {
+            if (!special(input)) sail(ships[slot], input);
+        } else {
+            if (!special(input)) control(flyers[slot], input);
+            flyers[slot].glide(width(), carrier(flyers[slot].side));
+        }
+    } }
 
     @Override void apply(int slot, int input) {
         Ship p = ships[slot];
@@ -369,8 +394,18 @@ final class Sea extends Game {
             buy(p, input >> 4 & 15);
             return;
         }
+        if (special(input)) {
+            if ((input & 0xFF00000F) == PICK) choose(p, slot, input >> 4 & 15);
+            else way(p, input);
+            return;
+        }
+        if (flyers[slot] != null && flyers[slot].mode != Flyer.GONE) {
+            control(flyers[slot], input);
+            return;
+        }
         int wish = (input >> CHOOSE & 3) - 1;
         if (wish >= 0 && !hunt() && (phase == COUNTDOWN || p.down > 0)) {
+            p.wish = 0;
             p.type = wish;
             p.picked = true;
             if (phase == COUNTDOWN) launch(p); // steht schon so da
@@ -410,6 +445,312 @@ final class Sea extends Game {
         if ((input & USE) != 0 && p.usable()) use(p, slot, aim);
     }
 
+    // ---- Traeger und Flugzeuge ----
+
+    /** Zur Wahl stehen die Schiffe, CARRIER und ab PLANES die Flugzeuge; LAND leitet die Landung ein. */
+    static final int PLANES = 4, LAND = 8, WAYS = Route.MOST;
+    private static final int PICK = 0x5E00000F, WAY = 0x5F00000F;
+    /** Reichweite der leichten Geschuetze gegen Flugzeuge, und ab wo man die Landung einleiten kann. */
+    static final float FLAK = 34, APPROACH = 75;
+    /** Schaden je Treffer: Schlachtschiff, Zerstoerer, U-Boot, Traeger. */
+    private static final int[] AIRGUN = {2, 2, 1, 3};
+    private static final int IDLE = 15 * RATE;
+    /** Bis zu dieser Tiefe sieht der Aufklaerer getauchte U-Boote, die nah sind; am Grund nicht. */
+    static final float CLEAR = 17, GLIMPSE = 38;
+
+    static int pick(int kind) { return PICK | kind << 4; }
+    /** Wegpunkt fuer den Traeger; first: Die bisherige Route verfaellt. */
+    int way(float x, float z, boolean first) { return command(0, x, z) & 0xFFFFFF & ~0xF | WAY | (first ? 16 : 0); }
+    static int halt() { return WAY | 32; }
+    private static boolean special(int input) { return (input & 0xFF00000F) == PICK || (input & 0xFF00000F) == WAY; }
+
+    /** Der schwimmende Traeger dieses Teams oder null. */
+    Ship carrier(int side) {
+        if (air()) for (Ship p : ships) if (p != null && p.side == side && p.type == CARRIER && p.afloat()) return p;
+        return null;
+    }
+
+    /** Kann dieser Platz den Traeger seines Teams noch nehmen? */
+    boolean available(int slot) {
+        if (!air() || spent[ships[slot].side]) return false;
+        for (int s = 0; s < SLOTS; s++) if (s != slot && ships[s] != null && !ships[s].left && ships[s].side == ships[slot].side && ships[s].type == CARRIER) return false;
+        return true;
+    }
+
+    /** Darf dieser Platz gerade waehlen, womit er weitermacht? */
+    boolean deciding(int slot) { return phase == COUNTDOWN || phase == PLAY && ships[slot].down > 0 && (flyers[slot] == null || flyers[slot].mode == Flyer.GONE); }
+
+    private void choose(Ship p, int slot, int kind) {
+        if (!air()) return;
+        Flyer f = flyers[slot];
+        if (kind == LAND) {
+            if (f != null && approach(f)) f.mode = Flyer.LANDING;
+        } else if (kind >= PLANES) {
+            if (phase != PLAY) return;
+            if (p.type == CARRIER && p.afloat()) {
+                if (f == null && p.broken[FRONT] == 0) start(p, slot, kind - PLANES);
+            } else if (deciding(slot) && carrier(p.side) != null) {
+                p.wish = kind - PLANES + 1;
+                p.picked = true;
+            }
+        } else if (kind == CARRIER && deciding(slot) && available(slot)) {
+            p.type = CARRIER;
+            p.picked = true;
+            p.wish = 0;
+            if (phase == COUNTDOWN) launch(p);
+        }
+    }
+
+    /** Ist der eigene Traeger nah genug zum Landen? */
+    boolean approach(Flyer f) {
+        Ship c = carrier(f.side);
+        return c != null && f.mode == Flyer.FREE && f.far(c.x, c.z) < APPROACH && f.y < -5;
+    }
+
+    private void start(Ship from, int slot, int kind) {
+        Flyer f = flyers[slot] = new Flyer();
+        f.kind = kind;
+        f.side = from.side;
+        f.angle = from.angle;
+        f.x = from.x + from.cos() * from.half() * 0.8f;
+        f.z = from.z + from.sin() * from.half() * 0.8f;
+        f.y = -4;
+        f.v = Flyer.SPEED[kind] * 0.6f;
+        f.thrust = 1;
+        f.hp = Flyer.HULL[kind];
+        f.load = Flyer.LOAD[kind];
+        f.safe = 2 * RATE;
+        ships[slot].wish = 0;
+    }
+
+    private static void control(Flyer f, int input) {
+        f.thrust = four(input, THRUST3);
+        f.rudder = four(input, RUDDER3);
+        f.fire = (input & FIRE) != 0;
+    }
+
+    /** Wegpunkte fuer den Traeger. Dieselbe Eingabe kommt mehrmals an, zweimal dieselbe Stelle zaehlt deshalb nur einmal. */
+    private void way(Ship p, int input) {
+        if (p.type != CARRIER || !p.afloat()) return;
+        if ((input & 32) != 0) {
+            p.ways = 0;
+            return;
+        }
+        float wx = Math.max(west(p), Math.min(east(p), (input >> 15 & 511) * width() / 511)), wz = Math.max(4 - SPAN, Math.min(SPAN - 4, ((input >> 6 & 511) / 255.5f - 1) * SPAN));
+        if (p.ways > 0 && p.wayX[p.ways - 1] == wx && p.wayZ[p.ways - 1] == wz) return;
+        if ((input & 16) != 0) p.ways = 0;
+        if (p.ways == WAYS) return;
+        p.wayX[p.ways] = wx;
+        p.wayZ[p.ways++] = wz;
+    }
+
+    /** Das Flugzeug ist gelandet, abgeschossen oder weg: Wer keinen Traeger hat, waehlt neu. */
+    private void leave(int slot, int wait) {
+        flyers[slot] = null;
+        Ship p = ships[slot];
+        if (p == null || p.type == CARRIER && p.afloat()) return;
+        p.down = Math.max(p.down, wait);
+        p.picked = false;
+        p.wish = p.idle = 0;
+    }
+
+    /** Ein Schritt fuer jedes Flugzeug. */
+    private void soar(int slot) {
+        Flyer f = flyers[slot];
+        Ship home = carrier(f.side);
+        if (home == null) { // Bomben und Torpedos darf es noch loswerden, dann geht es hinaus
+            if (f.mode == Flyer.LANDING) f.mode = Flyer.FREE;
+            if (f.left < 0) f.left = f.kind == Flyer.FIGHTER ? 6 * RATE : 45 * RATE;
+            if (f.kind != Flyer.FIGHTER && f.load == 0) f.left = Math.min(f.left, RATE);
+            if (f.left > 0) f.left--;
+            else f.mode = Flyer.GONE;
+        } else f.left = -1;
+        f.glide(width(), home);
+        f.wait = less(f.wait);
+        f.burst = less(f.burst);
+        f.safe = less(f.safe);
+        if (f.mode == Flyer.GONE && (f.x < -20 || f.x > width() + 20 || Math.abs(f.z) > SPAN + 20)) {
+            leave(slot, 1);
+            return;
+        }
+        if (f.mode == Flyer.LANDING && f.far(home.x, home.z) < 6) {
+            leave(slot, 1);
+            return;
+        }
+        if (f.fire && f.mode == Flyer.FREE && f.wait == 0 && f.y < -5) attack(f, slot);
+    }
+
+    private void attack(Flyer f, int slot) {
+        float cos = f.cos(), sin = f.sin();
+        if (f.kind == Flyer.FIGHTER) {
+            f.wait = 5;
+            f.burst = 4;
+            int prey = ahead(f);
+            boolean lucky = dice(slot) % 100 < 70;
+            if (prey >= 0) {
+                if (lucky) wound(prey, 2, slot);
+                return;
+            }
+            for (Ship q : ships) {
+                if (q == null || q.side == f.side || !q.afloat() || q.y > 1.5f || f.far(q.x, q.z) > 28 || Math.abs(turn(Math.atan2(q.z - f.z, q.x - f.x) - f.angle)) > 0.3) continue;
+                if (tick / 5 % 7 == 0) {
+                    blast(q.x, -1, q.z, Blast.FLAK);
+                    hurt(q, 1, slot, q.x, q.z);
+                }
+                return;
+            }
+            return;
+        }
+        if (f.load == 0) return;
+        f.load--;
+        if (f.kind == Flyer.BOMBER) {
+            f.wait = 12;
+            if (shells.size() >= MAX_SHELLS) return;
+            Shell b = new Shell();
+            b.x = f.x;
+            b.y = f.y + 0.5f;
+            b.z = f.z;
+            b.vx = cos * f.v;
+            b.vz = sin * f.v;
+            b.kind = Shell.BOMB;
+            b.owner = slot;
+            b.side = f.side;
+            shells.add(b);
+        } else if (f.kind == Flyer.TORPEDO) {
+            f.wait = 30;
+            if (torpedoes.size() >= 40) return;
+            Torpedo t = new Torpedo();
+            t.x = f.x + cos * 3;
+            t.z = f.z + sin * 3;
+            t.y = t.goal = 1.2f;
+            t.angle = f.angle;
+            t.owner = slot;
+            t.side = f.side;
+            t.heavy = true;
+            t.life = 300;
+            torpedoes.add(t);
+            blast(t.x, 0, t.z, Blast.SPLASH);
+        } else {
+            f.wait = 20;
+            for (int i = -1; i <= 1; i += 2) charge(f.x + i * 1.7f * cos, f.y, f.z + i * 1.7f * sin, f.v * 0.5f * cos, f.v * 0.5f * sin, slot, f.side);
+        }
+    }
+
+    /** Welches gegnerische Flugzeug hat dieser Jaeger vor dem Rohr? -1: keines. */
+    int ahead(Flyer f) {
+        int best = -1;
+        double near = FLAK;
+        for (int s = 0; s < SLOTS; s++) {
+            Flyer q = flyers[s];
+            if (q == null || q.side == f.side || q.safe > 0 || f.far(q.x, q.z) >= near || Math.abs(turn(Math.atan2(q.z - f.z, q.x - f.x) - f.angle)) > 0.24) continue;
+            near = f.far(q.x, q.z);
+            best = s;
+        }
+        return best;
+    }
+
+    /** Bringt ein Flugzeug zu Schaden; by: wem der Abschuss gehoert. */
+    private void wound(int slot, int damage, int by) {
+        Flyer f = flyers[slot];
+        if (f == null || f.safe > 0) return;
+        f.hp -= damage;
+        if (f.hp > 0) return;
+        blast(f.x, f.y, f.z, Blast.SUNK);
+        leave(slot, PAUSE);
+        if (by < SLOTS && ships[by] != null) {
+            ships[by].downs++;
+            ships[by].coins = Math.min(99, ships[by].coins + 1);
+        }
+    }
+
+    /** Kann das Schiff auf diesem Platz (ab SLOTS die Basis) dieses Flugzeug beschiessen? */
+    boolean flak(int from, Flyer f) {
+        if (f.mode == Flyer.GONE || f.y > -3 || foggy(f.x, f.z)) return false;
+        if (from >= SLOTS) return from - SLOTS != f.side && base[from - SLOTS] > 0 && f.far(home(from - SLOTS), 0) < FLAK;
+        Ship p = ships[from];
+        return p != null && p.side != f.side && p.afloat() && p.y <= AWASH && f.far(p.x, p.z) < FLAK;
+    }
+
+    /** Zufall aus dem Zaehler; er muss auch bei gleichmaessigen Abstaenden gut streuen. */
+    private int dice(int salt) {
+        int h = tick * 0x9E3779B9 + (salt + 1) * 0x85EBCA6B;
+        h = (h ^ h >>> 15) * 0x2C1B3C6D;
+        h = (h ^ h >>> 12) * 0x297A2D39;
+        return (h ^ h >>> 15) >>> 1;
+    }
+
+    /** Alle Schiffe und Basen feuern von selbst auf Flugzeuge in Reichweite, jeweils auf das naechste. */
+    private void barrage() {
+        for (int from = tick % 10; from < SLOTS + 2; from += 10) {
+            int best = -1;
+            double near = FLAK;
+            float fx = from >= SLOTS ? home(from - SLOTS) : ships[from] == null ? 0 : ships[from].x, fz = from >= SLOTS || ships[from] == null ? 0 : ships[from].z;
+            for (int s = 0; s < SLOTS; s++) if (flyers[s] != null && flyers[s].safe == 0 && flak(from, flyers[s]) && flyers[s].far(fx, fz) < near) {
+                near = flyers[s].far(fx, fz);
+                best = s;
+            }
+            if (best < 0 || dice(from) % 100 >= 14 + 32 * (1 - near / FLAK)) continue;
+            Flyer f = flyers[best];
+            blast(f.x, f.y, f.z, Blast.FLAK);
+            wound(best, from >= SLOTS ? 2 : AIRGUN[ships[from].type], from >= SLOTS ? NOBODY : from);
+        }
+    }
+
+    /** Sieht dieses Team das Flugzeug? Es faellt weiter auf als ein Schiff. */
+    boolean sees(int team, Flyer f) { return team < 0 || f.side == team || spots(team, f.x, f.z, 1.3f); }
+
+    /** Vor dem Start: Hat kein Mensch im Team den Traeger genommen, faehrt ihn ein Computer, falls noch jemand anders im Team ist. */
+    private void commission() {
+        for (int side = 0; side < 2; side++) {
+            Ship bot = null;
+            int many = 0;
+            boolean taken = false;
+            for (Ship p : ships) if (p != null && !p.left && p.side == side) {
+                many++;
+                taken |= p.type == CARRIER;
+                if (p.bot) bot = p;
+            }
+            if (!taken && bot != null && many > 1) {
+                bot.type = CARRIER;
+                launch(bot);
+                taken = true;
+            }
+            spent[side] = taken;
+        }
+    }
+
+    /** Wer kein Schiff hat und nicht fliegt: warten, waehlen, neu auslaufen oder starten. */
+    private void renew(Ship p, int slot) {
+        if (p.down > 1) {
+            p.down--;
+            return;
+        }
+        if (p.wish > 0 && carrier(p.side) == null) { // der Traeger ist inzwischen gesunken
+            p.wish = 0;
+            p.picked = false;
+        }
+        if (!p.picked) {
+            int hash = dice(slot) % 1000;
+            if (p.bot) {
+                if (hash % 3 == 0 && carrier(p.side) != null) p.wish = 1 + hash / 3 % Flyer.KINDS;
+                else p.type = hash % TYPES;
+            } else if (++p.idle < IDLE) return;
+            if (p.type == CARRIER) p.type = DESTROYER;
+            p.picked = true;
+        }
+        if (p.wish > 0) {
+            Ship c = carrier(p.side);
+            if (c.broken[FRONT] == 0) start(c, slot, p.wish - 1);
+        } else if (blocked(p.side) && p.held < BLOCKADE) p.held++;
+        else {
+            if (p.type == CARRIER) {
+                if (!available(slot)) p.type = DESTROYER;
+                else spent[p.side] = true;
+            }
+            launch(p);
+        }
+    }
+
     // ---- Sehen ----
 
     boolean foggy(float x, float z) {
@@ -429,6 +770,7 @@ final class Sea extends Game {
         if (!hunt() && Math.hypot(x - home(team), z) < LOOKOUT * more) return true;
         for (int i = 0; i < RIGS; i++) if (holder[i] == team && Math.hypot(x - rig(i), z - rigZ(i)) < TOWER * more) return true;
         for (Ship p : ships) if (p != null && p.side == team && p.afloat() && p.far(x, z) < (p.y < HIDDEN ? VIEW : VIEW * 0.4f) * more) return true;
+        for (Flyer f : flyers) if (f != null && f.side == team && f.far(x, z) < Flyer.SIGHT[f.kind] * Math.min(1.2f, more)) return true;
         return false;
     }
 
@@ -445,6 +787,7 @@ final class Sea extends Game {
         if (q.side == team || team < 0) return true;
         boolean fog = q.y < 1.5f && foggy(q.x, q.z), hidden = q.under() && q.noisy == 0;
         if (!fog && !hidden) return spots(team, q.x, q.z, q.noisy > 0 ? FLASH : 1);
+        if (hidden) for (Flyer f : flyers) if (f != null && f.side == team && f.kind == Flyer.SCOUT && q.y < CLEAR && f.far(q.x, q.z) < GLIMPSE) return true;
         for (Ship p : ships) {
             if (p == null || p.side != team || !p.afloat()) continue;
             double far = p.far(q.x, q.z);
@@ -553,7 +896,7 @@ final class Sea extends Game {
         return least;
     }
 
-    static boolean ready(Ship p) { return p.type != SUB || p.y <= AWASH; }
+    static boolean ready(Ship p) { return p.type != CARRIER && (p.type != SUB || p.y <= AWASH); }
     /** Beim U-Boot treffen Schaeden nur die Rohre. */
     private static boolean jammed(Ship p, boolean aft) { return p.type != SUB && p.broken[aft ? BACK : FRONT] > 0; }
 
@@ -837,7 +1180,7 @@ final class Sea extends Game {
         int hash = ((tick * 0x9E3779B9 ^ Float.floatToIntBits(x) * 0x85EBCA6B) >>> 9) % 1000;
         if (hash > Math.min(0.55f, damage / (0.45f * HULL[q.type])) * 1000) return;
         float along = ((x - q.x) * q.cos() + (z - q.z) * q.sin()) * q.dir / q.half();
-        boolean even = (hash & 1) == 0, two = wide() && q.type != DESTROYER; // nur dann gibt es hinten eigene Waffen
+        boolean even = (hash & 1) == 0, two = wide() && q.type != DESTROYER && q.type != CARRIER; // nur dann gibt es hinten eigene Waffen
         int part = along < -0.4f ? even ? RUDDER : two ? BACK : ENGINE : along > 0.4f ? FRONT : even ? ENGINE : two && along < 0 ? BACK : FRONT;
         if (q.broken[q.fixing] == 0) q.fixing = part;
         q.broken[part] = MENDING;
@@ -854,11 +1197,17 @@ final class Sea extends Game {
         q.down = PAUSE;
         q.held = 0;
         blast(q.x, q.y, q.z, Blast.SUNK);
-        bomb(q.side, wide() && q.type == BATTLESHIP ? 12 : LOSS, home(q.side), 0); // Ersatz kostet die Basis Kraft
+        bomb(q.side, wide() && q.big() ? 12 : LOSS, home(q.side), 0); // Ersatz kostet die Basis Kraft
         if (by < SLOTS && ships[by] != null) {
             ships[by].downs++;
             ships[by].coins = Math.min(99, ships[by].coins + BOUNTY);
         }
+        if (q.type == CARRIER) { // den gibt es nur einmal
+            q.type = DESTROYER;
+            q.picked = false;
+            q.wish = q.idle = q.ways = 0;
+        }
+        if (q.bot && air()) q.picked = false;
         if (q.bot && !hunt()) q.type = (tick * 0x9E3779B9 >>> 13) % TYPES;
     }
 
@@ -868,7 +1217,10 @@ final class Sea extends Game {
         blast(x, -1, z, base[side] == 0 ? Blast.BASE : Blast.HIT);
     }
 
-    private static int power(int kind, int type) { return kind == Shell.TINY ? type == SUB ? 2 : 1 : kind == Shell.BIG ? type == BATTLESHIP ? 5 : 7 : kind == Shell.MID ? type == BATTLESHIP ? 3 : 4 : type == BATTLESHIP ? 1 : 2; }
+    private static int power(int kind, int type) {
+        if (type == CARRIER) type = BATTLESHIP;
+        return kind == Shell.BOMB ? 8 : kind == Shell.TINY ? type == SUB ? 2 : 1 : kind == Shell.BIG ? type == BATTLESHIP ? 5 : 7 : kind == Shell.MID ? type == BATTLESHIP ? 3 : 4 : type == BATTLESHIP ? 1 : 2;
+    }
 
     /** Liefert, ob das Geschoss am Ziel oder im Wasser ist. */
     private boolean fly(Shell b) {
@@ -882,14 +1234,14 @@ final class Sea extends Game {
         for (Ship q : ships) {
             if (q == null || q.side == b.side || !q.afloat() || q.y > 1.5f) continue;
             float far = (float) q.far(b.x, b.z);
-            if (!q.over(b.x, b.z, 0.5f) || far >= near) continue;
+            if (!q.over(b.x, b.z, b.kind == Shell.BOMB ? 1.6f : 0.5f) || far >= near) continue;
             near = far;
             best = q;
         }
         if (best != null) {
             blast(b.x, -0.6f, b.z, Blast.HIT);
-            hurt(best, power(b.kind, best.type) + (!wide() ? 0 : (b.kind == Shell.BIG ? 2 : 0) + (b.kind != Shell.SMALL && b.kind != Shell.TINY && best.type == DESTROYER ? 5 : 0)), b.owner, b.x, b.z);
-        } else if (!hunt() && Math.abs(home(1 - b.side) - b.x) < FORT && Math.abs(b.z) < QUAY && b.kind != Shell.COAST) bomb(1 - b.side, b.kind == Shell.BIG ? 4 : b.kind == Shell.MID ? 2 : 1, b.x, b.z);
+            hurt(best, power(b.kind, best.type) + (!wide() ? 0 : (b.kind == Shell.BIG ? 2 : 0) + (b.kind != Shell.SMALL && b.kind != Shell.TINY && b.kind != Shell.BOMB && best.type == DESTROYER ? 5 : 0)), b.owner, b.x, b.z);
+        } else if (!hunt() && Math.abs(home(1 - b.side) - b.x) < FORT && Math.abs(b.z) < QUAY && b.kind != Shell.COAST) bomb(1 - b.side, b.kind == Shell.BIG ? 4 : b.kind == Shell.BOMB ? 3 : b.kind == Shell.MID ? 2 : 1, b.x, b.z);
         else blast(b.x, 0, b.z, Blast.SPLASH);
         return true;
     }
@@ -899,6 +1251,8 @@ final class Sea extends Game {
 
     /** Schaden eines Torpedos: Schlachtschiffe trifft er unter der Panzerung. In 3D trifft man seltener, dort ist der vom U-Boot viel staerker. */
     private int punch(Torpedo t, int type) {
+        if (type == CARRIER) type = BATTLESHIP;
+        if (t.heavy) return type == BATTLESHIP ? 62 : type == DESTROYER ? 30 : 20;
         if (t.light) return type == BATTLESHIP ? 15 : 7;
         if (wide() && t.sub) return type == BATTLESHIP ? 70 : 18;
         return type == BATTLESHIP ? 34 : t.sub && type == DESTROYER ? 6 : 12;
@@ -950,11 +1304,18 @@ final class Sea extends Game {
 
     /** Trifft eine Wasserbombe, die p jetzt abwirft, dieses U-Boot, wenn beide weiterfahren wie bisher? */
     boolean over(Ship p, Ship q) {
+        return hits(p.x, p.z, p.angle, p.v, 0, q);
+    }
+
+    /** Dasselbe fuer den Aufklaerer; seine fallen erst durch die Luft. */
+    boolean over(Flyer f, Ship q) { return hits(f.x, f.z, f.angle, f.v, -f.y / 0.35f, q); }
+
+    private static boolean hits(float x, float z, float angle, float v, float before, Ship q) {
         if (q.type != SUB || !q.under()) return false;
-        float time = q.y / SINK, drift = 12 * p.v;
+        float time = before + q.y / SINK, drift = 12 * v, cos = (float) Math.cos(angle), sin = (float) Math.sin(angle);
         for (int i = -1; i <= 1; i += 2) { // zwei fallen kurz hintereinander
             float at = drift + 1.7f * i;
-            if (Math.hypot(q.x + q.v * q.cos() * time - p.x - at * p.cos(), q.z + q.v * q.sin() * time - p.z - at * p.sin()) < 3.5) return true;
+            if (Math.hypot(q.x + q.v * q.cos() * time - x - at * cos, q.z + q.v * q.sin() * time - z - at * sin) < 3.5) return true;
         }
         return false;
     }
@@ -981,7 +1342,7 @@ final class Sea extends Game {
         for (Ship q : ships) {
             if (q == null || q.side == m.side || !q.afloat() || q.safe > 0 || q.y > UNDER || !q.over(m.x, m.z, wide() ? 0.6f : 0)) continue;
             blast(m.x, 1, m.z, Blast.DEEP);
-            hurt(q, q.type == BATTLESHIP ? 30 : 12, m.owner, m.x, m.z);
+            hurt(q, q.big() ? 30 : 12, m.owner, m.x, m.z);
             return true;
         }
         return --m.life <= 0;
@@ -1119,7 +1480,7 @@ final class Sea extends Game {
             if (far < 32) high = -1 - far * 0.25f;
             if (q.over(m.x, m.z, 0.8f) && m.y > -5) {
                 blast(m.x, 0, m.z, Blast.HIT);
-                hurt(q, q.type == BATTLESHIP ? 60 : 24, m.owner, m.x, m.z);
+                hurt(q, q.big() ? 60 : 24, m.owner, m.x, m.z);
                 return true;
             }
         } else {
@@ -1145,6 +1506,7 @@ final class Sea extends Game {
             if (all) timer = Math.min(timer, 3 * RATE);
             if (timer == 0) {
                 phase = PLAY;
+                if (air()) commission();
                 for (Ship p : ships) if (p != null && p.item == 0) p.item = 1 + random.nextInt(ITEMS); // nicht gewaehlt: der Zufall
             }
             return;
@@ -1160,7 +1522,12 @@ final class Sea extends Game {
         echoes.removeIf(e -> --e.life <= 0);
         if (phase != PLAY) return;
         clock++;
-        for (Ship p : ships) {
+        if (air()) {
+            for (int s = 0; s < SLOTS; s++) if (flyers[s] != null) soar(s);
+            barrage();
+        }
+        for (int s = 0; s < SLOTS; s++) {
+            Ship p = ships[s];
             if (p == null) continue;
             for (int i = 0; i < BARRELS; i++) p.guns[i] = less(p.guns[i]);
             p.gap = less(p.gap);
@@ -1176,7 +1543,20 @@ final class Sea extends Game {
             p.radar = less(p.radar);
             p.armor = less(p.armor);
             p.turbo = less(p.turbo);
+            if (p.type == CARRIER && p.afloat()) {
+                if (p.ways > 0 && p.far(p.wayX[0], p.wayZ[0]) < Route.NEAR) {
+                    p.ways--;
+                    System.arraycopy(p.wayX, 1, p.wayX, 0, p.ways);
+                    System.arraycopy(p.wayZ, 1, p.wayZ, 0, p.ways);
+                }
+                if (flyers[s] != null) sail(p, Captain.steam(this, s)); // niemand am Steuer
+            }
             if (p.down == 0) continue;
+            if (air()) {
+                if (flyers[s] != null) p.down = Math.max(1, p.down - 1); // die Wartezeit laeuft schon im Flug
+                else if (!p.left) renew(p, s);
+                continue;
+            }
             if (p.down > 1) p.down--;
             else if (blocked(p.side) && p.held < BLOCKADE) p.held++; // der Hafen ist versperrt, aber nicht fuer immer
             else if (!p.left) launch(p);
@@ -1241,11 +1621,20 @@ final class Sea extends Game {
                     .putFloat(p.x).putFloat(p.y).putFloat(p.v).putFloat(p.z).putFloat(p.angle).putShort((short) p.guns[1]).putShort((short) p.guns[2]).putShort((short) p.guns[3]).putShort((short) p.tube2).putShort((short) Math.round(p.fore * 5000)).putShort((short) Math.round(p.rear * 5000)).put((byte) (p.side | p.type << 3)).putShort((short) p.hp).putShort((short) p.air).putShort((short) p.guns[0]).putShort((short) p.tube).putShort((short) p.rack)
                     .put((byte) p.down).putShort((short) p.held).put((byte) p.safe).put((byte) p.noisy).put((byte) Math.min(99, p.downs)).put((byte) (p.item | p.item2 << 4)).putShort((short) p.broken[0]).putShort((short) p.broken[1]).putShort((short) p.broken[2]).putShort((short) p.broken[3]).put((byte) (p.fixing | p.order << 2)).putShort((short) p.orderLeft).putShort(fine(p.orderX)).putShort(fine(p.orderZ)).putShort((short) p.rocket).put((byte) p.item3).put((byte) p.coins)
                     .putShort((short) p.sonar).putShort((short) p.radar).putShort((short) p.armor).putShort((short) p.turbo);
+            if (!air()) continue;
+            b.put((byte) (p.wish | p.ways << 4)).putShort((short) p.idle);
+            for (int i = 0; i < p.ways; i++) b.putShort(fine(p.wayX[i])).putShort(fine(p.wayZ[i]));
+        }
+        if (air()) {
+            int more = (spent[0] ? 64 : 0) | (spent[1] ? 128 : 0);
+            for (int s = 0; s < SLOTS; s++) if (flyers[s] != null) more |= 1 << s;
+            b.put((byte) more);
+            for (Flyer f : flyers) if (f != null) f.write(b);
         }
         b.put((byte) shells.size());
         for (Shell p : shells) b.putShort(fine(p.x)).putShort(fine(p.y)).putShort((short) Math.round(p.vx * 10000)).putShort((short) Math.round(p.vy * 10000)).putShort(fine(p.z)).putShort((short) Math.round(p.vz * 10000)).put((byte) (p.owner | bit(p.side) << 3 | p.kind << 4));
         b.put((byte) torpedoes.size());
-        for (Torpedo p : torpedoes) b.putShort(fine(p.x)).putShort(fine(p.y)).putShort(fine(p.goal)).putShort(fine(p.z)).putShort((short) Math.round(p.angle * 5000)).put((byte) (p.owner | bit(p.side) << 3 | (p.sub ? 16 : 0) | (p.light ? 32 : 0))).putShort((short) p.life);
+        for (Torpedo p : torpedoes) b.putShort(fine(p.x)).putShort(fine(p.y)).putShort(fine(p.goal)).putShort(fine(p.z)).putShort((short) Math.round(p.angle * 5000)).put((byte) (p.owner | bit(p.side) << 3 | (p.sub ? 16 : 0) | (p.light ? 32 : 0) | (p.heavy ? 64 : 0))).putShort((short) p.life);
         b.put((byte) charges.size());
         for (Charge p : charges) b.putShort(fine(p.x)).putShort(fine(p.y)).putShort((short) Math.round(p.vx * 10000)).putShort(fine(p.z)).putShort((short) Math.round(p.vz * 10000)).put((byte) (p.owner | bit(p.side) << 3));
         b.put((byte) mines.size());
@@ -1338,7 +1727,23 @@ final class Sea extends Game {
             p.radar = b.getShort();
             p.armor = b.getShort();
             p.turbo = b.getShort();
-            if (!sane(p.x, p.y) || !(Math.abs(p.v) < 3) || !(Math.abs(p.z) <= SPAN) || !(Math.abs(p.angle) < 4) || p.type >= TYPES || p.hp < 0 || p.item > ITEMS || p.item2 > ITEMS || p.item3 < 0 || p.item3 > ITEMS || p.coins < 0) return false;
+            if (!sane(p.x, p.y) || !(Math.abs(p.v) < 3) || !(Math.abs(p.z) <= SPAN) || !(Math.abs(p.angle) < 4) || p.type >= TYPES && !air() || p.hp < 0 || p.item > ITEMS || p.item2 > ITEMS || p.item3 < 0 || p.item3 > ITEMS || p.coins < 0) return false;
+            if (!air()) continue;
+            int plan = b.get() & 0xFF;
+            p.wish = plan & 15;
+            p.ways = plan >> 4;
+            p.idle = b.getShort();
+            if (p.wish > Flyer.KINDS || p.ways > WAYS) return false;
+            for (int i = 0; i < p.ways; i++) {
+                p.wayX[i] = b.getShort() / FINE;
+                p.wayZ[i] = b.getShort() / FINE;
+            }
+        }
+        if (air()) {
+            int more = b.get();
+            spent[0] = (more & 64) != 0;
+            spent[1] = (more & 128) != 0;
+            for (int s = 0; s < SLOTS; s++) if ((more >> s & 1) != 0 && (ships[s] == null || (flyers[s] = Flyer.read(b)) == null)) return false;
         }
         for (int n = b.get(); n > 0; n--) {
             Shell p = new Shell();
@@ -1367,6 +1772,7 @@ final class Sea extends Game {
             p.side = side(more >> 3, p.owner);
             p.sub = (more & 16) != 0;
             p.light = (more & 32) != 0;
+            p.heavy = (more & 64) != 0;
             p.life = b.getShort();
             if (!sane(p.x, p.y)) return false;
             torpedoes.add(p);
@@ -1411,7 +1817,7 @@ final class Sea extends Game {
             int more = b.get();
             p.team = more & 7;
             p.kind = more >> 3 & 7;
-            if (p.life < 0 || (p.kind & 3) >= TYPES || p.team >= (hunt() ? SLOTS : 2)) return false;
+            if (p.life < 0 || (p.kind & 3) >= TYPES && !air() || p.team >= (hunt() ? SLOTS : 2)) return false;
             echoes.add(p);
         }
         for (int n = b.get(); n > 0; n--) {

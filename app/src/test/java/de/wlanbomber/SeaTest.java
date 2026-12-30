@@ -685,6 +685,233 @@ public class SeaTest {
         }
     }
 
+    /** Platz 0 (Blau) hat den Traeger, Platz 1 (Rot) ein anderes Schiff; beide weit auseinander. */
+    private Sea fleet(int other) {
+        Sea w = new Sea();
+        w.count(Game.sea(Game.CARRIERS) | Game.sized(Game.SEA, 2));
+        for (int s = 0; s < 2; s++) w.join(s).id = s + 1;
+        w.newRound(random);
+        w.ships[0].side = 0;
+        w.ships[1].side = 1;
+        w.apply(0, Sea.pick(Sea.CARRIER));
+        w.apply(1, other + 1 << Sea.CHOOSE);
+        while (w.phase == Game.COUNTDOWN) w.advance(random);
+        for (int s = 0; s < 2; s++) w.ships[s].safe = w.ships[s].item = 0;
+        w.fogs.clear();
+        return w;
+    }
+
+    private Flyer launch(Sea w, int kind) {
+        w.apply(0, Sea.pick(Sea.PLANES + kind));
+        assertNotNull(w.flyers[0]);
+        assertEquals(kind, w.flyers[0].kind);
+        return w.flyers[0];
+    }
+
+    private static Sea copy(Sea w) {
+        Game g = Game.decode(w.encode());
+        assertNotNull(g);
+        assertArrayEquals(w.encode(), g.encode());
+        return (Sea) g;
+    }
+
+    @Test public void everyTeamHasOneCarrierAtMost() {
+        Sea w = new Sea();
+        w.count(Game.sea(Game.CARRIERS) | Game.sized(Game.SEA, 4));
+        for (int s = 0; s < 4; s++) w.join(s).id = s + 1;
+        w.newRound(random);
+        for (int s = 0; s < 4; s++) w.ships[s].side = s / 2;
+        w.apply(0, Sea.pick(Sea.CARRIER));
+        assertEquals(Sea.CARRIER, w.ships[0].type);
+        assertTrue(!w.available(1) && w.available(2));
+        w.apply(1, Sea.pick(Sea.CARRIER));
+        assertTrue("schon vergeben", w.ships[1].type != Sea.CARRIER);
+        w.apply(0, Sea.SUB + 1 << Sea.CHOOSE);
+        w.apply(1, Sea.pick(Sea.CARRIER));
+        assertEquals("wieder frei", Sea.CARRIER, w.ships[1].type);
+        for (int s = 2; s < 4; s++) w.apply(s, Sea.DESTROYER + 1 << Sea.CHOOSE);
+        while (w.phase == Game.COUNTDOWN) w.advance(random);
+        assertTrue(w.spent[0] && !w.spent[1]);
+        w.ships[1].type = Sea.DESTROYER;
+        assertFalse("nur einer pro Runde", w.available(1));
+        copy(w);
+        for (int mode : new int[] {0, 1, 2}) { // ohne die Option gibt es keinen
+            w = new Sea();
+            w.count(Game.sea(mode) | Game.sized(Game.SEA, 4));
+            for (int s = 0; s < 2; s++) w.join(s).id = s + 1;
+            w.newRound(random);
+            w.apply(0, Sea.pick(Sea.CARRIER));
+            for (int i = 0; i < 900; i++) w.advance(random);
+            for (Sea.Ship p : w.ships) if (p != null) assertTrue(p.type != Sea.CARRIER);
+            for (Flyer f : w.flyers) assertNull(f);
+        }
+    }
+
+    @Test public void planesStartFightAndReloadOnTheCarrier() {
+        Sea w = fleet(Sea.BATTLESHIP);
+        Sea.Ship home = w.ships[0], q = w.ships[1];
+        float slow = Sea.top(home);
+        assertTrue("traege", slow < Sea.top(q));
+        Flyer f = launch(w, Flyer.TORPEDO);
+        assertEquals(1, f.load);
+        for (int i = 0; i < 90; i++) step(w, 1, 0, 0);
+        assertTrue("oben", f.y < -5);
+        q.x = f.x + f.cos() * 30;
+        q.z = f.z + f.sin() * 30;
+        q.angle = f.angle + (float) Math.PI / 2;
+        q.v = 0;
+        int hp = q.hp;
+        step(w, 3, Sea.FIRE, 0);
+        assertEquals(0, f.load);
+        step(w, 150, 0, 0);
+        assertTrue("grosser Schaden: " + (hp - q.hp), hp - q.hp >= 40);
+        copy(w);
+        f = w.flyers[0];
+        f.safe = 0;
+        f.hp = Flyer.HULL[f.kind];
+        q.x = w.width() - 30;
+        f.x = home.x + Sea.APPROACH + 20;
+        f.z = home.z;
+        step(w, 1, Sea.pick(Sea.LAND), 0);
+        assertEquals("zu weit weg", Flyer.FREE, f.mode);
+        f.x = home.x + Sea.APPROACH - 10;
+        step(w, 1, Sea.pick(Sea.LAND), 0);
+        assertEquals(Flyer.LANDING, f.mode);
+        for (int i = 0; i < 900 && w.flyers[0] != null; i++) step(w, 1, 0, 0);
+        assertNull("gelandet", w.flyers[0]);
+        assertTrue(home.afloat() && home.type == Sea.CARRIER);
+        assertEquals("neue Bomben", 4, launch(w, Flyer.BOMBER).load);
+    }
+
+    @Test public void theCarrierFollowsItsRouteAlone() {
+        Sea w = fleet(Sea.DESTROYER);
+        Sea.Ship p = w.ships[0];
+        Flyer f = launch(w, Flyer.SCOUT);
+        w.ships[1].x = w.width() - 20;
+        step(w, 1, w.way(120, 40, true), 0);
+        step(w, 1, w.way(120, 40, true), 0);
+        assertEquals("dieselbe Eingabe zaehlt einmal", 1, p.ways);
+        step(w, 1, w.way(160, -30, false), 0);
+        assertEquals(2, p.ways);
+        copy(w);
+        double near = 999, then = 999;
+        for (int i = 0; i < 9000 && p.ways > 0; i++) {
+            f.hp = Flyer.HULL[f.kind];
+            step(w, 1, 0, 0);
+            near = Math.min(near, p.far(120, 40));
+            then = Math.min(then, p.far(160, -30));
+        }
+        assertTrue(near + " " + then, near < 20 && then < 20 && p.ways == 0);
+        step(w, 1, w.way(60, 0, true), 0);
+        step(w, 1, Sea.halt(), 0);
+        assertEquals(0, p.ways);
+    }
+
+    @Test public void planesLeaveWhenTheCarrierIsGone() {
+        for (int kind = 0; kind < Flyer.KINDS; kind++) {
+            Sea w = fleet(Sea.SUB);
+            w.ships[1].y = 12; // taucht, schiesst also nicht auf Flugzeuge
+            w.ships[1].x = w.width() - 20;
+            Flyer f = launch(w, kind);
+            for (int i = 0; i < 120; i++) step(w, 1, 0, 0);
+            f.x = w.width() / 2;
+            f.z = 0;
+            w.ships[0].hp = 0;
+            w.ships[0].down = Sea.PAUSE;
+            assertNull(w.carrier(0));
+            step(w, 60, 0, 0);
+            assertEquals("darf noch angreifen", Flyer.FREE, f.mode);
+            int load = f.load;
+            step(w, 5, Sea.FIRE, 0);
+            assertTrue(kind == Flyer.FIGHTER || f.load == load - 1);
+            step(w, 150, 0, 0);
+            if (kind == Flyer.FIGHTER || kind == Flyer.TORPEDO) assertTrue("dreht ab", w.flyers[0] == null || f.mode == Flyer.GONE);
+            else assertEquals(Flyer.FREE, f.mode);
+            for (int i = 0; i < 2500 && w.flyers[0] != null; i++) step(w, 1, 0, 0);
+            assertNull(w.flyers[0]);
+            assertTrue(w.deciding(0));
+            step(w, 1, Sea.pick(Sea.CARRIER), 0);
+            step(w, 1, Sea.pick(Sea.PLANES), 0);
+            step(w, 30, Sea.DESTROYER + 1 << Sea.CHOOSE, 0);
+            assertEquals("ein anderes Schiff", Sea.DESTROYER, w.ships[0].type);
+            assertTrue(w.ships[0].down + " " + w.ships[0].hp + " " + w.ships[0].held + " " + w.ships[0].picked + " " + kind, w.ships[0].afloat() && w.flyers[0] == null);
+        }
+    }
+
+    @Test public void othersMayStartFromTheCarrierToo() {
+        Sea w = fleet(Sea.SUB);
+        w.ships[1].side = 0;
+        w.apply(1, Sea.pick(Sea.PLANES + Flyer.BOMBER));
+        assertNull("sein Schiff schwimmt noch", w.flyers[1]);
+        w.ships[1].hp = 0;
+        w.ships[1].down = 30;
+        for (int i = 0; i < 60 && w.flyers[1] == null; i++) step(w, 1, 0, Sea.pick(Sea.PLANES + Flyer.BOMBER));
+        assertNotNull(w.flyers[1]);
+        assertTrue(w.flyers[1].far(w.ships[0].x, w.ships[0].z) < 25);
+        copy(w);
+        step(w, 90, 0, 0);
+        step(w, 1, 0, Sea.pick(Sea.LAND));
+        for (int i = 0; i < 900 && w.flyers[1] != null; i++) step(w, 1, 0, 0);
+        assertTrue("waehlt neu", w.flyers[1] == null && w.deciding(1));
+        step(w, 60, 0, Sea.BATTLESHIP + 1 << Sea.CHOOSE);
+        assertTrue(w.ships[1].afloat() && w.ships[1].type == Sea.BATTLESHIP);
+    }
+
+    @Test public void scoutsFindDeepSubmarinesButNotOnTheGround() {
+        Sea w = fleet(Sea.SUB);
+        Sea.Ship q = w.ships[1];
+        w.ships[0].x = 20;
+        Flyer f = launch(w, Flyer.SCOUT);
+        q.x = 300;
+        q.z = 0;
+        q.noisy = 0;
+        f.x = 300 - Sea.GLIMPSE + 2;
+        f.z = 0;
+        q.y = 12;
+        assertTrue(w.sees(0, 1));
+        f.x -= 4;
+        assertFalse("zu weit weg", w.sees(0, 1));
+        f.x += 4;
+        q.y = 20;
+        assertFalse("am Grund", w.sees(0, 1));
+        q.y = 12;
+        for (int kind = 0; kind < Flyer.SCOUT; kind++) {
+            f.kind = kind;
+            assertFalse(w.sees(0, 1));
+        }
+    }
+
+    @Test public void everythingShootsAtPlanesByItself() {
+        for (int type = -1; type < Sea.TYPES; type++) {
+            Sea w = fleet(Math.max(0, type));
+            Sea.Ship q = w.ships[1];
+            q.z = 0;
+            q.x = type < 0 ? 200 : 300; // -1: nur die Basis
+            Flyer f = launch(w, Flyer.BOMBER);
+            f.safe = 0;
+            f.y = -17;
+            int before = f.hp;
+            for (int i = 0; i < 400 && w.flyers[0] != null; i++) {
+                f.x = type < 0 ? w.home(1) - 15 : 290;
+                f.z = 10;
+                step(w, 1, 0, 0);
+            }
+            assertTrue("Schiff " + type, f.hp < before - 3);
+            if (type != Sea.SUB) continue;
+            w = fleet(Sea.SUB);
+            q = w.ships[1];
+            q.x = 300;
+            q.y = q.z = 0;
+            f = launch(w, Flyer.BOMBER);
+            f.x = 290;
+            f.z = 0;
+            f.y = -17;
+            assertTrue(w.flak(1, f));
+            q.y = 8;
+            assertFalse("getaucht schiesst es nicht", w.flak(1, f));
+        }
+    }
+
     /** Nur der Zerstoerer ortet, was tief unter ihm liegt, und die Anzeige verspricht nur echte Treffer. */
     @Test public void destroyerFindsSubmarinesBelow() {
         for (boolean wide : new boolean[] {false, true}) for (int hunter = 0; hunter < 3; hunter++) {

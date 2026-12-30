@@ -113,14 +113,18 @@ abstract class Game {
     /** In sizes: Kanonen ohne Grundwasser. */
     static final long DRY = TEAMS << 2;
 
-    /** In sizes ab diesem Bit, drei Bit: wie die Seeschlacht laeuft. 0: 2D, 1: 3D, ab HUNT: 3D, nur U-Boote, jeder gegen jeden bis zu so vielen Versenkten, wie in GOALS steht. */
+    /** In sizes ab diesem Bit, drei Bit: wie die Seeschlacht laeuft. 0: 2D, 1: 3D, CARRIERS: 3D mit Flugzeugtraegern, ab HUNT: 3D, nur U-Boote, jeder gegen jeden bis zu so vielen Versenkten, wie in GOALS steht. */
     static final int VIEW = OUT + ALL + 3, HUNT = 2;
     static final int[] GOALS = {3, 5, 10};
     static long sea(int mode) { return (long) mode << VIEW; }
-    static int sea(long sizes) { return Math.min(HUNT + GOALS.length - 1, (int) (sizes >> VIEW & 7)); }
+    /** 3D mit Flugzeugtraegern. */
+    static final int CARRIERS = HUNT + GOALS.length;
+    static int sea(long sizes) { return Math.min(CARRIERS, (int) (sizes >> VIEW & 7)); }
+    static boolean hunting(int mode) { return mode >= HUNT && mode < CARRIERS; }
+    final boolean air() { return kind() == SEA && sea(sizes) == CARRIERS; }
     final boolean wide() { return kind() == SEA && sea(sizes) > 0; }
     /** U-Boot-Jagd: So viele muss man versenken, 0 in den anderen Spielen. */
-    final int goal() { return kind() == SEA && sea(sizes) >= HUNT ? GOALS[sea(sizes) - HUNT] : 0; }
+    final int goal() { return kind() == SEA && hunting(sea(sizes)) ? GOALS[sea(sizes) - HUNT] : 0; }
 
     /** Zufaelliges Spiel fuer die Party, nach Moeglichkeit ein anderes als das letzte. */
     static int draw(long sizes, int last, Random random) {

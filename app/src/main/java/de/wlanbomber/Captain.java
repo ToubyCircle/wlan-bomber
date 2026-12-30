@@ -27,7 +27,9 @@ final class Captain {
             int kind = 1 + random.nextInt(Sea.ITEMS);
             if (p.coins >= Sea.PRICES[kind]) return Sea.deal(kind);
         }
+        if (w.flyers[slot] != null) return fly(w, slot, random);
         if (!p.afloat()) return 0;
+        if (p.type == Sea.CARRIER) return p.broken[Sea.FRONT] == 0 && random.nextInt(90) == 0 ? Sea.pick(Sea.PLANES + random.nextInt(Flyer.KINDS)) : steam(w, slot);
         if (p.sonar == 0 && w.clock > 20 * Game.RATE && random.nextInt(p.type == Sea.DESTROYER ? 200 : 900) == 0) return Sea.deal(Sea.PINGS);
         if (w.wide()) return roam(w, slot, random);
         int bits = 0, foe = near(w, slot, false, 105), deep = near(w, slot, true, 60), aim = 0;
@@ -126,6 +128,98 @@ final class Captain {
             default: good = random.nextInt(4) == 0;
         }
         return good;
+    }
+
+    /** Der Traeger faehrt seine Route ab; ohne eine bleibt er vor dem eigenen Hafen und weicht Schiffen aus. */
+    static int steam(Sea w, int slot) {
+        Sea.Ship p = w.ships[slot];
+        float way = Sea.ahead(p.side), gx = w.home(p.side) + way * 62, gz = p.side == 0 ? 45 : -45, thrust = 0.6f;
+        if (p.ways > 0) {
+            gx = p.wayX[0];
+            gz = p.wayZ[0];
+            thrust = 1;
+        } else {
+            int foe = near(w, slot, false, 100);
+            if (foe >= 0) { // zurueck unter die eigenen Geschuetze
+                gx = w.home(p.side) + way * 40;
+                gz = w.ships[foe].z > 0 ? -30 : 30;
+                thrust = 1;
+            }
+            if (p.far(gx, gz) < 14) thrust = 0;
+        }
+        double error = Sea.turn(Math.atan2(gz - p.z, gx - p.x) - p.angle);
+        if (Math.abs(error) > 0.9 && p.far(gx, gz) < 80) thrust = Math.min(thrust, 0.5f);
+        return Sea.helm(thrust, (float) Math.max(-1, Math.min(1, error * 3)), 0, 0, 0);
+    }
+
+    /** Computer im Flugzeug: sucht sich ein Ziel fuer seine Waffe und landet zum Nachladen. */
+    private static int fly(Sea w, int slot, Random random) {
+        Flyer f = w.flyers[slot];
+        Sea.Ship home = w.carrier(f.side);
+        int team = f.side, bits = 0;
+        float fort = w.home(1 - team), gx = fort, gz = 0;
+        if (home != null && (f.kind == Flyer.FIGHTER ? f.hp * 3 < Flyer.HULL[0] : f.load == 0)) {
+            if (w.approach(f)) return Sea.pick(Sea.LAND);
+            return course(f, home.x, home.z, 1);
+        }
+        int leg = w.clock / (9 * Game.RATE) + slot * 5;
+        float px = w.width() * (0.2f + 0.6f * (leg * 37 % 100) / 100f), pz = Sea.SPAN * 0.7f * ((leg * 61 + slot * 17) % 100 / 50f - 1); // Streife
+        if (f.kind == Flyer.FIGHTER) {
+            double most = 220;
+            int best = -1;
+            for (int s = 0; s < Game.SLOTS; s++) if (w.flyers[s] != null && w.flyers[s].side != team && w.sees(team, w.flyers[s]) && f.far(w.flyers[s].x, w.flyers[s].z) < most) {
+                most = f.far(w.flyers[s].x, w.flyers[s].z);
+                best = s;
+            }
+            if (best >= 0) {
+                Flyer q = w.flyers[best];
+                float lead = (float) Math.min(30, most * 0.5);
+                gx = q.x + q.cos() * q.v * lead;
+                gz = q.z + q.sin() * q.v * lead;
+            } else {
+                gx = px;
+                gz = pz;
+            }
+            if (w.ahead(f) >= 0 && random.nextInt(3) > 0) bits = Sea.FIRE;
+            return course(f, gx, gz, 1) | bits;
+        }
+        Sea.Ship prey = null;
+        double most = 1e9;
+        for (int s = 0; s < Game.SLOTS; s++) {
+            Sea.Ship q = w.ships[s];
+            if (q == null || q.side == team || !q.afloat() || !w.charted(team, s) || (f.kind == Flyer.SCOUT ? !q.under() : q.y > 1.5f)) continue;
+            double far = f.far(q.x, q.z) - (f.kind == Flyer.TORPEDO && q.big() ? 150 : 0);
+            if (far >= most) continue;
+            most = far;
+            prey = q;
+        }
+        if (f.kind == Flyer.SCOUT) {
+            gx = prey == null ? px : prey.x + prey.v * prey.cos() * 60;
+            gz = prey == null ? pz : prey.z + prey.v * prey.sin() * 60;
+            if (prey != null && w.over(f, prey)) bits = Sea.FIRE;
+        } else if (f.kind == Flyer.BOMBER) {
+            float time = f.falling();
+            if (prey != null) {
+                gx = prey.x + prey.v * prey.cos() * time;
+                gz = prey.z + prey.v * prey.sin() * time;
+            }
+            if (Math.hypot(f.x + f.cos() * f.v * time - gx, f.z + f.sin() * f.v * time - gz) < (prey == null ? 7 : 4) && random.nextInt(3) == 0) bits = Sea.FIRE;
+        } else {
+            if (prey != null) {
+                double time = f.far(prey.x, prey.z) / w.pace();
+                gx = prey.x + prey.v * prey.cos() * (float) time;
+                gz = prey.z + prey.v * prey.sin() * (float) time;
+            }
+            double off = Math.abs(Sea.turn(Math.atan2(gz - f.z, gx - f.x) - f.angle)), far = f.far(gx, gz);
+            if (off < 0.06 && far < 62 && far > 12 && random.nextInt(6) == 0) bits = Sea.FIRE;
+        }
+        // Zu nah, um noch hinzudrehen: erst geradeaus weg und dann neu anfliegen
+        if (bits == 0 && f.far(gx, gz) < 45 && Math.abs(Sea.turn(Math.atan2(gz - f.z, gx - f.x) - f.angle)) > 0.9) return Sea.helm(1, 0, 0, 0, 0);
+        return course(f, gx, gz, 1) | bits;
+    }
+
+    private static int course(Flyer f, float gx, float gz, float thrust) {
+        return Sea.helm(thrust, Math.max(-1, Math.min(1, Sea.turn(Math.atan2(gz - f.z, gx - f.x) - f.angle) * 3)), 0, 0, 0);
     }
 
     /** Dasselbe in 3D: Er steuert mit Ruder und Fahrt auf eine Stelle zu und dreht vor Torpedos ab, wenn er sie bemerkt. */

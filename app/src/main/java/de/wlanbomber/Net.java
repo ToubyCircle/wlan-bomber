@@ -226,7 +226,7 @@ final class Net {
     static void setDry(Context c, boolean on) { settings(c).edit().putBoolean("trocken", on).apply(); }
 
     /** Wie die Seeschlacht laeuft, siehe Game.VIEW. */
-    static int sea(Context c) { return Math.max(0, Math.min(Game.HUNT + Game.GOALS.length - 1, settings(c).getInt("see", 0))); }
+    static int sea(Context c) { return Math.max(0, Math.min(Game.CARRIERS, settings(c).getInt("see", 0))); }
     static void setSea(Context c, int mode) { settings(c).edit().putInt("see", mode).apply(); }
 
     /** Luftkampf Team gegen Team? */

@@ -108,7 +108,25 @@ final class SeaScene {
                     .tube(0xFF4B5A3C, -3.5f, -3, -1, -0.4f, 0.3f, 0.05f, 6).tube(0xFF4B5A3C, -3.5f, -3, -1, 0.4f, 0.3f, 0.05f, 6),
             new Mesh().tube(0xFF66727D, -3.4f, 3.5f, 0.65f, 0, 0.95f, 1.1f, 8).box(1, -2.4f, -0.32f, -0.3f, 2.4f, -0.1f, 0.3f, 0.05f).box(0xFF8794A0, -0.8f, -1.35f, -0.4f, 0.9f, -0.1f, 0.4f, 0.1f)
                     .box(1, -0.72f, -1.1f, -0.42f, 0.82f, -0.75f, 0.42f, 0).beam(0xFF333B44, 0.3f, -1.3f, 0, 0.3f, -2.3f, 0, 0.07f)
-                    .face(2, -3.7f, -0.2f, 0, -2.7f, 0, 0, -2.7f, 1.3f, 0, -3.7f, 1.5f, 0).face(2, -3.7f, 0.65f, -1, -2.8f, 0.65f, -0.5f, -2.8f, 0.65f, 0.5f, -3.7f, 0.65f, 1)};
+                    .face(2, -3.7f, -0.2f, 0, -2.7f, 0, 0, -2.7f, 1.3f, 0, -3.7f, 1.5f, 0).face(2, -3.7f, 0.65f, -1, -2.8f, 0.65f, -0.5f, -2.8f, 0.65f, 0.5f, -3.7f, 0.65f, 1),
+            new Mesh().hull(new float[] {-7, -5.5f, 0, 4, 6.4f, 7.4f}, new float[] {1.2f, 1.6f, 1.7f, 1.5f, 0.8f, 0.05f}, new float[] {-1.5f, -1.5f, -1.5f, -1.5f, -1.5f, -1.5f}, 1.4f)
+                    .box(0xFF4D565F, -7.3f, -1.9f, -1.95f, 7.4f, -1.5f, 1.95f, 0).face(0xFFE8EDF1, -6.6f, -1.92f, -0.09f, 6.9f, -1.92f, -0.09f, 6.9f, -1.92f, 0.09f, -6.6f, -1.92f, 0.09f)
+                    .face(1, 5.8f, -1.92f, -1.8f, 6.3f, -1.92f, -1.8f, 6.3f, -1.92f, 1.8f, 5.8f, -1.92f, 1.8f).face(1, -6.6f, -1.92f, -1.8f, -6.2f, -1.92f, -1.8f, -6.2f, -1.92f, 1.8f, -6.6f, -1.92f, 1.8f)
+                    .box(0xFF6B7782, -0.6f, -3.3f, 1.25f, 1.9f, -1.9f, 1.95f, 0.05f).box(0xFF8794A0, 0.3f, -4.2f, 1.3f, 1.4f, -3.3f, 1.9f, 0.05f).box(0xFFBFE6F7, 0.35f, -4, 1.24f, 1.46f, -3.65f, 1.94f, 0)
+                    .post(0xFF333B44, -0.2f, 1.6f, -4.3f, -3.2f, 0.25f, 0.32f, 6).beam(0xFF333B44, 0.9f, -4.2f, 1.6f, 0.9f, -5.8f, 1.6f, 0.06f)};
+
+    /** Flugzeuge vom Traeger, Nase nach +x: Jaeger, Bomber, Torpedobomber, Aufklaerer. */
+    private static final Mesh[] WINGS = {
+            new Mesh().tube(0xFF7C8A97, -2, 2, 0, 0, 0.42f, 0.8f, 6).box(0xFF97A4B0, -0.5f, -0.04f, -2.5f, 0.7f, 0.08f, 2.5f, 0.1f).box(1, -0.4f, -0.06f, -2.5f, 0.6f, 0.1f, -1.7f, 0).box(1, -0.4f, -0.06f, 1.7f, 0.6f, 0.1f, 2.5f, 0)
+                    .box(0xFF97A4B0, -1.9f, -0.05f, -0.9f, -1.4f, 0.05f, 0.9f, 0).face(1, -2, -1, 0, -1.5f, -1, 0, -1.1f, -0.2f, 0, -2, -0.2f, 0).box(0xFFBFE6F7, -0.3f, -0.75f, -0.22f, 0.6f, -0.35f, 0.22f, 0.12f),
+            new Mesh().tube(0xFF6B7782, -2.9f, 2.7f, 0, 0, 0.6f, 1, 6).box(0xFF8794A0, -0.6f, -0.06f, -4, 1, 0.12f, 4, 0.1f).box(1, -0.5f, -0.08f, -4, 0.9f, 0.14f, -3, 0).box(1, -0.5f, -0.08f, 3, 0.9f, 0.14f, 4, 0)
+                    .tube(0xFF4D565F, 0.2f, 1.8f, 0.05f, -1.7f, 0.32f, 0.3f, 6).tube(0xFF4D565F, 0.2f, 1.8f, 0.05f, 1.7f, 0.32f, 0.3f, 6)
+                    .box(0xFF8794A0, -2.8f, -0.1f, -1.4f, -2.1f, 0.05f, 1.4f, 0).face(1, -2.9f, -1.6f, 0, -2.2f, -1.6f, 0, -1.7f, -0.3f, 0, -2.9f, -0.3f, 0).box(0xFFBFE6F7, 1.2f, -0.75f, -0.3f, 2.1f, -0.3f, 0.3f, 0.1f),
+            new Mesh().tube(0xFF5E7086, -2.4f, 2.3f, 0, 0, 0.52f, 0.9f, 6).box(0xFF8794A0, -0.5f, -0.05f, -3.2f, 0.9f, 0.1f, 3.2f, 0.1f).box(1, -0.4f, -0.07f, -3.2f, 0.8f, 0.12f, -2.3f, 0).box(1, -0.4f, -0.07f, 2.3f, 0.8f, 0.12f, 3.2f, 0)
+                    .box(0xFF8794A0, -2.3f, -0.08f, -1.1f, -1.7f, 0.05f, 1.1f, 0).face(1, -2.4f, -1.3f, 0, -1.8f, -1.3f, 0, -1.4f, -0.25f, 0, -2.4f, -0.25f, 0).box(0xFFBFE6F7, -0.6f, -0.85f, -0.26f, 0.9f, -0.4f, 0.26f, 0.14f),
+            new Mesh().tube(0xFF7E8C74, -2.6f, 2.2f, 0, 0, 0.5f, 0.9f, 6).box(0xFF97A4B0, -0.3f, -0.75f, -3.8f, 0.8f, -0.62f, 3.8f, 0.1f).box(1, -0.2f, -0.77f, -3.8f, 0.7f, -0.6f, -2.9f, 0).box(1, -0.2f, -0.77f, 2.9f, 0.7f, -0.6f, 3.8f, 0)
+                    .beam(0xFF333B44, 0.2f, 0, -0.3f, 0.2f, -0.65f, -2, 0.05f).beam(0xFF333B44, 0.2f, 0, 0.3f, 0.2f, -0.65f, 2, 0.05f)
+                    .box(0xFF97A4B0, -2.5f, -0.1f, -1.2f, -1.9f, 0.03f, 1.2f, 0).face(1, -2.6f, -1.3f, 0, -2, -1.3f, 0, -1.6f, -0.25f, 0, -2.6f, -0.25f, 0).post(0xFFBFE6F7, 1, 0, -0.62f, -0.3f, 0.2f, 0.35f, 6)};
 
     /** Drehbare Tuerme: gross, etwas kleiner und der vom Zerstoerer. */
     private static final Mesh BIG = new Mesh().turret(0, 0, 1, 0.75f, 2.6f), MIDDLE = new Mesh().turret(0, 0, 1, 0.6f, 2.1f), LITTLE = new Mesh().turret(0, 0, 1, 0.5f, 1.7f);
@@ -332,7 +350,7 @@ final class SeaScene {
     }
 
     /** Alles ausser den Anzeigen. x, y, z, a: geglaettete Lage der Schiffe. */
-    void draw(Canvas c, Sea w, int team, float[] x, float[] y, float[] z, float[] a, int[] theme, float since, float passed, long now) {
+    void draw(Canvas c, Sea w, int team, float[] x, float[] y, float[] z, float[] a, Flyer[] air, int[] theme, float since, float passed, long now) {
         if (this.w == null || this.w.width() != w.width()) landTheme = null;
         this.w = w;
         skyLow = theme[1];
@@ -358,6 +376,7 @@ final class SeaScene {
         for (int i = 0; i < w.mines.size() && n < 80; i++) n = put(what, far, n, 400 + i, w.mines.get(i).x, w.mines.get(i).z);
         for (int i = 0; i < w.planes.size() && n < 80; i++) n = put(what, far, n, 500 + i, w.planes.get(i).x, w.planes.get(i).z);
         for (int i = 0; i < w.missiles.size() && n < 80; i++) n = put(what, far, n, 700 + i, w.missiles.get(i).x, w.missiles.get(i).z);
+        for (int s = 0; s < Game.SLOTS; s++) if (air[s] != null) n = put(what, far, n, 800 + s, air[s].x, air[s].z);
         for (int i = 0; i < 2 * (int) (w.width() / 40) && n < 88; i++) { // Bojen an den Seiten des Seegebiets
             float bx = (i / 2 + 0.5f) * 40, bz = (Sea.SPAN + 3) * (i % 2 == 0 ? 1 : -1);
             if (Math.hypot(bx - cx, bz - cz) < 170) n = put(what, far, n, 600 + i, bx, bz);
@@ -382,7 +401,7 @@ final class SeaScene {
                 flag(c, w, r, now);
             } else if (k < 200) {
                 Sea.Torpedo t = w.torpedoes.get(k - 100);
-                add(TORPEDO, t.x + (float) Math.cos(t.angle) * w.pace() * since, t.y, t.z + (float) Math.sin(t.angle) * w.pace() * since, t.angle, 0, t.light ? 1.1f : t.sub ? 1.9f : 1.4f, t.side);
+                add(TORPEDO, t.x + (float) Math.cos(t.angle) * w.pace() * since, t.y, t.z + (float) Math.sin(t.angle) * w.pace() * since, t.angle, 0, t.light ? 1.1f : t.sub || t.heavy ? 1.9f : 1.4f, t.side);
                 flush(c);
             } else if (k < 300) {
                 Sea.Charge b = w.charges.get(k - 200);
@@ -392,7 +411,8 @@ final class SeaScene {
                 Sea.Mine b = w.mines.get(k - 400);
                 add(MINE, b.x, 0.3f + 0.1f * (float) Math.sin(now / 500.0 + b.x), b.z, b.x, 0, 2, b.side);
                 flush(c);
-            } else if (k >= 700) {
+            } else if (k >= 800) wing(c, w, air[k - 800]);
+            else if (k >= 700) {
                 Sea.Missile b = w.missiles.get(k - 700);
                 add(TORPEDO, b.x + (float) Math.cos(b.angle) * Sea.SOAR * since, b.y, b.z + (float) Math.sin(b.angle) * Sea.SOAR * since, b.angle, 0, 2, b.side);
                 flush(c);
@@ -407,12 +427,13 @@ final class SeaScene {
                 flush(c);
             }
         }
+        flak(c, w, air, now);
         for (Sea.Shell b : w.shells) {
             float bx = b.x + b.vx * since, by = b.y + b.vy * since, bz = b.z + b.vz * since;
             if (!at(b.x - b.vx * 3, b.y - b.vy * 3, b.z - b.vz * 3)) continue;
             float tx = sx, ty = sy;
             if (!at(bx, by, bz)) continue;
-            float r = Math.max(1.5f * dp, focal / depth * (b.kind == Sea.Shell.BIG ? 0.5f : 0.35f));
+            float r = Math.max(1.5f * dp, focal / depth * (b.kind == Sea.Shell.BOMB ? 0.65f : b.kind == Sea.Shell.BIG ? 0.5f : 0.35f));
             stroke(0x70FFF1C0, r);
             c.drawLine(sx, sy, tx, ty, paint);
             paint.setStyle(Paint.Style.FILL);
@@ -620,7 +641,7 @@ final class SeaScene {
         Sea.Ship p = w.ships[s];
         float bob = y < 0.6f ? (float) Math.sin(now / 620.0 + s * 2) * 0.13f : 0, roll = y < 0.6f ? (float) Math.sin(now / 900.0 + s) * (p.type == Sea.BATTLESHIP ? 0.02f : 0.045f) : 0;
         if (p.safe > 0 && now / 80 % 2 == 0) return;
-        float big = p.type == Sea.BATTLESHIP ? HUGE : 1;
+        float big = p.big() ? HUGE : 1;
         add(SHIPS[p.type], x, y + bob, z, a, roll, big, p.side);
         float cos = (float) Math.cos(a), sin = (float) Math.sin(a);
         if (p.type == Sea.BATTLESHIP) {
@@ -628,12 +649,13 @@ final class SeaScene {
             add(BIG, x + cos * 2.6f * big, y + bob - 2.1f * big, z + sin * 2.6f * big, a + p.fore, 0, 0.9f * big, p.side);
             add(MIDDLE, x - cos * 4.3f * big, y + bob - 1.1f * big, z - sin * 4.3f * big, a + (float) Math.PI + p.rear, 0, big, p.side);
         } else if (p.type == Sea.DESTROYER) add(LITTLE, x + cos * 2.5f, y + bob - 0.95f, z + sin * 2.5f, a + p.fore, 0, 1, p.side);
-        else add(LITTLE, x + cos * 1.8f, y + bob - 0.2f, z + sin * 1.8f, a + p.fore, 0, 0.55f, p.side); // Deckgeschuetz
+        else if (p.type == Sea.SUB) add(LITTLE, x + cos * 1.8f, y + bob - 0.2f, z + sin * 1.8f, a + p.fore, 0, 0.55f, p.side); // Deckgeschuetz
         flush(c);
         // Kapitaen auf der Bruecke; getaucht hinter dem Bullauge am Bug
         boolean dived = p.type == Sea.SUB && y > 0.6f;
-        float fx = p.type == Sea.BATTLESHIP ? 1.45f : p.type == Sea.DESTROYER ? 0.9f : 0, fy = p.type == Sea.BATTLESHIP ? -8.7f : p.type == Sea.DESTROYER ? -3.15f : dived ? -0.75f : -1.7f;
-        if (at(x + cos * fx, y + bob + fy, z + sin * fx) && depth < 170) {
+        float fx = p.big() ? 1.45f : p.type == Sea.DESTROYER ? 0.9f : 0, fy = p.type == Sea.BATTLESHIP ? -8.7f : p.type == Sea.CARRIER ? -7.9f : p.type == Sea.DESTROYER ? -3.15f : dived ? -0.75f : -1.7f;
+        float aside = p.type == Sea.CARRIER ? 2.7f : 0; // die Insel steht rechts auf dem Deck
+        if (w.flyers[s] == null && at(x + cos * fx - sin * aside, y + bob + fy, z + sin * fx + cos * aside) && depth < 170) {
             float r = focal / depth * (p.type == Sea.SUB ? 0.7f : p.type == Sea.DESTROYER ? 0.9f : 1.15f), px = sx, py = sy;
             int dir = Math.sin(Sea.turn(a - yaw)) >= 0 ? World.RIGHT : World.LEFT;
             if (dived) {
@@ -652,7 +674,7 @@ final class SeaScene {
             paint.setStyle(Paint.Style.FILL);
         }
         // Rauch, Bugwelle, Blasen
-        if (Math.random() < 0.35 && y < 1 && p.type != Sea.SUB && Math.abs(p.v) > 0.03f) smoke(x - cos * (p.type == Sea.BATTLESHIP ? 1.7f : 0.7f), p.type == Sea.BATTLESHIP ? -8 : -3, z - sin * (p.type == Sea.BATTLESHIP ? 1.7f : 0.7f), 0x38606870, 0.8f);
+        if (Math.random() < 0.35 && y < 1 && p.type != Sea.SUB && Math.abs(p.v) > 0.03f) smoke(x - cos * (p.big() ? 1.7f : 0.7f), p.big() ? -8 : -3, z - sin * (p.big() ? 1.7f : 0.7f), 0x38606870, 0.8f);
         if (p.hp * 2 <= Sea.HULL[p.type] && y < 1 && Math.random() < 0.3) smoke(x + (float) Math.random() * 2 - 1, -2, z, p.hp * 4 <= Sea.HULL[p.type] ? 0xA0303238 : 0x70808790, 1.3f);
         if (y < 0.6f && Math.abs(p.v) > 0.05f && Math.random() < 0.5) for (int k = -1; k <= 1; k += 2)
             bit(x + cos * p.half() * 0.9f, -0.1f, z + sin * p.half() * 0.9f, -sin * k * 3, -2.4f, cos * k * 3, 0.45f, 12, 0xD0FFFFFF);
@@ -660,6 +682,47 @@ final class SeaScene {
     }
 
     /** Schaumspur hinter einem Schiff. */
+    /** Flugzeug mit Schatten auf dem Wasser, Leuchtspur und dem, was noch darunter haengt. */
+    private void wing(Canvas c, Sea w, Flyer f) {
+        float cos = f.cos(), sin = f.sin();
+        if (!under() && at(f.x, 0, f.z)) {
+            float u = focal / depth * 2.4f;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(0x30000000);
+            c.drawOval(sx - u, sy - u * 0.25f, sx + u, sy + u * 0.25f, paint);
+        }
+        if (f.safe > 0 && f.mode == Flyer.FREE && f.safe / 3 % 2 == 0) return;
+        add(WINGS[f.kind], f.x, f.y, f.z, f.angle, f.bank * 0.55f, 1.25f, f.side);
+        if (f.kind == Flyer.TORPEDO && f.load > 0) add(TORPEDO, f.x, f.y + 0.9f, f.z, f.angle, 0, 1.1f, f.side);
+        flush(c);
+        if (f.burst > 0) for (int k = -1; k <= 1; k += 2) line(c, f.x - sin * k * 1.2f + cos * 2, f.y, f.z + cos * k * 1.2f + sin * 2, f.x + cos * 26, f.y + 0.5f, f.z + sin * 26, 0xD0FFE27A, 0.12f);
+        if (f.hp * 2 <= Flyer.HULL[f.kind] && Math.random() < 0.5) smoke(f.x - cos * 2, f.y, f.z - sin * 2, 0x90303238, 0.9f);
+    }
+
+    /** Leuchtspur der leichten Geschuetze: nur zum Ansehen, ob sie treffen, entscheiden die Regeln. */
+    private void flak(Canvas c, Sea w, Flyer[] air, long now) {
+        if (!w.air() || under()) return;
+        for (int from = 0; from < Game.SLOTS + 2; from++) for (int s = 0; s < Game.SLOTS; s++) {
+            if (air[s] == null || w.flyers[s] == null || w.flyers[s].safe > 0 || !w.flak(from, w.flyers[s])) continue;
+            Sea.Ship p = from < Game.SLOTS ? w.ships[from] : null;
+            float ox = p == null ? w.home(from - Game.SLOTS) : p.x, oz = p == null ? 0 : p.z, oy = p == null ? -4 : p.big() ? -5 : p.type == Sea.SUB ? -1.5f : -2.5f;
+            for (int i = 0; i < 2; i++) {
+                float t = (now / 420f + from * 0.37f + i * 0.5f) % 1, e = Math.min(1, t + 0.09f), off = (float) Math.sin(now / 420 + from * 5 + i * 3) * 1.6f;
+                line(c, ox + (air[s].x + off - ox) * t, oy + (air[s].y + off - oy) * t, oz + (air[s].z - off - oz) * t, ox + (air[s].x + off - ox) * e, oy + (air[s].y + off - oy) * e, oz + (air[s].z - off - oz) * e, 0xE0FFD45A, 0.16f);
+            }
+            break;
+        }
+    }
+
+    private void line(Canvas c, float x1, float y1, float z1, float x2, float y2, float z2, int color, float thick) {
+        if (!at(x1, y1, z1)) return;
+        float ax = sx, ay = sy;
+        if (!at(x2, y2, z2)) return;
+        stroke(color, Math.max(1.2f * dp, focal / depth * thick));
+        c.drawLine(ax, ay, sx, sy, paint);
+        paint.setStyle(Paint.Style.FILL);
+    }
+
     private void wake(Canvas c, Sea.Ship p, float x, float z, float a) {
         float speed = Math.abs(p.v) / 0.17f, long_ = speed * 18, cos = (float) Math.cos(a) * Math.signum(p.v), sin = (float) Math.sin(a) * Math.signum(p.v), half = p.half();
         if (speed < 0.15f) return;
@@ -768,6 +831,7 @@ final class SeaScene {
 
     /** Ein neuer Treffer im Spielstand. */
     void hit(Sea.Blast b) {
+        if (b.kind == Sea.Blast.FLAK) return;
         if (b.kind == Sea.Blast.SPLASH) burst(b.x, 0, b.z, 6, 0xE0EAF7FF, 9);
         else if (b.kind == Sea.Blast.DEEP) {
             for (int i = 0; i < 10; i++) bit(b.x + (float) Math.random() * 3 - 1.5f, b.y, b.z + (float) Math.random() * 3 - 1.5f, (float) Math.random() * 3 - 1.5f, -1 - (float) Math.random() * 3, (float) Math.random() * 3 - 1.5f, 1.4f, 0, 0xC0E6F6FF);
@@ -806,6 +870,13 @@ final class SeaScene {
             if (!at(b.x, b.y, b.z)) continue;
             float u = focal / depth, px = sx, py = sy;
             int fade = Math.round((1 - t) * 225) << 24;
+            if (b.kind == Sea.Blast.FLAK) {
+                paint.setColor(fade | 0x4A4F57);
+                c.drawCircle(px, py, u * (0.4f + t * 0.8f), paint);
+                paint.setColor(fade | 0xFFD45A);
+                c.drawCircle(px, py, u * 0.5f * (1 - t), paint);
+                continue;
+            }
             if (b.kind == Sea.Blast.SPLASH) {
                 if (under()) continue;
                 float high = (float) Math.sin(Math.min(1, t * 1.15) * Math.PI) * 4 * u, wide = (0.5f + t * 0.5f) * u;

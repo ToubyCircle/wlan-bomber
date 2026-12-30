@@ -14,6 +14,8 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
 
+import java.util.ArrayDeque;
+
 /** Die Seeschlacht von der Seite. Je weiter ein Schiff schiesst, desto mehr Meer zeigt das Bild. */
 @SuppressLint("ViewConstructor")
 final class SeaView extends View {
@@ -26,9 +28,10 @@ final class SeaView extends View {
     private static final float BELOW = Sea.DEPTH + 2;
     /** Das Schlachtschiff ist als Bild so viel groesser gezeichnet, als seine Masse in hull angeben; Haefen und Bohrinseln ebenso. */
     static final float HUGE = 1.7f, BUILT = 1.5f;
-    static final String[] SHIPS = {"Schlachtschiff", "Zerstörer", "U-Boot"};
-    private static final String[] TRAITS = {"stark gegen Basis und Zerstörer", "jagt U-Boote, Torpedos", "taucht, Torpedos"};
-    private static final float[] TALL = {66, 60, 56};
+    static final String[] SHIPS = {"Schlachtschiff", "Zerstörer", "U-Boot", "Flugzeugträger"}, PLANES = {"Jäger", "Bomber", "Torpedobomber", "Aufklärer"};
+    private static final String[] TRAITS = {"stark gegen Basis und Zerstörer", "jagt U-Boote, Torpedos", "taucht, Torpedos", "träge, startet Flugzeuge"},
+            DUTIES = {"wendig, gegen Flugzeuge", "4 leichte Bomben", "1 schwerer Torpedo", "findet und jagt U-Boote"};
+    private static final float[] TALL = {66, 60, 56, 66};
     private static final String[] TEAM = {"Blau", "Rot"};
     /** Farben je Seite: die beiden Teams, bei der U-Boot-Jagd die Farben der Spieler. Nur vom Bildschirmfaden benutzt, siehe hues. */
     static int[] PAINT, DARK, LIGHT;
@@ -94,6 +97,11 @@ final class SeaView extends View {
     private boolean fresh = true;
     private final float[] x = new float[Game.SLOTS], y = new float[Game.SLOTS], fromX = new float[Game.SLOTS], fromY = new float[Game.SLOTS],
             z = new float[Game.SLOTS], a = new float[Game.SLOTS], fromZ = new float[Game.SLOTS], fromA = new float[Game.SLOTS], turn = new float[Game.SLOTS];
+    /** Flugzeuge, zwischen zwei Staenden geglaettet; from: wo sie beim letzten Stand gezeichnet waren. */
+    private final Flyer[] air = new Flyer[Game.SLOTS], from = new Flyer[Game.SLOTS];
+    /** Eingaben, die allein stehen muessen, nacheinander: Auswahl und Wegpunkte fuer den Traeger. */
+    private final ArrayDeque<Integer> mail = new ArrayDeque<>();
+    private float landX, landY;
     private String described = "", tip = "";
     private long tipUntil;
 
@@ -130,6 +138,7 @@ final class SeaView extends View {
         shots = 0;
         route.clear();
         buying = 0;
+        mail.clear();
         scene.reset();
         keyTorpedo = keyCharge = drawn = queued = false;
         before = null;
@@ -148,10 +157,30 @@ final class SeaView extends View {
 
     private static Sea.Ship mine(Session.View v) { return v == null || v.slot < 0 || !(v.world instanceof Sea) ? null : ((Sea) v.world).ships[v.slot]; }
 
+    /** Das eigene Flugzeug, solange man es lenkt, sonst null. */
+    private static Flyer flying(Session.View v) {
+        Flyer f = mine(v) == null ? null : ((Sea) v.world).flyers[v.slot];
+        return f != null && f.mode != Flyer.GONE ? f : null;
+    }
+
+    private void post(int input) {
+        if (mail.size() < 12) mail.add(input);
+        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+    }
+
     private void send() {
         Sea.Ship p = mine(current);
+        if (p == null) mail.clear();
+        else if (!mail.isEmpty() && buying <= SystemClock.uptimeMillis()) {
+            wanted = mail.poll();
+            buying = SystemClock.uptimeMillis() + 120;
+        }
         if (buying > SystemClock.uptimeMillis()) { // Kaufen steht allein in der Eingabe, ein paar Schritte lang
             session.hold(wanted);
+            return;
+        }
+        if (flying(current) != null) {
+            session.hold((trigger >= 0 || keyTorpedo ? Sea.FIRE : 0) | Sea.helm(course == 2 ? 1 : course == 1 ? 0.5f : course == 0 ? 0 : -1, keyRudder != 0 ? keyRudder : rudder, 0, 0, 0));
             return;
         }
         int out = 0;
@@ -238,13 +267,14 @@ final class SeaView extends View {
     /** Fahrhebel in 3D, von oben: voll, halb, Stopp, zurueck. */
     private void throttle(float py) {
         int n = 2 - Math.max(0, Math.min(3, Math.round((py - deepY) / (30 * dp * size))));
+        if (flying(current) != null) n = Math.max(0, n); // stehen bleiben kann es nicht
         if (n != course) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
         course = n;
     }
 
     /** In 3D aufs Meer getippt: Ziel zuweisen oder einen Schuss an diese Stelle bestellen. */
     private void pick(Sea w, Sea.Ship p, boolean held) {
-        if (p.type == Sea.SUB || !p.afloat()) return;
+        if (p.type == Sea.SUB || p.type == Sea.CARRIER || !p.afloat() || flying(current) != null) return;
         int best = -1;
         double near = 44 * dp;
         for (int s = 0; s < Game.SLOTS + 2; s++) {
@@ -313,6 +343,7 @@ final class SeaView extends View {
     private void fire() {
         Session.View v = current;
         Sea w = (Sea) v.world;
+        if (w.ships[v.slot].type == Sea.CARRIER || flying(v) != null) return;
         int t = lock >= 0 ? -1 : w.target(v.slot);
         if (lock < 0 && t < 0) tell("Kein Ziel in Reichweite. Tipp aufs Meer, um dorthin zu schießen", 2000);
         queued = drawn = false;
@@ -348,32 +379,72 @@ final class SeaView extends View {
 
     private boolean choosing(Session.View v) {
         Sea.Ship p = mine(v);
-        return p != null && v.absent == null && v.world.hold == 0 && !p.left && (v.world.phase == Game.COUNTDOWN || v.world.phase == Game.PLAY && p.down > 0);
+        return p != null && v.absent == null && v.world.hold == 0 && !p.left && (v.world.phase == Game.COUNTDOWN || v.world.phase == Game.PLAY && p.down > 0 && flying(v) == null);
     }
 
-    private float cardWidth() { return Math.min(176 * dp, (getWidth() - 24 * dp) / Sea.TYPES - 8 * dp); }
-    private float cardX(int i) { return getWidth() / 2f + (i - 1) * (cardWidth() + 8 * dp); }
+    /** Was gerade zur Wahl steht: die Schiffe, der Traeger und, wenn einer schwimmt, seine Flugzeuge. */
+    private int[] cards() {
+        Sea w = (Sea) current.world;
+        int slot = current.slot, n = Sea.TYPES;
+        int[] all = {0, 1, 2, 0, 0, 0, 0, 0};
+        if (w.available(slot)) all[n++] = Sea.CARRIER;
+        if (w.phase == Game.PLAY && w.carrier(w.ships[slot].side) != null) for (int k = 0; k < Flyer.KINDS; k++) all[n++] = Sea.PLANES + k;
+        return java.util.Arrays.copyOf(all, n);
+    }
+
+    private float cardWidth() { return Math.min(176 * dp, (getWidth() - insetLeft - insetRight - 24 * dp) / cards().length - 8 * dp); }
+    private float cardX(int i) { return getWidth() / 2f + (i - (cards().length - 1) / 2f) * (cardWidth() + 8 * dp); }
     private float cardY() { return getHeight() * 0.68f; }
 
     private void drawCards(Canvas c, Sea.Ship p, int slot, long now) {
         float half = cardWidth() / 2, high = 46 * dp, cy = cardY();
-        for (int i = 0; i < Sea.TYPES; i++) {
-            float cx = cardX(i);
-            boolean on = p.type == i;
+        int[] cards = cards();
+        for (int k = 0; k < cards.length; k++) {
+            int i = cards[k], plane = i - Sea.PLANES;
+            float cx = cardX(k);
+            boolean on = p.wish > 0 ? plane == p.wish - 1 : p.type == i && (p.picked || p.down == 0 || !((Sea) current.world).air());
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(on ? 0xFFF2A33A : 0xFF56606A);
             c.drawRoundRect(cx - half - 2 * dp, cy - high - 2 * dp, cx + half + 2 * dp, cy + high + 2 * dp, 13 * dp, 13 * dp, paint);
             paint.setColor(on ? 0xFF4A3A20 : 0xF0222B33);
             c.drawRoundRect(cx - half, cy - high, cx + half, cy + high, 12 * dp, 12 * dp, paint);
-            model(c, slot, i, p.side, cx, cy - (i == Sea.BATTLESHIP ? 0 : 4) * dp, Math.min(4.2f * dp * (i == Sea.BATTLESHIP ? 1 : 1.6f), 1.8f * half / Sea.LENGTH[i]), now);
-            fit(c, SHIPS[i], cx, cy + 24 * dp, 15 * dp, 2 * half - 8 * dp, 0xFFFFFFFF);
-            fit(c, TRAITS[i], cx, cy + 39 * dp, 11 * dp, 2 * half - 8 * dp, 0xFFB9C4CE);
+            if (plane >= 0) plane(c, plane, p.side, cx, cy - 10 * dp, Math.min(7 * dp, half * 0.2f));
+            else model(c, slot, i, p.side, cx, cy - (i == Sea.BATTLESHIP || i == Sea.CARRIER ? 0 : 4) * dp, Math.min(4.2f * dp * (i == Sea.BATTLESHIP || i == Sea.CARRIER ? 1 : 1.6f), 1.8f * half / Sea.LENGTH[i]), now);
+            fit(c, plane >= 0 ? PLANES[plane] : SHIPS[i], cx, cy + 24 * dp, 15 * dp, 2 * half - 8 * dp, 0xFFFFFFFF);
+            fit(c, plane >= 0 ? DUTIES[plane] : TRAITS[i], cx, cy + 39 * dp, 11 * dp, 2 * half - 8 * dp, 0xFFB9C4CE);
         }
     }
 
     private void fit(Canvas c, String s, float tx, float ty, float textSize, float most, int color) {
         text.setTextSize(textSize);
         write(c, s, tx, ty, textSize * Math.min(1, most / text.measureText(s)), color, Paint.Align.CENTER);
+    }
+
+    /** Flugzeug von der Seite, Nase nach rechts; u ist etwa ein Achtel seiner Laenge. */
+    private void plane(Canvas c, int kind, int side, float px, float py, float u) {
+        int body = kind == Flyer.SCOUT ? 0xFF7E8C74 : kind == Flyer.TORPEDO ? 0xFF5E7086 : kind == Flyer.BOMBER ? 0xFF6B7782 : 0xFF8C9AA6;
+        float fat = kind == Flyer.FIGHTER ? 0.75f : kind == Flyer.BOMBER ? 1.15f : 0.95f;
+        shape(c, PAINT[side], px - 4 * u, py - 2.4f * u, px - 3 * u, py - 2.4f * u, px - 2 * u, py, px - 3.9f * u, py);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0xFFBFE6F7);
+        c.drawOval(px - 0.8f * u, py - 1.7f * u * fat, px + 1.6f * u, py + 0.3f * u, paint);
+        shape(c, body, px - 4 * u, py - 0.5f * u, px + 2.8f * u, py - fat * u, px + 4 * u, py, px + 2.8f * u, py + fat * u, px - 1.5f * u, py + fat * u);
+        float wing = kind == Flyer.SCOUT ? -1.9f * u : 0.25f * u;
+        if (kind == Flyer.SCOUT) {
+            stroke(0xFF333B44, 0.25f * u);
+            c.drawLine(px, py, px - 0.4f * u, py + wing, paint);
+            paint.setStyle(Paint.Style.FILL);
+        }
+        rect(c, PAINT[side], px - 1.6f * u, py + wing - 0.25f * u, px + 1.6f * u, py + wing + 0.25f * u);
+        stroke(0xFF333B44, 0.25f * u);
+        c.drawLine(px + 4.1f * u, py - 1.5f * u, px + 4.1f * u, py + 1.5f * u, paint);
+        paint.setStyle(Paint.Style.FILL);
+        if (kind == Flyer.TORPEDO) torpedo(c, px, py + 1.9f * u, 1.3f * u, 1, 0xFFE2503F);
+        if (kind == Flyer.SCOUT) barrel(c, px, py + 1.9f * u, 0.8f * u);
+        if (kind == Flyer.BOMBER) for (int i = -1; i <= 1; i++) {
+            paint.setColor(0xFF23292F);
+            c.drawOval(px + (i * 1.6f - 0.6f) * u, py + 1.5f * u, px + (i * 1.6f + 0.6f) * u, py + 2.2f * u, paint);
+        }
     }
 
     private void model(Canvas c, int slot, int type, int side, float mx, float my, float u, long now) {
@@ -409,7 +480,12 @@ final class SeaView extends View {
                 if (current == null) break; // die Runde ist gerade zu Ende
                 if (fleet(current)) {
                     int card = -1;
-                    for (int k = 0; k < Sea.TYPES; k++) if (Math.abs(px - cardX(k)) < cardWidth() / 2 + 4 * dp && Math.abs(py - cardY()) < 50 * dp) card = k;
+                    int[] cards = cards();
+                    for (int k = 0; k < cards.length; k++) if (Math.abs(px - cardX(k)) < cardWidth() / 2 + 4 * dp && Math.abs(py - cardY()) < 50 * dp) card = cards[k];
+                    if (card >= Sea.CARRIER) {
+                        post(Sea.pick(card));
+                        break;
+                    }
                     if (card >= 0) {
                         session.press(card + 1 << Sea.CHOOSE);
                         performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
@@ -439,7 +515,12 @@ final class SeaView extends View {
                     break;
                 }
                 if (p == null) break;
-                int part = part(p, px, py);
+                Flyer f = flying(current);
+                if (f != null && on(px, py, landX, landY, 52 * dp) && ((Sea) current.world).approach(f)) {
+                    post(Sea.pick(Sea.LAND));
+                    break;
+                }
+                int part = f != null ? -1 : part(p, px, py);
                 if (part >= 0) {
                     wanted = Sea.deal(Sea.MEND + part);
                     buying = SystemClock.uptimeMillis() + 150;
@@ -454,12 +535,23 @@ final class SeaView extends View {
                     stick = id;
                     if (wide) {
                         turn(px);
-                        release();
+                        if (f == null) release();
                     } else {
                         order(px);
                         taken();
                     }
-                } else if (p.type == Sea.SUB && Math.abs(px - depthX()) < 44 * dp * size && py > deepY - 22 * dp * size && py < deepY + 112 * dp * size) {
+                } else if (f != null) {
+                    if (on(px, py, fireX, fireY, 60 * dp)) trigger = id;
+                    else if (away && on(px, py, getWidth() / 2f, padY, 40 * dp)) away = false;
+                    else if (sight < 0) {
+                        sight = id;
+                        looking = false;
+                        pressed = SystemClock.uptimeMillis();
+                        tapX = px;
+                        tapY = py;
+                    }
+                } else if (p.type == Sea.CARRIER && deck(px, py) >= 0) take(p, deck(px, py));
+                else if (p.type == Sea.SUB && Math.abs(px - depthX()) < 44 * dp * size && py > deepY - 22 * dp * size && py < deepY + 112 * dp * size) {
                     lever = id;
                     sink(py);
                 } else if (((Sea) current.world).rockets(p) && on(px, py, rocketX, rocketY, 34 * dp)) rocket((Sea) current.world, p);
@@ -477,7 +569,7 @@ final class SeaView extends View {
                     second = id;
                     loading = SystemClock.uptimeMillis();
                 }
-                else if (on(px, py, fireX, fireY, 56 * dp)) {
+                else if (p.type != Sea.CARRIER && on(px, py, fireX, fireY, 56 * dp)) {
                     if (p.type == Sea.BATTLESHIP) {
                         trigger = id;
                         loading = SystemClock.uptimeMillis();
@@ -568,6 +660,20 @@ final class SeaView extends View {
         return true;
     }
 
+    /** Startknoepfe an Deck, zwei mal zwei unten rechts. */
+    private float deckOf(int kind, boolean up) { return up ? fireY + 6 * dp - (1 - kind / 2) * 82 * dp : fireX + 6 * dp - (1 - kind % 2) * 86 * dp; }
+
+    private int deck(float px, float py) {
+        for (int k = 0; k < Flyer.KINDS; k++) if (on(px, py, deckOf(k, false), deckOf(k, true), 40 * dp)) return k;
+        return -1;
+    }
+
+    private void take(Sea.Ship p, int kind) {
+        if (!p.afloat() || current.world.phase != Game.PLAY) return;
+        if (p.broken[Sea.FRONT] > 0) tell("Das Flugdeck ist beschädigt, es wird gerade repariert", 2000);
+        else post(Sea.pick(Sea.PLANES + kind));
+    }
+
     private void mark(Sea.Ship p, float px) {
         Sea w = (Sea) current.world;
         float reach = w.range(p.type);
@@ -623,6 +729,17 @@ final class SeaView extends View {
 
     private boolean weapon(int code, boolean down) {
         Sea.Ship p = mine(current);
+        if (flying(current) != null) {
+            if (code == KeyEvent.KEYCODE_L || code == KeyEvent.KEYCODE_BUTTON_B) {
+                if (down) post(Sea.pick(Sea.LAND));
+            } else if (code == KeyEvent.KEYCODE_SPACE || code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_DPAD_CENTER) keyTorpedo = down;
+            else return false;
+            return true;
+        }
+        if (p != null && p.type == Sea.CARRIER && code >= KeyEvent.KEYCODE_1 && code <= KeyEvent.KEYCODE_4) {
+            if (down) take(p, code - KeyEvent.KEYCODE_1);
+            return true;
+        }
         if (code == KeyEvent.KEYCODE_SPACE || code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_DPAD_CENTER) {
             if (p == null || p.type == Sea.SUB) keyTorpedo = down;
             else if (p.type == Sea.BATTLESHIP) {
@@ -655,7 +772,7 @@ final class SeaView extends View {
                 return true;
             }
             if (code == KeyEvent.KEYCODE_W || code == KeyEvent.KEYCODE_S) {
-                if (first) course = Math.max(-1, Math.min(2, course + (code == KeyEvent.KEYCODE_W ? 1 : -1)));
+                if (first) course = Math.max(flying(current) != null ? 0 : -1, Math.min(2, course + (code == KeyEvent.KEYCODE_W ? 1 : -1)));
                 if (mine(current) != null) taken();
                 send();
                 return true;
@@ -698,6 +815,7 @@ final class SeaView extends View {
     float[] spots() {
         float left = insetLeft + 100 * dp, lookX = getWidth() * 0.62f, lookY = getHeight() * 0.42f, items = itemX - 24 * dp, itemsY = itemY - 22 * dp, pingX = sonarX - 22 * dp, pingY = sonarY - 20 * dp, chart = mapX - 4 * dp, chartY = mapY + mapH - 6 * dp;
         if (current == null || !current.world.wide()) return new float[] {padX - 2.3f * step(), padY - 30 * dp * size, fireX + 16 * dp, fireY - 34 * dp, dropX - 24 * dp, dropY - 20 * dp, chargeX + 24 * dp, chargeY - 22 * dp, items, itemsY, left, 30 * dp, getWidth() / 2f + 142 * dp, 56 * dp, pingX, pingY};
+        if (flying(current) != null) return new float[] {deepX - 30 * dp * size, deepY - 24 * dp * size, padX + 2.3f * step(), padY - 30 * dp * size, lookX, lookY, fireX + 16 * dp, fireY - 40 * dp, landX - 34 * dp, landY - 28 * dp, left, 30 * dp, chart, chartY};
         if (((Sea) current.world).hunt()) return new float[] {deepX - 30 * dp * size, deepY - 24 * dp * size, depthX() + 30 * dp * size, deepY - 24 * dp * size, padX + 2.3f * step(), padY - 30 * dp * size, lookX, lookY, fireX + 16 * dp, fireY - 34 * dp, deckX - 20 * dp, deckY - 20 * dp, items, itemsY, pingX, pingY, left, 30 * dp, chart, chartY};
         return new float[] {deepX - 30 * dp * size, deepY - 24 * dp * size, padX + 2.3f * step(), padY - 30 * dp * size, lookX, lookY, fireX + 16 * dp, fireY - 34 * dp, dropX - 24 * dp, dropY - 20 * dp, chargeX + 24 * dp, chargeY - 22 * dp, items, itemsY, pingX, pingY, left, 30 * dp, chart, chartY};
     }
@@ -729,6 +847,11 @@ final class SeaView extends View {
                 fromY[s] = jump ? p.y : y[s];
                 if (jump) turn[s] = p.dir;
             }
+            for (int s = 0; s < Game.SLOTS; s++) {
+                Flyer f = w.flyers[s];
+                boolean jump = f == null || air[s] == null || fresh || Math.hypot(air[s].x - f.x, air[s].z - f.z) > 9;
+                from[s] = f == null ? null : jump ? f : air[s];
+            }
             arrived = now;
             react(v, w);
         }
@@ -741,6 +864,27 @@ final class SeaView extends View {
             z[s] = fromZ[s] + (p.z - fromZ[s]) * t;
             a[s] = Sea.turn(fromA[s] + Sea.turn(p.angle - fromA[s]) * t);
             turn[s] += (p.dir - turn[s]) * (1 - (float) Math.exp(-passed * 9));
+        }
+        for (int s = 0; s < Game.SLOTS; s++) {
+            Flyer f = w.flyers[s], old = from[s];
+            if (f == null || old == null || !w.sees(v.slot < 0 || w.ships[v.slot] == null ? -1 : w.ships[v.slot].side, f)) {
+                air[s] = null;
+                continue;
+            }
+            Flyer g = air[s] = new Flyer();
+            g.kind = f.kind;
+            g.side = f.side;
+            g.mode = f.mode;
+            g.hp = f.hp;
+            g.load = f.load;
+            g.burst = f.burst;
+            g.safe = f.safe;
+            g.v = f.v;
+            g.x = old.x + (f.x - old.x) * t;
+            g.y = old.y + (f.y - old.y) * t;
+            g.z = old.z + (f.z - old.z) * t;
+            g.bank = old.bank + (f.bank - old.bank) * Math.min(1, t);
+            g.angle = Sea.turn(old.angle + Sea.turn(f.angle - old.angle) * t);
         }
         Sea.Ship own = mine(v);
         if (queued && (own == null || !own.afloat() || now > queuedUntil)) queued = false;
@@ -814,10 +958,17 @@ final class SeaView extends View {
     private void drawWide(Canvas c, Session.View v, Sea w, int me, Sea.Ship own, float passed, long now) {
         Sea.Ship p = w.ships[me];
         int team = v.slot < 0 ? -1 : w.ships[v.slot].side;
-        if (!away || v.slot < 0) gaze = a[me];
-        float sx = x[me], sy = y[me], sz = z[me], heading = gaze, back = p.type == Sea.BATTLESHIP ? 58 : p.type == Sea.DESTROYER ? 42 : 36, up = p.type == Sea.BATTLESHIP ? 27 : p.type == Sea.DESTROYER ? 19 : 16;
+        Flyer fly = w.flyers[me] == null || w.flyers[me].mode == Flyer.GONE ? null : air[me];
+        if (!away || v.slot < 0) gaze = fly != null ? fly.angle : a[me];
+        float sx = x[me], sy = y[me], sz = z[me], heading = gaze, back = p.big() ? 58 : p.type == Sea.DESTROYER ? 42 : 36, up = p.big() ? 27 : p.type == Sea.DESTROYER ? 19 : 16;
         boolean over = w.phase == Game.END && w.winner >= 0 && (w.base[0] == 0 || w.base[1] == 0);
-        if (w.hunt() && p.down > 0) { // die Stelle des Untergangs von oben
+        if (fly != null && !over) {
+            sx = fly.x;
+            sy = fly.y * 0.55f;
+            sz = fly.z;
+            back = 24;
+            up = 7 - fly.y;
+        } else if (w.hunt() && p.down > 0) { // die Stelle des Untergangs von oben
             sy = 0;
             heading = (float) (now % 60000 / 60000.0 * 2 * Math.PI);
             back = 70;
@@ -833,10 +984,13 @@ final class SeaView extends View {
         }
         scene.follow(sx, sy, sz, heading, back, up, passed, getWidth(), getHeight());
         fresh = false;
-        camX = x[me];
-        scene.draw(c, w, team, x, y, z, a, THEMES[w.number % THEMES.length], Math.min(1.2f, (now - arrived) / 33f), passed, now);
-        if (own != null && own.afloat() && w.phase == Game.PLAY && v.absent == null) drawHelp(c, w, own, v.slot, now);
-        if (route.on()) {
+        camX = fly != null ? fly.x : x[me];
+        scene.draw(c, w, team, x, y, z, a, air, THEMES[w.number % THEMES.length], Math.min(1.2f, (now - arrived) / 33f), passed, now);
+        if (own != null && w.phase == Game.PLAY && v.absent == null) {
+            if (flying(v) != null && fly != null) drawSight(c, w, flying(v), fly);
+            else if (own.afloat()) drawHelp(c, w, own, v.slot, now);
+        }
+        if (route.on() && flying(v) == null) {
             float nx = route.x[route.done], nz = route.z[route.done], deep = scene.under() ? sy : 0;
             scene.ring(c, nx, deep, nz, 7, FLAGS[0], 3 * dp);
             if (scene.at(nx, deep - 3, nz)) shadowed(c, "Wegpunkt " + (route.done + 1), scene.sx, scene.sy, 12 * dp, FLAGS[0], Paint.Align.CENTER);
@@ -855,9 +1009,9 @@ final class SeaView extends View {
         }
         for (int s = 0; s < Game.SLOTS; s++) { // Namen und Zustand
             Sea.Ship q = w.ships[s];
-            if (q == null || !q.afloat() || !w.sees(team, s) || !scene.at(x[s], y[s] - (q.type == Sea.BATTLESHIP ? 13 : q.type == Sea.DESTROYER ? 6.5f : 4), z[s])) continue;
+            if (q == null || !q.afloat() || !w.sees(team, s) || !scene.at(x[s], y[s] - (q.big() ? 13 : q.type == Sea.DESTROYER ? 6.5f : 4), z[s])) continue;
             float tx = scene.sx, ty = scene.sy, half = Math.max(16 * dp, Math.min(40 * dp, scene.focal / scene.depth * 2)), far = scene.depth;
-            if (s == v.slot) {
+            if (s == v.slot && flying(v) == null) {
                 ownBar(c, q, tx, Math.max(64 * dp, ty));
                 continue;
             }
@@ -866,12 +1020,21 @@ final class SeaView extends View {
             rect(c, 0x80000000, tx - half, ty, tx + half, ty + 4 * dp);
             rect(c, q.hp * 3 <= Sea.HULL[q.type] ? 0xFFFF6A50 : 0xFF7ED36B, tx - half, ty, tx - half + 2 * half * q.hp / Sea.HULL[q.type], ty + 4 * dp);
         }
+        for (int s = 0; s < Game.SLOTS; s++) { // dasselbe fuer Flugzeuge
+            Flyer q = air[s];
+            if (q == null || !scene.at(q.x, q.y - 2.2f, q.z)) continue;
+            float tx = scene.sx, ty = s == v.slot ? Math.max(64 * dp, scene.sy) : scene.sy, half = s == v.slot ? 30 * dp : Math.max(12 * dp, Math.min(34 * dp, scene.focal / scene.depth * 2)), far = scene.depth;
+            if (far > (q.side == team ? 420 : 260) || tx < 0 || tx > getWidth()) continue;
+            if (s != v.slot) write(c, v.name(s), tx, ty - 3 * dp, Math.max(9 * dp, Math.min(14 * dp, 700 * dp / far)), LIGHT[q.side], Paint.Align.CENTER);
+            rect(c, 0x80000000, tx - half, ty, tx + half, ty + 4 * dp);
+            rect(c, q.hp * 3 <= Flyer.HULL[q.kind] ? 0xFFFF6A50 : 0xFF7ED36B, tx - half, ty, tx - half + 2 * half * q.hp / Flyer.HULL[q.kind], ty + 4 * dp);
+        }
         for (int s = 0; s < Game.SLOTS; s++) if (!scene.under() && ordered(w, team, s) && scene.at(w.ships[s].orderX, 0, w.ships[s].orderZ)) {
             float fx = scene.sx, fy = scene.sy, tall = Math.max(26 * dp, 14 * scene.focal / scene.depth);
             pennant(c, w.ships[s].order, fx, fy, fy - tall, v.name(s));
         }
         drawPanel(c, v, w, team, now);
-        if (own != null && own.afloat()) warn(c, w, own, now);
+        if (own != null && own.afloat() && flying(v) == null) warn(c, w, own, now);
         if (fleet(v)) drawCards(c, own, v.slot, now);
         if (shopRow(v)) drawShop(c, w, own);
         else shop = false;
@@ -897,12 +1060,19 @@ final class SeaView extends View {
     private void release() {
         if (!route.on()) return;
         route.clear();
+        if (carrying()) post(Sea.halt());
         tell("Autopilot aus, du steuerst wieder selbst", 1800);
     }
 
     /** Am Fahrhebel gedreht: Nur das Tempo zu aendern laesst den Autopiloten an, Stopp und Gegenrichtung schalten ihn ab. */
     private void taken() {
         if (route.on() && (course == 0 || course * (current.world.wide() ? 1 : route.way) < 0)) release();
+    }
+
+    /** Ist das eigene Schiff der Traeger? Seine Route kennt auch der Spielstand, damit er sie ohne uns weiterfaehrt. */
+    private boolean carrying() {
+        Sea.Ship p = mine(current);
+        return p != null && p.type == Sea.CARRIER && p.afloat();
     }
 
     private void pilot(Sea w, Sea.Ship p) {
@@ -987,7 +1157,10 @@ final class SeaView extends View {
                 Sea w = (Sea) current.world;
                 float k = bigW / w.width();
                 if (planning == 0) { // die Karte bleibt offen fuer weitere Wegpunkte
-                    if (p.afloat() && route.add(Math.max(w.west(p), Math.min(w.east(p), (px - bigX) / k)), w.wide() ? Math.max(4 - Sea.SPAN, Math.min(Sea.SPAN - 4, (py - bigY - bigH / 2) / k)) : 0)) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                    if (p.afloat() && route.add(Math.max(w.west(p), Math.min(w.east(p), (px - bigX) / k)), w.wide() ? Math.max(4 - Sea.SPAN, Math.min(Sea.SPAN - 4, (py - bigY - bigH / 2) / k)) : 0)) {
+                        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                        if (carrying()) post(w.way(route.x[route.size - 1], route.z[route.size - 1], route.size - route.done == 1));
+                    }
                     return;
                 }
                 wanted = w.command(planning, (px - bigX) / k, w.wide() ? (py - bigY - bigH / 2) / k : 0);
@@ -1013,7 +1186,7 @@ final class SeaView extends View {
     // ---- Beschaedigte Teile ----
 
     private static String partName(Sea w, Sea.Ship p, int part) {
-        return part == Sea.RUDDER ? "Ruder" : part == Sea.ENGINE ? "Maschine" : p.type == Sea.SUB ? part == Sea.FRONT ? "Bugrohr" : "Heckrohr" : !w.wide() || p.type == Sea.DESTROYER ? "Geschütz" : part == Sea.FRONT ? "Turm vorn" : "Turm hinten";
+        return part == Sea.RUDDER ? "Ruder" : part == Sea.ENGINE ? "Maschine" : p.type == Sea.CARRIER ? "Flugdeck" : p.type == Sea.SUB ? part == Sea.FRONT ? "Bugrohr" : "Heckrohr" : !w.wide() || p.type == Sea.DESTROYER ? "Geschütz" : part == Sea.FRONT ? "Turm vorn" : "Turm hinten";
     }
 
     /** Je zwei nebeneinander unter dem Zustand des Schiffs; das gerade reparierte ist umrandet. */
@@ -1165,7 +1338,9 @@ final class SeaView extends View {
             c.drawCircle(left + m.x * k, row(w, middle, high, k, m.z, 0), 1.6f * dp * u, paint);
         }
         Sea.Ship own = mine(v);
-        if (own != null && own.afloat()) { // Blickfeld und Reichweite
+        Flyer mine = v.slot < 0 ? null : air[v.slot];
+        if (own != null && flying(v) != null && mine != null) shape(c, 0x38FFFFFF, left + mine.x * k, middle + mine.z * k, left + mine.x * k + (float) Math.cos(scene.yaw - 0.7) * 60 * k, middle + mine.z * k + (float) Math.sin(scene.yaw - 0.7) * 60 * k, left + mine.x * k + (float) Math.cos(scene.yaw + 0.7) * 60 * k, middle + mine.z * k + (float) Math.sin(scene.yaw + 0.7) * 60 * k);
+        else if (own != null && own.afloat()) { // Blickfeld und Reichweite
             float ox = left + x[v.slot] * k, oy = row(w, middle, high, k, z[v.slot], 0);
             double half = Math.atan(getWidth() / 2f / scene.focal);
             if (w.wide()) shape(c, 0x28FFFFFF, ox, oy, ox + (float) Math.cos(scene.yaw - half) * 85 * k, oy + (float) Math.sin(scene.yaw - half) * 85 * k, ox + (float) Math.cos(scene.yaw + half) * 85 * k, oy + (float) Math.sin(scene.yaw + half) * 85 * k);
@@ -1175,7 +1350,7 @@ final class SeaView extends View {
                 paint.setStyle(Paint.Style.FILL);
             }
         }
-        drawRoute(c, v, w, left, middle, high, k, large);
+        if (own != null && flying(v) == null || carrying()) drawRoute(c, v, w, left, middle, high, k, large);
         for (Sea.Torpedo t : w.torpedoes) {
             if (!w.spies(team, t)) continue;
             blip(c, left + t.x * k, row(w, middle, high, k, t.z, t.y), t.angle, t.side, (large ? 1.7f : 1) * dp, large);
@@ -1191,12 +1366,22 @@ final class SeaView extends View {
         for (int s = 0; s < Game.SLOTS; s++) {
             Sea.Ship p = w.ships[s];
             if (p == null || !p.afloat() || !w.charted(team, s)) continue;
-            float qx = left + x[s] * k, qy = row(w, middle, high, k, z[s], y[s]), cos = (float) Math.cos(a[s]) * p.dir, sin = (float) Math.sin(a[s]), r = (p.type == Sea.BATTLESHIP ? 5.5f : 4.3f) * dp * u;
+            float qx = left + x[s] * k, qy = row(w, middle, high, k, z[s], y[s]), cos = (float) Math.cos(a[s]) * p.dir, sin = (float) Math.sin(a[s]), r = (p.type == Sea.CARRIER ? 6.5f : p.type == Sea.BATTLESHIP ? 5.5f : 4.3f) * dp * u;
             for (int i = 0; i < 2; i++) {
                 float n = i == 0 ? r + 1.6f * dp : r, b = n * 0.62f;
                 shape(c, i == 0 ? s == v.slot ? 0xFFFFE08A : 0xFFFFFFFF : p.under() ? DARK[p.side] : PAINT[p.side], qx + cos * n * 1.3f, qy + sin * n * 1.3f, qx - cos * n - sin * b, qy - sin * n + cos * b, qx - cos * n + sin * b, qy - sin * n - cos * b);
             }
-            if (large) write(c, s == v.slot ? "Du" : v.name(s), qx, qy - r - 7 * dp, 12 * dp, LIGHT[p.side], Paint.Align.CENTER);
+            if (large) write(c, s == v.slot ? flying(v) != null ? "Dein Träger" : "Du" : v.name(s), qx, qy - r - 7 * dp, 12 * dp, LIGHT[p.side], Paint.Align.CENTER);
+        }
+        for (int s = 0; s < Game.SLOTS; s++) if (air[s] != null) { // Flugzeuge als kleine Kreuze
+            float qx = left + air[s].x * k, qy = middle + air[s].z * k, cos = air[s].cos(), sin = air[s].sin(), r = 4.5f * dp * u;
+            for (int i = 0; i < 2; i++) {
+                stroke(i == 0 ? s == v.slot ? 0xFFFFE08A : 0xFFFFFFFF : PAINT[air[s].side], (i == 0 ? 2.6f : 1.3f) * dp * (large ? 1.5f : 1));
+                c.drawLine(qx - cos * r, qy - sin * r, qx + cos * r, qy + sin * r, paint);
+                c.drawLine(qx - sin * r, qy + cos * r, qx + sin * r, qy - cos * r, paint);
+            }
+            paint.setStyle(Paint.Style.FILL);
+            if (large) write(c, s == v.slot ? "Du" : v.name(s), qx, qy - r - 6 * dp, 12 * dp, LIGHT[air[s].side], Paint.Align.CENTER);
         }
         for (int s = 0; s < Game.SLOTS; s++) if (ordered(w, team, s)) {
             float fx = left + w.ships[s].orderX * k, fy = row(w, middle, high, k, w.ships[s].orderZ, 0);
@@ -1231,6 +1416,8 @@ final class SeaView extends View {
         for (int s = 0; s < Game.SLOTS; s++) {
             Sea.Ship p = w.ships[s];
             if (p != null && p.side == team && p.afloat()) lit(c, w, x[s], z[s], p.y < Sea.HIDDEN ? Sea.VIEW : Sea.VIEW * 0.4f, left, top, wide, high, bright);
+            Flyer f = w.flyers[s];
+            if (f != null && f.side == team) lit(c, w, f.x, f.z, Flyer.SIGHT[f.kind], left, top, wide, high, bright);
         }
         c.restore();
     }
@@ -1496,9 +1683,22 @@ final class SeaView extends View {
         int color = color(p), shade = DARK[p.side], grey = 0xFF8794A0, dark = 0xFF5B6772, black = 0xFF333B44;
         c.save();
         c.translate(sx, sy);
-        if (p.type == Sea.BATTLESHIP) u *= HUGE;
+        if (p.big()) u *= HUGE;
         c.scale(u * flat, u);
-        if (p.type == Sea.BATTLESHIP) {
+        if (p.type == Sea.CARRIER) {
+            shape(c, 0xFF7A3A34, -6.4f, 0, 6.6f, 0, 5.6f, 1.5f, -5.8f, 1.5f);
+            shape(c, grey, -7, -1.5f, -6.3f, 0.35f, 6.5f, 0.35f, 7.4f, -1.5f);
+            shape(c, color, -6.7f, -0.75f, -6.55f, -0.35f, 6.75f, -0.35f, 6.95f, -0.75f);
+            rect(c, 0xFF4D565F, -7.3f, -1.95f, 7.4f, -1.5f);
+            rect(c, 0xFFE8EDF1, -6.6f, -2.02f, 6.9f, -1.93f);
+            rect(c, dark, -0.6f, -3.3f, 1.9f, -1.95f);
+            rect(c, grey, 0.3f, -4.3f, 1.5f, -3.3f);
+            rect(c, 0xFFBFE6F7, 0.5f, -4.1f, 1.6f, -3.65f);
+            shape(c, black, -0.5f, -4.4f, 0.1f, -4.4f, 0.2f, -3.2f, -0.6f, -3.2f);
+            stroke(black, 0.1f);
+            c.drawLine(0.9f, -4.3f, 0.9f, -6, paint);
+            for (int i = 0; i < 3; i++) shape(c, i == 1 ? color : 0xFF97A4B0, -5.8f + i * 1.8f, -2, -4.4f + i * 1.8f, -2, -4.6f + i * 1.8f, -2.4f, -5.5f + i * 1.8f, -2.35f, -5.8f + i * 1.8f, -2.8f);
+        } else if (p.type == Sea.BATTLESHIP) {
             shape(c, 0xFF7A3A34, -6, 0, 5.9f, 0, 5, 1.5f, -5.4f, 1.5f);
             shape(c, grey, -6.5f, -1.1f, -5.9f, 0.35f, 5.8f, 0.35f, 7, -1.5f, 4.2f, -1.2f);
             shape(c, color, -6.35f, -0.75f, -6.2f, -0.35f, 6.15f, -0.35f, 6.5f, -0.75f);
@@ -1551,7 +1751,7 @@ final class SeaView extends View {
         paint.setStyle(Paint.Style.FILL);
         c.restore();
         // Kapitaen in seiner Farbe, auf der Bruecke oder im Turm
-        float hx = p.type == Sea.BATTLESHIP ? 1.05f : p.type == Sea.DESTROYER ? 1 : -0.1f, hy = p.type == Sea.BATTLESHIP ? -5 : p.type == Sea.DESTROYER ? -3.05f : p.y > 0.6f ? 0.35f : -1.55f;
+        float hx = p.big() ? 1.05f : p.type == Sea.DESTROYER ? 1 : -0.1f, hy = p.type == Sea.BATTLESHIP ? -5 : p.type == Sea.CARRIER ? -4.7f : p.type == Sea.DESTROYER ? -3.05f : p.y > 0.6f ? 0.35f : -1.55f;
         if (p.type == Sea.SUB && p.y > 0.6f) { // getaucht hinter dem Bullauge
             paint.setColor(0xFFBFE6F7);
             c.drawCircle(sx + 1.9f * u * flat, sy + 0.5f * u, 0.72f * u, paint);
@@ -1914,18 +2114,24 @@ final class SeaView extends View {
             Sea.Ship p = w.ships[s];
             if (p == null || (w.hunt() ? 0 : p.side) != i0 / Game.SLOTS) continue;
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor((p.down == 0 ? 0xC0000000 : 0x50000000) | DARK[p.side] & 0xFFFFFF);
+            boolean here = p.down == 0 || w.flyers[s] != null;
+            paint.setColor((here ? 0xC0000000 : 0x50000000) | DARK[p.side] & 0xFFFFFF);
             c.drawRoundRect(rx - 38 * dp, 8 * dp, rx, 42 * dp, 8 * dp, 8 * dp, paint);
-            paint.setColor((p.down == 0 ? 0xFF000000 : 0x60000000) | Figures.COLORS[s] & 0xFFFFFF);
+            paint.setColor((here ? 0xFF000000 : 0x60000000) | Figures.COLORS[s] & 0xFFFFFF);
             c.drawCircle(rx - 28 * dp, 18 * dp, 5.5f * dp, paint);
             write(c, "★" + p.wins, rx - 20 * dp, 22 * dp, 11 * dp, 0xFFFFD24A, Paint.Align.LEFT);
-            write(c, p.down > 0 ? "✕" : String.valueOf(p.downs), rx - 19 * dp, 37 * dp, 11 * dp, 0xFFE8EDF1, Paint.Align.CENTER);
+            write(c, !here ? "✕" : String.valueOf(p.downs), rx - 19 * dp, 37 * dp, 11 * dp, 0xFFE8EDF1, Paint.Align.CENTER);
             rx -= 42 * dp;
         }
         if (v.slot < 0) return;
         Sea.Ship p = w.ships[v.slot];
         float lx = insetLeft + 114 * dp;
-        if (p.down == 0) {
+        Flyer fly = flying(v);
+        if (fly != null) { // was noch zu holen ist und was es dafuer braucht
+            boolean lost = w.carrier(fly.side) == null, empty = fly.kind != Flyer.FIGHTER && fly.load == 0;
+            shadowed(c, PLANES[fly.kind], lx, 19 * dp, 13 * dp, 0xFFFFE08A, Paint.Align.LEFT);
+            shadowed(c, lost ? empty || fly.kind == Flyer.FIGHTER ? "Kein Träger mehr, das Flugzeug dreht ab" : "Kein Träger mehr: letzter Angriff!" : empty ? "Leer: zum Nachladen landen" : fly.mode == Flyer.LANDING ? "Landet von selbst" : shot(w, fly) ? "Du wirst beschossen!" : fly.kind == Flyer.FIGHTER ? "Munition geht nicht aus" : "Nachladen: beim Träger landen", lx, 36 * dp, 11 * dp, lost || empty || shot(w, fly) ? 0xFFFF9A7C : 0xFFE8EDF1, Paint.Align.LEFT);
+        } else if (p.down == 0) {
             coin(c, lx + (p.type == Sea.SUB ? 128 : 8) * dp, 15 * dp, p.coins, 0xFFFFE08A);
             float ey = 27 * dp;
             if (p.type == Sea.SUB) {
@@ -1961,6 +2167,15 @@ final class SeaView extends View {
         itemY = p.type == Sea.DESTROYER ? dropY - 84 * dp : fireY - 24 * dp;
         sonarX = p.type == Sea.DESTROYER ? itemX - 66 * dp : chargeX;
         sonarY = p.type == Sea.DESTROYER ? itemY + 14 * dp : chargeY;
+        if (p.type == Sea.CARRIER) { // rechts unten sind die Startknoepfe
+            itemX = sonarX = fireX - 166 * dp;
+            itemY = fireY + 6 * dp;
+            sonarY = fireY - 66 * dp;
+        }
+        if (fly != null && w.phase == Game.PLAY) {
+            drawCockpit(c, w, fly, wide, h);
+            return;
+        }
         if (p.down > 0 || w.phase == Game.COUNTDOWN) return;
         boolean sub = p.type == Sea.SUB;
         if (w.wide()) {
@@ -1974,7 +2189,14 @@ final class SeaView extends View {
         int whole = sub ? w.reload(p.type) : Sea.RELOAD[0][p.type];
         int broken = turned ? Sea.BACK : Sea.FRONT;
         boolean jammed = p.broken[broken] > 0 && (sub || p.type != Sea.BATTLESHIP || !wide3 || p.broken[Sea.BACK] > 0);
-        if (jammed) button(c, fireX, fireY, 43 * dp, "Klemmt", p.broken[broken], Sea.MENDING, false, 0);
+        if (p.type == Sea.CARRIER) {
+            for (int k = 0; k < Flyer.KINDS; k++) {
+                float bx = deckOf(k, false), by = deckOf(k, true);
+                button(c, bx, by, 36 * dp, "", p.broken[Sea.FRONT], Sea.MENDING, false, 0xFF2D5E86);
+                plane(c, k, p.side, bx, by - 6 * dp, 5.5f * dp);
+                fit(c, k == Flyer.TORPEDO ? "Torpedo" : PLANES[k], bx, by + 20 * dp, 11 * dp, 60 * dp, 0xFFFFFFFF);
+            }
+        } else if (jammed) button(c, fireX, fireY, 43 * dp, "Klemmt", p.broken[broken], Sea.MENDING, false, 0);
         else button(c, fireX, fireY, 43 * dp, sub ? "Torpedo" : guns ? held || volley ? "Alle!" : "Feuer" : lock >= 0 ? "Feuer halt" : wide3 ? "Feuer" : "Feuer frei", sub ? wide3 ? w.primed(p, turned) > 0 ? 0 : (turned ? p.tube2 : p.tube) - whole : p.loaded() > 0 ? 0 : p.tube - whole : w.charge(p), whole, trigger >= 0, !sub && !guns && lock >= 0 ? 0xFFD0561F : 0xFFB3352A);
         if (wide3 && sub) gauge(c, fireX, fireY + 21 * dp, new int[] {p.tube, p.tube2}, whole, "Bug", "Heck", 2);
         else if (guns) { // jede Kanone fuer sich, in 3D links die vorderen und rechts die hinteren
@@ -2011,6 +2233,111 @@ final class SeaView extends View {
             c.drawRoundRect(wide / 2f - 46 * dp, padY - 15 * dp, wide / 2f + 46 * dp, padY + 15 * dp, 15 * dp, 15 * dp, paint);
             write(c, "Blick voraus", wide / 2f, padY + 5 * dp, 13 * dp, 0xFFFFFFFF, Paint.Align.CENTER);
         }
+    }
+
+    /** Bedienung im Flugzeug: Ruder, Tempo, Waffe und, nah am Traeger, die Landung. */
+    private void drawCockpit(Canvas c, Sea w, Flyer f, int wide, int h) {
+        drawRudder(c);
+        float pace = f.v / Flyer.SPEED[f.kind];
+        drawLever(c, deepX, TEMPO, 2 - course, Math.max(0, Math.min(2, (1 - pace) / 0.19f)));
+        String[] arms = {"MG", "Bombe", "Torpedo", "Wasserb."};
+        boolean good = f.kind == Flyer.FIGHTER ? w.ahead(f) >= 0 : f.kind == Flyer.SCOUT && under(w, f);
+        button(c, fireX, fireY, 43 * dp, arms[f.kind], f.kind != Flyer.FIGHTER && f.load == 0 ? 1 : 0, 1, trigger >= 0 || keyTorpedo, good ? 0xFF3FAE4A : 0xFFB3352A);
+        if (f.kind != Flyer.FIGHTER) for (int i = 0; i < Flyer.LOAD[f.kind]; i++) {
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(i < f.load ? 0xFFFFFFFF : 0x60000000);
+            c.drawCircle(fireX + (i - (Flyer.LOAD[f.kind] - 1) / 2f) * 12 * dp, fireY + 22 * dp, 4 * dp, paint);
+        }
+        landX = wide / 2f;
+        landY = h - 66 * dp; // mittig, aber unter Flugzeug und Zielring
+        if (w.approach(f)) {
+            button(c, landX, landY, 40 * dp, "Landen", 0, 1, false, 0xE02F7A3A);
+        }
+        if (away) {
+            paint.setColor(0xD02B3640);
+            c.drawRoundRect(wide / 2f - 46 * dp, padY - 15 * dp, wide / 2f + 46 * dp, padY + 15 * dp, 15 * dp, 15 * dp, paint);
+            write(c, "Blick voraus", wide / 2f, padY + 5 * dp, 13 * dp, 0xFFFFFFFF, Paint.Align.CENTER);
+        }
+    }
+
+    private static final String[] TEMPO = {"Schnell", "Mittel", "Langsam"};
+
+    private static boolean shot(Sea w, Flyer f) {
+        for (int from = 0; from < Game.SLOTS + 2; from++) if (w.flak(from, f)) return true;
+        return false;
+    }
+
+    /** Wuerde der Aufklaerer mit seinen Wasserbomben jetzt treffen? */
+    private static boolean under(Sea w, Flyer f) {
+        for (int s = 0; s < Game.SLOTS; s++) {
+            Sea.Ship q = w.ships[s];
+            if (q != null && q.side != f.side && q.afloat() && w.sees(f.side, s) && w.over(f, q)) return true;
+        }
+        return false;
+    }
+
+    /** Zielhilfen im Flugzeug: wo Bombe oder Wasserbombe aufschlaegt, wohin der Torpedo laeuft, oder der Vorhalt fuers MG. g ist geglaettet. */
+    private void drawSight(Canvas c, Sea w, Flyer f, Flyer g) {
+        float cos = g.cos(), sin = g.sin();
+        if (f.kind == Flyer.FIGHTER) {
+            int prey = w.ahead(f);
+            float gx = getWidth() / 2f, gy = getHeight() / 2f;
+            if (scene.at(g.x + cos * 30, g.y, g.z + sin * 30)) {
+                gx = scene.sx;
+                gy = scene.sy;
+            }
+            stroke(prey >= 0 ? 0xFF7ED36B : 0xB0FFFFFF, 2 * dp);
+            c.drawCircle(gx, gy, 20 * dp, paint);
+            for (int i = 0; i < 4; i++) c.drawLine(gx + (i == 0 ? 14 : i == 1 ? -14 : 0) * dp, gy + (i == 2 ? 14 : i == 3 ? -14 : 0) * dp, gx + (i == 0 ? 26 : i == 1 ? -26 : 0) * dp, gy + (i == 2 ? 26 : i == 3 ? -26 : 0) * dp, paint);
+            paint.setStyle(Paint.Style.FILL);
+            if (prey >= 0 && air[prey] != null && scene.at(air[prey].x, air[prey].y, air[prey].z)) {
+                stroke(0xFF7ED36B, 2.5f * dp);
+                c.drawCircle(scene.sx, scene.sy, Math.max(16 * dp, scene.focal / scene.depth * 4), paint);
+                paint.setStyle(Paint.Style.FILL);
+            }
+            return;
+        }
+        if (f.load == 0) return;
+        if (f.kind == Flyer.BOMBER) {
+            float far = f.falling() * f.v, bx = g.x + cos * far, bz = g.z + sin * far;
+            boolean hit = Math.hypot(bx - w.home(1 - f.side), bz) < Sea.FORT;
+            for (int s = 0; s < Game.SLOTS; s++) {
+                Sea.Ship q = w.ships[s];
+                if (q == null || q.side == f.side || !q.afloat() || q.y > 1.5f || !w.sees(f.side, s)) continue;
+                hit |= q.over(bx - q.v * q.cos() * f.falling(), bz - q.v * q.sin() * f.falling(), 1.6f);
+            }
+            scene.dots(c, g.x, 0, g.z, g.angle, 4, far, 0xFFFFFFFF);
+            scene.ring(c, bx, -0.1f, bz, 4, hit ? 0xFF7ED36B : 0xFFFFFFFF, 3 * dp);
+            scene.ring(c, bx, -0.1f, bz, 1.4f, hit ? 0xFF7ED36B : 0xFFFFFFFF, 2 * dp);
+            return;
+        }
+        if (f.kind == Flyer.SCOUT) {
+            float far = 12 * f.v;
+            scene.ring(c, g.x + cos * far, -0.1f, g.z + sin * far, 4, under(w, f) ? 0xFF7ED36B : 0xFFFFFFFF, 3 * dp);
+            for (int s = 0; s < Game.SLOTS; s++) {
+                Sea.Ship q = w.ships[s];
+                if (q == null || q.side == f.side || !q.afloat() || !q.under() || !w.sees(f.side, s)) continue;
+                scene.ring(c, x[s], 0, z[s], 5, w.over(f, q) ? 0xFF7ED36B : 0xFFFFE24A, 3 * dp);
+            }
+            return;
+        }
+        scene.dots(c, g.x, 0, g.z, g.angle, 4, 108, 0xFF9FE8FF);
+        int best = -1;
+        double near = 1;
+        for (int s = 0; s < Game.SLOTS; s++) {
+            Sea.Ship q = w.ships[s];
+            if (q == null || q.side == f.side || !q.afloat() || q.y > 1.5f || !w.sees(f.side, s) || f.far(q.x, q.z) > 130) continue;
+            double off = Math.abs(Sea.turn(Math.atan2(q.z - f.z, q.x - f.x) - f.angle));
+            if (off >= near) continue;
+            near = off;
+            best = s;
+        }
+        if (best < 0) return;
+        Sea.Ship q = w.ships[best];
+        float time = (float) f.far(q.x, q.z) / w.pace(), tx = q.x + q.v * q.cos() * time, tz = q.z + q.v * q.sin() * time;
+        boolean good = Math.abs(Sea.turn(Math.atan2(tz - f.z, tx - f.x) - f.angle)) < 0.07;
+        scene.ring(c, tx, 0, tz, 3.2f, good ? 0xFF7ED36B : 0xFFFF9A7C, 3 * dp);
+        if (scene.at(tx, -2, tz)) write(c, good ? "Torpedo jetzt!" : "Vorhalt", scene.sx, scene.sy - 6 * dp, 12 * dp, good ? 0xFF7ED36B : 0xFFFF9A7C, Paint.Align.CENTER);
     }
 
     // ---- Laden ----
@@ -2191,13 +2518,13 @@ final class SeaView extends View {
 
     /** Hebel mit vier Stellungen; der Zeiger daneben zeigt den wirklichen Stand. */
     private void drawLever(Canvas c, float deepX, String[] names, int chosen, float at) {
-        float gap = 30 * dp * size, half = 33 * dp * size, top = deepY - gap * 0.6f, low = deepY + gap * 3.6f;
+        float gap = 30 * dp * size, half = 33 * dp * size, top = deepY - gap * 0.6f, low = deepY + gap * (names.length - 0.4f);
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(0xD0B08A3C);
         c.drawRoundRect(deepX - half - 3 * dp, top - 3 * dp, deepX + half + 3 * dp, low + 3 * dp, 14 * dp, 14 * dp, paint);
         paint.setColor(0xF01B242C);
         c.drawRoundRect(deepX - half, top, deepX + half, low, 12 * dp, 12 * dp, paint);
-        for (int i = 0; i < LEVELS.length; i++) {
+        for (int i = 0; i < names.length; i++) {
             if (i == chosen) {
                 paint.setColor(0xFFF2A33A);
                 c.drawRoundRect(deepX - half + 4 * dp, deepY + (i - 0.45f) * gap, deepX + half - 4 * dp, deepY + (i + 0.45f) * gap, 9 * dp, 9 * dp, paint);
@@ -2347,6 +2674,15 @@ final class SeaView extends View {
         model(c, 1, type, type == Sea.DESTROYER ? 1 : 0, ix, iy + r * (type == Sea.SUB ? 0.4f : 0.3f), r * 1.8f / Sea.LENGTH[type], 0);
     }
 
+    /** Fuer die Erklaerseite: ein Flugzeug vom Traeger. */
+    void sampleWing(Canvas c, int kind, float ix, float iy, float r) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0xFF6FA9CF);
+        c.drawRoundRect(ix - r, iy - r, ix + r, iy + r, r * 0.2f, r * 0.2f, paint);
+        hues(false);
+        plane(c, kind, 0, ix, iy, r * 0.21f);
+    }
+
     private void tell(String s, int millis) {
         tip = s;
         tipUntil = SystemClock.uptimeMillis() + millis;
@@ -2376,6 +2712,10 @@ final class SeaView extends View {
             small = "Gleich geht es weiter";
         } else if (p == null) small = "Du schaust zu. In der nächsten Runde bist du dabei, wenn ein Platz frei ist.";
         else if (p.left) small = "In der nächsten Runde bist du wieder dabei.";
+        else if (flying(v) != null) small = SystemClock.uptimeMillis() < tipUntil ? tip : null;
+        else if (w.flyers[v.slot] != null && p.down > 0) small = "Dein Flugzeug fliegt davon. Wähle schon dein nächstes Schiff";
+        else if (w.air() && p.down > 0 && !p.picked) small = (w.carrier(p.side) != null ? "Wähle ein Schiff oder ein Flugzeug" : "Wähle dein nächstes Schiff") + (p.down > 1 ? " (" + (p.down + Game.RATE - 1) / Game.RATE + ")" : "");
+        else if (p.wish > 0 && p.down == 1) small = "Das Flugdeck wird repariert, gleich startest du";
         else if (p.down > 1) small = (w.hunt() ? "Versenkt! Du bekommst ein neues U-Boot (" : "Versenkt! Wähle dein nächstes Schiff (") + (p.down + Game.RATE - 1) / Game.RATE + ")";
         else if (p.down > 0) small = "Ein Schlachtschiff versperrt euren Hafen! Du musst noch warten (" + (Sea.BLOCKADE - p.held + Game.RATE - 1) / Game.RATE + ")";
         else if (SystemClock.uptimeMillis() < tipUntil) small = tip;
@@ -2409,7 +2749,7 @@ final class SeaView extends View {
         before = v;
         Sea.Ship p = mine(v);
         String d = (w.party ? "Party, " : "") + "Seeschlacht " + w.round + ", " + v.pause() + (w.phase == Game.COUNTDOWN ? "gleich geht es los" + (p == null ? "" : ", " + SHIPS[p.type] + (p.picked ? " gewählt" : ", Schiff wählen") + ", " + team(v, w, v.slot))
-                : w.phase == Game.END ? result(v, w) : w.hunt() ? "U-Boot-Jagd bis " + w.goal() + (p == null ? "" : ", versenkt " + p.downs) : "Basis Blau " + w.base[0] + ", Basis Rot " + w.base[1]) + (p == null ? ", du schaust zu" : p.down > 0 ? ", versenkt" : ", Schiff " + p.hp + (p.item == 0 ? "" : ", Item " + Picker.title(Game.SEA, p.item)) + (p.order == 0 ? "" : ", Befehl " + PLANS[p.order]) + (route.on() ? ", Autopilot" : ""));
+                : w.phase == Game.END ? result(v, w) : w.hunt() ? "U-Boot-Jagd bis " + w.goal() + (p == null ? "" : ", versenkt " + p.downs) : "Basis Blau " + w.base[0] + ", Basis Rot " + w.base[1]) + (p == null ? ", du schaust zu" : flying(v) != null ? ", fliegt " + PLANES[flying(v).kind] + (w.approach(flying(v)) ? ", Landen möglich" : "") : p.down > 0 ? ", versenkt" : ", Schiff " + p.hp + (p.item == 0 ? "" : ", Item " + Picker.title(Game.SEA, p.item)) + (p.order == 0 ? "" : ", Befehl " + PLANS[p.order]) + (route.on() ? ", Autopilot" : ""));
         if (!d.equals(described)) setContentDescription(described = d);
         if (old == null || !(old.world instanceof Sea) || old.world.game != w.game || old.world.round != w.round) {
             fresh = true;
@@ -2419,6 +2759,7 @@ final class SeaView extends View {
             level = w.hunt() ? 2 : 0; // dort beginnt man getaucht
             lock = -1;
             route.clear();
+            mail.clear();
             planning = 0;
             big = false;
             for (float[] b : bits) b[4] = 0;
@@ -2431,8 +2772,10 @@ final class SeaView extends View {
             if (b.age > w.tick - o.tick) continue; // schon gesehen
             if (w.wide()) scene.hit(b);
             boolean near = Math.abs(camX - b.x) < 95, splash = b.kind == Sea.Blast.SPLASH;
-            boom |= near && !splash;
-            if (splash) burst(b.x, 0, 7, 0xE0EAF7FF, 8);
+            boom |= near && !splash && b.kind != Sea.Blast.FLAK;
+            if (b.kind == Sea.Blast.FLAK) {
+                if (near) sounds.gun(0.16f);
+            } else if (splash) burst(b.x, 0, 7, 0xE0EAF7FF, 8);
             else if (b.kind == Sea.Blast.DEEP) {
                 for (int i = 0; i < 12; i++) bit(b.x + (float) Math.random() * 3 - 1.5f, b.y + (float) Math.random() * 2 - 1, (float) Math.random() * 4 - 2, -1 - (float) Math.random() * 3, 1.4f, 0, 0xC0E6F6FF);
                 if (b.y < 3) burst(b.x, 0, 12, 0xE0EAF7FF, 13);
@@ -2485,6 +2828,40 @@ final class SeaView extends View {
             if (shots == 0) queued = false;
         }
         if (w.phase != Game.PLAY) return;
+        if (w.air()) {
+            Flyer now = flying(v), then = o.flyers[v.slot] != null && o.flyers[v.slot].mode != Flyer.GONE ? o.flyers[v.slot] : null;
+            if (now != null && carrying() && mail.isEmpty()) { // unterwegs faehrt der Traeger seine Route ohne uns ab
+                route.clear();
+                for (int i = 0; i < p.ways; i++) route.add(p.wayX[i], p.wayZ[i]);
+            }
+            if (now != null && then == null) {
+                fresh = true;
+                away = false;
+                course = 2;
+                rudder = 0;
+                letGo();
+                sounds.play(Sounds.BOOST);
+                tell(now.kind == Flyer.FIGHTER ? "Halte den grünen Kreis auf Flugzeuge und dann „MG“ gedrückt" : now.kind == Flyer.BOMBER ? "Der Ring auf dem Wasser zeigt, wo die Bombe einschlägt" : now.kind == Flyer.TORPEDO ? "Flieg auf den Vorhaltepunkt zu, der Torpedo läuft geradeaus" : "Such getauchte U-Boote. Am Grund findest du sie nicht", 5000);
+                return;
+            }
+            if (now == null && then != null) {
+                fresh = true;
+                away = false;
+                course = 0;
+                letGo();
+                boolean down = then.mode == Flyer.LANDING && then.hp > 0 && w.carrier(p.side) != null;
+                sounds.play(down ? Sounds.PICKUP : Sounds.CONFUSED);
+                tell(down ? "Gelandet! Du kannst sofort wieder starten" : "Dein Flugzeug ist weg", 2500);
+                return;
+            }
+            if (now != null && then != null && now.hp < then.hp) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+            if (w.carrier(p.side) == null && o.carrier(p.side) != null) {
+                sounds.play(Sounds.CONFUSED);
+                tell("Euer Flugzeugträger ist gesunken!", 4000);
+                return;
+            }
+            if (now != null) return;
+        }
         if (p.hp < q.hp) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         boolean launched = p.down == 0 && q.down > 0;
         if (o.phase == Game.COUNTDOWN || launched) {
@@ -2496,7 +2873,7 @@ final class SeaView extends View {
                 level = w.hunt() ? 2 : 0;
                 route.clear();
             }
-            tell(p.type == Sea.BATTLESHIP ? "Stell unten links die Fahrt ein. Tipp ein Ziel an, dann auf „Feuer“: kurz für eine Kanone, lang für alle" : p.type == Sea.DESTROYER ? "Stell unten links die Fahrt ein. Nimm Bohrinseln ein und jag U-Boote mit Wasserbomben" : w.hunt() ? "Alle sind Gegner. Getaucht nur mit halber Kraft fahren, sonst hört man dich" : "Links wählst du Fahrt und Tiefe. Getaucht nur mit halber Kraft fahren, sonst hört man dich", 5500);
+            tell(p.type == Sea.CARRIER ? "Starte rechts ein Flugzeug. Solange du fliegst, fährt der Träger allein; auf der Karte gibst du ihm eine Route" : p.type == Sea.BATTLESHIP ? "Stell unten links die Fahrt ein. Tipp ein Ziel an, dann auf „Feuer“: kurz für eine Kanone, lang für alle" : p.type == Sea.DESTROYER ? "Stell unten links die Fahrt ein. Nimm Bohrinseln ein und jag U-Boote mit Wasserbomben" : w.hunt() ? "Alle sind Gegner. Getaucht nur mit halber Kraft fahren, sonst hört man dich" : "Links wählst du Fahrt und Tiefe. Getaucht nur mit halber Kraft fahren, sonst hört man dich", 5500);
         } else if (rigs(w, o, p.side) != 0) {
             sounds.play(rigs(w, o, p.side) > 0 ? Sounds.PICKUP : Sounds.CONFUSED);
             tell(rigs(w, o, p.side) > 0 ? "Bohrinsel erobert!" : "Ihr habt eine Bohrinsel verloren", 2500);

@@ -1379,7 +1379,7 @@ public class SessionTest {
 
     /** Jedes Spiel laesst sich mitten in der Runde aufheben und mit neuer Kennung zu Ende spielen. */
     @Test public void everyGameSurvivesClosingTheApp() {
-        long[] modes = {0, Game.TEAMS | Game.LASTING | Game.DRY | Game.sea(1), Game.sea(2)};
+        long[] modes = {0, Game.TEAMS | Game.LASTING | Game.DRY | Game.sea(1), Game.sea(2), Game.sea(Game.CARRIERS)};
         for (int kind = 0; kind < Game.ALL; kind++) for (long mode : modes) {
             long[] clock = {5000};
             long sizes = mode;
