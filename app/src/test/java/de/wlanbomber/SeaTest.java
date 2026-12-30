@@ -365,9 +365,25 @@ public class SeaTest {
         assertEquals("mitten auf dem Meer nicht", 0, p.item);
         p.x = 30;
         w.apply(0, Sea.deal(Sea.PLANE));
-        w.apply(0, Sea.deal(Sea.SMOKE));
-        assertEquals("nur eines an Bord", Sea.PLANE, p.item);
+        w.apply(0, Sea.deal(Sea.PLANE));
+        assertEquals("einmal getippt, einmal gekauft", Sea.PLANE, p.item);
         assertEquals(1, p.coins);
+        assertEquals(0, p.item2);
+        p.coins = 9;
+        for (int i = 0; i < 4; i++) {
+            w.apply(0, Sea.deal(Sea.SMOKE));
+            w.apply(0, 0);
+        }
+        assertEquals("drei passen an Bord", Sea.SMOKE, p.item3);
+        assertEquals(7, p.coins);
+        p.item2 = p.item3 = 0;
+        p.x = w.rig(1) + 10;
+        w.apply(0, Sea.deal(Sea.SMOKE));
+        assertEquals("auch an jeder Bohrinsel", Sea.SMOKE, p.item2);
+        p.item2 = 0;
+        p.coins = 1;
+        p.v = 0;
+        w.apply(0, Sea.deal(Sea.PINGS));
         assertEquals("kein Fahrbefehl", 0, p.v, 0);
         p.item = 0;
         w.apply(0, Sea.deal(Sea.FAN));
@@ -783,6 +799,70 @@ public class SeaTest {
         assertEquals("neue Bomben", 4, launch(w, Flyer.BOMBER).load);
     }
 
+    @Test public void theCaptainReturnsToTheBridge() {
+        Sea w = fleet(Sea.DESTROYER);
+        Sea.Ship p = w.ships[0];
+        w.ships[1].x = w.width() - 20;
+        w.ships[1].z = 150;
+        Flyer f = launch(w, Flyer.BOMBER);
+        step(w, 400, 0, 0);
+        assertTrue(w.piloting(0) && f.far(p.x, p.z) > Sea.APPROACH);
+        step(w, 1, Sea.pick(Sea.HELM), 0);
+        assertFalse(w.piloting(0));
+        assertEquals(Flyer.HOME, copy(w).flyers[0].mode);
+        float from = p.angle;
+        step(w, 60, Sea.helm(1, 1, 0, 0, 0), 0);
+        assertTrue("er steuert wieder das Schiff", p.v > 0 && p.angle != from);
+        step(w, 1, Sea.pick(Sea.COCKPIT), 0);
+        assertTrue("und auch wieder zurueck", w.piloting(0));
+        step(w, 1, Sea.pick(Sea.HELM), 0);
+        for (int i = 0; i < 1500 && w.flyers[0] != null; i++) step(w, 1, 0, 0);
+        assertTrue("allein gelandet", w.flyers[0] == null && p.afloat());
+        assertEquals("ohne Treffer kein Geld", 0, p.coins);
+        w.ships[1].type = Sea.CARRIER; // wer nicht auf der Bruecke sitzt, kann nicht dorthin wechseln
+        w.ships[1].side = 0;
+        p.type = Sea.DESTROYER;
+        p.hp = 0;
+        p.down = 5;
+        for (int i = 0; i < 60 && w.flyers[0] == null; i++) step(w, 1, Sea.pick(Sea.PLANES), 0);
+        step(w, 1, Sea.pick(Sea.HELM), 0);
+        assertTrue(w.piloting(0));
+    }
+
+    @Test public void sortiesPayAndLossesCost() {
+        Sea w = fleet(Sea.BATTLESHIP);
+        Sea.Ship p = w.ships[0], q = w.ships[1];
+        Flyer f = launch(w, Flyer.BOMBER);
+        step(w, 90, 0, 0);
+        q.x = f.x + f.cos() * f.v * f.falling();
+        q.z = f.z + f.sin() * f.v * f.falling();
+        q.v = 0;
+        int hp = q.hp;
+        step(w, 1, Sea.FIRE, 0);
+        step(w, 100, 0, 0);
+        assertTrue("Treffer", q.hp < hp && f.scored && copy(w).flyers[0].scored);
+        q.x = w.width() - 20;
+        step(w, 1, Sea.pick(Sea.HELM), 0);
+        for (int i = 0; i < 1500 && w.flyers[0] != null; i++) step(w, 1, 0, 0);
+        assertEquals(Sea.SORTIE, p.coins);
+        for (int coins : new int[] {5, 1}) {
+            p.coins = coins;
+            f = launch(w, Flyer.SCOUT);
+            step(w, 90, 0, 0);
+            f.hp = 1;
+            Sea.Ship c = w.ships[1];
+            c.y = 0;
+            for (int i = 0; i < 900 && w.flyers[0] != null; i++) {
+                c.x = f.x;
+                c.z = f.z;
+                step(w, 1, 0, 0);
+            }
+            assertNull("abgeschossen", w.flyers[0]);
+            assertEquals(Math.max(0, coins - Sea.SORTIE), p.coins);
+            c.x = w.width() - 20;
+        }
+    }
+
     @Test public void theCarrierFollowsItsRouteAlone() {
         Sea w = fleet(Sea.DESTROYER);
         Sea.Ship p = w.ships[0];
@@ -896,7 +976,8 @@ public class SeaTest {
                 f.z = 10;
                 step(w, 1, 0, 0);
             }
-            assertTrue("Schiff " + type, f.hp < before - 3);
+            assertTrue("Schiff " + type, f.hp < before);
+            assertTrue("leicht, sonst braucht es keine Jaeger", f.hp > 0);
             if (type != Sea.SUB) continue;
             w = fleet(Sea.SUB);
             q = w.ships[1];

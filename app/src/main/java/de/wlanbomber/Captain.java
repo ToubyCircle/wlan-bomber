@@ -27,9 +27,9 @@ final class Captain {
             int kind = 1 + random.nextInt(Sea.ITEMS);
             if (p.coins >= Sea.PRICES[kind]) return Sea.deal(kind);
         }
-        if (w.flyers[slot] != null) return fly(w, slot, random);
+        if (w.piloting(slot)) return fly(w, slot, random);
         if (!p.afloat()) return 0;
-        if (p.type == Sea.CARRIER) return p.broken[Sea.FRONT] == 0 && random.nextInt(90) == 0 ? Sea.pick(Sea.PLANES + random.nextInt(Flyer.KINDS)) : steam(w, slot);
+        if (p.type == Sea.CARRIER) return p.broken[Sea.FRONT] == 0 && random.nextInt(90) == 0 && w.flyers[slot] == null ? Sea.pick(Sea.PLANES + random.nextInt(Flyer.KINDS)) : steam(w, slot);
         if (p.sonar == 0 && w.clock > 20 * Game.RATE && random.nextInt(p.type == Sea.DESTROYER ? 200 : 900) == 0) return Sea.deal(Sea.PINGS);
         if (w.wide()) return roam(w, slot, random);
         int bits = 0, foe = near(w, slot, false, 105), deep = near(w, slot, true, 60), aim = 0;

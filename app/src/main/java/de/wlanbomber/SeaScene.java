@@ -655,7 +655,7 @@ final class SeaScene {
         boolean dived = p.type == Sea.SUB && y > 0.6f;
         float fx = p.big() ? 1.45f : p.type == Sea.DESTROYER ? 0.9f : 0, fy = p.type == Sea.BATTLESHIP ? -8.7f : p.type == Sea.CARRIER ? -7.9f : p.type == Sea.DESTROYER ? -3.15f : dived ? -0.75f : -1.7f;
         float aside = p.type == Sea.CARRIER ? 2.7f : 0; // die Insel steht rechts auf dem Deck
-        if (w.flyers[s] == null && at(x + cos * fx - sin * aside, y + bob + fy, z + sin * fx + cos * aside) && depth < 170) {
+        if (!w.piloting(s) && at(x + cos * fx - sin * aside, y + bob + fy, z + sin * fx + cos * aside) && depth < 170) {
             float r = focal / depth * (p.type == Sea.SUB ? 0.7f : p.type == Sea.DESTROYER ? 0.9f : 1.15f), px = sx, py = sy;
             int dir = Math.sin(Sea.turn(a - yaw)) >= 0 ? World.RIGHT : World.LEFT;
             if (dived) {
