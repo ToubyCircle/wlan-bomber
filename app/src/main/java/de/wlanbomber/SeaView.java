@@ -566,7 +566,7 @@ final class SeaView extends View {
                     }
                 } else if (f != null) {
                     if (on(px, py, fireX, fireY, 60 * dp)) trigger = id;
-                    else if (away && on(px, py, getWidth() / 2f, padY, 40 * dp)) away = false;
+                    else if (away && Math.abs(px - helmX) < 50 * dp && Math.abs(py - helmY + 57 * dp) < 17 * dp) away = false;
                     else if (sight < 0) {
                         sight = id;
                         looking = false;
@@ -602,7 +602,7 @@ final class SeaView extends View {
                         spent = false;
                     } else if (p.type == Sea.SUB || wide && lock < 0) trigger = id;
                     else if (p.afloat()) fire();
-                } else if (wide && away && on(px, py, getWidth() / 2f, padY, 40 * dp)) away = false;
+                } else if (wide && away && Math.abs(px - aheadX()) < 50 * dp && Math.abs(py - aheadY()) < 20 * dp) away = false;
                 else if (route.on() && Math.abs(px - getWidth() / 2f) < 70 * dp && Math.abs(py - pilotY()) < 19 * dp) release();
                 else if (wide) {
                     if (sight >= 0) break;
@@ -2285,11 +2285,24 @@ final class SeaView extends View {
         if (w.rockets(p)) button(c, rocketX, rocketY, 28 * dp, "Rakete", p.y > 1 ? Math.max(1, p.rocket) : p.rocket, Sea.ROCKETS, false, 0xFFC0452F);
         button(c, sonarX, sonarY, 27 * dp, "Sonar", p.sonar, Sea.CHARGING, false, 0xFF1F7F78);
         drawPilot(c);
-        if (w.wide() && away) { // Blick wieder nach vorn
-            paint.setColor(0xD02B3640);
-            c.drawRoundRect(wide / 2f - 46 * dp, padY - 15 * dp, wide / 2f + 46 * dp, padY + 15 * dp, 15 * dp, 15 * dp, paint);
-            write(c, "Blick voraus", wide / 2f, padY + 5 * dp, 13 * dp, 0xFFFFFFFF, Paint.Align.CENTER);
-        }
+        if (w.wide() && away) forward(c, aheadX(), aheadY());
+    }
+
+    /** Rechter Rand des Ruders. */
+    private float rim() { return padX + 2.6f * step() + 3 * dp; }
+
+    /** „Blick voraus“ sitzt unten in der Mitte oder, wenn das Ruder bis dorthin reicht, ueber dessen rechtem Ende. */
+    private float aheadX() { return tight() ? rim() - 46 * dp : getWidth() / 2f; }
+
+    private float aheadY() { return tight() ? padY - 25 * dp * size - 21 * dp : padY; }
+
+    private boolean tight() { return getWidth() / 2f - 48 * dp < rim(); }
+
+    /** Taste: Blick wieder nach vorn. */
+    private void forward(Canvas c, float bx, float by) {
+        paint.setColor(0xD02B3640);
+        c.drawRoundRect(bx - 46 * dp, by - 15 * dp, bx + 46 * dp, by + 15 * dp, 15 * dp, 15 * dp, paint);
+        write(c, "Blick voraus", bx, by + 5 * dp, 13 * dp, 0xFFFFFFFF, Paint.Align.CENTER);
     }
 
     /** Bedienung im Flugzeug: Ruder, Tempo, Waffe und, nah am Traeger, die Landung. */
@@ -2305,7 +2318,7 @@ final class SeaView extends View {
             paint.setColor(i < f.load ? 0xFFFFFFFF : 0x60000000);
             c.drawCircle(fireX + (i - (Flyer.LOAD[f.kind] - 1) / 2f) * 12 * dp, fireY + 22 * dp, 4 * dp, paint);
         }
-        landX = wide / 2f;
+        landX = Math.max(wide / 2f, Math.min(rim() + 46 * dp, dropX - 76 * dp)); // mittig, solange das Ruder nicht im Weg ist
         landY = h - 66 * dp; // mittig, aber unter Flugzeug und Zielring
         if (w.approach(f)) {
             button(c, landX, landY, 40 * dp, "Landen", 0, 1, false, 0xE02F7A3A);
@@ -2313,11 +2326,7 @@ final class SeaView extends View {
         helmX = dropX;
         helmY = dropY;
         if (carrying()) button(c, helmX, helmY, 34 * dp, "Träger", 0, 1, false, 0xFF2D5E86);
-        if (away) {
-            paint.setColor(0xD02B3640);
-            c.drawRoundRect(wide / 2f - 46 * dp, padY - 15 * dp, wide / 2f + 46 * dp, padY + 15 * dp, 15 * dp, 15 * dp, paint);
-            write(c, "Blick voraus", wide / 2f, padY + 5 * dp, 13 * dp, 0xFFFFFFFF, Paint.Align.CENTER);
-        }
+        if (away) forward(c, helmX, helmY - 57 * dp); // in der Mitte sitzt „Landen“
     }
 
     private static final String[] TEMPO = {"Schnell", "Mittel", "Langsam"};
