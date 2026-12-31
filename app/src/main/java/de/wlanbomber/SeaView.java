@@ -2225,8 +2225,11 @@ final class SeaView extends View {
         else button(c, fireX, fireY, 43 * dp, sub ? "Torpedo" : guns ? held || volley ? "Alle!" : "Feuer" : lock >= 0 ? "Feuer halt" : wide3 ? "Feuer" : "Feuer frei", sub ? wide3 ? w.primed(p, turned) > 0 ? 0 : (turned ? p.tube2 : p.tube) - whole : p.loaded() > 0 ? 0 : p.tube - whole : w.charge(p), whole, trigger >= 0, !sub && !guns && lock >= 0 ? 0xFFD0561F : 0xFFB3352A);
         if (wide3 && sub) gauge(c, fireX, fireY + 21 * dp, new int[] {p.tube, p.tube2}, whole, "Bug", "Heck", 2);
         else if (guns) { // jede Kanone fuer sich, in 3D links die vorderen und rechts die hinteren
-            for (int i = 0; i < w.barrels(p.type); i++) fill(c, fireX + (wide3 ? (i / 2 * 2 - 1) * 13 : (i - 1) * 22) * dp, fireY + (wide3 ? 21 - i % 2 * 7.5f : 19) * dp, 1 - p.guns[i] / (float) whole);
-            for (int k = 0; wide3 && k < 2; k++) write(c, k == 0 ? "vorn" : "hinten", fireX + (k * 2 - 1) * 13 * dp, fireY + 32 * dp, 8.5f * dp, Math.min(p.guns[k * 2], p.guns[k * 2 + 1]) == 0 ? 0xFFFFFFFF : 0xB0FFD45A, Paint.Align.CENTER);
+            for (int i = 0; i < w.barrels(p.type); i++) {
+                if (wide3) fill(c, fireX + (i < 4 ? i / 2 * 15 - 20 : 18) * dp, fireY + (21 - i % 2 * 7.5f) * dp, 6.5f, 1 - p.guns[i] / (float) whole);
+                else fill(c, fireX + (i - 1) * 22 * dp, fireY + 19 * dp, 1 - p.guns[i] / (float) whole);
+            }
+            for (int k = 0; wide3 && k < 2; k++) write(c, k == 0 ? "vorn" : "hinten", fireX + (k == 0 ? -12.5f : 17) * dp, fireY + 32 * dp, 8.5f * dp, (k == 0 ? Math.min(Math.min(p.guns[0], p.guns[1]), Math.min(p.guns[2], p.guns[3])) : Math.min(p.guns[4], p.guns[5])) == 0 ? 0xFFFFFFFF : 0xB0FFD45A, Paint.Align.CENTER);
         }
         else if (sub) for (int i = 0; i < p.tubes(); i++) // zwei Rohre am Bug: eines nach dem anderen laedt
             fill(c, fireX + (i * 2 - 1) * 13 * dp, fireY + 21 * dp, i < p.loaded() ? 1 : i > p.loaded() ? 0 : 1 - (p.tube - (p.tubes() - 1 - i) * (float) whole) / whole);
@@ -2619,9 +2622,11 @@ final class SeaView extends View {
         }
     }
 
-    private void fill(Canvas c, float bx, float by, float part) {
-        rect(c, 0x70000000, bx - 10 * dp, by - 3 * dp, bx + 10 * dp, by + 3 * dp);
-        rect(c, part >= 1 ? 0xFFFFFFFF : 0xFFFFD45A, bx - 10 * dp, by - 3 * dp, bx + (-10 + 20 * Math.max(0, Math.min(1, part))) * dp, by + 3 * dp);
+    private void fill(Canvas c, float bx, float by, float part) { fill(c, bx, by, 10, part); }
+
+    private void fill(Canvas c, float bx, float by, float half, float part) {
+        rect(c, 0x70000000, bx - half * dp, by - 3 * dp, bx + half * dp, by + 3 * dp);
+        rect(c, part >= 1 ? 0xFFFFFFFF : 0xFFFFD45A, bx - half * dp, by - 3 * dp, bx + (-half + 2 * half * Math.max(0, Math.min(1, part))) * dp, by + 3 * dp);
     }
 
     /** Runder Knopf, dessen Ring sich beim Nachladen fuellt. */

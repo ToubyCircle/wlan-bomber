@@ -327,7 +327,7 @@ final class Captain {
                 reach = aim & 31;
                 bearing = aim >> 5;
                 float view = w.bearing(slot, aim & 0x3FFF);
-                boolean fore = p.guns[0] == 0 && Sea.aimed(p, false, view), rear = p.type == Sea.BATTLESHIP && p.guns[2] == 0 && Sea.aimed(p, true, view);
+                boolean fore = p.guns[0] == 0 && Sea.aimed(p, false, view), rear = p.type == Sea.BATTLESHIP && p.guns[Sea.STERN] == 0 && Sea.aimed(p, true, view);
                 if ((fore || rear) && random.nextInt(p.type == Sea.BATTLESHIP ? 25 : 14) == 0) bits |= p.type == Sea.BATTLESHIP ? Sea.FIRE | Sea.ALL : Sea.FIRE;
             }
             if (p.type == Sea.DESTROYER && heard != null && heard.y > Sea.UNDER && p.rack == 0 && p.far(heard.x, heard.z) < 7) bits |= Sea.CHARGE;

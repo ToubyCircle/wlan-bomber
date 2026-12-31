@@ -407,14 +407,23 @@ public class SeaTest {
             step(w, 1, fire, 0);
             most = Math.max(most, w.shells.size());
         }
-        assertEquals("quer schiessen beide Tuerme", 4, most);
+        assertEquals("quer schiessen alle: vier vorn, zwei hinten", 6, most);
         int back = w.aimAt(p, p.x - 40, p.z);
         java.util.Arrays.fill(p.guns, 0);
         for (int i = 0; i < 700; i++) step(w, 1, Sea.helm(0, 0, 0, back & 31, back >> 5), 0);
         w.shells.clear();
         step(w, 1, Sea.FIRE | Sea.ALL | Sea.helm(0, 0, 0, back & 31, back >> 5), 0);
         assertEquals("nach hinten nur die hinteren", 2, w.shells.size());
-        assertTrue(p.guns[2] > 0 && p.guns[3] > 0 && p.guns[0] == 0);
+        assertTrue(p.guns[4] > 0 && p.guns[5] > 0 && p.guns[0] == 0);
+        int ahead = w.aimAt(p, p.x + 60, p.z);
+        w.shells.clear();
+        java.util.Arrays.fill(p.guns, 0);
+        step(w, 700, Sea.helm(0, 0, 0, ahead & 31, ahead >> 5), 0);
+        for (int shots = 1; shots <= 5; shots++) {
+            step(w, 1, Sea.helm(0, 0, 0, ahead & 31, ahead >> 5), 0);
+            step(w, 1, Sea.FIRE | Sea.helm(0, 0, 0, ahead & 31, ahead >> 5), 0);
+            assertEquals("nach vorn viermal", Math.min(4, shots), w.shells.size());
+        }
     }
 
     @Test public void battleshipOutrangesEveryoneInThreeDimensions() {
@@ -1077,7 +1086,7 @@ public class SeaTest {
         Sea w = wide(Sea.BATTLESHIP, Sea.DESTROYER);
         w.ships[1].z = 25;
         for (int i = 0; i < 160 && w.shells.isEmpty(); i++) step(w, 1, Sea.FIRE | Sea.ALL | Sea.helm(0, 0, 0, 0, 2), 0); // Ziel: Platz 1
-        assertEquals("nur der vordere Turm reicht hin", 2, w.shells.size());
+        assertEquals("nur die vorderen Tuerme reichen hin", 4, w.shells.size());
         step(w, 175, 0, 0);
         assertTrue(w.ships[1].hp < Sea.HULL[Sea.DESTROYER]);
         step(w, 1, 0, 0);
