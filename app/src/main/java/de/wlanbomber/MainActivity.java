@@ -14,7 +14,6 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
-import android.util.Log;
 import android.provider.Settings;
 import android.text.SpannableStringBuilder;
 import android.view.Gravity;
@@ -26,10 +25,8 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Verbindet sich, solange die App offen ist, und wechselt zwischen Uebersicht und Spiel. */
 public final class MainActivity extends Activity {
@@ -381,19 +378,7 @@ public final class MainActivity extends Activity {
             return;
         }
         Installer.problem = "";
-        Updates updates = net.updates;
-        AtomicBoolean taken = new AtomicBoolean(); // was zuerst ankommt, wird installiert
-        updates.fetch(from, apk -> new Thread(() -> { if (!taken.getAndSet(true)) install(apk); }, "installieren").start());
-        new Thread(() -> { // zugleich aus dem Internet; ohne geht es beim anderen Geraet weiter
-            try {
-                byte[] apk = Installer.download();
-                if (!Installer.newer(getApplicationContext(), apk) || taken.getAndSet(true)) return;
-                updates.cancel();
-                install(apk);
-            } catch (IOException | RuntimeException e) {
-                Log.i("wlanbomber", "Update aus dem Internet: " + e);
-            }
-        }, "internet").start();
+        net.updates.fetch(from, apk -> new Thread(() -> install(apk), "installieren").start());
     }
 
     private void install(byte[] apk) {

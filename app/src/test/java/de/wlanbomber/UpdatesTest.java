@@ -6,7 +6,6 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
 
 import org.junit.Test;
 
@@ -223,17 +222,6 @@ public class UpdatesTest {
         assertEquals(Boolean.FALSE, fresh.opens());
         now += 20_000;
         assertNull("niemand mehr da", fresh.opens());
-    }
-
-    @Test public void stopsWhenTheAppCameAnotherWay() {
-        prepare(50_000);
-        old.fetch(old.newest(), a -> fail());
-        old.step();
-        old.cancel();
-        deliver();
-        old.step();
-        assertFalse(old.loading());
-        assertEquals("", old.problem());
     }
 
     @Test public void noticesOldVersionsThatCannotUpdate() {

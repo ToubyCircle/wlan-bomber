@@ -176,9 +176,6 @@ final class Updates {
         source = p; // die erste Anfrage stellt step(), im UI-Thread darf nichts gesendet werden
     }
 
-    /** Die App kam inzwischen auf einem anderen Weg. */
-    synchronized void cancel() { fail(""); }
-
     /** Etwa einmal pro Sekunde. */
     void announce(Iterable<Mesh.Link> to) {
         byte[] v = version.getBytes(StandardCharsets.UTF_8), n = mesh.name.getBytes(StandardCharsets.UTF_8), h;

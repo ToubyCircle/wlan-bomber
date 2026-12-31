@@ -13,58 +13,22 @@ import android.os.Build;
 import android.util.Log;
 import android.widget.Toast;
 
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.nio.file.Files;
 import java.util.Arrays;
 
 /** Liest die eigene App zum Weitergeben und installiert eine empfangene; Android fragt dabei immer nach. */
 final class Installer {
-    /** Immer die neueste Ausgabe. Fuer Handys mit Internet, falls die Uebertragung vom anderen Geraet nicht klappt. */
-    private static final String LATEST = "https://github.com/ToubyCircle/wlan-bomber/releases/latest/download/wlan-games.apk";
     /** Warum die letzte Installation nicht ging; steht im Menue, bis man es noch einmal versucht. */
     static volatile String problem = "";
 
     private Installer() {}
 
-    /** Laedt die neueste Ausgabe aus dem Internet. Ob sie echt ist, prueft install. */
-    static byte[] download() throws IOException {
-        HttpURLConnection c = (HttpURLConnection) new URL(LATEST).openConnection();
-        c.setConnectTimeout(10_000);
-        c.setReadTimeout(15_000);
-        try (InputStream in = c.getInputStream()) {
-            if (c.getResponseCode() != 200) throw new IOException("Antwort " + c.getResponseCode());
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] part = new byte[16_384];
-            for (int n; (n = in.read(part)) > 0; ) {
-                out.write(part, 0, n);
-                if (out.size() > Updates.LIMIT) throw new IOException("zu gross");
-            }
-            return out.toByteArray();
-        } finally {
-            c.disconnect();
-        }
-    }
-
     static byte[] ownApk(Context c) throws IOException {
         return Files.readAllBytes(new File(c.getApplicationInfo().sourceDir).toPath());
-    }
-
-    /** Lohnt es sich, diese Datei zu installieren? */
-    static boolean newer(Context c, byte[] apk) throws IOException {
-        File file = new File(c.getCacheDir(), "internet.apk");
-        try {
-            Files.write(file.toPath(), apk);
-            return genuine(c, file);
-        } finally {
-            if (!file.delete()) Log.i("wlanbomber", "Datei blieb liegen");
-        }
     }
 
     /** Liefert null oder den Grund, warum es nicht geht. Nicht im UI-Thread aufrufen. */
