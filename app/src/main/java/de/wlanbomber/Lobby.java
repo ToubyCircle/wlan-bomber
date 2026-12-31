@@ -524,6 +524,7 @@ final class Lobby {
         String s = "";
         if (u.loading()) s = "Update wird geladen: " + u.percent() + " %";
         else if (!u.problem().isEmpty()) s = u.problem();
+        else if (newer != null && !Installer.problem.isEmpty()) s = Installer.problem;
         else if (newer != null) s = newer.name + " hat die neuere Version " + newer.version + "."
                 + (newer.compatible() ? "" : " Zusammen spielen geht erst nach dem Update.");
         else if (older != null && older.stranded()) s = older.name + " hat noch die alte Version " + older.version + ". „Update holen“ geht dort nicht mehr: App deinstallieren und die neue APK von Hand installieren.";

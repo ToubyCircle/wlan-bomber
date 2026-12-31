@@ -21,6 +21,7 @@ import android.view.inspector.WindowInspector;
 
 import java.util.Random;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
 /**
  * Wi-Fi Direct ohne Zutun des Nutzers. Ein Handy kann dabei nur Gastgeber oder Gast sein, nicht beides.
@@ -45,6 +46,8 @@ final class Direct {
     private final Mesh mesh;
     private final SharedPreferences settings;
     private final BooleanSupplier lan, useful, wifiOn;
+    /** Rolle gegenueber einer anderen Spielversion, siehe Updates.opens. */
+    private final Supplier<Boolean> stranger;
     private final long started = now();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Random random = new Random();
@@ -72,7 +75,8 @@ final class Direct {
     }
 
     /** useful: Ist jemand in der Naehe oder laeuft die Suche ueber Bluetooth nicht? lan: Sind alle bekannten Geraete schon im selben WLAN oder Hotspot? */
-    Direct(Context c, Mesh mesh, SharedPreferences settings, BooleanSupplier useful, BooleanSupplier lan, BooleanSupplier wifiOn) {
+    Direct(Context c, Mesh mesh, SharedPreferences settings, BooleanSupplier useful, BooleanSupplier lan, Supplier<Boolean> stranger, BooleanSupplier wifiOn) {
+        this.stranger = stranger;
         this.wifiOn = wifiOn;
         this.settings = settings;
         this.useful = useful;
@@ -178,6 +182,15 @@ final class Direct {
                 if (state == State.JOINING) manager.cancelConnect(channel, null);
                 else leave();
                 openNext = first;
+                rest(700);
+                return;
+            }
+            // Eine andere Spielversion ist da: Mit ihr gibt es keine Absprache, die Rollen folgen aus den Versionsnummern
+            Boolean opens = asking || first != null ? null : stranger.get();
+            if (opens != null && now() - requested > 3000 && (state == State.JOINING && opens || state == State.HOST && guests == 0 && !opens)) {
+                if (state == State.JOINING) manager.cancelConnect(channel, null);
+                else leave();
+                openNext = opens;
                 rest(700);
                 return;
             }
@@ -326,7 +339,8 @@ final class Direct {
         boolean onWifi = mesh.hasAnyFastLink();
         // Sind zwei schon per Bluetooth verbunden, steht die Rollenverteilung fest
         Boolean first = onWifi ? (Boolean) (mesh.groupTag() == mesh.id) : mesh.isFirstOfSlowGroup();
-        boolean open = first != null ? first : openNext;
+        Boolean opens = first != null ? null : stranger.get();
+        boolean open = first != null ? first : opens != null ? opens : openNext;
         tag = first == null || onWifi && first && mesh.isFirstOfSlowGroup() == null ? Mesh.COMMON : mesh.groupTag();
         String name = tag == Mesh.COMMON ? GROUP : GROUP + "-" + Integer.toHexString(tag);
         WifiP2pConfig.Builder b = new WifiP2pConfig.Builder().setNetworkName(name).setPassphrase(KEY);

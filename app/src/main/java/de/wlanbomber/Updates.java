@@ -117,6 +117,19 @@ final class Updates {
         return false;
     }
 
+    /**
+     * Wer oeffnet Wi-Fi Direct, wenn sich zwei Spielversionen nicht verstehen und sich deshalb nicht absprechen koennen? true: dieses Geraet,
+     * false: das andere, null: niemand da. Das neuere tritt bei, denn aeltere Ausgaben bleiben als Gastgeber stehen, sobald sie jemanden hoeren.
+     */
+    Boolean opens() {
+        Boolean out = null;
+        for (Peer p : apart()) {
+            if (p.code > code || p.code == code && p.id > id) return true;
+            out = false;
+        }
+        return out;
+    }
+
     /** Ein Geraet mit aelterer Version oder null. */
     Peer older() {
         for (Peer p : peers.values()) if (near(p) && p.code < code) return p;
@@ -162,6 +175,9 @@ final class Updates {
         progressed = clock.getAsLong();
         source = p; // die erste Anfrage stellt step(), im UI-Thread darf nichts gesendet werden
     }
+
+    /** Die App kam inzwischen auf einem anderen Weg. */
+    synchronized void cancel() { fail(""); }
 
     /** Etwa einmal pro Sekunde. */
     void announce(Iterable<Mesh.Link> to) {
@@ -247,7 +263,7 @@ final class Updates {
         ByteBuffer b = ByteBuffer.wrap(data, offset, length).slice();
         int magic = b.getInt();
         if (magic != MAGIC) {
-            if (magic >>> 8 == MAGIC >>> 8 && strangers.size() < 50) strangers.put(from, clock.getAsLong());
+            if (magic >>> 16 == MAGIC >>> 16 && strangers.size() < 50) strangers.put(from, clock.getAsLong());
             return;
         }
         byte type = b.get();

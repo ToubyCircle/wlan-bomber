@@ -6,6 +6,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import org.junit.Test;
 
@@ -212,6 +213,29 @@ public class UpdatesTest {
         assertArrayEquals(apk, result);
     }
 
+    /** Ohne gemeinsames Spielformat gibt es keine Absprache: Genau einer muss Wi-Fi Direct oeffnen, und zwar der aeltere. */
+    @Test public void exactlyOneOpensForAnotherFormat() {
+        assertNull(old.opens());
+        prepare(5000);
+        assertNull("gleiches Format: Das regelt das Mesh", old.opens());
+        old.newest().format = fresh.older().format = 1;
+        assertEquals(Boolean.TRUE, old.opens());
+        assertEquals(Boolean.FALSE, fresh.opens());
+        now += 20_000;
+        assertNull("niemand mehr da", fresh.opens());
+    }
+
+    @Test public void stopsWhenTheAppCameAnotherWay() {
+        prepare(50_000);
+        old.fetch(old.newest(), a -> fail());
+        old.step();
+        old.cancel();
+        deliver();
+        old.step();
+        assertFalse(old.loading());
+        assertEquals("", old.problem());
+    }
+
     @Test public void noticesOldVersionsThatCannotUpdate() {
         prepare(5000);
         Way other = new Way(oldMesh);
@@ -220,6 +244,11 @@ public class UpdatesTest {
         beacon[1] = 'B';
         beacon[2] = 'M';
         beacon[3] = '4';
+        oldMesh.receive(beacon, 0, 40, other);
+        assertTrue(old.stranger());
+        now += 10_000;
+        assertFalse(old.stranger());
+        beacon[2] = 'N'; // Formate ab Ausgabe 82
         oldMesh.receive(beacon, 0, 40, other);
         assertTrue(old.stranger());
         random.nextBytes(beacon);

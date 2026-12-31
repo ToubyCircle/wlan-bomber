@@ -13,19 +13,58 @@ import android.os.Build;
 import android.util.Log;
 import android.widget.Toast;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.nio.file.Files;
 import java.util.Arrays;
 
 /** Liest die eigene App zum Weitergeben und installiert eine empfangene; Android fragt dabei immer nach. */
 final class Installer {
+    /** Immer die neueste Ausgabe. Fuer Handys mit Internet, falls die Uebertragung vom anderen Geraet nicht klappt. */
+    private static final String LATEST = "https://github.com/ToubyCircle/wlan-bomber/releases/latest/download/wlan-games.apk";
+    /** Warum die letzte Installation nicht ging; steht im Menue, bis man es noch einmal versucht. */
+    static volatile String problem = "";
+
     private Installer() {}
+
+    /** Laedt die neueste Ausgabe aus dem Internet. Ob sie echt ist, prueft install. */
+    static byte[] download() throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(LATEST).openConnection();
+        c.setConnectTimeout(10_000);
+        c.setReadTimeout(15_000);
+        try (InputStream in = c.getInputStream()) {
+            if (c.getResponseCode() != 200) throw new IOException("Antwort " + c.getResponseCode());
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] part = new byte[16_384];
+            for (int n; (n = in.read(part)) > 0; ) {
+                out.write(part, 0, n);
+                if (out.size() > Updates.LIMIT) throw new IOException("zu gross");
+            }
+            return out.toByteArray();
+        } finally {
+            c.disconnect();
+        }
+    }
 
     static byte[] ownApk(Context c) throws IOException {
         return Files.readAllBytes(new File(c.getApplicationInfo().sourceDir).toPath());
+    }
+
+    /** Lohnt es sich, diese Datei zu installieren? */
+    static boolean newer(Context c, byte[] apk) throws IOException {
+        File file = new File(c.getCacheDir(), "internet.apk");
+        try {
+            Files.write(file.toPath(), apk);
+            return genuine(c, file);
+        } finally {
+            if (!file.delete()) Log.i("wlanbomber", "Datei blieb liegen");
+        }
     }
 
     /** Liefert null oder den Grund, warum es nicht geht. Nicht im UI-Thread aufrufen. */
@@ -72,7 +111,9 @@ final class Installer {
             PackageInfo mine = pm.getPackageInfo(c.getPackageName(), PackageManager.GET_SIGNATURES);
             PackageInfo theirs = pm.getPackageArchiveInfo(file.getPath(), PackageManager.GET_SIGNATURES);
             Signature[] a = mine.signatures, b = theirs == null ? null : theirs.signatures;
-            return b != null && b.length > 0 && theirs.packageName.equals(mine.packageName) && theirs.versionCode > mine.versionCode && Arrays.equals(a, b);
+            if (theirs == null || !theirs.packageName.equals(mine.packageName) || theirs.versionCode <= mine.versionCode) return false;
+            // Manche Handys nennen fuer Dateien keine Unterschrift. Dann prueft Android beim Installieren: Ein fremder Schluessel wird dort abgelehnt
+            return b == null || b.length == 0 || Arrays.equals(a, b);
         } catch (PackageManager.NameNotFoundException e) {
             throw new IOException(e);
         }
@@ -87,10 +128,16 @@ final class Installer {
             if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
                 Intent ask = i.getParcelableExtra(Intent.EXTRA_INTENT);
                 if (ask != null) c.startActivity(ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            } else if (status != PackageInstaller.STATUS_SUCCESS && status != PackageInstaller.STATUS_FAILURE_ABORTED) {
+            } else if (status == PackageInstaller.STATUS_FAILURE_ABORTED) {
+                problem = "Die Installation wurde abgebrochen. Tippt noch einmal auf „Update holen“ und bestätigt die Frage von Android.";
+            } else if (status != PackageInstaller.STATUS_SUCCESS) {
                 String why = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
                 Log.w("wlanbomber", "Update " + status + " " + why);
-                Toast.makeText(c, "Update ging nicht: " + why, Toast.LENGTH_LONG).show();
+                problem = (status == PackageInstaller.STATUS_FAILURE_BLOCKED ? "Dieses Handy verbietet die Installation. Bei Samsung hilft es, in den Einstellungen „Automatische Sperre“ auszuschalten."
+                        : status == PackageInstaller.STATUS_FAILURE_STORAGE ? "Für das Update ist zu wenig Speicher frei."
+                        : status == PackageInstaller.STATUS_FAILURE_CONFLICT ? "Das Update passt nicht zur installierten App. Deinstalliert sie und installiert die neue APK von Hand."
+                        : "Update ging nicht.") + (why == null ? "" : " (" + why + ")");
+                Toast.makeText(c, problem, Toast.LENGTH_LONG).show();
             }
         }
     }
