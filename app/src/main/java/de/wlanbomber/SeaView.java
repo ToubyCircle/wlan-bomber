@@ -61,6 +61,9 @@ final class SeaView extends View {
 
     private final SeaScene scene;
     /** Nur in 3D: Ruder, Blick zur Seite, angetippte Stelle, die Karte in gross und wo sie klein liegt. */
+    /** Rastet das Ruder rechts (1) oder links (-1) ein? slid: Der Finger kam von innen. */
+    private int latched, hints;
+    private boolean slid;
     private float rudder, gaze, distance = 0.6f, tapX, tapY, markX, markZ, mapX, mapY, mapW, mapH;
     private boolean looking, away, big, shop;
     /** Grosse Karte: Lage, gewaehlter Befehl; dazu die Zeile mit den beschaedigten Teilen. */
@@ -133,7 +136,7 @@ final class SeaView extends View {
         stick = trigger = second = third = sight = -1;
         lever = lock = -1;
         course = level = keyRudder = 0;
-        rudder = 0;
+        loose();
         looking = away = big = shop = volley = false;
         shots = 0;
         route.clear();
@@ -219,6 +222,7 @@ final class SeaView extends View {
                 float[] spot = aimed((Sea) current.world, p, current.slot);
                 at = w.aimAt(p, spot[0], spot[1]);
             }
+            if (route.on() && stick < 0 && latched != 0) loose(); // jetzt lenkt der Autopilot
             session.hold(out | Sea.helm(route.on() ? route.thrust : course == 2 ? 1 : course == 1 ? 0.57f : course == 0 ? 0 : -1, keyRudder != 0 ? keyRudder : route.on() ? route.rudder : rudder, dive, at & 31, at >> 5));
             return;
         }
@@ -249,10 +253,25 @@ final class SeaView extends View {
     /** In 3D sitzt der Fahrhebel links aussen und der Tiefenhebel daneben. */
     private float depthX() { return current != null && current.world.wide() ? deepX + 92 * dp * size : deepX; }
 
-    /** Ruder in 3D: Es stellt sich beim Loslassen zurueck. */
+    /** Ruder in 3D: Es stellt sich beim Loslassen zurueck, ausser man schiebt es ueber den Anschlag hinaus bis auf den Pfeil. Dort rastet es ein. */
     private void turn(float px) {
         float n = (px - padX) / (1.7f * step());
         rudder = Math.abs(n) < 0.08f ? 0 : Math.max(-1, Math.min(1, n));
+        int was = latched;
+        if (Math.abs(n) < 1.08f) {
+            slid = true; // ein Tippen auf den Pfeil rastet nicht ein, sondern loest
+            latched = 0;
+        } else if (slid && Math.abs(n) >= 1.2f) latched = n > 0 ? 1 : -1;
+        if (latched == was) return;
+        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+        if (latched != 0 && hints++ < 3) tell("Ruder eingerastet. Tipp es an, um es zu lösen", 2500);
+    }
+
+    /** Eingerastetes Ruder wieder in die Mitte. */
+    private void loose() {
+        latched = 0;
+        slid = false;
+        rudder = 0;
     }
 
     private float step() { return 46 * dp * size; }
@@ -538,6 +557,7 @@ final class SeaView extends View {
                 } else if (Math.abs(px - padX) < step() * 2.8f && Math.abs(py - padY) < 34 * dp * size) {
                     stick = id;
                     if (wide) {
+                        loose();
                         turn(px);
                         if (f == null) release();
                     } else {
@@ -696,7 +716,7 @@ final class SeaView extends View {
     private void lift(int id) {
         if (id == stick) {
             stick = -1;
-            rudder = 0;
+            rudder = latched;
         }
         if (id == throttle) throttle = -1;
         if (id == lever) lever = -1;
@@ -727,7 +747,7 @@ final class SeaView extends View {
     private void letGo() {
         stick = lever = throttle = trigger = second = third = sight = -1;
         assigned = false;
-        rudder = 0;
+        rudder = latched;
     }
 
     /** Knopf losgelassen: kurz getippt ein enger Faecher, gehalten ein breiter Teppich. */
@@ -786,6 +806,7 @@ final class SeaView extends View {
         if (current != null && current.world.wide()) {
             if (code == KeyEvent.KEYCODE_A || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_D || code == KeyEvent.KEYCODE_DPAD_RIGHT) {
                 keyRudder = code == KeyEvent.KEYCODE_A || code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1;
+                if (stick < 0) loose();
                 release();
                 send();
                 return true;
@@ -2533,7 +2554,8 @@ final class SeaView extends View {
 
     /** Ruder in 3D: ein Balken, dessen Knauf dem Daumen folgt. */
     private void drawRudder(Canvas c) {
-        float w = step(), r = 25 * dp * size, n = keyRudder != 0 ? keyRudder : route.on() ? route.rudder : rudder, cx = padX + n * 1.7f * w;
+        float w = step(), r = 25 * dp * size, n = keyRudder != 0 ? keyRudder : route.on() ? route.rudder : rudder, cx = padX + n * (latched != 0 && n == latched ? 1.95f : 1.7f) * w;
+        boolean fast = latched != 0 && n == latched;
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(0xD0B08A3C);
         c.drawRoundRect(padX - 2.6f * w - 3 * dp, padY - r - 3 * dp, padX + 2.6f * w + 3 * dp, padY + r + 3 * dp, r, r, paint);
@@ -2543,9 +2565,13 @@ final class SeaView extends View {
             float ax = padX + way * 2.15f * w, k = 9 * dp * size;
             shape(c, 0xFFE8D9A8, ax + way * k * 0.8f, padY, ax - way * k * 0.6f, padY - k, ax - way * k * 0.6f, padY + k);
         }
-        paint.setColor(n == 0 ? 0xFF56606A : 0xFFF2A33A);
+        if (fast) {
+            paint.setColor(0xFFFFFFFF);
+            c.drawCircle(cx, padY, r * 0.98f, paint);
+        }
+        paint.setColor(n == 0 ? 0xFF56606A : fast ? 0xFFE0702A : 0xFFF2A33A);
         c.drawCircle(cx, padY, r * 0.86f, paint);
-        write(c, "Ruder", cx, padY + 4 * dp * size, 12 * dp * size, n == 0 ? 0xFFFFFFFF : 0xFF14181C, Paint.Align.CENTER);
+        write(c, fast ? "Fest" : "Ruder", cx, padY + 4 * dp * size, 12 * dp * size, n == 0 ? 0xFFFFFFFF : 0xFF14181C, Paint.Align.CENTER);
     }
 
     /** Tiefenhebel des U-Boots; der Zeiger daneben zeigt, wo es gerade ist. */
@@ -2813,6 +2839,7 @@ final class SeaView extends View {
                 : w.phase == Game.END ? result(v, w) : w.hunt() ? "U-Boot-Jagd bis " + w.goal() + (p == null ? "" : ", versenkt " + p.downs) : "Basis Blau " + w.base[0] + ", Basis Rot " + w.base[1]) + (p == null ? ", du schaust zu" : flying(v) != null ? ", fliegt " + PLANES[flying(v).kind] + (w.approach(flying(v)) ? ", Landen möglich" : "") : p.down > 0 ? ", versenkt" : ", Schiff " + p.hp + (p.item == 0 ? "" : ", Item " + Picker.title(Game.SEA, p.item)) + (p.order == 0 ? "" : ", Befehl " + PLANS[p.order]) + (route.on() ? ", Autopilot" : ""));
         if (!d.equals(described)) setContentDescription(described = d);
         if (old == null || !(old.world instanceof Sea) || old.world.game != w.game || old.world.round != w.round) {
+            loose();
             fresh = true;
             queued = drawn = volley = false;
             shots = 0;
@@ -2903,6 +2930,7 @@ final class SeaView extends View {
                     fresh = true;
                     away = false;
                     course = 0;
+                    loose();
                     letGo();
                 }
                 sounds.play(landed ? Sounds.PICKUP : Sounds.CONFUSED);
@@ -2913,7 +2941,7 @@ final class SeaView extends View {
                 fresh = true;
                 away = false;
                 course = 2;
-                rudder = 0;
+                loose();
                 letGo();
                 return;
             }
@@ -2921,7 +2949,7 @@ final class SeaView extends View {
                 fresh = true;
                 away = false;
                 course = 2;
-                rudder = 0;
+                loose();
                 letGo();
                 sounds.play(Sounds.BOOST);
                 tell(now.kind == Flyer.FIGHTER ? "Halte den grünen Kreis auf Flugzeuge und dann „MG“ gedrückt" : now.kind == Flyer.BOMBER ? "Der Ring auf dem Wasser zeigt, wo die Bombe einschlägt" : now.kind == Flyer.TORPEDO ? "Flieg auf den Vorhaltepunkt zu, der Torpedo läuft geradeaus" : "Such getauchte U-Boote. Am Grund findest du sie nicht", 5000);
@@ -2931,6 +2959,7 @@ final class SeaView extends View {
                 fresh = true;
                 away = false;
                 course = 0;
+                loose();
                 letGo();
                 rudder = 0;
                 if (plane != null && plane.mode == Flyer.HOME) {
@@ -2954,6 +2983,7 @@ final class SeaView extends View {
             shots = 0;
             lock = -1;
             if (launched) {
+                loose();
                 course = 0;
                 level = w.hunt() ? 2 : 0;
                 route.clear();
