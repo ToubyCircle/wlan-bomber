@@ -2952,6 +2952,10 @@ final class SeaView extends View {
                 course = 2;
                 loose();
                 letGo();
+                if (w.carrier(p.side) == null) {
+                    sounds.play(Sounds.CONFUSED);
+                    tell("Euer Flugzeugträger ist gesunken! Du fliegst wieder selbst", 4000);
+                }
                 return;
             }
             if (now != null && then == null) {

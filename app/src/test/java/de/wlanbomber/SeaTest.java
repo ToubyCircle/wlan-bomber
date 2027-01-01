@@ -895,6 +895,20 @@ public class SeaTest {
         }
     }
 
+    @Test public void unknownChoicesDoNothing() {
+        for (int kind = Sea.COCKPIT + 1; kind < 16; kind++) {
+            Sea w = fleet(Sea.DESTROYER);
+            step(w, 1, Sea.pick(kind), 0);
+            assertNull(w.flyers[0]);
+            w.ships[1].side = 0;
+            w.ships[1].hp = 0;
+            w.ships[1].down = 2;
+            step(w, 5, 0, Sea.pick(kind));
+            assertEquals(0, w.ships[1].wish);
+            copy(w);
+        }
+    }
+
     @Test public void theCarrierFollowsItsRouteAlone() {
         Sea w = fleet(Sea.DESTROYER);
         Sea.Ship p = w.ships[0];

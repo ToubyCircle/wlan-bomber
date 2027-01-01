@@ -502,7 +502,7 @@ final class Sea extends Game {
         } else if (kind == COCKPIT) {
             if (f != null && f.mode == Flyer.HOME) f.mode = Flyer.FREE;
         } else if (kind >= PLANES) {
-            if (phase != PLAY) return;
+            if (phase != PLAY || kind >= PLANES + Flyer.KINDS) return;
             if (p.type == CARRIER && p.afloat()) {
                 if (f == null && p.broken[FRONT] == 0) start(p, slot, kind - PLANES);
             } else if (deciding(slot) && carrier(p.side) != null) {
