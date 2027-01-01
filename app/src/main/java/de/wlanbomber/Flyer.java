@@ -8,7 +8,7 @@ final class Flyer {
     /** Was es gerade tut: geflogen werden, von selbst landen, das Seegebiet verlassen oder allein heimfliegen, waehrend sein Pilot den Traeger steuert. */
     static final int FREE = 0, LANDING = 1, GONE = 2, HOME = 3;
     static final int[] HULL = {24, 40, 30, 34}, LOAD = {0, 4, 1, 3};
-    static final float[] SPEED = {0.6f, 0.42f, 0.42f, 0.46f}, SIGHT = {85, 75, 75, 125};
+    static final float[] SPEED = {0.6f, 0.42f, 0.42f, 0.54f}, SIGHT = {85, 75, 75, 125};
     private static final float[] TURN = {0.03f, 0.016f, 0.017f, 0.02f}, HIGH = {15, 17, 8, 12};
 
     float x, y, z, angle, v, bank, rudder, thrust;

@@ -1290,7 +1290,7 @@ final class SeaView extends View {
         double near = 1.2;
         for (int s = 0; s < Game.SLOTS; s++) {
             Sea.Ship q = w.ships[s];
-            if (q == null || q.side == p.side || !q.afloat() || !w.sees(p.side, s) || p.type == Sea.SUB && p.y > 4 && Math.abs(q.y - p.y) > 3 || p.far(q.x, q.z) > 105) continue;
+            if (q == null || q.side == p.side || !q.afloat() || !w.sees(p.side, s) || p.type == Sea.SUB && p.y > 4 && Math.abs(q.y - p.y) > 3 && !w.rises(p.y, q) || p.far(q.x, q.z) > 105) continue;
             double off = Math.abs(Sea.turn(Math.atan2(q.z - p.z, q.x - p.x) - course));
             if (off >= near) continue;
             near = off;

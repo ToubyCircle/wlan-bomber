@@ -740,6 +740,29 @@ public class SeaTest {
         return (Sea) g;
     }
 
+    /** Ein gejagtes U-Boot kann sich wehren: aus mittlerer Tiefe, mit etwas Abstand und nur gegen Zerstoerer. */
+    @Test public void torpedoesRiseToDestroyersOnly() {
+        for (int type = 0; type < 2; type++) for (float deep : new float[] {9, 20}) for (float far : new float[] {12, 27}) {
+            Sea w = fleet(Sea.SUB);
+            Sea.Ship q = w.ships[0], p = w.ships[1];
+            q.type = type;
+            q.hp = Sea.HULL[type];
+            q.x = 200;
+            q.z = p.z = 60;
+            q.v = p.v = 0;
+            q.angle = (float) Math.PI / 2;
+            p.x = 200 + far + 4;
+            p.angle = (float) Math.PI;
+            p.y = deep;
+            p.talent = q.talent = 0;
+            int hp = q.hp, aim = 256; // nach Westen
+            step(w, 1, 0, Sea.TORPEDO | Sea.helm(0, 0, 0, 31, aim));
+            assertTrue("geschossen", !w.torpedoes.isEmpty());
+            for (int i = 0; i < 240 && !w.torpedoes.isEmpty(); i++) step(w, 1, 0, Sea.helm(0, 0, 0, 31, aim));
+            assertEquals(type + " " + deep + " " + far, type == Sea.DESTROYER && deep < Sea.RISE && far > 20, q.hp < hp);
+        }
+    }
+
     @Test public void everyTeamHasOneCarrierAtMost() {
         Sea w = new Sea();
         w.count(Game.sea(Game.CARRIERS) | Game.sized(Game.SEA, 4));

@@ -38,6 +38,8 @@ final class Sea extends Game {
     private static final float SINK = 0.15f, HEARD = 48;
     /** So weit im Umkreis ortet ein Zerstoerer getauchte U-Boote in jeder Tiefe: genug fuer seine Wasserbomben. */
     static final float KEEL = 24;
+    /** So tief darf ein U-Boot in 3D liegen, damit seine Torpedos noch bis zu einem Zerstoerer aufsteigen, und so schnell tun sie es. */
+    static final float RISE = 13, CLIMB = 0.14f;
     private static final int MAX_SHELLS = 45, MAX_BLASTS = 24, NOBODY = 7;
     private static final float FINE = 40; // Ort im Paket: so passt das ganze Meer in zwei Byte
 
@@ -1049,6 +1051,9 @@ final class Sea extends Game {
         }
     }
 
+    /** Kann ein Torpedo aus dieser Tiefe das Schiff erreichen, obwohl er sonst darunter durchliefe? Nur gegen Zerstoerer, sonst waere das U-Boot unangreifbar stark. */
+    boolean rises(float y, Ship q) { return wide() && !hunt() && q.type == DESTROYER && y < RISE; }
+
     private float depth(Torpedo t, float reach) {
         float near = 100, goal = t.y, cos = (float) Math.cos(t.angle), sin = wide() ? (float) Math.sin(t.angle) : 0;
         for (int s = 0; s < SLOTS; s++) {
@@ -1057,7 +1062,7 @@ final class Sea extends Game {
             if (q == null || q.side == t.side || !q.afloat() || far < -2 || far >= near || !sees(t.side, s)) continue;
             if (Math.abs((q.z - t.z) * cos - (q.x - t.x) * sin) > 14) continue;
             float at = q.type == SUB ? Math.max(0.8f, q.y) : 1.2f;
-            if (Math.abs(at - t.y) > reach) continue;
+            if (Math.abs(at - t.y) > (t.sub && rises(t.y, q) ? RISE : reach)) continue;
             near = far;
             goal = at;
         }
@@ -1311,7 +1316,7 @@ final class Sea extends Game {
             t.goal = depth(t, 20);
             home(t);
         }
-        t.y += Math.max(-0.08f, Math.min(0.08f, t.goal - t.y));
+        t.y += Math.max(wide() && t.sub ? -CLIMB : -0.08f, Math.min(0.08f, t.goal - t.y));
         for (int s = 0; s < SLOTS; s++) {
             Ship q = ships[s];
             if (q == null || q.side == t.side || !q.afloat() || !q.over(t.x, t.z, wide() ? 0.5f : 0)) continue;

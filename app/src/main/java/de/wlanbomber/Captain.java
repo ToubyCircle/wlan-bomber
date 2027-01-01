@@ -158,7 +158,7 @@ final class Captain {
         Sea.Ship home = w.carrier(f.side);
         int team = f.side, bits = 0;
         float fort = w.home(1 - team), gx = fort, gz = 0;
-        if (home != null && (f.kind == Flyer.FIGHTER ? f.hp * 3 < Flyer.HULL[0] : f.load == 0)) {
+        if (home != null && (f.hp * (f.kind == Flyer.FIGHTER ? 3 : 2) < Flyer.HULL[f.kind] || f.kind != Flyer.FIGHTER && f.load == 0 || f.kind == Flyer.SCOUT && chased(w, f))) { // leer, angeschlagen oder verfolgt
             if (w.approach(f)) return Sea.pick(Sea.LAND);
             return course(f, home.x, home.z, 1);
         }
@@ -216,6 +216,12 @@ final class Captain {
         // Zu nah, um noch hinzudrehen: erst geradeaus weg und dann neu anfliegen
         if (bits == 0 && f.far(gx, gz) < 45 && Math.abs(Sea.turn(Math.atan2(gz - f.z, gx - f.x) - f.angle)) > 0.9) return Sea.helm(1, 0, 0, 0, 0);
         return course(f, gx, gz, 1) | bits;
+    }
+
+    /** Kommt dem Aufklaerer ein Jaeger zu nah? Er selbst kann sich nicht wehren. */
+    private static boolean chased(Sea w, Flyer f) {
+        for (Flyer q : w.flyers) if (q != null && q.side != f.side && q.kind == Flyer.FIGHTER && q.far(f.x, f.z) < 70 && w.sees(f.side, q)) return true;
+        return false;
     }
 
     private static int course(Flyer f, float gx, float gz, float thrust) {
@@ -349,7 +355,7 @@ final class Captain {
             }
         }
         // Torpedo, wenn der Bug auf den Vorhaltepunkt zeigt
-        Sea.Ship prey = p.type == Sea.SUB ? d != null && Math.abs(d.y - p.y) < 2 ? d : p.y < 3 ? f : null : d != null ? d : f;
+        Sea.Ship prey = p.type == Sea.SUB ? d != null && Math.abs(d.y - p.y) < 2 ? d : f != null && (p.y < 3 || w.rises(p.y, f) && p.far(f.x, f.z) > (p.y - 1) / Sea.CLIMB * w.pace()) ? f : null : d != null ? d : f;
         if (p.type != Sea.BATTLESHIP) {
             double tx = fort, tz = 0;
             if (prey != null) {
