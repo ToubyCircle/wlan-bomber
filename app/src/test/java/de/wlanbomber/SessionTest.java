@@ -479,6 +479,33 @@ public class SessionTest {
 
     private int timer(int phone) { return phones.get(phone).world().timer; }
 
+    /** Gegangen, wieder dazugekommen, um bis zur naechsten Runde zuzuschauen, und dann geht auch der letzte andere: zurueck ins Menue statt auf ihn zu warten. */
+    @Test public void whoOnlyWatchesIsNotLeftWaiting() {
+        for (int leader = 0; leader < 2; leader++) for (int pause = 0; pause < 2; pause++) {
+            phones.clear();
+            links.clear();
+            air.clear();
+            build(2);
+            phones.get(0).session.start(Game.RACE);
+            run(8);
+            Phone back = phones.get(1 - leader), last = phones.get(leader);
+            back.session.setJoined(false);
+            run(2);
+            back.session.setJoined(true);
+            run(3);
+            assertNotNull("schaut zu", back.session.view);
+            if (pause == 1) last.session.halt(true);
+            else last.session.setJoined(false);
+            run(4);
+            Session.View w = back.session.view;
+            assertNull(leader + " " + pause + (w == null ? "" : " Runde " + w.world.round + " " + w.world.phase + " Platz " + w.slot + " weg " + (w.slot >= 0 && w.world.seats()[w.slot].left) + " " + w.absent), w);
+            if (pause == 0) continue;
+            last.session.halt(false);
+            run(3);
+            assertNotNull("geht es weiter, schaut man wieder zu", back.session.view);
+        }
+    }
+
     @Test public void pausesUntilEveryoneIsBack() {
         play(2);
         cut.add("0-1");

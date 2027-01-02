@@ -725,7 +725,7 @@ final class Session {
 
     private void follow(int input, long now) {
         int slot = world.slotOf(mesh.id);
-        if (slot < 0 && !populated()) { // die Zuschauer sind unter sich
+        if ((slot < 0 || world.seats()[slot].left) && !populated()) { // die Zuschauer sind unter sich, auch wer gegangen war und wieder zuschaut
             end("");
             return;
         }
