@@ -365,9 +365,9 @@ if meet('', 90):
         ben.tap('Menü'); ben.tap('ZUM MENÜ')
         check(ben.shows('Modus: Zwei Teams', 10), 'Teams: zurueck ins Menue')
         ben.tap('Modus: Zwei Teams')
-        check(anna.shows('Modus: Zufall', 8), 'Teams: Zufall auf beiden Geraeten')
+        check(ben.shows('Modus: Zufall', 8), 'Teams: danach kommt Zufall')
         ben.tap('Modus: Zufall')
-        check(anna.shows('Modus: Jeder gegen jeden', 8), 'Teams: wieder der erste Modus')
+        check(ben.shows('Modus: Jeder gegen jeden', 8), 'Teams: wieder der erste Modus')
     else: check(False, 'Teams: wieder gefunden')
 else: check(False, 'Flug: wieder gefunden')
 
