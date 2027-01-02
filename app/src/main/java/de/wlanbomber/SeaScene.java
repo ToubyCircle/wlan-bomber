@@ -597,7 +597,7 @@ final class SeaScene {
         if (hurt > 0.45f && Math.random() < 0.3 * hurt) smoke(w.home(side) - way * 2.5f, -5, -way * 4, 0x80404349, 1.8f);
         pennant(c, w.home(side) + way * 0.75f, -10.8f, way * 3.9f, 4, SeaView.PAINT[side], now);
         if (!at(w.home(side), -17, 0) || under()) return;
-        float half = Math.max(24 * dp, focal / depth * 7), bar = Math.max(3 * dp, focal / depth * 0.4f);
+        float half = Math.max(24 * dp, Math.min(70 * dp, focal / depth * 7)), bar = Math.max(3 * dp, Math.min(6 * dp, focal / depth * 0.4f)); // dicht davor deckte er sonst das halbe Bild zu
         rect(c, 0xA014181C, sx - half - 1.5f * dp, sy - bar - 1.5f * dp, sx + half + 1.5f * dp, sy + bar + 1.5f * dp);
         rect(c, SeaView.PAINT[side], sx - half, sy - bar, sx - half + 2 * half * w.base[side] / w.full, sy + bar);
     }

@@ -548,6 +548,12 @@ if meet('', 90):
     anna.shell('input', 'tap', str(int(w / 2 - 1.5 * step)), str(int(h * .68)))
     check(ben.shows('Basis Blau', 30) and 'Schiff 170' in ben.text(), 'Traeger: faehrt')
     ben.photo('traeger-ben')
+    check(anna.shows('Tauschen möglich', 8), 'Tauschen: bei der Basis angeboten')
+    anna.shell('input', 'keyevent', 'KEYCODE_C')
+    time.sleep(1); anna.photo('tauschen')
+    anna.shell('input', 'tap', str(int(w / 2 + 0.5 * step)), str(int(h * .68)))
+    check(anna.shows('Schiff 32', 8), 'Tauschen: vom Schlachtschiff ins U-Boot')
+    anna.photo('getauscht')
     ben.shell('input', 'keyevent', 'KEYCODE_2')
     check(ben.shows('fliegt Bomber', 8), 'Traeger: Bomber gestartet')
     # Ruder rechts halten: Er kreist beim Traeger, sonst ist er nach sechs Sekunden zu weit weg

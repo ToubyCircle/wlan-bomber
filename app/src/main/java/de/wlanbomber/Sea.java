@@ -158,6 +158,8 @@ final class Sea extends Game {
     private final int[] bought = new int[SLOTS];
     /** Hatte dieses Team in dieser Runde schon seinen Traeger? */
     final boolean[] spent = new boolean[2];
+    /** Zustand des Traegers in Prozent, falls ihn zwischendurch jemand eingetauscht hat: So kommt er nicht wie neu zurueck. Nur beim Gastgeber. */
+    private final int[] worn = {100, 100};
     final List<Shell> shells = new ArrayList<>();
     final List<Torpedo> torpedoes = new ArrayList<>();
     final List<Charge> charges = new ArrayList<>();
@@ -238,6 +240,7 @@ final class Sea extends Game {
         blasts.clear();
         java.util.Arrays.fill(flyers, null);
         spent[0] = spent[1] = false;
+        worn[0] = worn[1] = 100;
         int humans = 0, bots = 0;
         for (Ship p : ships) if (p != null && !p.bot) humans++;
         int each = (Math.max(2, humans + bots(humans, 3)) + 1) / 2, want = hunt() ? Math.max(2, humans + bots(humans, 3)) - humans : 2 * each - humans; // beide Teams gleich gross
@@ -290,7 +293,7 @@ final class Sea extends Game {
             p.dir = 1;
         }
         if (hunt()) scatter(p);
-        p.hp = HULL[p.type];
+        p.hp = p.type == CARRIER ? Math.max(1, HULL[CARRIER] * worn[p.side] / 100) : HULL[p.type];
         p.air = AIR;
         p.tube2 = 0;
         java.util.Arrays.fill(p.guns, 0);
@@ -417,7 +420,7 @@ final class Sea extends Game {
             p.type = wish;
             p.picked = true;
             if (phase == COUNTDOWN) launch(p); // steht schon so da
-        }
+        } else if (wish >= 0) trade(p, slot, wish);
         if (phase != PLAY) return;
         sail(p, input);
         if (!p.afloat()) return;
@@ -488,6 +491,47 @@ final class Sea extends Game {
     /** Darf dieser Platz gerade waehlen, womit er weitermacht? */
     boolean deciding(int slot) { return phase == COUNTDOWN || phase == PLAY && ships[slot].down > 0 && (flyers[slot] == null || flyers[slot].mode == Flyer.GONE); }
 
+    /** Liegt das Schiff dieses Platzes bei der eigenen Basis, wo es sich tauschen laesst? */
+    boolean tradable(int slot) {
+        Ship p = ships[slot];
+        return phase == PLAY && !hunt() && p != null && !p.left && p.afloat() && flyers[slot] == null && p.far(home(p.side), 0) < MARKET;
+    }
+
+    /** Kann dieser Platz dort vom Schiff in ein Flugzeug umsteigen? Nur mit heilem Schiff und solange der Traeger starten lassen kann. */
+    boolean boardable(int slot) {
+        Ship p = ships[slot], c = p == null ? null : carrier(p.side);
+        return tradable(slot) && p.type != CARRIER && c != null && c.broken[FRONT] == 0 && p.hp >= HULL[p.type];
+    }
+
+    /** Tauscht das Schiff bei der Basis gegen ein anderes. Der Schaden kommt anteilig mit, und geladen ist noch nichts: So bringt Hin- und Hertauschen keinen Vorteil. */
+    private void trade(Ship p, int slot, int type) {
+        if (type == p.type || !tradable(slot) || type == CARRIER && !available(slot)) return;
+        float health = (float) p.hp / HULL[p.type];
+        if (p.type == CARRIER) { // er bleibt im Hafen, und jemand anders darf ihn nehmen
+            spent[p.side] = false;
+            worn[p.side] = Math.max(1, (int) (health * 100));
+            p.ways = 0;
+        } else if (type == CARRIER) health = Math.min(health, worn[p.side] / 100f);
+        if (type == CARRIER) spent[p.side] = true;
+        p.type = type;
+        p.hp = health >= 1 ? HULL[type] : Math.max(1, (int) (HULL[type] * health));
+        p.picked = true;
+        p.wish = p.idle = 0;
+        p.v *= 0.5f;
+        if (type != SUB) p.y = 0;
+        p.gasp = false;
+        java.util.Arrays.fill(p.guns, RELOAD[0][type]);
+        p.tube = p.tube2 = reload(type) * (type == SUB ? 2 : 1);
+        if (!wide()) p.tube2 = 0;
+        p.rack = RELOAD[2][type];
+        p.fore = p.rear = 0;
+        p.latch = true;
+        if (!wide() || type == DESTROYER || type == CARRIER) { // hat hinten keine eigenen Waffen
+            p.broken[FRONT] = Math.max(p.broken[FRONT], p.broken[BACK]);
+            p.broken[BACK] = 0;
+        }
+    }
+
     private void choose(Ship p, int slot, int kind) {
         if (!air()) return;
         Flyer f = flyers[slot];
@@ -505,6 +549,11 @@ final class Sea extends Game {
             if (phase != PLAY || kind >= PLANES + Flyer.KINDS) return;
             if (p.type == CARRIER && p.afloat()) {
                 if (f == null && p.broken[FRONT] == 0) start(p, slot, kind - PLANES);
+            } else if (boardable(slot)) { // das Schiff bleibt im Hafen
+                p.down = 1;
+                p.held = 0;
+                p.picked = true;
+                start(carrier(p.side), slot, kind - PLANES);
             } else if (deciding(slot) && carrier(p.side) != null) {
                 p.wish = kind - PLANES + 1;
                 p.picked = true;
@@ -514,7 +563,7 @@ final class Sea extends Game {
             p.picked = true;
             p.wish = 0;
             if (phase == COUNTDOWN) launch(p);
-        }
+        } else if (kind == CARRIER) trade(p, slot, CARRIER);
     }
 
     /** Lenkt dieser Platz gerade ein Flugzeug? Sonst steuert er sein Schiff. */

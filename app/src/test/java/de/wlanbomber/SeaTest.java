@@ -67,6 +67,7 @@ public class SeaTest {
         for (int i = 0; i < 3 * Game.RATE + 1; i++) w.advance(random);
         assertEquals("alle haben gewaehlt", Game.PLAY, w.phase);
         assertEquals(Sea.HULL[Sea.BATTLESHIP], w.ships[1].hp);
+        w.ships[0].x = w.width() / 2;
         w.apply(0, Sea.DESTROYER + 1 << Sea.CHOOSE);
         assertEquals("unterwegs wechselt man nicht", Sea.SUB, w.ships[0].type);
     }
@@ -761,6 +762,111 @@ public class SeaTest {
             for (int i = 0; i < 240 && !w.torpedoes.isEmpty(); i++) step(w, 1, 0, Sea.helm(0, 0, 0, 31, aim));
             assertEquals(type + " " + deep + " " + far, type == Sea.DESTROYER && deep < Sea.RISE && far > 20, q.hp < hp);
         }
+    }
+
+    @Test public void shipsAreTradedAtTheBaseAndKeepTheirDamage() {
+        for (int mode : new int[] {0, 1, Game.CARRIERS}) for (int from = 0; from < Sea.TYPES; from++) for (int to = 0; to < Sea.TYPES; to++) {
+            Sea w = new Sea();
+            w.count(Game.sea(mode) | Game.sized(Game.SEA, 2));
+            for (int s = 0; s < 2; s++) w.join(s).id = s + 1;
+            w.newRound(random);
+            for (int s = 0; s < 2; s++) w.apply(s, from + 1 << Sea.CHOOSE);
+            while (w.phase == Game.COUNTDOWN) w.advance(random);
+            Sea.Ship p = w.ships[0];
+            assertTrue(w.tradable(0));
+            p.hp = Sea.HULL[from] / 2;
+            p.broken[Sea.BACK] = 300;
+            float x = p.x;
+            p.x = w.width() / 2;
+            w.apply(0, to + 1 << Sea.CHOOSE);
+            assertEquals("nur bei der Basis", from, p.type);
+            p.x = x;
+            for (int i = 0; i < 3; i++) w.apply(0, to + 1 << Sea.CHOOSE); // kommt mehrmals an
+            assertEquals(to, p.type);
+            assertEquals(from == to ? Sea.HULL[from] / 2 : Sea.HULL[to] / 2, p.hp, 1);
+            assertTrue(p.hp < Sea.HULL[to] && p.afloat());
+            assertTrue("Teile bleiben beschaedigt", p.broken[Sea.BACK] + p.broken[Sea.FRONT] == 300);
+            if (from != to) {
+                for (int i = 0; i < 30; i++) w.apply(0, Sea.FIRE | Sea.TORPEDO | (mode == 0 ? Sea.steer(0, 0, 40) : Sea.helm(0, 0, 0, 20, 0)));
+                assertTrue("noch nichts geladen", w.shells.isEmpty() && w.torpedoes.isEmpty());
+            }
+            copy(w);
+            p.hp = Sea.HULL[to];
+            w.apply(0, (to + 1) % Sea.TYPES + 1 << Sea.CHOOSE);
+            assertEquals("heil bleibt heil", Sea.HULL[p.type], p.hp);
+            p.hp = 1;
+            for (int i = 0; i < 9; i++) w.apply(0, i % Sea.TYPES + 1 << Sea.CHOOSE);
+            assertTrue("davon geht niemand unter und niemand wird gesund", p.hp > 0 && p.hp * 20 < Sea.HULL[p.type]);
+        }
+        Sea w = hunt(Game.HUNT, 2, random);
+        while (w.phase == Game.COUNTDOWN) w.advance(random);
+        for (int s = 0; s < Game.SLOTS; s++) if (w.ships[s] != null) assertFalse(w.tradable(s));
+    }
+
+    @Test public void onlyAnUndamagedShipGetsAPlane() {
+        for (int what = 0; what < 4; what++) {
+            Sea w = new Sea();
+            w.count(Game.sea(Game.CARRIERS) | Game.sized(Game.SEA, 4));
+            for (int s = 0; s < 4; s++) w.join(s).id = s + 1;
+            w.newRound(random);
+            for (int s = 0; s < 4; s++) w.ships[s].side = s / 2;
+            w.apply(0, Sea.pick(Sea.CARRIER));
+            for (int s = 1; s < 4; s++) w.apply(s, Sea.DESTROYER + 1 << Sea.CHOOSE);
+            while (w.phase == Game.COUNTDOWN) w.advance(random);
+            Sea.Ship p = w.ships[1];
+            if (what == 1) p.hp--;
+            if (what == 2) w.ships[0].broken[Sea.FRONT] = 100;
+            if (what == 3) p.x = w.width() / 2;
+            assertEquals(what == 0, w.boardable(1));
+            assertFalse("dort gibt es keinen Traeger", w.boardable(2));
+            assertFalse("startet vom eigenen Deck", w.boardable(0));
+            for (int i = 0; i < 3; i++) w.apply(1, Sea.pick(Sea.PLANES + Flyer.BOMBER));
+            w.apply(2, Sea.pick(Sea.PLANES));
+            assertNull(w.flyers[2]);
+            if (what > 0) {
+                assertNull(w.flyers[1]);
+                assertTrue(p.afloat());
+                continue;
+            }
+            int base = w.base[0], coins = p.coins;
+            assertTrue(w.piloting(1) && !p.afloat() && w.flyers[1].kind == Flyer.BOMBER);
+            copy(w);
+            for (int i = 0; i < 60; i++) w.advance(random);
+            assertTrue(w.piloting(1));
+            assertEquals("kostet nichts", base, w.base[0]);
+            assertEquals(coins, p.coins);
+            w.flyers[1].x = w.ships[0].x;
+            w.flyers[1].z = w.ships[0].z;
+            w.flyers[1].mode = Flyer.LANDING;
+            for (int i = 0; i < 400 && w.flyers[1] != null; i++) w.advance(random);
+            assertTrue("gelandet, neue Wahl", w.flyers[1] == null && w.deciding(1));
+            w.apply(1, Sea.BATTLESHIP + 1 << Sea.CHOOSE);
+            for (int i = 0; i < 9; i++) w.advance(random);
+            assertTrue(p.afloat() && p.hp == Sea.HULL[Sea.BATTLESHIP]);
+        }
+    }
+
+    @Test public void aTradedCarrierStaysTheSame() {
+        Sea w = new Sea();
+        w.count(Game.sea(Game.CARRIERS) | Game.sized(Game.SEA, 4));
+        for (int s = 0; s < 4; s++) w.join(s).id = s + 1;
+        w.newRound(random);
+        for (int s = 0; s < 4; s++) w.ships[s].side = s / 2;
+        w.apply(0, Sea.pick(Sea.CARRIER));
+        for (int s = 1; s < 4; s++) w.apply(s, Sea.DESTROYER + 1 << Sea.CHOOSE);
+        while (w.phase == Game.COUNTDOWN) w.advance(random);
+        w.apply(1, Sea.pick(Sea.CARRIER));
+        assertEquals("es gibt nur einen", Sea.DESTROYER, w.ships[1].type);
+        w.ships[0].hp = Sea.HULL[Sea.CARRIER] * 3 / 10;
+        w.apply(0, Sea.DESTROYER + 1 << Sea.CHOOSE);
+        assertEquals(Sea.HULL[Sea.DESTROYER] * 0.3, w.ships[0].hp, 1);
+        assertNull(w.carrier(0));
+        assertTrue(w.available(1));
+        for (int i = 0; i < 3; i++) w.apply(1, Sea.pick(Sea.CARRIER));
+        assertEquals(Sea.CARRIER, w.ships[1].type);
+        assertEquals("nicht wie neu", Sea.HULL[Sea.CARRIER] * 0.3, w.ships[1].hp, 3);
+        assertFalse(w.available(0));
+        copy(w);
     }
 
     @Test public void everyTeamHasOneCarrierAtMost() {
