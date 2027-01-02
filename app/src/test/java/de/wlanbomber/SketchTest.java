@@ -431,8 +431,15 @@ public class SketchTest {
             assertTrue(w, seen.add(w) && w.length() <= Sketch.LETTERS && w.equals(Sketch.clean(w).trim()) && Character.isUpperCase(w.charAt(0)));
             assertTrue(w.getBytes(StandardCharsets.UTF_8).length < 30);
         }
-        assertTrue("" + seen.size(), seen.size() > 300);
+        assertTrue("" + seen.size(), seen.size() > 1200);
         List<String> few = Arrays.asList(Words.draw(6, random));
         assertEquals(6, new HashSet<>(few).size());
+        List<String> evening = new java.util.ArrayList<>();
+        for (int i = 0; i < 2000; i++) for (String w : Words.draw(6, random)) {
+            int before = evening.lastIndexOf(w);
+            assertTrue(w, before < 0 || evening.size() - before >= Words.REST);
+            evening.add(w);
+        }
+        assertEquals("jeder kommt vor", Words.ALL.length, new HashSet<>(evening).size());
     }
 }
