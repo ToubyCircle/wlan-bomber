@@ -75,6 +75,14 @@ public class UpdatesTest {
         assertFalse(p.stranded());
     }
 
+    @Test public void olderOnesAreGreetedUnderTheOldName() {
+        assertFalse(fresh.quaint());
+        prepare(5000); // beide Testversionen sind uralt
+        assertTrue(fresh.quaint() && old.quaint());
+        now += 61_000;
+        assertFalse("laengst weg", fresh.quaint());
+    }
+
     @Test public void bothSeeWhoIsNewer() {
         prepare(5000);
         assertEquals("Neu 6.11", old.newest().name + " " + old.newest().version);

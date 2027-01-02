@@ -32,6 +32,13 @@ final class Updates {
     /** Ab dieser Nummer tragen die Ausgaben den neuen Schluessel. Aeltere nimmt Android nicht als Grundlage fuer ein Update. */
     static final int NEW_KEY = 40;
 
+    /** Ab diesem Bau heisst die Gruppe von Wi-Fi Direct anders. */
+    static final int NEW_NAME = 152;
+    private volatile long quaint = Long.MIN_VALUE / 2; // zuletzt ein Geraet mit dem alten Namen gehoert
+
+    /** War eben noch jemand da, der nur die alte Gruppe kennt? */
+    boolean quaint() { return clock.getAsLong() - quaint < 60_000; }
+
     static final class Peer {
         final int id;
         volatile String name = "", version = "";
@@ -294,6 +301,7 @@ final class Updates {
         p.version = new String(v, StandardCharsets.UTF_8);
         p.name = new String(name, StandardCharsets.UTF_8);
         p.seen = clock.getAsLong();
+        if (theirCode < NEW_NAME) quaint = p.seen;
         p.links.put(from, p.seen);
         if (!from.slow() && heard.size() < 50) heard.put(from, p.seen);
     }

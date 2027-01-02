@@ -34,7 +34,8 @@ import java.util.function.Supplier;
 @TargetApi(29)
 @SuppressLint("MissingPermission") // fehlt sie, melden die Aufrufe einen Fehler
 final class Direct {
-    private static final String GROUP = "DIRECT-WB-Bomber", KEY = "wlanbomber-direkt";
+    /** Steht in der WLAN-Liste aller Handys in der Umgebung, soll dort also nach nichts Boesem klingen. Den alten Namen gibt es nur noch fuer Geraete, die keinen anderen kennen. */
+    private static final String GROUP = "DIRECT-WG-Spiele", OLD_GROUP = "DIRECT-WB-Bomber", KEY = "wlanbomber-direkt";
 
     private static final String ASKED = "direkt-gefragt-45"; // bis 44 loeste die App die Rueckfragen selbst aus, das zaehlt nicht mehr
     private static int asks; // Rueckfragen des Systems seit dem Start der App
@@ -48,6 +49,7 @@ final class Direct {
     private final BooleanSupplier lan, useful, wifiOn;
     /** Rolle gegenueber einer anderen Spielversion, siehe Updates.opens. */
     private final Supplier<Boolean> stranger;
+    private final BooleanSupplier quaint; // ist ein Geraet da, das nur den alten Namen kennt?
     private final long started = now();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Random random = new Random();
@@ -75,7 +77,8 @@ final class Direct {
     }
 
     /** useful: Ist jemand in der Naehe oder laeuft die Suche ueber Bluetooth nicht? lan: Sind alle bekannten Geraete schon im selben WLAN oder Hotspot? */
-    Direct(Context c, Mesh mesh, SharedPreferences settings, BooleanSupplier useful, BooleanSupplier lan, Supplier<Boolean> stranger, BooleanSupplier wifiOn) {
+    Direct(Context c, Mesh mesh, SharedPreferences settings, BooleanSupplier useful, BooleanSupplier lan, Supplier<Boolean> stranger, BooleanSupplier wifiOn, BooleanSupplier quaint) {
+        this.quaint = quaint;
         this.stranger = stranger;
         this.wifiOn = wifiOn;
         this.settings = settings;
@@ -119,7 +122,7 @@ final class Direct {
         }
     }
 
-    private static boolean ours(WifiP2pGroup g) { return g.getNetworkName() == null || g.getNetworkName().startsWith(GROUP); }
+    private static boolean ours(WifiP2pGroup g) { return g.getNetworkName() == null || g.getNetworkName().startsWith(GROUP) || g.getNetworkName().startsWith(OLD_GROUP); }
 
     private void rest(long duration) { enter(State.IDLE, duration); }
 
@@ -342,7 +345,8 @@ final class Direct {
         Boolean opens = first != null ? null : stranger.get();
         boolean open = first != null ? first : opens != null ? opens : openNext;
         tag = first == null || onWifi && first && mesh.isFirstOfSlowGroup() == null ? Mesh.COMMON : mesh.groupTag();
-        String name = tag == Mesh.COMMON ? GROUP : GROUP + "-" + Integer.toHexString(tag);
+        // Wer beitritt, sucht ab und zu auch unter dem anderen Namen: Vielleicht hat der Gastgeber ein aelteres Geraet gesehen, das hier nicht zu hoeren ist
+        String base = quaint.getAsBoolean() != (!open && joins % 3 == 1) ? OLD_GROUP : GROUP, name = tag == Mesh.COMMON ? base : base + "-" + Integer.toHexString(tag);
         WifiP2pConfig.Builder b = new WifiP2pConfig.Builder().setNetworkName(name).setPassphrase(KEY);
         if (open) {
             b.setGroupOperatingBand(wide ? WifiP2pConfig.GROUP_OWNER_BAND_AUTO : WifiP2pConfig.GROUP_OWNER_BAND_2GHZ); // groessere Reichweite, wenn das Handy es zulaesst

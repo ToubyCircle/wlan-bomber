@@ -377,7 +377,7 @@ final class Net {
             return d != null && d.connected();
         };
         mesh.ready = Direct.supported(context);
-        if (mesh.ready) direct = new Direct(context, mesh, settings(context), () -> n.someoneNear() || !n.searching(), () -> mesh.all().isEmpty() ? updates.apartBy(l -> kind(l).equals("WLAN")) : mesh.allReachedBy(l -> kind(l).equals("WLAN")), () -> mesh.all().isEmpty() ? updates.opens() : null, () -> context.getSystemService(WifiManager.class).isWifiEnabled());
+        if (mesh.ready) direct = new Direct(context, mesh, settings(context), () -> n.someoneNear() || !n.searching(), () -> mesh.all().isEmpty() ? updates.apartBy(l -> kind(l).equals("WLAN")) : mesh.allReachedBy(l -> kind(l).equals("WLAN")), () -> mesh.all().isEmpty() ? updates.opens() : null, () -> context.getSystemService(WifiManager.class).isWifiEnabled(), updates::quaint);
     }
 
     private void closeLinks() {
