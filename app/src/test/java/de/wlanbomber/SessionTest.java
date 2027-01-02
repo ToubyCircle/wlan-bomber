@@ -1106,6 +1106,48 @@ public class SessionTest {
         assertTrue(sketch(0).work(sketch(0).chain(slot, 0), 0).total > before + 200);
     }
 
+    /** Funkloecher, Abstuerze und neu geoeffnete Apps, waehrend alle malen: Es geht immer weiter, und am Schluss haben alle dasselbe Album. */
+    @Test public void drawingSurvivesChaos() {
+        for (int seed = 0; seed < 14; seed++) {
+            Random dice = new Random(seed);
+            phones.clear();
+            links.clear();
+            air.clear();
+            pens.clear();
+            cut.clear();
+            loss = 0.15;
+            build(4);
+            phones.get(0).session.start(Game.SKETCH);
+            run(1);
+            for (int i = 0; i < 25; i++) {
+                Phone p = phones.get(dice.nextInt(4));
+                int what = dice.nextInt(5);
+                if (what < 2) p.on = !p.on;
+                else if (what == 2) p.session.goOn();
+                else if (what == 3) {
+                    String pair = Math.min(p.nr, (p.nr + 1) % 4) + "-" + Math.max(p.nr, (p.nr + 1) % 4);
+                    if (!cut.remove(pair)) cut.add(pair);
+                }
+                long end = now + 400 + dice.nextInt(4000);
+                paint(() -> now > end, 9);
+            }
+            cut.clear();
+            for (Phone p : phones) p.on = true;
+            paint(() -> {
+                for (Phone p : phones) if (p.session.view == null || !(p.session.view.world instanceof Sketch)) return true;
+                int g = game(0).game;
+                for (Phone p : phones) if (game(p.nr).game != g || game(p.nr).phase != Game.PLAY || sketch(p.nr).stage != Sketch.SHOW) return false;
+                return true;
+            }, 900);
+            long end = now + 3000;
+            paint(() -> now > end, 9);
+            for (Phone p : phones) for (Phone q : phones) {
+                if (p.session.view == null || q.session.view == null || game(p.nr).game != game(q.nr).game || game(p.nr).round != game(q.nr).round || sketch(p.nr).stage != Sketch.SHOW || sketch(q.nr).stage != Sketch.SHOW) continue;
+                for (int k = 0; k < sketch(p.nr).album.length; k++) assertTrue(seed + " " + k, java.util.Arrays.equals(sketch(p.nr).album[k].data, sketch(q.nr).album[k].data) && sketch(p.nr).album[k].complete());
+            }
+        }
+    }
+
     @Test public void aloneThereIsNoDrawing() {
         build(1);
         phones.get(0).session.start(Game.SKETCH);

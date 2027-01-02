@@ -80,8 +80,11 @@ final class SketchView extends View {
     /** Darf hier gerade gemalt oder getippt werden? */
     private boolean open(Session.View v) {
         Sketch w = sketch(v);
-        return w != null && v.absent == null && !v.stalled && pen.busy(w, v.slot);
+        return w != null && v.absent == null && pen.busy(w, v.slot);
     }
+
+    /** Spielt dieses Geraet in dieser Runde mit? */
+    private static boolean in(Session.View v, Sketch w) { return v.slot >= 0 && w.rank(v.slot) >= 0 && w.artists[v.slot] != null && !w.artists[v.slot].left; }
 
     private static boolean drawing(Session.View v) { return ((Sketch) v.world).job(((Sketch) v.world).chain(v.slot, ((Sketch) v.world).step), ((Sketch) v.world).step) == Sketch.INK; }
 
@@ -95,6 +98,7 @@ final class SketchView extends View {
             finger = -1;
             return false;
         }
+        if (action == MotionEvent.ACTION_DOWN) finger = -1;
         if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
             int i = e.getActionIndex();
             float x = e.getX(i), y = e.getY(i);
@@ -315,7 +319,7 @@ final class SketchView extends View {
             head(c, Picker.heading(w, "Malpost, Runde"), left, right, -1);
             sign(c, "Gleich bekommt jeder einen Begriff", "Male ihn so, dass ihn die anderen erraten. Keine Buchstaben, keine Zahlen!", high);
             people(c, v, w, high * 0.78f, false);
-        } else if (v.slot < 0 || w.rank(v.slot) < 0) {
+        } else if (!in(v, w)) {
             head(c, "Schritt " + (w.step + 1) + " von " + w.chains(), left, right, w.stage == Sketch.WORK ? w.timer : -1);
             sign(c, "Die anderen malen und raten", "Die Bilder siehst du am Schluss, und in der nächsten Runde bist du dabei.", high);
             people(c, v, w, high * 0.78f, true);
@@ -342,7 +346,7 @@ final class SketchView extends View {
 
     private void describe(Session.View v, Sketch w) {
         String s;
-        boolean in = v.slot >= 0 && w.rank(v.slot) >= 0;
+        boolean in = in(v, w);
         if (w.phase == Game.COUNTDOWN) s = "Gleich bekommt jeder einen Begriff";
         else if (w.phase == Game.END) s = "Ende";
         else if (w.stage == Sketch.SHOW) s = "Die Geschichte von " + w.words[w.page] + ": " + (w.overview() ? "alles zusammen" : w.at < 0 ? "der Begriff" : w.work(w.page, w.at).type == Sketch.INK ? "Bild von " + v.name(w.author(w.page, w.at)) : v.name(w.author(w.page, w.at)) + " rät " + w.word(w.page, w.at));
@@ -592,7 +596,7 @@ final class SketchView extends View {
         head(c, "Die Geschichte von „" + w.words[w.page] + "“", left, right, -1);
         middle(c, w.page + 1 + "/" + w.chains(), right - 24 * dp, 26 * dp, 16 * dp, 50 * dp, DIM);
         float top = 54 * dp, side = 104 * dp, edge = right - side - 12 * dp;
-        boolean mayTurn = v.slot >= 0 && w.rank(v.slot) >= 0 && !w.artists[v.slot].left;
+        boolean mayTurn = in(v, w);
         if (w.overview()) {
             List<Integer> all = story(w, w.page, w.chains());
             // So viele Spalten, dass die Karten moeglichst gross werden

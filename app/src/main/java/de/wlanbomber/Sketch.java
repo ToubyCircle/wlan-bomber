@@ -27,6 +27,9 @@ final class Sketch extends Game {
     /** Eingabe „Weiter“, darueber die Stelle, auf die sie sich bezieht. */
     static final int NEXT = 1, PLACE = 1;
 
+    /** In der Nachricht neben „fertig“: Hier wurde noch nichts getippt, was schon da ist, bleibt. So geht beim Neuoeffnen der App nichts verloren. */
+    static final int UNTOUCHED = 2;
+
     static final class Artist extends Seat {
         boolean done; // mit dem laufenden Schritt fertig, oder in der Vorfuehrung: moechte weiter
         byte[] draft = {}; // geratener Begriff, solange daran getippt wird. Nur beim Gastgeber
@@ -227,7 +230,8 @@ final class Sketch extends Game {
         if (!now && !w.filled()) return; // zu spaet, der Naechste hat sich schon auf etwas anderes bezogen
         if (type == TEXT) {
             if (from != 0 || more.length > MOST_TEXT) return;
-            if (now) artists[slot].draft = more;
+            if (now && (flags & UNTOUCHED) == 0) artists[slot].draft = more;
+            else if (now) more = artists[slot].draft;
             else if (more.length > w.total) put(chain, entry, new Work(TEXT, more));
         } else {
             if (from % Ink.ITEM != 0 || more.length % Ink.ITEM != 0 || from > w.total || from + more.length > Ink.MOST) return;

@@ -150,6 +150,82 @@ public class SketchTest {
         assertEquals("Hau", g.word(g.chain(1, 1), 1));
     }
 
+    /** Dreissig Sekunden ununterbrochen schraffieren, mit dem Zittern eines echten Fingers bei 120 Punkten je Sekunde. */
+    @Test public void aWholeTurnOfScribblingFits() {
+        for (int speed = 2; speed <= 6; speed += 2) {
+            Pen p = new Pen();
+            Sketch g = game(2);
+            until(g, Sketch.WORK, 0);
+            p.follow(g, 0);
+            assertTrue(p.busy(g, 0));
+            p.down(300, 200);
+            for (int i = 0; i < 3600; i++) {
+                double t = i / 120.0;
+                p.move((float) (500 + 250 * Math.sin(t * speed * Math.PI) + random.nextGaussian() * 0.8), (float) (100 + t * 18 + 20 * Math.cos(t * speed * 2) + random.nextGaussian() * 0.8));
+            }
+            p.up();
+            System.out.println("Schraffur " + speed + ": " + p.sheet().length / Ink.ITEM);
+            assertTrue(p.sheet().length > 100 * Ink.ITEM);
+            assertTrue(speed + " voll", !p.full());
+        }
+    }
+
+    @Test public void aFullSheetCanStillBeUndone() {
+        Pen p = new Pen();
+        Sketch g = game(2);
+        until(g, Sketch.WORK, 0);
+        p.follow(g, 0);
+        assertTrue(p.busy(g, 0));
+        while (!p.full()) {
+            p.down(random.nextInt(1000), random.nextInt(700));
+            for (int k = 0; k < 20; k++) p.move(random.nextInt(1000), random.nextInt(700));
+            p.up();
+        }
+        p.down(3, 3);
+        assertTrue(p.full());
+        int before = Ink.strokes(p.sheet(), Ink.MOST).size();
+        p.undo();
+        assertEquals(before - 1, Ink.strokes(p.sheet(), Ink.MOST).size());
+        p.clear();
+        assertEquals(0, Ink.strokes(p.sheet(), Ink.MOST).size());
+    }
+
+    /** Das neue fuehrende Geraet ist einen Schritt zurueck: Was dort schon gemalt war, bleibt. */
+    @Test public void goingBackAStepKeepsTheSheet() {
+        Sketch g = game(2);
+        Pen p = new Pen();
+        until(g, Sketch.WORK, 0);
+        work(g, p, 0, "");
+        byte[] own = p.sheet(), earlier = g.encode();
+        until(g, Sketch.WORK, 1);
+        p.follow(g, 0);
+        Sketch back = (Sketch) Game.decode(earlier);
+        p.follow(back, 0);
+        assertTrue(p.busy(back, 0));
+        assertArrayEquals(own, p.sheet());
+    }
+
+    @Test public void reopeningTheAppKeepsWhatWasTyped() {
+        Sketch g = game(2);
+        Pen[] p = {new Pen(), new Pen()};
+        until(g, Sketch.WORK, 0);
+        for (int s = 0; s < 2; s++) work(g, p[s], s, "");
+        until(g, Sketch.WORK, 1);
+        p[0].follow(g, 0);
+        assertTrue(p[0].busy(g, 0));
+        for (char c : "haus".toCharArray()) p[0].type(c);
+        g.mail(0, p[0].mail(g, 0));
+        Pen fresh = new Pen();
+        fresh.follow(g, 0);
+        assertTrue(fresh.busy(g, 0));
+        g.mail(0, fresh.mail(g, 0));
+        until(g, Sketch.GRACE, 1);
+        g.mail(0, fresh.mail(g, 0));
+        assertTrue(g.artists[0].done);
+        until(g, Sketch.SHOW, 2);
+        assertEquals("Haus", g.word(g.chain(0, 1), 1));
+    }
+
     @Test public void smallWordsAreWrittenSmall() {
         Sketch g = game(2);
         until(g, Sketch.WORK, 0);

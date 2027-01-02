@@ -11,12 +11,14 @@ import java.nio.charset.StandardCharsets;
 final class Pen {
     private static final int MOST = 600; // Byte je Nachricht
     /** So weit darf die Linie vom Finger abweichen, und so lang darf ein gerades Stueck sein, im Mass des Blatts. */
-    private static final float SLACK = 1.4f;
+    private static final float SLACK = 1.4f, ROUGH = 6;
+    private static final int SPARE = 30 * Ink.ITEM; // bleibt frei, damit sich auch auf einem vollen Blatt noch etwas zuruecknehmen laesst
     private static final int LONG = 160, TAIL = 60;
 
     private int game, round = -1, step = -1;
     private final ByteArrayOutputStream[] ink = new ByteArrayOutputStream[Game.SLOTS];
     private final String[] texts = new String[Game.SLOTS];
+    private final boolean[] typed = new boolean[Game.SLOTS]; // seit dem Oeffnen der App schon getippt
     private final boolean[] known = new boolean[Game.SLOTS]; // das Blatt ist vollstaendig hier
     boolean done;
     int color, width = 1;
@@ -36,13 +38,14 @@ final class Pen {
             java.util.Arrays.fill(ink, null);
             java.util.Arrays.fill(texts, "");
             java.util.Arrays.fill(known, false);
+            java.util.Arrays.fill(typed, false);
         }
         if (w.step == step || w.step >= w.chains() || w.phase != Game.PLAY) return false;
         step = w.step;
         down = done = false;
         tail = 0;
         dipped = -1;
-        ink[step] = new ByteArrayOutputStream();
+        if (ink[step] == null) ink[step] = new ByteArrayOutputStream(); // nach einem Wechsel des Gastgebers geht es manchmal einen Schritt zurueck
         return true;
     }
 
@@ -63,8 +66,10 @@ final class Pen {
     byte[] sheet() { return step < 0 || ink[step] == null ? new byte[0] : ink[step].toByteArray(); }
     String text() { return step < 0 ? "" : texts[step]; }
 
-    private boolean put(int item) {
-        if (ink[step].size() + Ink.ITEM > Ink.MOST) return false;
+    private boolean put(int item) { return put(item, SPARE); }
+
+    private boolean put(int item, int spare) {
+        if (ink[step].size() + Ink.ITEM > Ink.MOST - spare) return false;
         ink[step].write(item >> 16);
         ink[step].write(item >> 8);
         ink[step].write(item);
@@ -88,10 +93,11 @@ final class Pen {
         int x = clampX(fx), y = clampY(fy), px = tail == 0 ? lastX : tailX[tail - 1], py = tail == 0 ? lastY : tailY[tail - 1];
         if (Math.abs(x - px) + Math.abs(y - py) < 3) return;
         float dx = x - lastX, dy = y - lastY, far = (float) Math.hypot(dx, dy);
+        float used = (float) ink[step].size() / Ink.MOST, slack = SLACK + Math.max(0, used - 0.4f) * (ROUGH - SLACK) / 0.6f; // wer viel schraffiert, bekommt groebere Linien statt eines vollen Blatts
         boolean bent = tail == TAIL || tail > 0 && far > LONG;
         for (int i = 0; i < tail && !bent; i++) {
             float ax = tailX[i] - lastX, ay = tailY[i] - lastY;
-            bent = (far < 1 ? Math.hypot(ax, ay) : Math.abs(dx * ay - dy * ax) / far) > SLACK || ax * ax + ay * ay > far * far; // auch umgekehrt ist abgebogen
+            bent = (far < 1 ? Math.hypot(ax, ay) : Math.abs(dx * ay - dy * ax) / far) > slack || ax * ax + ay * ay > far * far; // auch umgekehrt ist abgebogen
         }
         if (bent) commit(px, py);
         tailX[tail] = x;
@@ -112,17 +118,17 @@ final class Pen {
     /** Wo der Finger gerade ist, damit der Strich nicht hinterherhinkt; null ohne. */
     int[] tip() { return !down || tail == 0 ? null : new int[] {tailX[tail - 1], tailY[tail - 1]}; }
 
-    boolean full() { return step >= 0 && ink[step] != null && ink[step].size() + 2 * Ink.ITEM > Ink.MOST; }
+    boolean full() { return step >= 0 && ink[step] != null && ink[step].size() + 3 * Ink.ITEM > Ink.MOST - SPARE; }
 
     void undo() {
         up();
         if (Ink.strokes(sheet(), Ink.MOST).isEmpty() && ink[step].size() == 0) return;
-        put(Ink.undo());
+        put(Ink.undo(), 0);
     }
 
     void clear() {
         up();
-        if (!Ink.strokes(sheet(), Ink.MOST).isEmpty()) put(Ink.clear());
+        if (!Ink.strokes(sheet(), Ink.MOST).isEmpty()) put(Ink.clear(), 0);
     }
 
     private static final java.util.Set<String> SMALL = new java.util.HashSet<>(java.util.Arrays.asList("mit", "ohne", "und", "oder", "im", "in", "am", "an", "auf", "aus", "beim", "von", "vom", "zu", "zum", "zur", "vor", "für", "unter", "über", "der", "die", "das", "den", "dem", "des", "ein", "eine", "einem", "einen", "einer"));
@@ -130,6 +136,7 @@ final class Pen {
     /** Haengt ein Zeichen an; '\b' loescht das letzte. Jedes Wort beginnt gross, ausser die ueblichen kleinen mittendrin. */
     void type(char c) {
         String s = texts[step];
+        typed[step] = true;
         if (c == '\b') texts[step] = s.isEmpty() ? s : s.substring(0, s.length() - 1);
         else if (s.length() < Sketch.LETTERS && (c != ' ' || !s.isEmpty() && !s.endsWith(" "))) {
             int word = s.lastIndexOf(' ') + 1;
@@ -150,7 +157,11 @@ final class Pen {
         if (w.step != step || w.stage == Sketch.READ || !known[step]) return null;
         boolean end = done || w.stage == Sketch.GRACE;
         int chain = w.chain(slot, step);
-        if (w.job(chain, step) == Sketch.TEXT) return letter(step, end, 0, texts[step].getBytes(StandardCharsets.UTF_8));
+        if (w.job(chain, step) == Sketch.TEXT) {
+            byte[] out = letter(step, end, 0, texts[step].getBytes(StandardCharsets.UTF_8));
+            if (!typed[step]) out[3] |= Sketch.UNTOUCHED;
+            return out;
+        }
         if (w.stage == Sketch.GRACE) up();
         byte[] own = sheet();
         return letter(step, end, Math.min(own.length, w.work(chain, step).total), own);
