@@ -204,9 +204,10 @@ final class Net {
     static boolean pad(Context c) { return settings(c).getBoolean("kreuz", true); }
     /** Zuletzt gewaehltes Spiel, siehe Game. */
     static int kind(Context c) {
-        return settings(c).getInt("spiel", Game.BOMBER) % (Game.PARTY + 1);
+        int old = settings(c).getInt("spiel", Game.BOMBER); // bis Version 86 stand 7 fuer die Party
+        return Math.max(0, Math.min(Game.PARTY, settings(c).getInt("auswahl", old == 7 ? Game.PARTY : old)));
     }
-    static void setKind(Context c, int kind) { settings(c).edit().putInt("spiel", kind).apply(); }
+    static void setKind(Context c, int kind) { settings(c).edit().putInt("auswahl", kind).apply(); }
 
     /** Mit wie vielen dieses Spiel laeuft, wenn dieses Geraet startet; fehlende uebernimmt der Computer. Im Partymodus behaelt jedes Spiel seine Zahl. */
     static int players(Context c, int kind) { return Math.max(2, Math.min(Game.SLOTS, settings(c).getInt("spieler" + kind, 4))); }

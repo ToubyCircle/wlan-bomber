@@ -12,9 +12,9 @@ import java.util.Random;
  * und jedes Geraet kann es jederzeit uebernehmen.
  */
 abstract class Game {
-    static final int BOMBER = 0, RACE = 1, ARENA = 2, FLIGHT = 3, TREASURE = 4, CANNON = 5, SEA = 6, ALL = 7;
+    static final int BOMBER = 0, RACE = 1, ARENA = 2, FLIGHT = 3, TREASURE = 4, CANNON = 5, SEA = 6, SKETCH = 7, ALL = 8;
     /** Kein eigenes Spiel, sondern der Wunsch nach staendigem Wechsel. */
-    static final int PARTY = 7;
+    static final int PARTY = 8;
     private static final int CHOOSING = 18 * 30; // Schritte, Zeit zum Aussuchen
     static final int RATE = 30, SLOTS = 6;
     static final int COUNTDOWN = 0, PLAY = 1, END = 2;
@@ -84,13 +84,22 @@ abstract class Game {
     /** Wer die naechste Runde mit Krone beginnt, je Platz ein Bit, falls nicht einfach die Sieger der vorigen, sonst UNSET. */
     int heir = UNSET;
 
-    static Game create(int kind) { return kind == RACE ? new Race() : kind == ARENA ? new Arena() : kind == FLIGHT ? new Flight() : kind == TREASURE ? new Treasure() : kind == CANNON ? new Cannon() : kind == SEA ? new Sea() : new World(); }
+    static Game create(int kind) { return kind == RACE ? new Race() : kind == ARENA ? new Arena() : kind == FLIGHT ? new Flight() : kind == TREASURE ? new Treasure() : kind == CANNON ? new Cannon() : kind == SEA ? new Sea() : kind == SKETCH ? new Sketch() : new World(); }
 
     /** Zaehlen Eingaben gerade? Meist nur waehrend der Runde. */
     boolean listens() { return phase == PLAY; }
 
     /** So viele muessen uebrig sein, damit es nach der Runde weitergeht. Anfangen kann man immer allein. */
     int needed() { return 1; }
+
+    /** Zaehlen Sieg und Niederlage? */
+    boolean counts() { return true; }
+
+    /** Was die Eingaben nicht fassen, siehe Session.mail. */
+    void mail(int slot, byte[] data) {}
+
+    /** Uebernimmt, was nicht in jedem Paket steckt, aus dem vorigen Stand. */
+    void adopt(Game old) {}
 
     abstract int kind();
 
@@ -130,6 +139,9 @@ abstract class Game {
     static final int LUCK = VIEW + 3;
     static long luck(int kind) { return 1L << LUCK + kind; }
     final boolean luck() { return (sizes & luck(kind())) != 0; }
+
+    /** Diese Einstellungen ohne die Spiele, die man nicht allein spielen kann. */
+    static long alone(long sizes) { return sizes | 1L << OUT + SKETCH; }
 
     /** Hat dieses Spiel verschiedene Modi? */
     static boolean varied(int kind) { return kind == FLIGHT || kind == TREASURE || kind == CANNON || kind == SEA; }
@@ -233,7 +245,8 @@ abstract class Game {
     }
 
     /** Was sich jemand fuer den Start in dieses Spiel aussuchen kann, hoechstens fuenfzehn. */
-    static int[] offer(int kind) { return kind == RACE ? Race.GIFTS : kind == ARENA ? Arena.GIFTS : kind == FLIGHT ? Flight.GIFTS : kind == TREASURE ? Treasure.GIFTS : kind == CANNON ? Cannon.GIFTS : kind == SEA ? Sea.GIFTS : World.GIFTS; }
+    static int[] offer(int kind) { return kind == RACE ? Race.GIFTS : kind == ARENA ? Arena.GIFTS : kind == FLIGHT ? Flight.GIFTS : kind == TREASURE ? Treasure.GIFTS : kind == CANNON ? Cannon.GIFTS : kind == SEA ? Sea.GIFTS : kind == SKETCH ? NOTHING : World.GIFTS; }
+    private static final int[] NOTHING = {};
 
     /** Nach dem Ende einer Runde: Niederlagen zaehlen und die Auswahl eroeffnen. */
     final void settle(Random random) {
@@ -242,9 +255,11 @@ abstract class Game {
             Seat p = figure(s);
             if (p == null) continue;
             p.gift = p.gift2 = 0;
-            if (kings != 0) p.losses = (kings >> s & 1) != 0 ? 0 : Math.min(99, p.losses + 1); // unentschieden zaehlt nicht
+            if (kings != 0 && counts()) p.losses = (kings >> s & 1) != 0 ? 0 : Math.min(99, p.losses + 1); // unentschieden zaehlt nicht
             if (!p.bot) continue;
-            int many = offer(next).length, first = 1 + random.nextInt(many); // der Computer waehlt sofort
+            int many = offer(next).length;
+            if (many == 0) continue;
+            int first = 1 + random.nextInt(many); // der Computer waehlt sofort
             pick(s, first | (picks(s) > 1 ? first % many + 1 << 4 : 0));
         }
         if (picking()) timer = CHOOSING;
@@ -253,7 +268,7 @@ abstract class Game {
     /** Wie viel darf sich dieser Mitspieler nach der Runde aussuchen? Der Sieger eines, Pechvoegel zwei; im Bogenkampf haben sie dafuer mehr Herzen. */
     final int picks(int slot) {
         Seat p = slot < 0 || phase != END ? null : figure(slot);
-        return p == null || p.left ? 0 : (winners() >> slot & 1) != 0 ? 1 : !p.gloomy() ? 0 : next == ARENA ? 1 : 2;
+        return p == null || p.left || offer(next).length == 0 ? 0 : (winners() >> slot & 1) != 0 ? 1 : !p.gloomy() ? 0 : next == ARENA ? 1 : 2;
     }
 
     /** Uebernimmt die Auswahl: zwei Nummern aus offer(next) ab 1, je vier Bit. */

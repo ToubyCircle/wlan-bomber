@@ -441,6 +441,41 @@ if meet('', 90):
     check(ben.shows('WLAN-Games', 10), 'Kanonen: zurueck ins Menue')
 else: check(False, 'Kanonen: wieder gefunden')
 
+# Malpost: jeder malt seinen Begriff, raet das Bild des anderen, dann kommt die Geschichte
+anna.tap('Menü'); anna.tap('ZUM MENÜ')
+if meet('', 90):
+    ben.tap('Malpost, ')
+    check(anna.shows('Stille Post mit Bildern', 8) and 'Weniger Spieler' not in anna.text(), 'Malpost: gewaehlt')
+    ben.photo('malpost-menue')
+    ben.tap('Bereit'); anna.tap('Bereit')
+    both = (anna, ben)
+    check(all(p.shows('Malpost. Male: ', 25) for p in both), 'Malpost: beide malen')
+    w, h = size(ben)
+    for p in both:
+        for x1, y1, x2, y2 in ((.35, .7, .45, .3), (.45, .3, .55, .7), (.4, .55, .5, .55)):
+            p.shell('input', 'swipe', str(int(w * x1)), str(int(h * y1)), str(int(w * x2)), str(int(h * y2)), '250')
+    for p in both: p.photo('malpost-malen')
+    for p in both: p.shell('input', 'keyevent', '66')
+    check(all(p.shows('Was soll das sein', 45) for p in both), 'Malpost: beide raten')
+    for p, word in ((anna, 'haus'), (ben, 'zelt')): p.shell('input', 'text', word)
+    for p, word in ((anna, 'Haus'), (ben, 'Zelt')): check(p.shows('sein? ' + word, 6), 'Malpost: getippt ' + word)
+    for p in both: p.photo('malpost-raten')
+    for p in both: p.shell('input', 'keyevent', '66')
+    check(all(p.shows('Malpost. Die Geschichte von', 45) for p in both), 'Malpost: Geschichte beginnt')
+    told, seen, end = [set(), set()], set(), time.time() + 60
+    while time.time() < end and not (told[0] and told[1]):
+        for i, p in enumerate(both):
+            t = p.text()
+            if 'rät ' in t: told[i].add(re.search(r'rät (\w+)', t)[1])
+            for part in ('Bild von', 'alles zusammen'):
+                if part in t and part not in seen:
+                    seen.add(part)
+                    p.photo('malpost-' + part.split()[0].lower())
+    check(all(told), f'Malpost: Geratenes zu sehen ({told})')
+    ben.tap('Menü'); ben.tap('ZUM MENÜ')
+    check(ben.shows('WLAN-Games', 10), 'Malpost: zurueck ins Menue')
+else: check(False, 'Malpost: wieder gefunden')
+
 # Seeschlacht: beide waehlen ein Schiff, fahren aufeinander zu und schiessen
 anna.tap('Menü'); anna.tap('ZUM MENÜ')
 if meet('', 90):
@@ -557,7 +592,7 @@ if meet('', 90):
     # Ohne Insel und Seeschlacht, dort dauert es zehn und fuenfzehn Minuten, bis ohne Zutun Schluss ist
     ben.tap('Dabei: alle')
     ben.photo('dabei')
-    ben.tap('Schatz ist dabei'); ben.tap('See ist dabei')
+    ben.tap('Schatz ist dabei'); ben.tap('See ist dabei'); ben.tap('Malpost ist dabei')
     check(ben.shows('Schatz ist nicht dabei', 5) and ben.shows('See ist nicht dabei', 5), 'Party: Spiele abgewaehlt')
     ben.tap('FERTIG') if 'FERTIG' in ben.text() else ben.tap('Fertig')
     check(anna.shows('Dabei: Bomben, Kart, Bogen, Flug', 8) and 'Schatz' not in re.search('Dabei: [^|]*', anna.text())[0], 'Party: Auswahl auf beiden Geraeten gleich')

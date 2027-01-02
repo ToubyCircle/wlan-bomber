@@ -1,19 +1,19 @@
 # WLAN-Games
 
-Sieben Spiele für bis zu 6 Spieler auf Android: ein Labyrinth mit Bomben, ein Kart-Rennen, ein Bogenkampf, ein Luftkampf, eine Schatzinsel zum Aufbauen, ein Kanonen-Duell und eine Seeschlacht in zwei Teams. Im Partymodus wechseln sie sich zufällig ab. Kein Server im Internet, kein Konto.
+Acht Spiele für bis zu 6 Spieler auf Android: ein Labyrinth mit Bomben, ein Kart-Rennen, ein Bogenkampf, ein Luftkampf, eine Schatzinsel zum Aufbauen, ein Kanonen-Duell, eine Seeschlacht in zwei Teams und die Malpost, Stille Post mit Bildern. Im Partymodus wechseln sie sich zufällig ab. Kein Server im Internet, kein Konto.
 
 ## Spielen
 
 1. `wlan-games.apk` aus **Releases** auf allen Geräten installieren und öffnen.
 2. Berechtigungen erlauben. Bluetooth, WLAN und Standort einschalten.
 3. Wer mag, trägt im Menü seinen Namen ein. Er bleibt gespeichert.
-4. Die Geräte finden sich von selbst. Im Menü „Bomben“, „Kart“, „Bogen“, „Flug“, „Schatz“, „Kanonen“, „See“ oder „Party“ wählen und auf „Bereit“ tippen. Spiel und Spielerzahlen sind auf allen Geräten gleich: Ändert sie jemand, ändern sie sich überall, und alle bestätigen noch einmal. Sind alle bereit, geht es los, spätestens 10 Sekunden nach dem Ersten. Nochmals tippen nimmt „Bereit“ zurück. „So geht’s“ erklärt jedes Spiel mit Bildern, bei Flug, Schatz, Kanonen und See für jeden Modus getrennt.
+4. Die Geräte finden sich von selbst. Im Menü „Bomben“, „Kart“, „Bogen“, „Flug“, „Schatz“, „Kanonen“, „See“, „Malpost“ oder „Party“ wählen und auf „Bereit“ tippen. Spiel und Spielerzahlen sind auf allen Geräten gleich: Ändert sie jemand, ändern sie sich überall, und alle bestätigen noch einmal. Sind alle bereit, geht es los, spätestens 10 Sekunden nach dem Ersten. Nochmals tippen nimmt „Bereit“ zurück. „So geht’s“ erklärt jedes Spiel mit Bildern, bei Flug, Schatz, Kanonen und See für jeden Modus getrennt.
 
-**Allein gegen den Computer** lässt sich jedes Spiel mit „Pause“ oben links anhalten. Wer die App verlässt oder den Bildschirm ausschaltet, spielt später genau dort weiter, auch wenn Android die App inzwischen beendet hat. Nur ein Update der App oder „Zum Menü“ verwirft die Partie. Mit „Offline“ im Menü sucht die App gar nicht erst nach anderen Geräten und braucht weder Funk noch Berechtigungen.
+**Allein gegen den Computer** lässt sich jedes Spiel außer der Malpost mit „Pause“ oben links anhalten. Wer die App verlässt oder den Bildschirm ausschaltet, spielt später genau dort weiter, auch wenn Android die App inzwischen beendet hat. Nur ein Update der App oder „Zum Menü“ verwirft die Partie. Mit „Offline“ im Menü sucht die App gar nicht erst nach anderen Geräten und braucht weder Funk noch Berechtigungen.
 
 ## Spielerzahl
 
-Im Menü stellst du für jedes Spiel einzeln 2 bis 6 Spieler ein (Vorgabe 4). Sie steht oben rechts auf der Taste des Spiels und gilt auch, wenn das Spiel im Partymodus drankommt. Alle Geräte spielen immer mit, auch wenn weniger eingestellt sind; was fehlt, übernehmen Computergegner mit eigenen Namen wie „Blechbert“ oder „Turbo-Trudi“. Die Zahlen gelten für alle Geräte gemeinsam. Geht jemand, springt ab der nächsten Runde ein Computer ein, kommt jemand dazu, macht einer Platz.
+Im Menü stellst du für jedes Spiel einzeln 2 bis 6 Spieler ein (Vorgabe 4). Sie steht oben rechts auf der Taste des Spiels und gilt auch, wenn das Spiel im Partymodus drankommt. Nur die Malpost kennt keine Computergegner, dort spielen genau die, die da sind. Alle Geräte spielen immer mit, auch wenn weniger eingestellt sind; was fehlt, übernehmen Computergegner mit eigenen Namen wie „Blechbert“ oder „Turbo-Trudi“. Die Zahlen gelten für alle Geräte gemeinsam. Geht jemand, springt ab der nächsten Runde ein Computer ein, kommt jemand dazu, macht einer Platz.
 
 ## Modus
 
@@ -35,6 +35,17 @@ Sie gelten über alle Spiele, im Partymodus und auch, wenn man über das Menü e
 - **Wer dreimal in Folge verloren hat,** sieht bis zum nächsten Sieg ziemlich geknickt aus und bekommt Hilfe: zwei Startitems bei Bomben, Kart, Flug, Schatz, Kanonen und Seeschlacht, im Bogenkampf einen Spezialpfeil (drei Stück) und vier Herzen, nach der nächsten Niederlage fünf.
 - Zur Wahl steht, was zum nächsten Spiel passt. Die Auswahl gilt für die nächste Runde; wer dazwischen ins Menü geht, verliert sie. Siege zählen, solange die Partie läuft.
 - Beim Kart gewinnt unter mehreren Mitspielern der beste, auch wenn ein Computer vorneweg fährt.
+
+## Malpost
+
+Stille Post mit Bildern, ab zwei Spielern. Ohne Wertung: Krone und Pechsträhne aus anderen Spielen bleiben, wie sie sind.
+
+1. Jeder bekommt einen Begriff und hat 30 Sekunden, ihn mit dem Finger zu malen. 14 Farben, Radierer, drei Strichbreiten, „Zurück“ und „Leeren“.
+2. Jeder bekommt das Bild von jemand anderem und tippt in 30 Sekunden, was es sein soll. Den Begriff sieht er nicht.
+3. Das Geratene geht weiter und wird wieder gemalt, und so fort, bis jeder jeden Begriff genau einmal hatte. Tippen alle auf „Fertig“, geht es sofort weiter.
+4. Zum Schluss läuft für jeden Begriff die ganze Geschichte ab: Wort, Bild, Wort, Bild, und die Bilder entstehen dabei noch einmal. „Weiter“ blättert, sobald die Hälfte tippt.
+
+Fällt jemandem nichts ein oder geht jemand mittendrin, bekommt der Nächste, was davor kam. In der Party kommt das Spiel nur dran, wenn mindestens zwei Menschen da sind.
 
 ## Bomben
 
@@ -213,6 +224,7 @@ Gespielt und gesprochen wird nur über WLAN: im gemeinsamen Netz, über einen Ho
 ## Technik
 
 - `Game.java`: gemeinsame Grundlage aller Spiele, 30 Schritte pro Sekunde; Krone, Pechsträhne, Startitems und der Wechsel zwischen den Spielen
+- `Sketch.java`: Regeln der Malpost, `Ink.java` das Format der Zeichnungen, `Pen.java` Stift und Tastatur samt Übertragung, `Words.java` die Begriffe, `SketchView.java` die Ansicht. Das Album reist in Stücken mit den Spielständen, jedes Gerät hat am Ende alles
 - `Tile.java`: Spieltasten im Menü mit Bild (`res/drawable-nodpi/vorschau_*.webp`, Ausschnitte aus den Spielen) und Spielerzahl
 - `Picker.java`: Auswahlleiste nach jeder Runde
 - `Looks.java`, `LookDialog.java`, `Figures.java`: Farben und Köpfe: Verteilung, Auswahl, Zeichnen

@@ -32,7 +32,7 @@ import java.util.Map;
 /** Uebersicht: wer da ist und eine Taste zum Starten. */
 final class Lobby {
     private static final int TEXT = 0xFFE8EDF1, DIM = 0xFF9AA7B2, ACCENT = 0xFFF2A33A;
-    private static final String[] NAMES = {"Bomben", "Kart", "Bogen", "Flug", "Schatz", "Kanonen", "See", "Party"};
+    private static final String[] NAMES = {"Bomben", "Kart", "Bogen", "Flug", "Schatz", "Kanonen", "See", "Malpost", "Party"};
     final LinearLayout view;
     private final MainActivity activity;
     private final float dp;
@@ -215,7 +215,7 @@ final class Lobby {
         without.setOnClickListener(v -> { if (shown != null) shown.session.startWithout(); });
         low.addView(without, margins(6));
         // Auf schmalen Bildschirmen zwei Reihen, sonst waeren die Tasten zu schmal fuer die Namen
-        int perRow = (a.getResources().getConfiguration().screenWidthDp - 114) / 2 > 460 ? Game.ALL : (Game.ALL + 1) / 2;
+        int perRow = (a.getResources().getConfiguration().screenWidthDp - 114) / 2 > 520 ? Game.ALL : (Game.ALL + 1) / 2;
         LinearLayout[] choice = {new LinearLayout(a), new LinearLayout(a)};
         int high = a.getResources().getConfiguration().screenHeightDp, tall = perRow == Game.ALL ? high < 350 ? 54 : high < 480 ? 64 : 92 : high < 350 ? 38 : high < 400 ? 42 : high < 480 ? 48 : 78;
         boolean tight = perRow < Game.ALL && high < 480; // dann teilen sich Party und Modus eine Zeile, sonst bliebe kein Platz fuer die Spielerliste
@@ -408,7 +408,8 @@ final class Lobby {
 
     /** Spielerzahl des gewaehlten Spiels, bei Party gilt die jedes einzelnen; wer hier ist, spielt immer mit, der Rest sind Computer (stehen ueber der Liste). */
     private void showCrowd() {
-        int seen = Net.kind(activity) == Game.PARTY ? View.GONE : View.VISIBLE;
+        int seen = Net.kind(activity) >= Game.SKETCH ? // Malpost: so viele, wie da sind
+                View.GONE : View.VISIBLE;
         crowd.setVisibility(seen);
         for (Button b : steps) b.setVisibility(seen);
         int n = Net.players(activity, Net.kind(activity));
@@ -421,10 +422,10 @@ final class Lobby {
         int kind = Net.kind(activity);
         for (int i = 0; i < games.length; i++) {
             boolean on = i == kind;
-            int n = i == Game.PARTY ? 0 : Net.players(activity, i);
+            int n = i >= Game.SKETCH ? 0 : Net.players(activity, i);
             tiles[i].show(on, n, kind == Game.PARTY || i == Game.PARTY ? Net.out(activity) : 0);
             games[i].setTextColor(on && i != Game.PARTY ? ACCENT : 0xFFFFFFFF);
-            games[i].setContentDescription(n == 0 ? "Party: Spiele im Wechsel" : NAMES[i] + ", " + n + " Spieler");
+            games[i].setContentDescription(i == Game.PARTY ? "Party: Spiele im Wechsel" : n == 0 ? "Malpost, ab 2 Spielern" : NAMES[i] + ", " + n + " Spieler");
             games[i].setSelected(on);
         }
         showPicks();
@@ -436,6 +437,8 @@ final class Lobby {
         mode.setTextColor(special || lucky ? ACCENT : TEXT);
         help.setText(kind == Game.PARTY ? "Alle Spiele im Wechsel: Der Zufall sucht das erste aus, und nach jeder Runde kommt ein anderes. Mit „Dabei“ bestimmst du, welche mitmachen.\n"
                 + "Siege, Krone, Pechsträhne und Startitems wandern von Spiel zu Spiel mit. Jedes Spiel nutzt seine eigene Spielerzahl."
+                : kind == Game.SKETCH ? "Stille Post mit Bildern: Jeder malt 30 Sekunden lang einen Begriff. Der Nächste sieht nur das Bild und rät, der Übernächste malt das Geratene, und so weiter.\n"
+                + "Hatte jeder jeden Begriff einmal, seht ihr gemeinsam, was daraus geworden ist. Ab zwei Spielern, ohne Computer und ohne Gewinner."
                 : lucky ? "Vor jeder Runde entscheidet der Zufall über den Modus: " + (kind == Game.SEA ? "2D, 3D, 3D mit Flugzeugträgern oder U-Boot-Jagd bis 3, 5 oder 10." : kind == Game.FLIGHT ? "jeder gegen jeden oder zwei Teams." : island ? "normal oder Langzeit mit bis zu einer Stunde." : "mit oder ohne Grundwasser.")
                 + "\nWelcher es ist, steht am Anfang jeder Runde kurz auf dem Bildschirm."
                 : kind == Game.CANNON ? "Zwei Teams schießen abwechselnd mit Kanonen über den Hügel. Zieh irgendwo, um zu zielen: Richtung und Länge des Pfeils bestimmen Winkel und Kraft. Achte auf den Wind.\n"
@@ -579,7 +582,7 @@ final class Lobby {
         Session session = net.session;
         List<Mesh.Node> nodes = net.mesh.all();
         nodes.sort((a, b) -> a.name.equals(b.name) ? Integer.compare(a.id, b.id) : a.name.compareTo(b.name));
-        int chosen = Net.kind(activity), here = Math.max(1, net.session.ready()), all = Math.max(here, chosen == Game.PARTY ? 0 : Net.players(activity, chosen));
+        int chosen = Net.kind(activity), here = Math.max(1, net.session.ready()), all = Math.max(here, chosen >= Game.SKETCH ? 0 : Net.players(activity, chosen));
         int computers = all + (teams(chosen) ? all % 2 : 0) - here;
         Map<Integer, Integer> colors = session.colors();
         SpannableStringBuilder s = new SpannableStringBuilder(net.offline ? "Offline, es wird nicht gesucht. Gegen " + (computers > 0 ? computers + " " : "") + "Computer:" : computers == 0 ? "Hier sind:" : "Hier sind, dazu " + computers + " Computer:");
@@ -605,6 +608,7 @@ final class Lobby {
         int left = session.countdown();
         boolean set = in && !running && ready > 1 && session.isReady();
         set(start, !in ? "Wieder mitspielen" : running ? "Spiel läuft, verbinde …"
+                : ready == 1 && chosen == Game.SKETCH ? "Warte auf Mitspieler"
                 : ready == 1 ? "Gegen Computer starten"
                 : set && session.held() != null ? "Warte auf Verbindung zu " + session.held()
                 : set ? "✓ Bereit" + (left < 0 ? "" : ", Start in " + left + " s")
@@ -614,6 +618,7 @@ final class Lobby {
             start.setBackground(back(set ? 0xFF3FA34D : ACCENT));
             start.setTextColor(set ? 0xFFFFFFFF : 0xFF14181C);
         }
+        can &= in && ready > 1 || !in || chosen != Game.SKETCH; // malen kann man nicht allein
         start.setEnabled(can);
         start.setAlpha(can ? 1 : 0.5f);
         String h = net.hint();

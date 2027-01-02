@@ -24,9 +24,9 @@ final class GuideArt {
         }
     }
 
-    static final String[] TITLES = {"Bomben", "Kart-Rennen", "Bogenkampf", "Luftkampf", "Schatzinsel", "Kanonen", "Seeschlacht", "Party"};
+    static final String[] TITLES = {"Bomben", "Kart-Rennen", "Bogenkampf", "Luftkampf", "Schatzinsel", "Kanonen", "Seeschlacht", "Malpost", "Party"};
     /** Spiele mit mehreren Modi, der erste gilt auch, wenn im Menue nichts umgestellt ist. */
-    static final String[][] MODES = {{}, {}, {}, {"Jeder gegen jeden", "Zwei Teams"}, {"Normal", "Langzeit"}, {"Mit Grundwasser", "Ohne Grundwasser"}, {"2D", "3D", "U-Boot-Jagd", "3D mit Trägern"}, {}};
+    static final String[][] MODES = {{}, {}, {}, {"Jeder gegen jeden", "Zwei Teams"}, {"Normal", "Langzeit"}, {"Mit Grundwasser", "Ohne Grundwasser"}, {"2D", "3D", "U-Boot-Jagd", "3D mit Trägern"}, {"Malen", "Raten", "Anschauen"}, {}};
     /** Fuer Entry.modes. */
     private static final int FIRST = 1, SECOND = 2, THIRD = 4, FOURTH = 8;
 
@@ -50,7 +50,12 @@ final class GuideArt {
         return AIMS[kind];
     }
 
-    static String[] legend(int kind, int mode) { return kind == Game.SEA && mode > 0 ? WIDE[mode - 1] : LEGENDS[kind]; }
+    static String[] legend(int kind, int mode) { return kind == Game.SKETCH && mode > 0 ? LATER[mode - 1] : kind == Game.SEA && mode > 0 ? WIDE[mode - 1] : LEGENDS[kind]; }
+
+    /** Malpost: raten und anschauen. */
+    private static final String[][] LATER = {
+            {"Das Bild von jemand anderem. Mehr erfährst du nicht", "Was du bisher getippt hast. Auch ohne „Fertig“ zählt am Ende, was hier steht", "Die Tasten sind im Bild, damit sie nichts verdecken", "Fertig. Solange noch jemand beschäftigt ist, kannst du es zurücknehmen"},
+            {"Um welchen Begriff es geht", "Wort, Bild, Wort, Bild: einer nach dem anderen, und die Bilder entstehen noch einmal vor deinen Augen. Zum Schluss ist alles nebeneinander zu sehen", "Weiter: blättert, sobald die Hälfte von euch tippt. Sonst geht es nach ein paar Sekunden von selbst weiter"}};
 
     private static final String[][] WIDE = {
             {"Fahrhebel: volle oder halbe Kraft, Stopp oder zurück. Das Schiff hält den Befehl. Beim U-Boot sitzt daneben der Hebel für vier Tiefen", "Ruder: halten zum Lenken, beim Loslassen fährst du geradeaus weiter. Ganz bis auf den Pfeil geschoben rastet es ein, Antippen löst es",
@@ -71,6 +76,7 @@ final class GuideArt {
             "Bau dir auf einer unbekannten Insel etwas auf und bahne dir den Weg zur Mitte. Wer dort die Schatztruhe zuerst öffnet, gewinnt.",
             "Zwei Teams stehen links und rechts eines Hügels und schießen abwechselnd darüber. Wer alle Kanonen des anderen Teams zerstört, gewinnt.",
             "Zwei Teams mit Schlachtschiffen, Zerstörern und U-Booten, jedes hat eine Basis am anderen Ende des Meeres. Wer die gegnerische Basis zerstört, gewinnt.",
+            "Stille Post mit Bildern: Jeder malt einen Begriff, der Nächste rät ihn, der Übernächste malt das Geratene, bis jeder jeden Begriff einmal hatte. Danach seht ihr, was daraus geworden ist. Niemand gewinnt oder verliert.",
             "Mehrere Spiele in einer Partie, im Menü wählst du, welche. Das erste sucht der Zufall aus, und nach jeder Runde kommt ein anderes."};
     /** Zu den Nummern im Bild. */
     static final String[][] LEGENDS = {
@@ -86,7 +92,8 @@ final class GuideArt {
                     "Welches Team dran ist und wie lange noch", "Wind: Je länger der Pfeil, desto stärker treibt er Geschosse ab. Er dreht mit jedem Zug"},
             {"Maschinentelegraf: volle oder halbe Kraft nach links und rechts oder Stopp. Das Schiff hält den Befehl von selbst. Beim U-Boot sitzt darüber ein Hebel für vier Tiefen", "Feuer. Schlachtschiff: kurz tippen feuert eine Kanone, lang halten alle zusammen. Zerstörer: weist das nächste Ziel zu, das Geschütz schießt dann von selbst weiter. Du kannst auch einen Gegner antippen oder eine Stelle im Meer. Beim U-Boot sitzt hier der Torpedo",
                     "Torpedo: läuft in Fahrtrichtung. Haben Zerstörer und U-Boot", "Wasserbomben: treffen U-Boote unter dir. Hat nur der Zerstörer", "Item einsetzen. Es passt nur eines an Bord", "Deine Münzen, beschädigte Teile, beim U-Boot auch die Luft und ob man dich sieht. Der Balken über deinem Schiff zeigt dessen Zustand",
-                    "Karte mit beiden Basen, Rauten sind Bohrinseln. Hell ist, was dein Team sieht, Gegner im dunklen Teil siehst du nur mit Radar. Weiße Punkte mit Spur sind Torpedos. Antippen öffnet sie groß, dort setzt du Wegpunkte und gibst Befehle", "Sonar: zeigt kurz, wo Gegner sind, und verrät dich"}};
+                    "Karte mit beiden Basen, Rauten sind Bohrinseln. Hell ist, was dein Team sieht, Gegner im dunklen Teil siehst du nur mit Radar. Weiße Punkte mit Spur sind Torpedos. Antippen öffnet sie groß, dort setzt du Wegpunkte und gibst Befehle", "Sonar: zeigt kurz, wo Gegner sind, und verrät dich"},
+            {"Was du malen sollst", "Das Blatt: einfach mit dem Finger malen", "Farben. Der Radierer malt weiß", "Dünner, mittlerer oder dicker Strich", "Zurück nimmt den letzten Strich weg, Leeren alle. Auch das Leeren lässt sich zurücknehmen", "Fertig. Solange noch jemand beschäftigt ist, kannst du weitermalen"}};
 
     static final int CRATE = 100, SPIRIT = 101, BOX = 102, RAMP = 103, HOLE = 104, CUT = 105, PAD = 106, ROLLER = 107, ICE = 108, DRIFT = 109,
             QUIVER = 110, STEPS = 111, BARREL = 112, WEIGHT = 113, TORCH = 114, TARGET = 115, SPRING = 116, LIGHT = 117, FLOOD = 118, POINTER = 119, LOSER = 120, HEART = 121, CROWN = 122, DICE = 123, CLOUD = 124, MIST = 125, GUN = 126, HOME = 127, CRASH = 128, CHUTE = 129, TYPE = 130, STALLED = 134, HILL = 135, POOL = 136, FLEET = 137, HARBOR = 140, FLOTSAM = 141, RIG = 142, DEPTHS3 = 143, MURK = 144, WRECK = 145, FLAG = 146, COURSE = 147, WING = 150, DECK = 154;
@@ -284,6 +291,12 @@ final class GuideArt {
             new Entry(LOSER, "Startitem", "Wer gewinnt, sucht sich eins aus und hat es in der nächsten Runde zusätzlich an Bord. Nach drei Niederlagen in Folge gibt es zwei, aber auch eine Regenwolke."),
             new Entry(FLOOD, FIRST | SECOND | FOURTH, "Schluss", "Nach sechseinhalb Minuten zählen Treffer auf Basen doppelt, nach zehneinhalb vierfach. Nach 15 Minuten gewinnt das Team, dessen Basis mehr Kraft hat."),
             new Entry(FLOOD, THIRD, "Schluss", "Hat nach 15 Minuten niemand genug versenkt, gewinnt, wer die meisten hat. Bei Gleichstand gewinnt niemand.")}, {
+            new Entry(1, "Malen", "30 Sekunden. Was du malst, soll der Nächste erkennen: also keine Buchstaben und keine Zahlen. Wer früher fertig ist, tippt auf „Fertig“. Sind es alle, geht es sofort weiter."),
+            new Entry(4, "Raten", "30 Sekunden. Du siehst nur das Bild, nicht den Begriff. Was du schreibst, malt der Nächste, auch wenn es ganz falsch ist. Genau das macht es lustig."),
+            new Entry(5, "Weitergeben", "Zu zweit wird einmal gemalt und einmal geraten, zu sechst wandert jeder Begriff durch alle Hände. Jeder bekommt jeden Begriff genau einmal."),
+            new Entry(3, "Nichts eingefallen?", "Macht nichts. Der Nächste bekommt dann, was davor kam, und die Kette geht weiter. Auch wenn jemand mittendrin geht."),
+            new Entry(6, "Nur mit Menschen", "Ab zwei Spielern. Computer können nicht malen, deshalb kommt das Spiel in der Party nur dran, wenn mindestens zwei da sind."),
+            new Entry(CROWN, "Keine Wertung", "Krone und Pechsträhne aus anderen Spielen bleiben, wie sie sind. In der Party sucht sich danach aus, wer vorher etwas zugut hatte.")}, {
             new Entry(DICE, "Zufall", "Nie zweimal hintereinander dasselbe Spiel. Am Ende jeder Runde steht unten, was als Nächstes kommt. Mit „Dabei“ im Menü lässt du Spiele weg, mindestens zwei bleiben."),
             new Entry(CROWN, "Krone und Siege", "Der Sieger trägt die Krone im nächsten Spiel, und alle Siege zählen zusammen. Beim Kart gewinnt der beste Mitspieler, auch wenn der Computer vorneweg fährt."),
             new Entry(LOSER, "Pechsträhne", "Drei Niederlagen in Folge zählen über alle Spiele. Die Regenwolke bleibt bis zum nächsten Sieg."),
@@ -301,6 +314,7 @@ final class GuideArt {
     private final TreasureView treasure;
     private final CannonView cannon;
     private final SeaView sea;
+    private final SketchView sketch;
     private final Figures figures = new Figures();
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
@@ -317,6 +331,7 @@ final class GuideArt {
         treasure = new TreasureView(c, session, null);
         cannon = new CannonView(c, session, null);
         sea = new SeaView(c, session, null);
+        sketch = new SketchView(c, session, null);
         sea.setControls(size);
         treasure.setControls(pad, size);
         game.setControls(pad, size);
@@ -333,14 +348,14 @@ final class GuideArt {
 
     /** Zeichnet die Szene in der Groesse w mal h mit Nummern. */
     void scene(Canvas c, int kind, int mode, int w, int h) {
-        session.view = new Session.View(kind == Game.BOMBER ? bombs() : kind == Game.RACE ? karts() : kind == Game.FLIGHT ? planes(mode) : kind == Game.TREASURE ? settlers(mode) : kind == Game.CANNON ? cannons(mode) : kind == Game.SEA ? mode == 0 ? fleet() : ocean(mode) : archers(), 0, NAMES, false);
-        android.view.View v = kind == Game.BOMBER ? game : kind == Game.RACE ? race : kind == Game.FLIGHT ? flight : kind == Game.TREASURE ? treasure : kind == Game.CANNON ? cannon : kind == Game.SEA ? sea : arena;
+        session.view = new Session.View(kind == Game.BOMBER ? bombs() : kind == Game.RACE ? karts() : kind == Game.FLIGHT ? planes(mode) : kind == Game.TREASURE ? settlers(mode) : kind == Game.CANNON ? cannons(mode) : kind == Game.SEA ? mode == 0 ? fleet() : ocean(mode) : kind == Game.SKETCH ? pictures(mode) : archers(), 0, NAMES, false);
+        android.view.View v = kind == Game.BOMBER ? game : kind == Game.RACE ? race : kind == Game.FLIGHT ? flight : kind == Game.TREASURE ? treasure : kind == Game.CANNON ? cannon : kind == Game.SEA ? sea : kind == Game.SKETCH ? sketch : arena;
         v.layout(0, 0, w, h);
         if (kind == Game.ARENA) arena.reset();
         if (kind == Game.TREASURE) treasure.reveal(9);
         if (kind == Game.ARENA) arena.pose();
         v.draw(c);
-        float[] at = kind == Game.BOMBER ? game.spots() : kind == Game.RACE ? race.spots() : kind == Game.FLIGHT ? flight.spots() : kind == Game.TREASURE ? treasure.spots() : kind == Game.CANNON ? cannon.spots() : kind == Game.SEA ? sea.spots() : arena.spots();
+        float[] at = kind == Game.BOMBER ? game.spots() : kind == Game.RACE ? race.spots() : kind == Game.FLIGHT ? flight.spots() : kind == Game.TREASURE ? treasure.spots() : kind == Game.CANNON ? cannon.spots() : kind == Game.SEA ? sea.spots() : kind == Game.SKETCH ? sketch.spots() : arena.spots();
         for (int i = 0; i < at.length / 2; i++) number(c, i + 1, at[2 * i], at[2 * i + 1]);
     }
 
@@ -352,6 +367,91 @@ final class GuideArt {
         text.setTextSize(20 * dp);
         text.setColor(0xFF14181C);
         c.drawText(String.valueOf(n), x, y + 7 * dp, text);
+    }
+
+    private static void line(Pen p, int color, int width, int... xy) {
+        p.color = color;
+        p.width = width;
+        p.down(xy[0], xy[1]);
+        for (int i = 2; i < xy.length; i += 2) for (int k = 1; k <= 12; k++) p.move(xy[i - 2] + (xy[i] - xy[i - 2]) * k / 12f, xy[i - 1] + (xy[i + 1] - xy[i - 1]) * k / 12f);
+        p.up();
+    }
+
+    private static void ring(Pen p, int color, int width, int x, int y, int rx, int ry) {
+        p.color = color;
+        p.width = width;
+        p.down(x + rx, y);
+        for (int i = 1; i <= 48; i++) p.move(x + rx * (float) Math.cos(i * Math.PI / 24), y + ry * (float) Math.sin(i * Math.PI / 24));
+        p.up();
+    }
+
+    /** Ein Leuchtturm, wie ihn jemand in einer halben Minute malt. */
+    private static void lighthouse(Pen p) {
+        for (int i = 0; i < 5; i++) line(p, 10, 2, 0, 640 + i * 30, 300, 655 + i * 26, 620, 640 + i * 30, 1020, 655 + i * 26);
+        line(p, 0, 1, 420, 620, 470, 260, 580, 260, 630, 620, 420, 620);
+        for (int i = 0; i < 3; i++) line(p, 5, 2, 462 - i * 13, 350 + i * 95, 588 + i * 13, 350 + i * 95);
+        line(p, 7, 2, 495, 215, 555, 215);
+        line(p, 0, 1, 470, 260, 470, 180, 525, 120, 580, 180, 580, 260);
+        line(p, 7, 1, 620, 200, 900, 120);
+        line(p, 7, 1, 625, 225, 910, 250);
+        line(p, 7, 1, 430, 200, 160, 120);
+        ring(p, 2, 1, 830, 420, 45, 20);
+    }
+
+    /** Was man darin sehen kann. */
+    private static void rocket(Pen p) {
+        line(p, 2, 1, 430, 520, 430, 260, 512, 110, 594, 260, 594, 520, 430, 520);
+        ring(p, 11, 1, 512, 300, 42, 42);
+        line(p, 5, 2, 420, 440, 340, 560, 430, 530);
+        line(p, 5, 2, 604, 440, 684, 560, 594, 530);
+        line(p, 6, 2, 470, 570, 450, 690);
+        line(p, 7, 2, 512, 570, 512, 720);
+        line(p, 6, 2, 554, 570, 574, 690);
+        for (int i = 0; i < 6; i++) line(p, 7, 0, 130 + i % 3 * 50, 120 + i * 90, 160 + i % 3 * 50, 120 + i * 90);
+    }
+
+    /** Malpost: selbst beim Malen, beim Raten oder in der Vorfuehrung. */
+    private Game pictures(int mode) {
+        Sketch g = new Sketch();
+        g.game = 77 + mode;
+        for (int s = 0; s < 4; s++) g.join(s).id = s + 1;
+        g.newRound(new Random(3));
+        for (int i = 0; i < 4; i++) g.order[i] = i;
+        g.words = new String[] {"Leuchtturm", "Giraffe", "Regenschirm", "Pirat"};
+        while (g.stage != Sketch.WORK) g.advance(new Random(1));
+        Pen first = mode == 0 ? sketch.pen : new Pen();
+        first.follow(g, 0);
+        if (first.busy(g, 0)) lighthouse(first);
+        for (int i = 0; i < 9; i++) g.mail(0, first.mail(g, 0));
+        if (mode == 0) {
+            g.timer = 11 * Game.RATE;
+            g.artists[2].done = true;
+            return g;
+        }
+        g.album[1] = new Sketch.Work(Sketch.TEXT, "Rakete".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        Pen second = new Pen();
+        Sketch blank = new Sketch();
+        for (int i = 0; i < 2; i++) blank.join(i).id = i + 1;
+        blank.newRound(new Random(1));
+        while (blank.stage != Sketch.WORK) blank.advance(new Random(1));
+        second.follow(blank, 0);
+        if (second.busy(blank, 0)) rocket(second);
+        Sketch.Work drawn = new Sketch.Work(Sketch.INK, second.sheet());
+        if (mode == 1) { // Platz 0 hat im zweiten Schritt den Begriff von Platz 3
+            g.step = 1;
+            g.album[3 * Game.SLOTS] = drawn;
+            g.timer = 17 * Game.RATE;
+            sketch.pen.follow(g, 0);
+            sketch.pen.busy(g, 0);
+            if (sketch.pen.text().isEmpty()) for (char c : "Raket".toCharArray()) sketch.pen.type(c);
+            return g;
+        }
+        g.album[2] = drawn;
+        g.step = 4;
+        g.stage = Sketch.SHOW;
+        g.at = 2;
+        g.timer = 5;
+        return g;
     }
 
     private static Game bombs() {
@@ -630,6 +730,7 @@ final class GuideArt {
             else if (page == Game.TREASURE) treasure.icon(c, kind, x, y, r);
             else if (page == Game.CANNON) cannon.icon(c, kind, x, y, r);
             else if (page == Game.SEA) sea.icon(c, kind, x, y, r);
+            else if (page == Game.SKETCH) sketch.icon(c, kind, x, y, r);
             else arena.icon(c, kind, x, y, r);
             return;
         }

@@ -68,7 +68,7 @@ final class Picker extends View {
         Game.Seat me = g.figure(v.slot);
         if (me.gift != 0 && (picks == 1 || me.gift2 != 0)) return "Du startest mit: " + titles(g.next, me);
         String what = g.next == Game.ARENA ? "einen Spezialpfeil" : picks > 1 ? "zwei Startitems" : "ein Startitem";
-        return me.gift != 0 ? "Noch ein Startitem" + left : (me.gloomy() ? me.losses + "-mal in Folge verloren: Such dir " : "Gewonnen! Such dir ") + what + " aus" + left;
+        return me.gift != 0 ? "Noch ein Startitem" + left : (!g.counts() ? "Du hast noch etwas zugut: Such dir " : me.gloomy() ? me.losses + "-mal in Folge verloren: Such dir " : "Gewonnen! Such dir ") + what + " aus" + left;
     }
 
     private float x(int i, int many) { return getWidth() / 2f + (i - (many - 1) / 2f) * Math.min(GAP * dp, (getWidth() - 40 * dp) / many); }

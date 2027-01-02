@@ -20,10 +20,10 @@ final class Guide {
     private static final int TEXT = 0xFFE8EDF1, DIM = 0xFF9AA7B2, ACCENT = 0xFFF2A33A, PANEL = 0xFF222B33;
 
     /** Wie GuideArt.TITLES, mit Artikel. */
-    private static final String[] NAMES = {"das Spiel „Bomben“", "das Kart-Rennen", "der Bogenkampf", "der Luftkampf", "die Schatzinsel", "das Kanonen-Duell", "die Seeschlacht", "die Party"};
+    private static final String[] NAMES = {"das Spiel „Bomben“", "das Kart-Rennen", "der Bogenkampf", "der Luftkampf", "die Schatzinsel", "das Kanonen-Duell", "die Seeschlacht", "die Malpost", "die Party"};
 
     /** Kurz, damit alle nebeneinander passen. */
-    private static final String[] TABS = {"Bomben", "Kart", "Bogen", "Flug", "Schatz", "Kanonen", "See", "Party"};
+    private static final String[] TABS = {"Bomben", "Kart", "Bogen", "Flug", "Schatz", "Kanonen", "See", "Malpost", "Party"};
 
     private final Activity activity;
     private final float dp;

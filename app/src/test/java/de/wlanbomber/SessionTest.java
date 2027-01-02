@@ -801,19 +801,20 @@ public class SessionTest {
         run(2);
         for (int n = 1; n < 12; n++) {
             int kind = game(0).kind(), seconds = 0;
+            boolean lasting = game(0).lasting();
             assertEquals(n, game(0).round);
-            while (game(0).round == n && seconds++ < 1000) run(1);
-            assertTrue("Spiel " + kind + " dauerte " + seconds + " s", seconds < (kind == Game.TREASURE ? 640 : kind == Game.SEA ? 960 : 330));
+            while (game(0).round == n && seconds++ < (lasting ? 3700 : 1000)) run(1);
+            assertTrue("Spiel " + kind + " dauerte " + seconds + " s", seconds < (lasting ? 3700 : kind == Game.TREASURE ? 640 : kind == Game.SEA ? 960 : 330));
             assertTrue(game(0).kind() != kind);
         }
     }
 
     /** Dieselbe Spielerzahl fuer alle Spiele. */
-    private static int everywhere(int size) { return size * 01111111; }
+    private static int everywhere(int size) { return size * 011111111; }
 
     @Test public void partyGoesOnWithoutAnyInput() { idleParty(everywhere(2)); }
     @Test public void allSettingsFitTogether() {
-        long all = everywhere(6) | Game.TEAMS | Game.LASTING | Game.DRY | 127L << Game.OUT;
+        long all = everywhere(6) | Game.TEAMS | Game.LASTING | Game.DRY | 255L << Game.OUT;
         for (int mode = 0; mode < Game.HUNT + Game.GOALS.length; mode++) {
             long sizes = all | Game.sea(mode);
             assertEquals(mode, Game.sea(sizes));
@@ -923,7 +924,7 @@ public class SessionTest {
                 run(1.5);
                 for (int q = 0; q < 3; q++) {
                     int[] c = crowd(game(q));
-                    assertEquals("Spiel " + kind + " mit " + size, "3 " + (kind == Game.CANNON || kind == Game.SEA ? Math.max(4, size + size % 2) : Math.max(3, size)), c[0] + " " + c[1]);
+                    assertEquals("Spiel " + kind + " mit " + size, "3 " + (kind == Game.SKETCH ? 3 : kind == Game.CANNON || kind == Game.SEA ? Math.max(4, size + size % 2) : Math.max(3, size)), c[0] + " " + c[1]);
                 }
             }
     }
@@ -949,7 +950,7 @@ public class SessionTest {
 
     @Test public void partyLeavesOutWhatIsNotWanted() {
         build(2);
-        int out = 1 << Game.BOMBER | 1 << Game.TREASURE | 1 << Game.ARENA | 1 << Game.CANNON | 1 << Game.SEA;
+        long out = 1 << Game.SKETCH | 1 << Game.BOMBER | 1 << Game.TREASURE | 1 << Game.ARENA | 1 << Game.CANNON | 1 << Game.SEA;
         phones.get(1).session.select(Game.PARTY, everywhere(2) | out << Game.OUT);
         run(3);
         assertEquals("beide wissen es", phones.get(1).session.sizes(), phones.get(0).session.sizes());
@@ -965,17 +966,17 @@ public class SessionTest {
         }
         Random r = new Random(1);
         for (int mask = 0; mask < 1 << Game.ALL; mask++) for (int last = -1; last < Game.ALL; last++) {
-            int kind = Game.draw(mask << Game.OUT, last, r);
+            int kind = Game.draw((long) mask << Game.OUT, last, r);
             assertTrue(kind >= 0 && kind < Game.ALL);
-            if (Integer.bitCount(mask) <= Game.ALL - 2) assertTrue(kind != last && Game.takesPart(mask << Game.OUT, kind));
+            if (Integer.bitCount(mask) <= Game.ALL - 2) assertTrue(kind != last && Game.takesPart((long) mask << Game.OUT, kind));
         }
     }
 
     @Test public void partyUsesTheNumberOfEachGame() {
         build(2);
-        phones.get(1).session.start(Game.PARTY, 04645263); // Bomben 3, Kart 6, Bogen 2, Flug 5, Schatz 4, Kanonen 6, See 4
+        phones.get(1).session.start(Game.PARTY, 034645263); // Bomben 3, Kart 6, Bogen 2, Flug 5, Schatz 4, Kanonen 6, See 4, Malpost ohne Computer
         run(1.5);
-        int[] want = {3, 6, 2, 5, 4, 6, 4};
+        int[] want = {3, 6, 2, 5, 4, 6, 4, 2};
         Set<Integer> seen = new HashSet<>();
         for (int round = 0; round < 32; round++) {
             untilNext();
@@ -984,6 +985,166 @@ public class SessionTest {
             win(0);
         }
         assertEquals(Game.ALL, seen.size());
+    }
+
+    // ---- Malpost ----
+
+    private final Map<Integer, Pen> pens = new HashMap<>();
+
+    /** Jeder malt und tippt auf seinem Geraet, bis die Bedingung gilt; Strich fuer Strich wie ein Finger. */
+    private void paint(java.util.function.BooleanSupplier until, int most) {
+        for (int i = 0; !until.getAsBoolean(); i++) {
+            assertTrue("dauert zu lange", i < most * 30);
+            for (Phone p : phones) {
+                Session.View v = p.session.view;
+                if (!p.on || v == null || !(v.world instanceof Sketch)) continue;
+                Sketch g = (Sketch) v.world;
+                Pen pen = pens.computeIfAbsent(p.nr, k -> new Pen());
+                pen.follow(g, v.slot);
+                if (pen.busy(g, v.slot) && !pen.done && v.absent == null) {
+                    if (g.job(g.chain(v.slot, g.step), g.step) == Sketch.TEXT) {
+                        if (i % 5 == 0) pen.type((char) ('a' + random.nextInt(26)));
+                        pen.done = pen.text().length() > 8 + p.nr;
+                    } else {
+                        if (i % 20 == 0) pen.down(random.nextInt(1000), random.nextInt(700));
+                        for (int k = 0; k < 2; k++) pen.move(random.nextInt(1000), random.nextInt(700));
+                        pen.done = pen.sheet().length > 900 + 100 * p.nr;
+                        if (pen.done) pen.up();
+                    }
+                }
+                p.session.mail(pen.mail(g, v.slot));
+                if (g.stage == Sketch.SHOW && i % 30 == 0) p.session.press(Sketch.NEXT | g.place() << Sketch.PLACE);
+            }
+            run(0.033);
+        }
+    }
+
+    private Sketch sketch(int q) { return (Sketch) game(q); }
+
+    private void sameAlbum(int... who) {
+        Sketch a = sketch(who[0]);
+        for (int q : who) for (int c = 0; c < a.chains(); c++) for (int e = 0; e < a.chains(); e++) {
+            Sketch.Work w = sketch(q).work(c, e);
+            assertTrue(q + ": " + c + "/" + e + " " + w.have() + " von " + w.total, w.filled() && w.complete());
+            assertEquals(e % 2 == 0 ? Sketch.INK : Sketch.TEXT, w.type);
+            assertTrue(java.util.Arrays.equals(a.work(c, e).data, w.data));
+        }
+    }
+
+    @Test public void picturesReachEveryoneInTimeDespiteLosses() {
+        loss = 0.25;
+        for (int n = 2; n <= 6; n += 2) {
+            phones.clear();
+            links.clear();
+            air.clear();
+            pens.clear();
+            build(n);
+            phones.get(1).session.start(Game.SKETCH, everywhere(4));
+            run(2);
+            for (int step = 1; step < n; step++) {
+                int want = step;
+                paint(() -> game(0).phase == Game.PLAY && sketch(0).step == want && sketch(0).stage == Sketch.WORK, 60);
+                for (int q = 0; q < n; q++) { // wer jetzt raten soll, hat das Bild schon ganz
+                    Sketch g = sketch(q);
+                    if (g.step != want) continue;
+                    int c = g.chain(game(q).slotOf(100 + q), want);
+                    assertTrue(n + " " + q + " " + step, g.work(c, want - 1).complete());
+                }
+            }
+            paint(() -> sketch(0).stage == Sketch.SHOW, 60);
+            run(3);
+            int[] all = new int[n];
+            for (int q = 0; q < n; q++) all[q] = q;
+            sameAlbum(all);
+            paint(() -> game(0).round == 2, 200);
+            assertEquals(Game.SKETCH, game(0).kind());
+        }
+    }
+
+    @Test public void aLostLeaderLosesNoPicture() {
+        for (int when = 0; when < 3; when++) {
+            loss = 0.1;
+            phones.clear();
+            links.clear();
+            air.clear();
+            pens.clear();
+            build(4);
+            phones.get(0).session.start(Game.SKETCH);
+            run(1);
+            int step = when + 1;
+            paint(() -> game(0).phase == Game.PLAY && sketch(0).step == step && sketch(0).stage == Sketch.WORK, 120);
+            long more = now + 700;
+            paint(() -> now > more, 9);
+            phones.get(0).on = false; // mitten im Strich
+            paint(() -> phones.get(1).session.view.canGoOn, 20);
+            phones.get(1).session.goOn();
+            paint(() -> sketch(1).stage == Sketch.SHOW, 200);
+            run(4);
+            Sketch a = sketch(1);
+            for (int c = 0; c < 4; c++) for (int e = 0; e < 4; e++) for (int q = 1; q < 4; q++) {
+                Sketch.Work w = sketch(q).work(c, e);
+                assertTrue("vollstaendig", w.complete() && java.util.Arrays.equals(w.data, a.work(c, e).data));
+                if (a.author(c, e) != 0) assertTrue(when + " fehlt " + c + "/" + e, w.filled() && w.total > 0);
+            }
+        }
+    }
+
+    @Test public void whoReopensTheAppDrawsOnTheSameSheet() {
+        build(3);
+        phones.get(0).session.start(Game.SKETCH);
+        run(1);
+        paint(() -> game(0).phase == Game.PLAY && sketch(0).stage == Sketch.WORK, 20);
+        long more = now + 1300;
+        paint(() -> now > more, 9);
+        int slot = game(1).slotOf(101), before = sketch(0).work(sketch(0).chain(slot, 0), 0).total;
+        assertTrue(before > 0);
+        Phone back = reopen(1);
+        run(3);
+        assertEquals(slot, game(0).slotOf(back.id()));
+        paint(() -> sketch(0).step == 1, 60);
+        run(1);
+        assertTrue(sketch(0).work(sketch(0).chain(slot, 0), 0).total > before + 200);
+    }
+
+    @Test public void aloneThereIsNoDrawing() {
+        build(1);
+        phones.get(0).session.start(Game.SKETCH);
+        run(3);
+        assertNull(phones.get(0).session.view);
+        for (int i = 0; i < 40; i++) {
+            phones.clear();
+            build(1);
+            phones.get(0).session.start(Game.PARTY, everywhere(2) | 127L - (1 << Game.BOMBER) << Game.OUT);
+            run(1);
+            assertEquals(Game.BOMBER, game(0).kind());
+            assertEquals(Game.BOMBER, game(0).next);
+            if (i > 0) continue;
+            untilNext();
+            win(0);
+            untilNext();
+            assertEquals(2, game(0).round);
+            assertEquals(Game.BOMBER, game(0).kind());
+        }
+    }
+
+    @Test public void thePartyContinuesWhenOnlyOneIsLeftAfterDrawing() {
+        build(2);
+        phones.get(0).session.start(Game.PARTY, everywhere(2) | 127L - (1 << Game.BOMBER) << Game.OUT);
+        run(1);
+        untilNext();
+        if (game(0).kind() == Game.BOMBER) {
+            win(0);
+            untilNext();
+        }
+        assertEquals(Game.SKETCH, game(0).kind());
+        phones.get(1).session.setJoined(false);
+        run(1);
+        assertEquals(Sketch.SHOW, sketch(0).stage);
+        for (int round = 0; round < 3; round++) {
+            win(0);
+            untilNext();
+            assertEquals(Game.BOMBER, game(0).kind());
+        }
     }
 
     // ---- Chat ----
@@ -1050,6 +1211,13 @@ public class SessionTest {
                 ((Cannon) g).guns[s].hp = s == slot ? 50 : 0;
             }
         }
+        if (g instanceof Sketch) { // die letzte Seite
+            Sketch k = (Sketch) g;
+            k.step = k.at = k.chains();
+            k.stage = Sketch.SHOW;
+            k.page = Math.max(0, k.chains() - 1);
+            k.timer = 1;
+        }
         if (g instanceof Race) {
             Race r = (Race) g;
             for (int s = 0; s < Game.SLOTS; s++) if (r.racer(s) != null && r.karts[s] == null) r.racer(s).lap = Race.LAPS + 1; // die Computer sind mit im Ziel
@@ -1075,7 +1243,7 @@ public class SessionTest {
     @Test public void partyChangesTheGameAndCarriesEverythingAlong() {
         loss = 0.05;
         build(3);
-        phones.get(1).session.start(Game.PARTY);
+        phones.get(1).session.start(Game.PARTY, Game.alone(0));
         run(1);
         untilNext();
         Set<Integer> seen = new HashSet<>();
@@ -1123,8 +1291,8 @@ public class SessionTest {
                 }
             }
         }
-        assertEquals("alle Spiele", Game.ALL, seen.size());
-        assertEquals("" + gifts, 2 * Game.ALL - 1, gifts.size()); // im Bogenkampf nie zwei
+        assertEquals("alle Spiele mit Wertung", Game.ALL - 1, seen.size());
+        assertEquals("" + gifts, 2 * Game.ALL - 3, gifts.size()); // im Bogenkampf nie zwei
     }
 
     @Test public void partyGoesOnAloneAndWithGuestsAndWithoutTheLeader() {
@@ -1428,7 +1596,7 @@ public class SessionTest {
     /** Jedes Spiel laesst sich mitten in der Runde aufheben und mit neuer Kennung zu Ende spielen. */
     @Test public void everyGameSurvivesClosingTheApp() {
         long[] modes = {0, Game.TEAMS | Game.LASTING | Game.DRY | Game.sea(1), Game.sea(2), Game.sea(Game.CARRIERS)};
-        for (int kind = 0; kind < Game.ALL; kind++) for (long mode : modes) {
+        for (int kind = 0; kind < Game.SKETCH; kind++) for (long mode : modes) {
             long[] clock = {5000};
             long sizes = mode;
             for (int k = 0; k < Game.ALL; k++) sizes |= Game.sized(k, 4);

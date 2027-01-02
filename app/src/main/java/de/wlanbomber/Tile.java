@@ -18,7 +18,7 @@ import android.graphics.drawable.Drawable;
 
 /** Hintergrund einer Spieltaste: Bild aus dem Spiel, Streifen fuer den Namen und oben rechts die Spielerzahl. Party zeigt alle Spiele nebeneinander. */
 final class Tile extends Drawable {
-    private static final int[] PICTURES = {R.drawable.vorschau_bomben, R.drawable.vorschau_kart, R.drawable.vorschau_bogen, R.drawable.vorschau_flug, R.drawable.vorschau_schatz, R.drawable.vorschau_kanone, R.drawable.vorschau_see};
+    private static final int[] PICTURES = {R.drawable.vorschau_bomben, R.drawable.vorschau_kart, R.drawable.vorschau_bogen, R.drawable.vorschau_flug, R.drawable.vorschau_schatz, R.drawable.vorschau_kanone, R.drawable.vorschau_see, R.drawable.vorschau_malen};
     private static final int ACCENT = 0xFFF2A33A, PINK = 0xFFD9489B, VIOLET = 0xFF7B4FE0;
     private final int kind;
     private final float dp;
@@ -113,7 +113,7 @@ final class Tile extends Drawable {
         paint.setColor(kind == Game.PARTY ? on ? 0xFFFFFFFF : PINK : on ? ACCENT : 0xFF4A5661);
         c.drawRoundRect(box, 12 * dp, 12 * dp, paint);
         paint.setStyle(Paint.Style.FILL);
-        if (players == 0) return; // Party: Es gelten die Zahlen der einzelnen Spiele
+        if (players == 0) return; // Party: Es gelten die Zahlen der einzelnen Spiele; Malpost: so viele, wie da sind
         // Schildchen: Maennchen und Zahl
         float right = box.right - 5 * dp, top = box.top + 5 * dp, x = right - 24 * dp;
         paint.setColor(0xD014181C);

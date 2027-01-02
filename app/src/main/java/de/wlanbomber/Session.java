@@ -134,6 +134,10 @@ final class Session {
     /** Einmaliger Tastendruck. */
     void press(int bits) { synchronized (this) { pressed |= bits; } }
 
+    private volatile byte[] mail;
+    /** Was fuer eine Eingabe zu viel ist, etwa eine Zeichnung; geht mit jedem Schritt mit, bis es ersetzt wird. Der Empfaenger muss Wiederholungen und Luecken vertragen. */
+    void mail(byte[] data) { mail = data; }
+
     void detonate() { press(World.DETONATE); }
 
     void dropBomb() { press(World.DROP); }
@@ -234,7 +238,7 @@ final class Session {
     /** Das Spiel gegen den Computer zum Aufheben, sonst null. Aus jedem Thread. */
     byte[] save() {
         View v = view;
-        if (v == null || !v.solo) return null;
+        if (v == null || !v.solo || v.world instanceof Sketch) return null; // allein ist die Malpost ohnehin vorbei
         byte[] state = v.world.encode();
         return ByteBuffer.allocate(1 + state.length).put((byte) v.slot).put(state).array();
     }
@@ -389,7 +393,11 @@ final class Session {
         held = null;
         // Nur das Geraet mit der kleinsten Kennung legt los, sonst entstuenden zwei Spiele
         if (here.get(0) != mesh.id) return;
-        world = Game.create(kind == Game.PARTY ? Game.draw(sizes, -1, random) : kind);
+        if (kind == Game.SKETCH && here.size() < 2) { // dazu braucht es mindestens zwei
+            readySince = -1;
+            return;
+        }
+        world = Game.create(kind == Game.PARTY ? Game.draw(here.size() < 2 ? Game.alone(sizes) : sizes, -1, random) : kind);
         world.party = kind == Game.PARTY;
         world.count(sizes);
         do world.game = random.nextInt(); while (world.game == 0);
@@ -449,9 +457,11 @@ final class Session {
                 if ((last.winners() >> then & 1) != 0) kings |= 1 << s;
             }
             world.heir = kings;
+            long open = count < 2 ? Game.alone(world.sizes) : world.sizes;
+            if (world.party && world.next == Game.SKETCH && count < 2) world.next = Game.draw(open, world.kind(), random); // die anderen sind inzwischen gegangen
             if (world.round > 0 && (world.party || world.luck())) world = world.change(world.party ? world.next : world.kind()); // auch ein anderer Modus faengt von vorn an
             if (world.luck()) world.count(Game.shuffle(world.sizes, world.kind(), random));
-            world.next = world.party ? Game.draw(world.sizes, world.kind(), random) : world.kind();
+            world.next = world.party ? Game.draw(open, world.kind(), random) : world.kind();
             for (Game.Seat p : world.seats()) {
                 Mesh.Node n = p == null ? null : mesh.find(p.id);
                 if (p != null) p.talent = p.id == mesh.id ? talent(mesh.name) : n == null ? p.talent : talent(n.name);
@@ -602,6 +612,8 @@ final class Session {
                 p.left = true;
             }
             if (p.id == mesh.id) {
+                byte[] own = mail;
+                if (own != null) world.mail(s, own);
                 world.apply(s, input);
                 p.ack = queued[s] = ++seq;
                 continue;
@@ -667,17 +679,23 @@ final class Session {
     }
 
     private void inputs(int origin, byte[] payload) {
-        if (world == null || host != mesh.id || payload.length < 8) return;
+        if (world == null || host != mesh.id || payload.length < 9) return;
         ByteBuffer b = ByteBuffer.wrap(payload);
         int slot = world.slotOf(origin);
         if (b.getInt() != world.game || slot < 0) return;
         int newest = b.getInt();
-        for (int i = newest - b.remaining() / 4 + 1; b.remaining() >= 4; i++) {
+        int many = b.get();
+        if (many < 0 || many * 4 > b.remaining()) return;
+        for (int i = newest - many + 1; i <= newest; i++) {
             int input = b.getInt();
             if (i <= queued[slot]) continue;
             queued[slot] = i;
             queues[slot].add(new int[] {i, input});
         }
+        if (!b.hasRemaining()) return;
+        byte[] more = new byte[b.remaining()];
+        b.get(more);
+        world.mail(slot, more);
     }
 
     // ---- Alle anderen ----
@@ -693,6 +711,7 @@ final class Session {
             if (w.game != world.game && !merge || !merge && w.epoch < world.epoch) return;
             if (!merge && w.epoch == world.epoch && (origin > host || origin == host && w.tick <= world.tick)) return;
         }
+        if (world != null) w.adopt(world);
         world = w;
         host = origin;
         heard = now;
@@ -737,8 +756,10 @@ final class Session {
         // Ohne Verbindung stehen bleiben: Alles, was man jetzt liefe, muesste nachher zurueckgenommen werden
         else if (!stalled && world.waiting < 0 && world.hold == 0 && pending.size() < MAX_PENDING) pending.add(new int[] {++seq, input});
         // Auch ohne Eingaben senden, damit das fuehrende Geraet weiss, dass dieses noch da ist
-        ByteBuffer b = ByteBuffer.allocate(8 + 4 * pending.size()).putInt(world.game).putInt(seq);
+        byte[] more = slot < 0 || mail == null ? new byte[0] : mail;
+        ByteBuffer b = ByteBuffer.allocate(9 + 4 * pending.size() + more.length).putInt(world.game).putInt(seq).put((byte) pending.size());
         for (int[] i : pending) b.putInt(i[1]);
+        b.put(more);
         mesh.broadcast(Packet.INPUT, b.array());
     }
 
@@ -751,6 +772,7 @@ final class Session {
             return;
         }
         Game w = Game.decode(world.encode());
+        w.adopt(world);
         if (w.phase == Game.END) last = w;
         int slot = w.slotOf(mesh.id);
         // Eigene Figur um die noch unbestaetigten Eingaben vorausrechnen
