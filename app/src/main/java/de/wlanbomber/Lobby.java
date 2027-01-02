@@ -265,10 +265,17 @@ final class Lobby {
                 pickGames();
                 return;
             }
-            if (Net.kind(a) == Game.TREASURE) Net.setLasting(a, !Net.lasting(a));
-            else if (Net.kind(a) == Game.CANNON) Net.setDry(a, !Net.dry(a));
-            else if (Net.kind(a) == Game.SEA) Net.setSea(a, SEAS[Net.sea(a)]);
-            else Net.setTeams(a, !Net.teams(a));
+            int kind = Net.kind(a);
+            // Nach dem letzten Modus kommt „Zufall“, danach wieder der erste
+            boolean lucky = Net.luck(a, kind), last = kind == Game.TREASURE ? Net.lasting(a) : kind == Game.CANNON ? Net.dry(a) : kind == Game.SEA ? SEAS[Net.sea(a)] == 0 : Net.teams(a);
+            if (last && !lucky) Net.setLuck(a, Net.luck(a) | 1 << kind);
+            else {
+                Net.setLuck(a, Net.luck(a) & ~(1 << kind));
+                if (kind == Game.TREASURE) Net.setLasting(a, !lucky);
+                else if (kind == Game.CANNON) Net.setDry(a, !lucky);
+                else if (kind == Game.SEA) Net.setSea(a, lucky ? 0 : SEAS[Net.sea(a)]);
+                else Net.setTeams(a, !lucky);
+            }
             select();
             if (shown != null) update(shown, permitted);
         });
@@ -327,7 +334,7 @@ final class Lobby {
     private static final int[] SEAS = {1, Game.CARRIERS, 3, 4, 0, Game.HUNT};
 
     /** Zwei gleich grosse Teams? Bei Kanonen und Seeschlacht immer. */
-    private boolean teams(int kind) { return kind == Game.CANNON || kind == Game.SEA && !Game.hunting(Net.sea(activity)) || kind == Game.FLIGHT && Net.teams(activity); }
+    private boolean teams(int kind) { return kind == Game.CANNON || kind == Game.SEA && (Net.luck(activity, kind) || !Game.hunting(Net.sea(activity))) || kind == Game.FLIGHT && Net.teams(activity) && !Net.luck(activity, kind); }
 
     /** Welche Spiele in der Party drankommen; wirkt sofort und auf allen Geraeten. */
     private void pickGames() {
@@ -424,10 +431,13 @@ final class Lobby {
         boolean party = kind == Game.PARTY;
         mode.setVisibility(kind == Game.FLIGHT || kind == Game.TREASURE || kind == Game.CANNON || kind == Game.SEA || party ? View.VISIBLE : View.GONE);
         boolean island = kind == Game.TREASURE, special = party ? Net.out(activity) != 0 : island ? Net.lasting(activity) : kind == Game.CANNON ? Net.dry(activity) : kind == Game.SEA ? Net.sea(activity) > 0 : Net.teams(activity);
-        set(mode, party ? party() : island ? special ? "Modus: Langzeit" : "Modus: Normal" : kind == Game.CANNON ? special ? "Grundwasser: Aus" : "Grundwasser: An" : kind == Game.SEA ? Net.sea(activity) == Game.CARRIERS ? "Ansicht: 3D mit Trägern" : Game.hunting(Net.sea(activity)) ? "U-Boot-Jagd bis " + Game.GOALS[Net.sea(activity) - Game.HUNT] : special ? "Ansicht: 3D" : "Ansicht: 2D" : special ? "Modus: Zwei Teams" : "Modus: Jeder gegen jeden");
-        mode.setTextColor(special ? ACCENT : TEXT);
+        boolean lucky = Net.luck(activity, kind);
+        set(mode, party ? party() : lucky ? "Modus: Zufall" : island ? special ? "Modus: Langzeit" : "Modus: Normal" : kind == Game.CANNON ? special ? "Grundwasser: Aus" : "Grundwasser: An" : kind == Game.SEA ? Net.sea(activity) == Game.CARRIERS ? "Ansicht: 3D mit Trägern" : Game.hunting(Net.sea(activity)) ? "U-Boot-Jagd bis " + Game.GOALS[Net.sea(activity) - Game.HUNT] : special ? "Ansicht: 3D" : "Ansicht: 2D" : special ? "Modus: Zwei Teams" : "Modus: Jeder gegen jeden");
+        mode.setTextColor(special || lucky ? ACCENT : TEXT);
         help.setText(kind == Game.PARTY ? "Alle Spiele im Wechsel: Der Zufall sucht das erste aus, und nach jeder Runde kommt ein anderes. Mit „Dabei“ bestimmst du, welche mitmachen.\n"
                 + "Siege, Krone, Pechsträhne und Startitems wandern von Spiel zu Spiel mit. Jedes Spiel nutzt seine eigene Spielerzahl."
+                : lucky ? "Vor jeder Runde entscheidet der Zufall über den Modus: " + (kind == Game.SEA ? "2D, 3D, 3D mit Flugzeugträgern oder U-Boot-Jagd bis 3, 5 oder 10." : kind == Game.FLIGHT ? "jeder gegen jeden oder zwei Teams." : island ? "normal oder Langzeit mit bis zu einer Stunde." : "mit oder ohne Grundwasser.")
+                + "\nWelcher es ist, steht am Anfang jeder Runde kurz auf dem Bildschirm."
                 : kind == Game.CANNON ? "Zwei Teams schießen abwechselnd mit Kanonen über den Hügel. Zieh irgendwo, um zu zielen: Richtung und Länge des Pfeils bestimmen Winkel und Kraft. Achte auf den Wind.\n"
                 + "Explosionen sprengen die Landschaft weg. Schieß durch Wolken, um Spezialgeschosse oder Leben zu bekommen." + (special ? "" : " Wer im Grundwasser versinkt, ertrinkt.")
                 : kind == Game.SEA && Game.hunting(Net.sea(activity)) ? "Jeder gegen jeden in 3D, und alle fahren U-Boot. Wer zuerst " + Game.GOALS[Net.sea(activity) - Game.HUNT] + " Gegner versenkt hat, gewinnt. Tippen auf den Modus ändert die Zahl.\n"

@@ -126,6 +126,33 @@ abstract class Game {
     /** U-Boot-Jagd: So viele muss man versenken, 0 in den anderen Spielen. */
     final int goal() { return kind() == SEA && hunting(sea(sizes)) ? GOALS[sea(sizes) - HUNT] : 0; }
 
+    /** In sizes ab diesem Bit, je Spiel eines: Vor jeder Runde entscheidet der Zufall ueber den Modus. Die Bits der Modi sagen dann im laufenden Spiel, welcher es geworden ist. */
+    static final int LUCK = VIEW + 3;
+    static long luck(int kind) { return 1L << LUCK + kind; }
+    final boolean luck() { return (sizes & luck(kind())) != 0; }
+
+    /** Hat dieses Spiel verschiedene Modi? */
+    static boolean varied(int kind) { return kind == FLIGHT || kind == TREASURE || kind == CANNON || kind == SEA; }
+
+    /** Lost den Modus dieses Spiels aus; die Jagd kommt so oft wie jede andere Art der Seeschlacht, ihre Laenge wird eigens gelost. */
+    static long shuffle(long sizes, int kind, Random random) {
+        if (kind == SEA) {
+            int mode = random.nextInt(4);
+            return sizes & ~(7L << VIEW) | sea(mode < 2 ? mode : mode == 2 ? CARRIERS : HUNT + random.nextInt(GOALS.length));
+        }
+        long flag = kind == FLIGHT ? TEAMS : kind == TREASURE ? LASTING : kind == CANNON ? DRY : 0;
+        return random.nextBoolean() ? sizes | flag : sizes & ~flag;
+    }
+
+    /** So heisst der Modus, der in diesen Einstellungen steckt. */
+    static String mode(int kind, long sizes) {
+        int sea = sea(sizes);
+        return kind == SEA ? sea == 0 ? "2D" : sea == 1 ? "3D" : sea == CARRIERS ? "3D mit Trägern" : "U-Boot-Jagd bis " + GOALS[sea - HUNT]
+                : kind == FLIGHT ? (sizes & TEAMS) != 0 ? "Zwei Teams" : "Jeder gegen jeden"
+                : kind == TREASURE ? (sizes & LASTING) != 0 ? "Langzeit" : "Normal"
+                : kind == CANNON ? (sizes & DRY) != 0 ? "Ohne Grundwasser" : "Mit Grundwasser" : "";
+    }
+
     /** Zufaelliges Spiel fuer die Party, nach Moeglichkeit ein anderes als das letzte. */
     static int draw(long sizes, int last, Random random) {
         int[] in = new int[ALL];

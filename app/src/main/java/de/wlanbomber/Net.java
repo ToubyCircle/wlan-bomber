@@ -214,8 +214,13 @@ final class Net {
     static long sizes(Context c) {
         long all = 0;
         for (int k = 0; k < Game.ALL; k++) all |= Game.sized(k, players(c, k));
-        return all | (teams(c) ? Game.TEAMS : 0) | (lasting(c) ? Game.LASTING : 0) | (dry(c) ? Game.DRY : 0) | Game.sea(sea(c)) | (long) out(c) << Game.OUT;
+        return all | (long) luck(c) << Game.LUCK | (teams(c) ? Game.TEAMS : 0) | (lasting(c) ? Game.LASTING : 0) | (dry(c) ? Game.DRY : 0) | Game.sea(sea(c)) | (long) out(c) << Game.OUT;
     }
+
+    /** Je Spiel ein Bit: Der Zufall bestimmt vor jeder Runde den Modus. */
+    static int luck(Context c) { return settings(c).getInt("zufall", 0) & (1 << Game.ALL) - 1; }
+    static boolean luck(Context c, int kind) { return Game.varied(kind) && (luck(c) >> kind & 1) != 0; }
+    static void setLuck(Context c, int kinds) { settings(c).edit().putInt("zufall", kinds).apply(); }
 
     /** Je Spiel ein Bit: in der Party nicht dabei. */
     static int out(Context c) { return settings(c).getInt("ausgelassen", 0) & (1 << Game.ALL) - 1; }
@@ -255,6 +260,11 @@ final class Net {
         }
         if (lasting(c) != ((sizes & Game.LASTING) != 0)) {
             setLasting(c, !lasting(c));
+            changed = true;
+        }
+        int luck = (int) (sizes >> Game.LUCK) & (1 << Game.ALL) - 1;
+        if (luck != luck(c)) {
+            setLuck(c, luck);
             changed = true;
         }
         int out = (int) (sizes >> Game.OUT) & (1 << Game.ALL) - 1;

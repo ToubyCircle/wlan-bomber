@@ -365,6 +365,9 @@ if meet('', 90):
         ben.tap('Menü'); ben.tap('ZUM MENÜ')
         check(ben.shows('Modus: Zwei Teams', 10), 'Teams: zurueck ins Menue')
         ben.tap('Modus: Zwei Teams')
+        check(anna.shows('Modus: Zufall', 8), 'Teams: Zufall auf beiden Geraeten')
+        ben.tap('Modus: Zufall')
+        check(anna.shows('Modus: Jeder gegen jeden', 8), 'Teams: wieder der erste Modus')
     else: check(False, 'Teams: wieder gefunden')
 else: check(False, 'Flug: wieder gefunden')
 
@@ -411,8 +414,11 @@ if meet('', 90):
     ben.tap('Grundwasser: An')
     check(anna.shows('Grundwasser: Aus', 8), 'Kanonen: Grundwasser auf beiden Geraeten aus')
     ben.tap('Grundwasser: Aus')
-    check(anna.shows('Grundwasser: An', 8), 'Kanonen: Grundwasser wieder an')
+    check(anna.shows('Modus: Zufall', 8), 'Kanonen: Zufall auf beiden Geraeten')
+    ben.photo('zufall-menue')
     ben.tap('Bereit'); anna.tap('Bereit')
+    time.sleep(2)
+    ben.photo('zufall-runde')
     check(anna.shows('Kanonen 1', 20) and ben.shows('Kanonen 1', 20), 'Kanonen: beide im Duell')
     shots = 0
     ben.shell('dumpsys', 'gfxinfo', APP, 'reset')

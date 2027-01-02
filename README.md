@@ -15,13 +15,17 @@ Sieben Spiele für bis zu 6 Spieler auf Android: ein Labyrinth mit Bomben, ein K
 
 Im Menü stellst du für jedes Spiel einzeln 2 bis 6 Spieler ein (Vorgabe 4). Sie steht oben rechts auf der Taste des Spiels und gilt auch, wenn das Spiel im Partymodus drankommt. Alle Geräte spielen immer mit, auch wenn weniger eingestellt sind; was fehlt, übernehmen Computergegner mit eigenen Namen wie „Blechbert“ oder „Turbo-Trudi“. Die Zahlen gelten für alle Geräte gemeinsam. Geht jemand, springt ab der nächsten Runde ein Computer ein, kommt jemand dazu, macht einer Platz.
 
+## Modus
+
+Luftkampf, Schatzinsel, Kanonen und Seeschlacht haben mehrere Modi; die Taste unter den Spielen schaltet sie für alle Geräte gemeinsam durch. Nach dem letzten kommt „Zufall“: Dann wird der Modus vor jeder Runde neu ausgelost und am Anfang kurz angezeigt. Bei der Seeschlacht sind 2D, 3D, 3D mit Trägern und die U-Boot-Jagd gleich wahrscheinlich, wie lange die Jagd dauert, wird ebenfalls gelost. „Zufall“ gilt auch im Partymodus.
+
 ## Figur
 
 Neben dem Namen zeigt ein Feld deine Figur. Tippe darauf, um einen von zwölf Köpfen zu wählen und deine Farben nach Priorität anzutippen: zuerst die liebste, dann die zweitliebste und so weiter. Wollen zwei dieselbe Farbe, bekommt sie, wer die App zuerst offen hatte, der andere seine nächste. So hat nie jemand die gleiche Farbe. Der Punkt vor jedem Namen im Menü zeigt, wer gerade welche bekommt. Änderungen gelten ab der nächsten Runde; im Teammodus des Luftkampfs und in der Seeschlacht zählen die Teamfarben.
 
 ## Party
 
-Das erste Spiel sucht der Zufall aus, nach jeder Runde kommt ein anderes. Am Ende jeder Runde steht unten, welches. Mit der Taste „Dabei“ unter den Spielen bestimmst du, welche drankommen (mindestens zwei); das gilt für alle Geräte.
+Das erste Spiel sucht der Zufall aus, nach jeder Runde kommt ein anderes. Am Ende jeder Runde steht unten, welches. Hat ein Spiel mehrere Modi, gilt der dort eingestellte, auch „Zufall“. Mit der Taste „Dabei“ unter den Spielen bestimmst du, welche drankommen (mindestens zwei); das gilt für alle Geräte.
 
 ## Krone, Pechsträhne und Startitems
 

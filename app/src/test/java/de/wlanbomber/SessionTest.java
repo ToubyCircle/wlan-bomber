@@ -829,6 +829,54 @@ public class SessionTest {
         assertEquals("ohne Modus bleibt alles aus", 0, Game.sea(all));
     }
 
+    private static long lucky() {
+        long all = 0;
+        for (int k = 0; k < Game.ALL; k++) all |= Game.luck(k);
+        return all;
+    }
+
+    @Test public void partyWithRandomModesGoesOnWithoutAnyInput() { idleParty(everywhere(4) | lucky()); }
+
+    @Test public void chanceDrawsEveryMode() {
+        Random r = new Random(3);
+        long rest = everywhere(5) | lucky() | 5L << Game.OUT;
+        for (int kind = 0; kind < Game.ALL; kind++) {
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            long sizes = rest;
+            for (int i = 0; i < 400; i++) {
+                sizes = Game.shuffle(sizes, kind, r);
+                seen.add(Game.mode(kind, sizes));
+                assertEquals("alles andere bleibt", rest, sizes & ~(Game.TEAMS | Game.LASTING | Game.DRY | 7L << Game.VIEW));
+            }
+            assertEquals(kind == Game.SEA ? 6 : Game.varied(kind) ? 2 : 1, seen.size());
+        }
+    }
+
+    /** Jede Runde neu ausgelost, auf allen Geraeten gleich; Siege und Kennung bleiben, und ohne Zufall bleibt der Modus. */
+    @Test public void chancePicksANewModeEachRound() {
+        for (int kind : new int[] {Game.FLIGHT, Game.CANNON, Game.SEA}) for (int on = 0; on < 2; on++) {
+            phones.clear();
+            build(2);
+            run(1);
+            phones.get(0).session.start(kind, everywhere(4) | (on == 1 ? Game.luck(kind) : 0));
+            run(2);
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            int number = game(0).game;
+            for (int n = 1; n < 9; n++) {
+                assertEquals(n, game(0).round);
+                assertEquals(kind, game(0).kind());
+                assertEquals(number, game(0).game);
+                assertEquals(game(0).sizes, game(1).sizes);
+                assertEquals("die Auswahl im Menue bleibt", 0, phones.get(1).session.sizes() & (Game.TEAMS | Game.DRY | 7L << Game.VIEW));
+                seen.add(Game.mode(kind, game(0).sizes));
+                int seconds = 0;
+                while (game(0).round == n && seconds++ < 1000) run(1);
+                run(1);
+            }
+            assertTrue(kind + " " + seen, on == 1 ? seen.size() > 1 : seen.size() == 1);
+        }
+    }
+
     @Test public void partyWithTheWideSeaGoesOnWithoutAnyInput() { idleParty(everywhere(4) | Game.sea(1)); }
     @Test public void partyWithTheHuntGoesOnWithoutAnyInput() { idleParty(everywhere(4) | Game.sea(Game.HUNT)); }
     @Test public void partyWithTeamsGoesOnWithoutAnyInput() { idleParty(everywhere(4) | Game.TEAMS); }

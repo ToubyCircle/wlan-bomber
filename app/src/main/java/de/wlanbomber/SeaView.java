@@ -2848,6 +2848,12 @@ final class SeaView extends View {
                 : w.phase == Game.END ? result(v, w) : w.hunt() ? "U-Boot-Jagd bis " + w.goal() + (p == null ? "" : ", versenkt " + p.downs) : "Basis Blau " + w.base[0] + ", Basis Rot " + w.base[1]) + (p == null ? ", du schaust zu" : flying(v) != null ? ", fliegt " + PLANES[flying(v).kind] + (w.approach(flying(v)) ? ", Landen möglich" : "") : p.down > 0 ? ", versenkt" : ", Schiff " + p.hp + (p.item == 0 ? "" : ", Item " + Picker.title(Game.SEA, p.item)) + (p.order == 0 ? "" : ", Befehl " + PLANS[p.order]) + (route.on() ? ", Autopilot" : ""));
         if (!d.equals(described)) setContentDescription(described = d);
         if (old == null || !(old.world instanceof Sea) || old.world.game != w.game || old.world.round != w.round) {
+            if (old != null && old.world instanceof Sea && Sea.sea(old.world.sizes) != Sea.sea(w.sizes)) { // ausgeloster Modus: Was noch gedrueckt ist, bedeutet dort etwas anderes
+                stick = trigger = second = third = sight = lever = -1;
+                keyRudder = 0;
+                looking = away = shop = keyTorpedo = keyCharge = false;
+                scene.reset();
+            }
             loose();
             fresh = true;
             queued = drawn = volley = false;

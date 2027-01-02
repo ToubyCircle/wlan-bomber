@@ -51,6 +51,7 @@ public final class MainActivity extends Activity {
     private TalkKey talk;
     private byte[] explored; // Karte der Schatzinsel ueber kurze Pausen hinweg
     private boolean asked, permitted;
+    private long drawn; // fuer diese Runde steht der ausgeloste Modus schon da
     private int cutout; // Kameraaussparung links
 
     private final Runnable refresh = new Runnable() {
@@ -92,6 +93,10 @@ public final class MainActivity extends Activity {
                 if (playing) wanted.requestFocus();
             }
             picker.update(v);
+            if (v != null && v.world.luck() && v.world.round > 0 && drawn != 31L * v.world.game + v.world.round) { // welcher Modus es geworden ist
+                drawn = 31L * v.world.game + v.world.round;
+                Toast.makeText(MainActivity.this, "Zufall: " + Game.mode(v.world.kind(), v.world.sizes), Toast.LENGTH_LONG).show();
+            }
             boolean halted = v != null && v.halted, solo = v != null && v.solo, offer = halted || v != null && v.canGoOn;
             if (offer) goOn.setText(halted ? "Weiterspielen" : "Ohne " + v.absent + " weiter");
             String label = solo ? "Pause" : "Menü";

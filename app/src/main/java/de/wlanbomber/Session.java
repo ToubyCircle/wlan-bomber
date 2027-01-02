@@ -449,7 +449,8 @@ final class Session {
                 if ((last.winners() >> then & 1) != 0) kings |= 1 << s;
             }
             world.heir = kings;
-            if (world.party && world.round > 0) world = world.change(world.next);
+            if (world.round > 0 && (world.party || world.luck())) world = world.change(world.party ? world.next : world.kind()); // auch ein anderer Modus faengt von vorn an
+            if (world.luck()) world.count(Game.shuffle(world.sizes, world.kind(), random));
             world.next = world.party ? Game.draw(world.sizes, world.kind(), random) : world.kind();
             for (Game.Seat p : world.seats()) {
                 Mesh.Node n = p == null ? null : mesh.find(p.id);
